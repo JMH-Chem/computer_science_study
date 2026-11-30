@@ -35,9 +35,9 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro check && astro build",
+    "build": "npm run validate && node scripts/copy-python.mjs && astro check && astro build",
     "preview": "astro preview",
     "test": "vitest run --passWithNoTests",
-    "validate": "echo \"validate: placeholder (WP-102)\""
+    "validate": "tsx scripts/validate.ts"
   }
 }
