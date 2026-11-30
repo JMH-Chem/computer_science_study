@@ -286,3 +286,6 @@ img, svg, video, canvas { max-width: 100%; height: auto; }
   padding: 1rem var(--gutter);
 }
 .site-footer p { margin: 0 0 0.25rem; }
+
+/* Keep inline math from breaking before sub/superscripts (body uses overflow-wrap:anywhere). */
+.katex { overflow-wrap: normal; word-break: normal; }

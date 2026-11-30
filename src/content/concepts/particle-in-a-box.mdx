@@ -1,39 +1,187 @@
 ---
 title: 상자 속 입자
 titleEn: Particle in a box
-aliases: [무한 퍼텐셜 우물, 1차원 상자]
+aliases: [무한 퍼텐셜 우물, 1차원 상자, 무한 사각 우물, infinite potential well, infinite square well, PIB]
 level: 1
 tracks: [quantum-basics]
 summary: 경계조건이 에너지 양자화를 낳는 과정을 보여 주는 가장 단순한 양자 모형.
 prerequisites: [schrodinger-equation]
-related: [harmonic-oscillator]
-estimatedMinutes: 15
+related: [hydrogen-atom, finite-difference-method, eigenvalue-problem, wave-particle-duality]
+applications: [spectroscopy-basics, uv-vis-spectrum-calculation]
+contrasts: [rigid-rotor]
+estimatedMinutes: 25
 references:
-  - text: "Atkins, Physical Chemistry, 양자 이론 입문 장 (임시 초안, 정식 본문에서 장·절 확정)"
-status: draft
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach, 3장 (슈뢰딩거 방정식과 상자 속 입자, 공액 분자의 자유전자 모형)"
+  - text: "Atkins & Friedman, Molecular Quantum Mechanics (병진 운동과 상자 속 입자)"
+status: published
 reviewed: false
 ---
 
-이 문서는 페이지 레이아웃 확인용 임시 초안이며, 정식 본문 작성자가 교체합니다.
+import ParticleInBox from '../../components/viz/ParticleInBox';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import pibExpected from '../../../python/expected/pib_fd.txt?raw';
 
-## 모형의 설정
+export const pibCode = `import pib_fd as p
 
-길이 $L$인 일차원 상자 안에서 입자가 자유롭게 움직이고, 벽에서는 퍼텐셜이 무한대라고 합니다. 입자는 상자 밖으로 나갈 수 없으므로 파동함수는 두 벽에서 0이어야 합니다. 이 경계조건을 [[schrodinger-equation]]에 적용하는 것이 전부입니다.
+# 원자 단위(ħ = m = 1). 상자 길이 L = 1 bohr, 벽을 뺀 내부 격자점 200개.
+result = p.solve(L=1.0, n_grid=200, n_states=5)
 
-## 에너지 준위
+# 바꿔 보기
+#   n_grid=50, 400  → 격자 간격 h가 바뀌면 rel.err는 몇 배가 되나요?
+#   L=2.0           → 모든 E가 몇 분의 일이 되나요?
+#   n_states=8      → n이 클수록 오차가 커지는 경향이 계속되나요?
+`;
 
-경계조건을 만족하는 해는 사인 함수이고, 허용되는 에너지는 양자수 $n = 1, 2, 3, \dots$에 따라 띄엄띄엄 놓입니다.
+## 왜 중요한가
+
+상자 속 입자(particle in a box)는 [[schrodinger-equation]]을 손으로 끝까지 풀 수 있는 가장 단순한 계입니다. "입자를 좁은 곳에 가두면 에너지가 띄엄띄엄한 값만 허용된다"는 양자화(quantization)의 핵심을 몇 줄의 식으로 보여 줍니다. 계산화학에서는 공액 분자의 흡수 경향을 어림하는 자유전자 모형의 바탕이 되고, 방정식을 컴퓨터로 푸는 수치해법의 첫 연습 문제로도 쓰입니다.
+
+## 직관으로 이해하기
+
+기타 줄을 떠올려 보세요. 양 끝이 고정된 줄은 아무렇게나 떨 수 없고, 양 끝이 움직이지 않는 떨림만 오래 남습니다. 줄 길이에 반 파장이 1개, 2개, 3개 … 꼭 맞게 들어가는 떨림만 가능하므로 음높이도 띄엄띄엄 정해집니다.
+
+전자 같은 작은 입자도 [[wave-particle-duality|파동처럼 행동]]합니다. 넘을 수 없는 벽 사이에 입자를 가두면 파동함수(wave function)는 양쪽 벽에서 0이어야 합니다. 이 경계 조건(boundary condition)을 만족하는 파동은 기타 줄처럼 반 파장이 정수 개 들어가는 것뿐입니다. 파장이 짧을수록 운동 에너지가 크므로, 허용되는 에너지도 계단처럼 띄엄띄엄해집니다.
+
+이 그림 하나에서 세 가지 결론이 나옵니다.
+
+- **마디(node)**: 반 파장이 n개 들어가면 상자 안쪽에서 파동이 0을 지나는 점이 n − 1개 생깁니다. 에너지가 높은 상태일수록 마디가 많습니다.
+- **영점 에너지(zero-point energy)**: 반 파장이 0개인 파동은 상자 어디에서나 0, 즉 입자가 없다는 뜻이라 허용되지 않습니다. 가장 낮은 상태도 반 파장 하나만큼 출렁이므로 에너지가 0보다 큽니다.
+- **크기 효과**: 상자가 좁을수록 들어갈 수 있는 파장이 짧아져 에너지 준위가 높아지고 간격도 벌어집니다.
+
+## 수식으로 보기
+
+길이 $L$인 일차원 상자 안($0 < x < L$)에서 퍼텐셜은 0이고 벽 바깥은 무한대입니다. 상자 안의 시간 비의존 슈뢰딩거 방정식과 경계 조건은 다음과 같습니다.
 
 $$
-E_n = \frac{n^2 h^2}{8 m L^2}
+-\frac{\hbar^2}{2m}\frac{d^2\psi}{dx^2} = E\,\psi, \qquad \psi(0) = \psi(L) = 0
 $$
 
-상자가 좁아질수록 $L^{-2}$에 비례해 준위 간격이 커집니다. 에너지가 연속적이지 않고 끊어진 값만 가지는 이 현상이 양자화입니다.
+해는 양자수(quantum number) $n$으로 구별됩니다.
 
-<Callout type="misconception" title="바닥 상태의 에너지는 0이 아니다">
-$n=0$은 허용되지 않으므로 입자는 가만히 있을 수 없습니다. 가장 낮은 에너지 $E_1$도 0보다 큽니다.
+$$
+\begin{gathered}
+\psi_n(x) = \sqrt{\frac{2}{L}}\,\sin\frac{n\pi x}{L} \\
+E_n = \frac{n^2 h^2}{8 m L^2}, \qquad n = 1, 2, 3, \dots
+\end{gathered}
+$$
+
+- $n$: 상자에 들어간 반 파장의 개수입니다.
+- $m$: 입자의 질량, $h$: 플랑크 상수($\hbar = h/2\pi$)입니다.
+- $\sqrt{2/L}$: 상자 전체에서 입자를 찾을 확률이 1, 즉 $\int_0^L \lvert\psi_n\rvert^2\,dx = 1$이 되도록 맞춘 규격화(normalization) 상수입니다.
+
+식에서 바로 읽히는 사실은 세 가지입니다. 첫째, 에너지는 $n^2$에 비례하므로 $E_2 = 4E_1$, $E_3 = 9E_1$이고{/* src: tests/pib.test.ts ("E_n / E_1 = n^2") */} 준위 간격 $E_{n+1} - E_n = (2n+1)E_1$은 위로 갈수록 넓어집니다{/* src: 유도 — E_n = n^2 E_1 에서 (n+1)^2 - n^2 = 2n + 1 */}. 둘째, $\sin(n\pi x/L)$은 $x = L/n, 2L/n, \dots$에서 0이 되므로 상자 안 마디는 $n-1$개입니다{/* src: 유도 — sin(nπx/L) = 0 ⇔ x = kL/n, k = 1…n−1 */}. 셋째, $E_n \propto 1/(mL^2)$이라 상자를 절반으로 줄이면 모든 준위가 4배가 됩니다{/* src: tests/pib.test.ts ("scales as 1/L^2 and 1/m") */}. 가장 낮은 에너지 $E_1 = h^2/8mL^2$이 영점 에너지입니다.
+
+원자 단위(atomic units, $\hbar = m_e = 1$)로 쓰면 $E_n = n^2\pi^2/(2L^2)$ Ha이며, $L = 1$ bohr인 전자의 $E_1$은 4.93480220 Ha입니다{/* src: python/expected/pib_fd.txt (E_exact, n = 1) */}.
+
+<Deeper level={2} title="경계 조건에서 에너지 공식 유도하기">
+
+$k^2 = 2mE/\hbar^2$로 두면 상자 안의 방정식은 $\psi'' = -k^2\psi$이고, 일반해는 $\psi(x) = A\sin kx + B\cos kx$입니다([[differential-equation]]).
+
+1. $\psi(0) = 0$이므로 $B = 0$입니다.
+2. $\psi(L) = 0$이므로 $A\sin kL = 0$입니다. $A = 0$이면 입자가 없으므로 $\sin kL = 0$, 곧 $kL = n\pi$여야 합니다.
+3. $n = 0$이면 $\psi \equiv 0$이라 제외하고, 음의 $n$은 부호만 바뀐 같은 상태이므로 $n = 1, 2, 3, \dots$만 남습니다. 영점 에너지는 바로 이 단계에서 생깁니다.
+4. $E = \hbar^2 k^2/2m = n^2\pi^2\hbar^2/(2mL^2) = n^2h^2/(8mL^2)$입니다.
+5. 규격화: $A^2\int_0^L \sin^2(n\pi x/L)\,dx = A^2 L/2 = 1$에서 $A = \sqrt{2/L}$입니다.
+
+</Deeper>
+
+### 공액 분자의 흡수: 자유전자 모형
+
+부타디엔이나 헥사트리엔처럼 단일·이중 결합이 번갈아 이어진 공액(conjugated) 분자에서 π 전자는 사슬 전체에 퍼져 있습니다. 사슬을 길이 $L$인 상자로, π 전자를 그 안의 독립된 입자로 보는 것이 자유전자 모형입니다. π 전자 $N$개(짝수)가 아래 준위부터 두 개씩 채우면 가장 높은 채워진 준위는 $n = N/2$, 가장 낮은 빈 준위는 $n = N/2 + 1$이므로, 빛을 흡수해 전자 하나가 올라가는 에너지는 다음과 같습니다{/* src: 유도 — E_n 공식에서; McQuarrie & Simon 3장 */}.
+
+$$
+\Delta E = E_{N/2+1} - E_{N/2} = \frac{(N+1)\,h^2}{8mL^2}
+$$
+
+공액이 길어지면 $N$과 $L$이 함께 늘지만 분모의 $L^2$이 더 빨리 커지므로 $\Delta E$는 작아지고 흡수 파장은 길어집니다. 공액 사슬이 길수록 흡수가 장파장 쪽으로 옮겨 가는 경향을 이 모형이 정성적으로 설명합니다.
+
+## 직접 해 보기
+
+아래 위젯에서 **n 슬라이더**를 1부터 8까지 올리며 그래프에서 ψ가 0을 지나는 점을 세어 보세요. 마디가 n − 1개인지, 오른쪽 에너지 사다리의 간격이 위로 갈수록 넓어지는지 확인합니다. 다음으로 **L 슬라이더**를 10 Å에서 5 Å으로 줄여 모든 준위가 4배가 되는지 보세요. 마지막으로 그래프 종류를 **|ψ|²**로 바꾸면 n = 1은 가운데에서, n = 2는 가운데를 비우고 양쪽에서 입자를 찾을 확률이 큽니다. 위젯의 에너지는 입자를 전자로 놓고 eV 단위로 계산한 값입니다.
+
+<ParticleInBox client:visible initialN={1} initialL={10} />
+
+## 코드로 확인하기
+
+손으로 풀 수 없는 퍼텐셜이라면 컴퓨터로 풀어야 합니다. 가장 쉬운 방법은 상자를 간격 $h$의 격자로 나누고, 2계 도함수를 이웃한 세 점의 값으로 근사하는 [[finite-difference-method]]입니다.
+
+$$
+\frac{d^2\psi}{dx^2}\bigg|_{x_i} \approx \frac{\psi_{i-1} - 2\psi_i + \psi_{i+1}}{h^2}
+$$
+
+이렇게 하면 슈뢰딩거 방정식이 행렬 식 $\mathbf{H}\boldsymbol{\psi} = E\boldsymbol{\psi}$로 바뀝니다. 행렬을 대각화하면([[eigenvalue-problem]]) 고유값이 에너지, 고유벡터가 격자점 위의 파동함수입니다. 벽에서 ψ = 0이라는 조건은 양 끝 점을 미지수에서 빼는 것으로 들어갑니다. 아래 코드는 $L = 1$ bohr 상자를 내부 격자점 200개로 풀어 해석해와 비교합니다.
+
+<PyRunner client:visible module="pib_fd" code={pibCode} expected={pibExpected} title="상자 속 입자 — 유한차분 수치해" />
+
+출력에서 두 가지를 보세요. 바닥 상태의 상대 오차(rel.err)는 −2.036×10⁻⁵로 작지만, n = 5에서는 −5.088×10⁻⁴로 커집니다{/* src: python/expected/pib_fd.txt */}. 파동이 많이 출렁일수록 반 파장 하나에 들어가는 격자점이 적어지기 때문입니다. 격자를 촘촘히 하면 오차가 줄어듭니다{/* src: python/tests/test_pib_fd.py (test_error_decreases_with_finer_grid) */}. `n_grid`를 두 배로 늘릴 때 오차가 몇 분의 일로 줄어드는지 직접 재 보세요.
+
+## 계산화학 실무에서는
+
+상자 속 입자로 실제 분자를 계산하는 일은 드뭅니다. 대신 이 모형이 남긴 생각이 곳곳에 쓰입니다. "가둔 공간이 작을수록 준위 간격이 커진다"는 규칙은 공액 길이와 흡수 파장, 나노 입자의 크기와 색을 연결하는 첫 설명이 되고, 주기적 고체에서 전자가 결정 전체로 퍼진 상태를 다루는 [[bloch-theorem]]도 같은 질문에서 출발합니다.
+
+한계도 분명합니다.
+
+- **무한한 벽은 이상화입니다.** 실제 퍼텐셜은 유한해서 파동함수가 벽 너머로 스며들고, 이는 [[quantum-tunneling]]으로 이어집니다. 퍼텐셜 모양이 바뀌면 준위 간격 법칙도 바뀝니다. [[harmonic-oscillator|조화 진동자]]의 준위는 $n^2$이 아니라 같은 간격으로 놓입니다.
+- **자유전자 모형은 정량 예측에 쓸 수 없습니다.** π 전자 사이의 반발, 결합 길이의 교대, 사슬 끝의 모양을 모두 무시하기 때문입니다. 흡수 파장을 실제로 예측하려면 들뜬 상태 계산([[uv-vis-spectrum-calculation]])이 필요합니다.
+- **격자 방법은 차원이 늘면 금방 감당할 수 없습니다.** 한 축에 200점이면 3차원 공간에서는 200³점이 필요하고, 전자가 하나 늘 때마다 좌표가 3개씩 더해져 격자점 수가 거듭제곱으로 불어납니다. 그래서 대부분의 분자 계산 프로그램은 격자 대신 원자에 중심을 둔 기저 함수로 파동함수를 전개합니다([[basis-sets]]).
+
+## 흔한 오해
+
+<Callout type="misconception" title="바닥 상태의 입자는 가만히 멈춰 있다">
+고전 역학에서는 에너지 0, 즉 정지가 가장 낮은 상태지만, 상자 속 입자는 $n = 0$이 허용되지 않아 가장 낮은 에너지도 $E_1 = h^2/8mL^2 > 0$입니다. 입자를 좁은 곳에 가둘수록 이 영점 에너지는 커집니다. 분자의 진동이 절대 영도에서도 멈추지 않는 것도 같은 성격의 효과입니다.
 </Callout>
 
-## 다른 모형과의 연결
+<Callout type="misconception" title="입자는 마디를 어떻게 건너가는가">
+마디는 입자가 "뛰어넘어야 하는 구멍"이 아닙니다. 정해진 에너지 상태의 입자는 왼쪽에서 오른쪽으로 궤적을 따라 움직이는 공이 아니라 상자 전체에 걸친 정상파로 기술됩니다. 마디는 그 위치에서 입자를 발견할 확률 밀도 $\lvert\psi\rvert^2$이 0이라는 뜻일 뿐입니다.
+</Callout>
 
-상자 속 입자는 구속이 양자화를 만든다는 사실을 가장 쉽게 보여 줍니다. 퍼텐셜이 이차 함수인 [[harmonic-oscillator|조화 진동자]]에서도 같은 원리가 나타나지만 준위 간격이 일정해지는 점이 다릅니다.
+<Callout type="misconception" title="수치해는 언제나 정확한 값보다 높게 나온다">
+에너지가 정확한 값보다 낮아질 수 없다는 보장은 시도함수를 쓰는 [[variational-principle|변분법]]에 해당합니다. 유한차분법은 변분법이 아니므로 위 출력처럼 다섯 준위 모두 해석해보다 약간 낮게 나올 수 있습니다{/* src: python/expected/pib_fd.txt (rel.err 모두 음수) */}. 수치해의 오차는 부호까지 확인해야 합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="길이 L인 상자에서 바닥 상태 에너지가 E₁입니다. 상자 길이를 L/2로 줄이면 n = 2 상태의 에너지는 원래 E₁의 몇 배가 되나요?"
+  options={['4배', '8배', '16배', '2배']}
+  answer={2}
+  explanation="Eₙ ∝ n²/L²입니다. n = 2이면 n² = 4, 상자가 절반이면 1/L²이 4배이므로 4 × 4 = 16배입니다."
+/>
+
+<Quiz
+  client:visible
+  question="n = 4 상태의 파동함수에는 양쪽 벽을 제외하고 마디가 몇 개 있나요?"
+  options={['4개', '3개', '5개', '2개']}
+  answer={1}
+  explanation="ψₙ = √(2/L)·sin(nπx/L)은 x = L/4, 2L/4, 3L/4에서 0이 됩니다. 마디 수는 n − 1 = 3개입니다."
+/>
+
+<Quiz
+  client:visible
+  question="자유전자 모형에서 공액 사슬이 길어지면 흡수는 어떻게 변한다고 예측하나요?"
+  options={[
+    '가장 높은 채워진 준위와 가장 낮은 빈 준위의 간격이 줄어 흡수 파장이 길어진다',
+    '준위 간격이 커져 흡수 파장이 짧아진다',
+    'π 전자 수와 상자 길이가 함께 늘어 흡수가 변하지 않는다',
+    '영점 에너지가 0이 되어 흡수가 사라진다',
+  ]}
+  answer={0}
+  explanation="ΔE = (N + 1)h²/8mL²입니다. N과 L이 모두 사슬 길이에 비례해 늘지만 분모의 L²이 더 빨리 커지므로 ΔE는 작아지고, 흡수 파장 λ = hc/ΔE는 길어집니다."
+/>
+
+<Quiz
+  client:visible
+  question="pib_fd 출력에서 n = 5의 상대 오차가 n = 1보다 큰 까닭으로 가장 알맞은 것은?"
+  options={[
+    'n이 크면 해석해 공식이 맞지 않기 때문',
+    '파동이 많이 출렁여 반 파장 하나에 들어가는 격자점이 적기 때문',
+    '고유값을 오름차순으로 정렬했기 때문',
+    '파동함수를 규격화하지 않았기 때문',
+  ]}
+  answer={1}
+  explanation="유한차분은 이웃한 격자점 사이에서 파동함수가 부드럽게 변한다고 가정합니다. n이 클수록 같은 격자 간격 안에서 파동이 더 급하게 휘므로 근사 오차가 커집니다. 해석해는 모든 n에서 정확합니다."
+/>

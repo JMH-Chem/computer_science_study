@@ -76,7 +76,7 @@ python scripts/gen_mo_cubes.py
 node scripts/new-concept.mjs <id>
 ```
 
-작성 규칙(frontmatter 스키마 등)은 `docs/work-orders.md`의 §2를 따릅니다. 본문을 채운 뒤 그래프와 frontmatter를 검증합니다.
+작성 규칙(frontmatter 스키마 등)은 `docs/content-guide.md`를 따릅니다. 본문을 채운 뒤 그래프와 frontmatter를 검증합니다.
 
 ```bash
 npm run validate
@@ -106,6 +106,7 @@ GitHub Pages로 배포합니다. 저장소의 Settings, Pages 메뉴에서 Sourc
 
 - [docs/plan.md](docs/plan.md): 프로젝트 계획과 설계
 - [docs/work-orders.md](docs/work-orders.md): 작업 명세와 인터페이스 계약
+- [docs/content-guide.md](docs/content-guide.md): 본문 작성 가이드
 - [docs/curriculum.md](docs/curriculum.md): 트랙과 레벨별 전체 개념 목록
 
 ## 라이선스

@@ -1,0 +1,240 @@
+---
+title: SCF 반복과 수렴
+titleEn: SCF iterations and convergence
+aliases: [SCF, 자기무모순장, self-consistent field, SCF 반복, SCF 수렴, SCF procedure]
+level: 2
+tracks: [electronic-structure]
+summary: 추측 밀도에서 유효 연산자 행렬을 만들고 대각화를 반복해 자기일관 해에 이르는 절차.
+prerequisites: [hartree-fock, generalized-eigenvalue-problem]
+related: [density-matrix, numerical-optimization, iterative-diagonalization, unrestricted-hartree-fock]
+applications: [density-functional-theory, ab-initio-molecular-dynamics, periodic-dft]
+contrasts: [huckel-theory]
+estimatedMinutes: 40
+references:
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 3장 (3.4절 로타안 방정식과 SCF 절차, 3.5절 H₂·HeH⁺ 모형 계산)"
+  - text: "Jensen, Introduction to Computational Chemistry (하트리–폭 이론의 SCF 수렴 기법: 감쇠, 레벨 시프트, DIIS)"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import hehExpected from '../../../python/expected/hf_heh_sto3g.txt?raw';
+import h2Expected from '../../../python/expected/hf_h2_sto3g.txt?raw';
+
+export const hehCode = `import hf_h2_sto3g as m
+
+# HeH⁺, RHF/STO-3G. 초기 추측은 H_core 대각화(guess="core"), 감쇠 없음.
+result = m.run_scf_heh(damping=0.0)
+
+# 바꿔 보기
+#   damping=0.3, 0.5, 0.8  → 반복 수는? max_iter=50 안에 수렴하나요?
+#   guess="zero"           → 출발점이 달라도 같은 E_total에 도착하나요?
+#   tol=1e-6               → 수렴 기준을 느슨하게 하면 몇 번 만에 멈추나요?
+`;
+
+export const h2Code = `import hf_h2_sto3g as m
+
+# H₂, 결합 길이 R = 1.4 bohr. HeH⁺와 똑같은 순서로 SCF를 수행합니다.
+result = m.run_scf(R=1.4)
+
+# 바꿔 보기
+#   m.run_scf(R=2.0)                  → 결합을 늘려도 2회 만에 끝나나요?
+#   print(result["coefficients"])     → 두 원자의 계수 크기를 비교해 보세요.
+#   import inspect; print(inspect.getsource(m.fock_matrix))   # 폭 행렬 코드 읽기
+`;
+
+## 왜 중요한가
+
+[[hartree-fock|하트리–폭(HF)]] 계산과 [[density-functional-theory|콘–샴 DFT]] 계산은 공식에 한 번 대입해 끝나지 않고, 같은 절차를 답이 더 이상 변하지 않을 때까지 되풀이합니다. 이 반복을 자기무모순장(self-consistent field, SCF) 절차라고 합니다. HF·DFT 계산 시간의 대부분이 이 반복에 쓰이고, 실무에서 "계산이 끝나지 않는다"는 문제의 흔한 원인 중 하나가 SCF 수렴 실패이므로, 절차와 처방을 알아 두면 시간을 크게 아낄 수 있습니다.
+
+## 직관으로 이해하기
+
+닭이 먼저냐 달걀이 먼저냐의 문제입니다. 전자 하나가 어느 오비탈에 있을지는 다른 전자들이 만드는 평균 전기장에 달려 있는데, 그 평균장은 다시 모든 전자의 오비탈에서 나옵니다. 오비탈을 알아야 장을 만들고, 장을 알아야 오비탈을 구할 수 있습니다.
+
+해결책은 일단 짐작하는 것입니다. 짐작한 전자 분포로 장을 만들고, 그 장 속에서 오비탈을 새로 구하고, 새 오비탈로 전자 분포를 다시 만듭니다. 이를 되풀이해 "넣은 분포"와 "나온 분포"가 같아지면 멈춥니다. 이 상태가 자기무모순(self-consistent)입니다.
+
+광장에 모인 사람들이 서로 적당히 떨어져 서려고 자리를 옮기는 장면을 떠올려 보세요. 모두 남들의 현재 위치를 보고 한꺼번에 옮기고, 다시 둘러보고 옮깁니다. 아무도 옮길 이유가 없어지면 끝입니다. 그런데 모두가 한 번에 크게 움직이면 서로 엇갈려 계속 출렁일 수 있습니다. 한 번에 조금씩만 움직이게 하는 감쇠(damping), 지난 몇 번의 움직임을 보고 다음 위치를 영리하게 예측하는 DIIS가 바로 이 출렁임을 다스리는 장치입니다.
+
+[[huckel-theory|휘켈 이론]]의 행렬은 답과 상관없이 고정되어 있어 대각화 한 번으로 끝납니다. HF의 행렬은 자신의 답에 의존하므로 반복이 필요합니다. 이것이 두 방법의 결정적 차이입니다.
+
+## 수식으로 보기
+
+분자 오비탈을 기저 함수 $\phi_\mu$로 전개하면 $\psi_i = \sum_\mu C_{\mu i}\,\phi_\mu$이고([[basis-sets]]), 닫힌 껍질 HF 방정식은 행렬 식인 로타안 방정식(Roothaan equations)이 됩니다.
+
+$$
+\mathbf{F}\mathbf{C} = \mathbf{S}\mathbf{C}\boldsymbol{\varepsilon}
+$$
+
+- $\mathbf{F}$: 폭 행렬(Fock matrix), $\mathbf{S}$: 겹침 행렬(overlap matrix) $S_{\mu\nu} = \langle\phi_\mu\vert\phi_\nu\rangle$
+- $\mathbf{C}$: 계수 행렬(열 하나가 오비탈 하나), $\boldsymbol{\varepsilon}$: 오비탈 에너지를 늘어놓은 대각 행렬
+
+기저 함수끼리 겹쳐 $\mathbf{S}$가 단위 행렬이 아니므로 이 식은 [[generalized-eigenvalue-problem]]입니다. 핵심은 $\mathbf{F}$가 풀고자 하는 $\mathbf{C}$에 의존한다는 점입니다. 점유 오비탈 $N/2$개로 밀도 행렬(density matrix)을 만들고, 그 밀도로 폭 행렬을 만듭니다.
+
+$$
+P_{\mu\nu} = 2\sum_{a=1}^{N/2} C_{\mu a} C_{\nu a}
+$$
+
+$$
+\begin{aligned}
+F_{\mu\nu} &= H^{\text{core}}_{\mu\nu} \\
+&\quad + \sum_{\lambda\sigma} P_{\lambda\sigma}\Big[(\mu\nu\vert\sigma\lambda) - \tfrac{1}{2}(\mu\lambda\vert\sigma\nu)\Big]
+\end{aligned}
+$$
+
+$H^{\text{core}}$는 운동 에너지와 핵 인력, 대괄호 안의 두 항은 전자 사이의 쿨롱 반발과 교환이며, $(\mu\nu\vert\lambda\sigma)$는 2전자 적분입니다. 전자 에너지는 $E_{\text{elec}} = \tfrac{1}{2}\sum_{\mu\nu} P_{\nu\mu}\,(H^{\text{core}}_{\mu\nu} + F_{\mu\nu})$입니다.
+
+### SCF 한 바퀴
+
+0. **준비**: $\mathbf{S}$, $\mathbf{H}^{\text{core}}$, 2전자 적분을 한 번 계산하고 직교화 행렬 $\mathbf{X} = \mathbf{S}^{-1/2}$를 만듭니다.
+1. **초기 추측(initial guess)**: 밀도 $\mathbf{P}$를 정합니다. 예: 전자 반발을 뺀 $\mathbf{H}^{\text{core}}$를 대각화해 얻은 오비탈.
+2. **폭 행렬**: 현재 $\mathbf{P}$로 $\mathbf{F}$를 만들고 에너지를 계산합니다.
+3. **대각화**: $\mathbf{F}' = \mathbf{X}^{\mathsf T}\mathbf{F}\mathbf{X}$를 대각화해 $\mathbf{C}'$와 $\boldsymbol{\varepsilon}$을 얻고 $\mathbf{C} = \mathbf{X}\mathbf{C}'$로 되돌립니다.
+4. **새 밀도**: 점유 오비탈로 새 $\mathbf{P}$를 만듭니다.
+5. **수렴 판정**: 에너지 변화와 밀도 변화가 수렴 기준(convergence criterion)보다 작으면 끝냅니다. 아니면 새 밀도(또는 감쇠로 섞은 밀도)를 들고 2단계로 돌아갑니다.
+
+<Deeper level={2} title="직교화로 일반화 고유값 문제를 보통 고유값 문제로 바꾸기">
+
+$\mathbf{X}^{\mathsf T}\mathbf{S}\mathbf{X} = \mathbf{1}$인 $\mathbf{X}$를 고르고 $\mathbf{C} = \mathbf{X}\mathbf{C}'$를 로타안 방정식에 넣은 뒤 왼쪽에 $\mathbf{X}^{\mathsf T}$를 곱하면 $(\mathbf{X}^{\mathsf T}\mathbf{F}\mathbf{X})\,\mathbf{C}' = (\mathbf{X}^{\mathsf T}\mathbf{S}\mathbf{X})\,\mathbf{C}'\boldsymbol{\varepsilon} = \mathbf{C}'\boldsymbol{\varepsilon}$, 곧 $\mathbf{F}'\mathbf{C}' = \mathbf{C}'\boldsymbol{\varepsilon}$입니다. 대칭 직교화(symmetric orthogonalization)는 $\mathbf{S}$를 대각화한 결과로 $\mathbf{X}$를 만듭니다.
+
+$$
+\begin{aligned}
+\mathbf{S} &= \mathbf{U}\mathbf{s}\mathbf{U}^{\mathsf T}\\
+\mathbf{X} &= \mathbf{S}^{-1/2} = \mathbf{U}\mathbf{s}^{-1/2}\mathbf{U}^{\mathsf T}
+\end{aligned}
+$$
+
+$\mathbf{S}$의 고유값 중 0에 가까운 것이 있으면 $\mathbf{s}^{-1/2}$가 매우 커져 계산이 불안정해지는데, 이것이 기저 함수의 선형 의존 문제입니다.
+
+</Deeper>
+
+### 수렴을 돕는 장치: 감쇠와 DIIS
+
+**감쇠**(damping)는 새 밀도를 그대로 쓰지 않고 이전 밀도와 섞습니다. 아래 실습 코드는 다음 식을 씁니다.
+
+$$
+\mathbf{P}_{\text{next}} = (1-\lambda)\,\mathbf{P}_{\text{new}} + \lambda\,\mathbf{P}_{\text{old}}
+$$
+
+$\lambda$는 0 이상 1 미만이고, $\lambda$가 크면 출렁임은 줄지만 한 번에 나아가는 거리가 짧아져 반복이 늘어날 수 있습니다.
+
+**반복 부분공간 직접 역변환**(direct inversion in the iterative subspace, DIIS)은 지난 몇 번의 폭 행렬을 섞어 다음 폭 행렬을 외삽합니다. 수렴한 해에서는 $\mathbf{F}\mathbf{P}\mathbf{S} - \mathbf{S}\mathbf{P}\mathbf{F} = \mathbf{0}$이 성립하므로, 이 행렬을 반복마다의 오차 $\mathbf{e}_i$로 삼고 결합한 오차 $\sum_i c_i\mathbf{e}_i$가 가장 작아지는 계수로 $\bar{\mathbf{F}} = \sum_i c_i\mathbf{F}_i$를 만들어 대각화합니다. 많은 양자화학 프로그램이 기본으로 쓰는 가속법입니다. 자세한 내용은 [[direct-inversion-in-iterative-subspace]]에서 다룹니다.
+
+<Deeper level={3} title="DIIS 계수를 구하는 식">
+
+$\sum_i c_i = 1$이라는 조건에서 $\lVert\sum_i c_i\mathbf{e}_i\rVert^2 = \sum_{ij} c_i c_j B_{ij}$, $B_{ij} = \operatorname{tr}(\mathbf{e}_i^{\mathsf T}\mathbf{e}_j)$를 최소화합니다. 라그랑주 승수 $\lambda$를 도입해 $\sum_{ij} c_i c_j B_{ij} - 2\lambda(\sum_i c_i - 1)$을 $c_i$로 미분하면 $\sum_j B_{ij}c_j = \lambda$이고, 조건식과 합치면 다음 선형 방정식이 됩니다([[numerical-optimization]]).
+
+$$
+\begin{pmatrix}
+B_{11} & \cdots & B_{1m} & -1\\
+\vdots & \ddots & \vdots & \vdots\\
+B_{m1} & \cdots & B_{mm} & -1\\
+-1 & \cdots & -1 & 0
+\end{pmatrix}
+\begin{pmatrix} c_1\\ \vdots\\ c_m\\ \lambda \end{pmatrix}
+=
+\begin{pmatrix} 0\\ \vdots\\ 0\\ -1 \end{pmatrix}
+$$
+
+$\mathbf{F}\mathbf{P}\mathbf{S} - \mathbf{S}\mathbf{P}\mathbf{F}$가 수렴점에서 0인 이유: $\mathbf{F}\mathbf{C}_{\text{occ}} = \mathbf{S}\mathbf{C}_{\text{occ}}\boldsymbol{\varepsilon}_{\text{occ}}$와 $\mathbf{P} = 2\mathbf{C}_{\text{occ}}\mathbf{C}_{\text{occ}}^{\mathsf T}$를 대입하면 두 항이 모두 $2\mathbf{S}\mathbf{C}_{\text{occ}}\boldsymbol{\varepsilon}_{\text{occ}}\mathbf{C}_{\text{occ}}^{\mathsf T}\mathbf{S}$가 됩니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+이 개념에는 그림 위젯 대신 실제 SCF 프로그램을 브라우저에서 돌려 봅니다. 예제는 HeH⁺ 양이온입니다. 두 원자의 핵전하가 달라 전자가 He 쪽으로 얼마나 치우칠지를 반복으로 찾아야 하므로 수렴 과정이 눈에 보입니다. **실행**을 누르고 표의 세 열을 보세요.
+
+- `E_total`은 반복마다 내려가다가 −2.8606587171 Ha에서 멈춥니다. Szabo–Ostlund의 값 −2.860662 Ha와 일치합니다{/* src: python/expected/hf_heh_sto3g.txt, python/tests/test_hf_h2_sto3g.py (SZABO_HEH_E_TOTAL = -2.860662, abs=1e-4) */}.
+- `rms(dP)`는 2.792×10⁻¹에서 시작해 반복마다 거의 일정한 비율로 줄어 10번째에 3.100×10⁻¹¹이 되고, 그 시점에서 수렴 판정을 통과합니다{/* src: python/expected/hf_heh_sto3g.txt */}.
+- 마지막 줄의 점유 오비탈 계수는 He 1s 0.801916, H 1s 0.336801로, 전자가 핵전하가 큰 He 쪽에 몰려 있습니다{/* src: python/expected/hf_heh_sto3g.txt */}.
+
+그다음 코드 주석의 제안대로 `damping` 값을 바꿔 보세요. 감쇠를 줘도 같은 에너지에 도착하지만 반복 수는 달라집니다{/* src: python/tests/test_hf_h2_sto3g.py (test_heh_damping_same_energy_different_iterations) */}. 반복 수가 늘어나는지 줄어드는지, 감쇠가 아주 크면 50번 안에 끝나는지 직접 확인해 보세요.
+
+<PyRunner client:visible module="hf_h2_sto3g" code={hehCode} expected={hehExpected} title="HeH⁺ RHF/STO-3G — SCF 반복 과정" />
+
+## 코드로 확인하기
+
+같은 모듈로 H₂를 계산하면 SCF가 단 2회 만에 끝나고, 두 번째 반복의 에너지 변화(`dE`)가 정확히 0입니다{/* src: python/expected/hf_h2_sto3g.txt */}. 계산이 허술해서가 아니라 대칭 때문입니다. 두 원자가 같고 기저 함수가 원자마다 1s 하나뿐이면 점유 오비탈은 두 1s를 같은 비율로 더한 모양으로 정해지고, 밀도가 어떻든 계수가 바뀌지 않습니다. 그래서 첫 추측이 이미 답이고, 두 번째 반복은 "더 이상 바뀌지 않음"을 확인하는 단계입니다. 결과 −1.1167142748 Ha는 Szabo–Ostlund의 −1.1167 Ha와 일치합니다{/* src: python/expected/hf_h2_sto3g.txt, python/tests/test_hf_h2_sto3g.py (SZABO_E_TOTAL = -1.1167, abs=1e-3) */}. 모듈 안의 `fock_matrix`, `solve_roothaan`, `density_matrix` 함수가 위 2–4단계에 하나씩 대응하니 코드도 읽어 보세요.
+
+<PyRunner client:visible module="hf_h2_sto3g" code={h2Code} expected={h2Expected} title="H₂ RHF/STO-3G — 대칭이 계수를 고정하는 경우" />
+
+## 계산화학 실무에서는
+
+SCF는 모든 HF·DFT 계산의 첫 단계입니다. [[geometry-optimization]]이나 진동수 계산은 구조가 바뀔 때마다 SCF를 새로 풀며, 보통 직전 구조에서 수렴한 오비탈을 다음 초기 추측으로 씁니다.
+
+**잘 수렴하지 않는 경우**: 최고 점유 오비탈과 최저 비점유 오비탈의 에너지 간격이 작은 계(전이 금속 화합물, 라디칼, 많이 늘어난 결합)는 점유 패턴이 반복마다 뒤바뀌며 출렁이기 쉽습니다. 잘못된 전하·스핀 다중도, 원자가 지나치게 가까운 구조, 확산 함수가 많아 선형 의존에 가까운 기저 집합도 흔한 원인입니다.
+
+**대처 순서**(일반적인 방법):
+
+1. 입력의 전하, 다중도, 구조를 먼저 확인합니다.
+2. 초기 추측을 바꿉니다. 원자 밀도를 겹친 추측, 작은 기저 집합이나 비슷한 구조에서 수렴한 오비탈을 읽어 오는 방법이 있습니다.
+3. 감쇠를 켜거나 DIIS 시작을 늦춥니다.
+4. 레벨 시프트(level shift)로 비점유 오비탈 에너지를 인위적으로 올려 점유·비점유 오비탈의 섞임을 줄입니다. 느려지지만 안정해집니다.
+5. 그래도 안 되면 2차 수렴법(second-order SCF)처럼 비싸지만 견고한 알고리즘으로 바꿉니다.
+
+**수렴이 곧 정답은 아닙니다.** 수렴한 해가 가장 낮은 해라는 보장은 없어서, 결합이 늘어난 분자에서는 RHF 해가 [[unrestricted-hartree-fock|UHF]] 쪽으로 더 낮은 해를 두고 멈춰 있을 수 있습니다. 의심스러우면 안정성 분석(stability analysis)으로 확인합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="SCF가 수렴했으니 정확한 에너지다">
+수렴은 고른 방법과 기저 집합 안에서 자기무모순 해를 찾았다는 뜻일 뿐입니다. HF라면 전자 상관이 빠진 근사는 그대로 남고, 위에서 본 것처럼 더 낮은 해가 따로 있을 수도 있습니다.
+</Callout>
+
+<Callout type="misconception" title="SCF는 하트리–폭의 다른 이름이다">
+SCF는 "답에 의존하는 행렬을 반복해서 푸는 절차"의 이름이고, HF는 그 절차로 푸는 방법 중 하나입니다. 콘–샴 DFT도, 오비탈과 배치 계수를 함께 최적화하는 [[casscf]]도 같은 반복 발상을 씁니다.
+</Callout>
+
+<Callout type="misconception" title="감쇠나 DIIS 설정을 바꾸면 결과 에너지가 달라진다">
+같은 해로 수렴한다면 에너지는 같습니다. 위 HeH⁺ 예제에서 감쇠를 주거나 초기 추측을 바꿔도 같은 에너지에 도착합니다{/* src: python/tests/test_hf_h2_sto3g.py (damping 0.5, guess="zero" 모두 abs=1e-9로 같은 E_total) */}. 이 설정들은 도착점이 아니라 가는 길을 바꿉니다. 다만 수렴이 어려운 계에서는 다른 해에 도착할 수 있으므로, 그때는 에너지를 비교하고 안정성을 확인해야 합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="로타안 방정식 FC = SCε를 한 번 대각화해서 끝내지 못하고 반복해야 하는 까닭은?"
+  options={[
+    '겹침 행렬 S가 단위 행렬이 아니기 때문',
+    '폭 행렬 F가 풀고자 하는 계수 C(밀도 행렬 P)에 의존하기 때문',
+    '행렬 대각화 알고리즘이 근사적이기 때문',
+    '반복할 때마다 핵의 위치가 바뀌기 때문',
+  ]}
+  answer={1}
+  explanation="S ≠ 1은 직교화 X = S^(−1/2)로 한 번에 처리됩니다. 반복이 필요한 이유는 F가 P에, P가 다시 C에 의존하는 비선형성 때문입니다. 휘켈 행렬처럼 답과 무관한 행렬이라면 대각화 한 번으로 끝납니다."
+/>
+
+<Quiz
+  client:visible
+  question="감쇠 인자 λ = 0.5로 P_next = (1 − λ)P_new + λP_old를 씁니다. 어떤 원소가 이전 밀도에서 1.0, 새 밀도에서 0.6이면 다음 반복에 넣을 값은?"
+  options={['0.6', '0.7', '0.8', '1.0']}
+  answer={2}
+  explanation="(1 − 0.5) × 0.6 + 0.5 × 1.0 = 0.3 + 0.5 = 0.8입니다. 새 값으로 곧장 건너뛰지 않고 이전 값과의 중간쯤으로 움직이므로 출렁임이 줄어듭니다."
+/>
+
+<Quiz
+  client:visible
+  question="H₂/STO-3G RHF 계산이 2회 반복 만에 끝나는 가장 중요한 이유는?"
+  options={[
+    'H₂에는 전자가 2개뿐이라 전자 사이의 반발이 없기 때문',
+    '수렴 기준이 느슨하게 설정되어 있기 때문',
+    '두 원자가 같아 대칭만으로 점유 오비탈의 계수가 정해지기 때문',
+    'DIIS가 자동으로 적용되기 때문',
+  ]}
+  answer={2}
+  explanation="두 1s 함수가 대칭적으로 같으므로 점유 오비탈은 둘을 같은 비율로 더한 모양으로 고정됩니다. 첫 추측이 이미 답이라 두 번째 반복에서 에너지 변화가 0이 됩니다. 전자 2개도 서로 반발하며, 이 모듈에는 DIIS가 없습니다."
+/>
+
+<Quiz
+  client:visible
+  question="SCF가 수십 번 반복해도 에너지가 두 값 사이를 오가며 수렴하지 않습니다. 다음 중 수렴 문제의 처방으로 보기 가장 어려운 것은?"
+  options={[
+    '감쇠를 켠다',
+    '레벨 시프트를 준다',
+    '작은 기저 집합에서 수렴한 오비탈을 초기 추측으로 쓴다',
+    '확산 함수가 많은 더 큰 기저 집합으로 바꾼다',
+  ]}
+  answer={3}
+  explanation="기저 집합을 바꾸면 푸는 문제 자체가 바뀌고, 확산 함수가 많으면 선형 의존에 가까워져 오히려 수렴이 더 어려워질 수 있습니다. 나머지 셋은 같은 문제의 수렴 경로를 안정시키는 표준 처방입니다."
+/>

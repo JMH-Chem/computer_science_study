@@ -1,0 +1,206 @@
+---
+title: 휘켈 이론
+titleEn: Hückel theory
+aliases: [HMO, 휘켈 분자 오비탈 이론, 단순 휘켈 이론, Hückel molecular orbital theory, Huckel theory]
+level: 2
+tracks: [electronic-structure, organic]
+summary: π 전자만 단순한 매개변수로 다루어 공액계의 오비탈 에너지를 손으로 구하는 모형.
+prerequisites: [lcao-molecular-orbitals]
+related: [resonance-and-hybridization, particle-in-a-box, eigenvalue-problem, molecular-symmetry]
+applications: [pericyclic-reaction, uv-vis-spectrum-calculation]
+contrasts: [hartree-fock]
+estimatedMinutes: 35
+references:
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach, 10장 (다원자 분자의 결합, 휘켈 분자 오비탈 이론)"
+  - text: "Atkins & Friedman, Molecular Quantum Mechanics (분자 구조, 휘켈 근사)"
+  - text: "PySCF로 계산한 벤젠 π 분자 오비탈(RHF/STO-3G): 이 사이트의 public/data/mo_index.json, 생성 스크립트 scripts/gen_mo_cubes.py"
+status: published
+reviewed: false
+---
+
+import HuckelSolver from '../../components/viz/HuckelSolver';
+import MOViewer from '../../components/viz/MOViewer';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import huckelExpected from '../../../python/expected/huckel.txt?raw';
+
+export const huckelCode = `import huckel as h
+
+# 벤젠: 탄소 6개의 고리, π 전자 6개.
+# 출력의 x는 오비탈 에너지 E = α + xβ 의 계수이고, a·b는 α·β를 뜻합니다.
+r = h.report("benzene")
+
+# 바꿔 보기
+#   h.report("butadiene")        → x = ±1.618, ±0.618 이 나오나요?
+#   h.report("cyclobutadiene")   → 전자 4개가 어떻게 채워지나요?
+#   r = h.huckel(h.ring(5), 6)   # 사이클로펜타디에닐 음이온(고리 5개, π 전자 6개)
+#   print(r["x"], r["E_pi_x"])
+`;
+
+## 왜 중요한가
+
+휘켈 이론(Hückel theory)은 공액(conjugated) 분자의 π 전자만 떼어 내 분자 오비탈(molecular orbital, MO) 에너지를 연필과 종이로 구하게 해 주는 모형입니다. 정량 계산에는 쓰이지 않지만, 방향족성의 4n+2 규칙, 프런티어 오비탈로 보는 반응성, 고체의 밀착 결합 모형 같은 생각이 모두 이 작은 행렬에서 출발합니다. "해밀토니안 행렬을 만들고 대각화한다"는 양자화학 계산의 뼈대를 가장 작은 규모로 보여 주는 예이기도 합니다.
+
+## 직관으로 이해하기
+
+에틸렌이나 벤젠 같은 평면 공액 분자에서 각 탄소는 분자 면에 수직인 p 오비탈을 하나씩 내놓습니다. 이들이 옆으로 겹쳐 만든 π 오비탈이 분자의 색과 반응성을 크게 좌우합니다. 휘켈 이론은 σ 결합 뼈대를 고정된 무대로 보고 π 전자만 다룹니다.
+
+모형에 필요한 숫자는 두 개뿐입니다.
+
+- **α(쿨롱 적분, Coulomb integral)**: 전자가 탄소 p 오비탈 하나에 머물 때의 에너지입니다. 모든 탄소에 같은 값을 줍니다.
+- **β(공명 적분, resonance integral)**: 바로 이웃한 두 p 오비탈 사이를 전자가 오가게 해 주는 결합의 세기입니다. 음수이며, 이웃하지 않은 원자 사이는 0으로 둡니다.
+
+용수철로 이은 진자 두 개를 생각해 보세요. 이어 놓으면 둘이 같은 방향으로 흔들리는 진동과 반대 방향으로 흔들리는 진동으로 갈라집니다. 두 p 오비탈도 이웃하면 같은 위상으로 더한 결합 오비탈(더 낮은 에너지)과 반대 위상으로 더한 반결합 오비탈(더 높은 에너지)로 갈라집니다. 원자가 길게 이어질수록 준위가 여러 개로 갈라지고, 전자가 여러 원자에 퍼지며(비편재화) 추가로 안정해집니다. 끝이 없는 고리는 대칭이 높아 같은 높이의 준위가 짝을 지어 나타나는데, 이를 축퇴(degeneracy)라고 합니다.
+
+## 수식으로 보기
+
+π 오비탈을 p 오비탈의 선형 결합 $\psi = \sum_i c_i\,p_i$로 쓰고([[lcao-molecular-orbitals]]) [[variational-principle]]로 계수를 정하면 영년 방정식(secular equation)을 얻습니다.
+
+$$
+\begin{gathered}
+\sum_j \left(H_{ij} - E\,S_{ij}\right) c_j = 0 \\
+\Downarrow \\
+\det\left(\mathbf{H} - E\,\mathbf{S}\right) = 0
+\end{gathered}
+$$
+
+휘켈 근사는 이 행렬을 극단적으로 단순하게 만듭니다. 대각 원소는 $H_{ii} = \alpha$, 결합한 이웃 사이는 $H_{ij} = \beta$, 그 밖은 0이고, 겹침은 무시해 $S_{ij} = \delta_{ij}$로 둡니다. 그러면 원자가 결합했는지만 1과 0으로 적은 연결 행렬 $\mathbf{A}$를 써서
+
+$$
+\mathbf{H} = \alpha\,\mathbf{1} + \beta\,\mathbf{A}, \qquad E_k = \alpha + x_k\,\beta
+$$
+
+가 되고, $x_k$는 $\mathbf{A}$의 고유값입니다([[eigenvalue-problem]]). $\beta < 0$이므로 $x$가 클수록 에너지가 낮은 결합성 오비탈입니다. 에틸렌이라면 영년 행렬식이 $(\alpha - E)^2 - \beta^2 = 0$이 되어 $E = \alpha \pm \beta$입니다.
+
+| 분자 | π 오비탈 에너지 | 총 π 에너지 | 비편재화 에너지 |
+|---|---|---|---|
+| 에틸렌 | $\alpha \pm \beta$ | $2\alpha + 2\beta$ | 0 |
+| 1,3-부타디엔 | $\alpha \pm 1.618\beta$, $\alpha \pm 0.618\beta$ | $4\alpha + 4.472\beta$ | $0.472\lvert\beta\rvert$ |
+| 벤젠 | $\alpha + 2\beta$, $\alpha + \beta$(2개), $\alpha - \beta$(2개), $\alpha - 2\beta$ | $6\alpha + 8\beta$ | $2\lvert\beta\rvert$ |
+
+{/* src: tests/huckel.test.ts (ethylene ±1, butadiene ±1.618034·±0.618034, benzene {2,1,1,−1,−1,−2}, delocalization 0.472136·2), python/tests/test_huckel.py (benzene E_pi_x = 8) */}
+
+비편재화 에너지(delocalization energy)는 실제 π 에너지와, 같은 수의 π 전자를 고립된 에틸렌 π 결합($2\alpha + 2\beta$ 단위)에 나눠 담은 기준 에너지의 차이입니다. 벤젠은 $6\alpha + 8\beta$와 $3 \times (2\alpha + 2\beta) = 6\alpha + 6\beta$의 차이인 $2\beta$, 곧 $2\lvert\beta\rvert$만큼 더 안정합니다. 부타디엔의 $0.472\lvert\beta\rvert$보다 훨씬 큰 이 안정화가 [[aromaticity]]의 휘켈식 설명입니다.
+
+<Deeper level={2} title="영년 방정식이 나오는 과정">
+
+시도함수 $\psi = \sum_i c_i p_i$의 에너지는 $E = \dfrac{\sum_{ij} c_i c_j H_{ij}}{\sum_{ij} c_i c_j S_{ij}}$입니다. 변분 원리에 따라 최선의 계수는 모든 $k$에 대해 $\partial E/\partial c_k = 0$을 만족해야 하고, 분모를 정리하면 다음 식이 됩니다.
+
+$$
+\sum_j (H_{kj} - E\,S_{kj})\,c_j = 0
+$$
+
+이는 미지수 $c_j$에 대한 동차 연립방정식이므로, 모든 계수가 0인 뻔한 해 말고 다른 해가 있으려면 계수 행렬식이 0이어야 합니다. 이것이 $\det(\mathbf{H} - E\mathbf{S}) = 0$이고, 원자가 $N$개이면 $E$에 대한 $N$차 방정식이 되어 $N$개의 오비탈 에너지가 나옵니다.
+
+</Deeper>
+
+<Deeper level={3} title="사슬과 고리의 일반해, 그리고 4n+2 규칙">
+
+연결 행렬의 고유값은 닫힌 식으로 구할 수 있습니다. 탄소 $N$개의 선형 사슬과 고리에서 각각
+
+$$
+\begin{aligned}
+x_k^{\text{chain}} &= 2\cos\frac{k\pi}{N+1}\\
+x_k^{\text{ring}} &= 2\cos\frac{2\pi k}{N}
+\end{aligned}
+$$
+
+입니다(사슬은 $k = 1, \dots, N$, 고리는 $k = 0, \dots, N-1$). 부타디엔($N = 4$)은 $2\cos(\pi/5) = 1.618$, $2\cos(2\pi/5) = 0.618$로 황금비가 나오고, 벤젠($N = 6$)은 $2, 1, 1, -1, -1, -2$가 됩니다{/* src: 위 식에 대입한 값이 tests/huckel.test.ts 의 수치와 일치 */}. 고리에서는 $\cos(2\pi k/N) = \cos(2\pi(N-k)/N)$이므로 가장 낮은 준위($k = 0$)와, $N$이 짝수일 때 가장 높은 준위($k = N/2$)를 빼면 모든 준위가 둘씩 축퇴합니다. 따라서 π 전자가 맨 아래 준위에 2개, 그 위 축퇴 쌍마다 4개씩, 즉 $4n + 2$개일 때 껍질이 꽉 찹니다. $4n$개이면 마지막 축퇴 쌍이 반만 차 열린 껍질이 됩니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 풀이기에서 분자를 **1,3-부타디엔 → 벤젠 → 사이클로부타디엔** 순으로 바꿔 보세요. 준위도에서 벤젠의 준위가 1개, 2개, 2개, 1개로 묶이는지, 아래 "비편재화 에너지"가 부타디엔 0.472, 벤젠 2.000으로 나오는지 확인합니다. **MO 선택**으로 오비탈을 하나씩 골라 보면 에너지가 높을수록 원의 위상(파란 실선과 주황 점선)이 바뀌는 횟수, 곧 마디가 늘어납니다. 알릴에서 π 전자 수를 바꾸면 양이온·라디칼·음이온 모두 비편재화 에너지가 같게 나오는데{/* src: tests/huckel.test.ts ("allyl electron counts": 2√2 − 2 for 2, 3, 4 electrons) */}, 바뀐 전자가 비결합 준위($x = 0$)에만 드나들기 때문입니다.
+
+<HuckelSolver client:visible initialMolecule="butadiene" />
+
+### 실제 계산과 비교: 벤젠의 π 오비탈
+
+아래 뷰어는 같은 벤젠을 휘켈 근사 없이 RHF/STO-3G 수준에서 실제로 계산한 π 오비탈입니다. σ 전자, 전자 사이의 반발, 겹침을 모두 넣었는데도 π 오비탈 에너지는 −0.455 Ha 1개, −0.279 Ha 2개(최고 점유 분자 오비탈, HOMO), +0.268 Ha 2개(최저 비점유 분자 오비탈, LUMO), +0.502 Ha 1개로 묶여 휘켈의 1:2:2:1 패턴을 그대로 따릅니다{/* src: public/data/mo_index.json (benzene π1 −0.45488056, π2·π3 −0.27913562, π4·π5 0.26810723, π6 0.50210081 Ha) */}. 축퇴는 매개변수 값이 아니라 육각형 고리의 대칭에서 나오기 때문입니다. 다만 휘켈 준위는 α를 중심으로 위아래가 대칭인 데 비해, 실제 계산에서는 점유 π 준위의 폭(0.176 Ha)과 비점유 π 준위의 폭(0.234 Ha)이 다릅니다{/* src: public/data/mo_index.json 에서 계산 — (−0.27913562) − (−0.45488056) = 0.17574494, 0.50210081 − 0.26810723 = 0.23399358 */}. 겹침과 전자 반발을 버린 대가입니다.
+
+<MOViewer
+  client:visible
+  molecule="benzene"
+  orbital="π3"
+  molecules={['benzene', 'butadiene', 'ethylene']}
+  title="벤젠의 π 분자 오비탈 (RHF/STO-3G)"
+  hint="오비탈 목록에서 π1부터 π6까지 차례로 고르고, 드래그로 돌려 위아래 두 면의 위상을 비교합니다."
+  question="π2와 π3(또는 π4와 π5)는 모양이 다른데 에너지는 왜 같을까요? 마디면의 수는 에너지와 함께 어떻게 변하나요?"
+/>
+
+## 코드로 확인하기
+
+`huckel.py`는 연결 행렬을 만들어 NumPy의 `eigh`로 대각화하고, 에너지가 낮은 오비탈부터 전자를 채웁니다. 실행하면 벤젠의 $x$ 값이 위 표와 같이 나오고, 마지막 줄 `E_pi = 6 a + 8.000000 b`는 총 π 에너지 $6\alpha + 8\beta$입니다{/* src: python/expected/huckel.txt */}. 주석의 예처럼 분자를 바꾸거나 `h.ring(n)`, `h.chain(n)`으로 직접 연결 행렬을 만들어 보세요.
+
+<PyRunner client:visible module="huckel" code={huckelCode} expected={huckelExpected} title="휘켈 행렬 대각화 — 벤젠" />
+
+## 계산화학 실무에서는
+
+오늘날 휘켈 이론으로 에너지를 계산해 논문에 싣는 일은 없습니다. 대신 계산 결과를 **해석하는 언어**로 쓰입니다. 오비탈의 위상과 마디, HOMO·LUMO의 원자별 계수로 반응 위치를 가늠하는 [[frontier-molecular-orbital-theory]], 고리의 π 전자 수로 안정성을 판단하는 4n+2 규칙이 대표적입니다. 같은 발상을 매개변수화해 확장한 것이 [[semiempirical-method]]이고, 주기적 고체로 넓힌 것이 [[tight-binding-model]]입니다.
+
+다음과 같은 경우에는 휘켈 이론이 틀리거나 쓸 수 없습니다.
+
+- **절대 에너지가 필요할 때**: α와 β는 측정량이 아닌 맞춤 매개변수이고, 무엇에 맞추느냐에 따라 β 값이 달라집니다. 반응 에너지를 kJ/mol 단위로 얻을 수 없습니다.
+- **전자 사이의 반발이 중요할 때**: 전자 반발을 무시하므로 이온, 들뜬 상태, 스핀 상태의 순서를 잘못 예측할 수 있습니다.
+- **구조가 바뀌는 문제**: 기하 구조를 고정한 모형이라 결합 길이가 번갈아 달라지는 효과를 다루지 못합니다. 정사각형 사이클로부타디엔에서는 두 비결합 오비탈에 전자를 하나씩 넣는 결과를 주지만, 실제 분자는 직사각형으로 찌그러져 이 축퇴를 피합니다.
+- **비평면·헤테로원자 계**: σ–π 분리와 평면성을 가정하므로 뒤틀린 분자에는 맞지 않고, N·O 같은 헤테로원자에는 출처마다 값이 다른 별도 매개변수가 필요합니다.
+
+정량적인 답이 필요하면 전자 반발을 평균장으로 넣는 [[hartree-fock]] 이상의 방법을 써야 합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="α + 2β가 가장 높은 준위다">
+β는 음수입니다. 따라서 $\alpha + 2\beta$가 가장 **낮은** 준위이고 $\alpha - 2\beta$가 가장 높습니다. 준위도를 그릴 때 $x$가 큰 오비탈을 아래에 두는 이유입니다.
+</Callout>
+
+<Callout type="misconception" title="휘켈의 α는 하트리–폭의 쿨롱 적분과 같은 것이다">
+이름만 같습니다. 휘켈의 α는 탄소 p 오비탈에 놓인 전자의 에너지를 나타내는 경험적 매개변수입니다. 하트리–폭에서 말하는 쿨롱 적분은 두 전자 사이의 정전기 반발을 나타내는 적분으로, 휘켈 이론은 바로 이 항을 통째로 무시합니다.
+</Callout>
+
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="1,3-부타디엔의 휘켈 준위가 α ± 1.618β, α ± 0.618β일 때, π 전자 4개의 총 π 에너지는?"
+  options={['4α + 4.472β', '4α + 2.236β', '4α + 4β', '4α + 3.236β']}
+  answer={0}
+  explanation="아래 두 준위에 전자가 2개씩 들어가므로 2(α + 1.618β) + 2(α + 0.618β) = 4α + 4.472β입니다. 고립된 에틸렌 두 개(4α + 4β)보다 0.472β만큼, β < 0이므로 0.472|β|만큼 더 안정합니다."
+/>
+
+<Quiz
+  client:visible
+  question="사이클로부타디엔의 휘켈 준위는 α + 2β, α, α, α − 2β입니다. π 전자 4개일 때 비편재화 에너지는?"
+  options={['0', '|β|', '2|β|', '0.472|β|']}
+  answer={0}
+  explanation="전자는 α + 2β에 2개, 축퇴된 α 두 준위에 1개씩 들어가 총 π 에너지가 4α + 4β입니다. 고립된 에틸렌 두 개와 같으므로 비편재화 에너지는 0이고, 4n개 고리의 불리함을 보여 줍니다."
+/>
+
+<Quiz
+  client:visible
+  question="벤젠의 HOMO 준위(α + β)에 오비탈이 두 개 있는 까닭은?"
+  options={[
+    '전자 스핀이 위·아래 두 가지이기 때문',
+    '육각형 고리의 대칭 때문에 모양이 다른 두 오비탈이 같은 에너지를 갖기 때문',
+    'α와 β라는 두 매개변수를 쓰기 때문',
+    'σ 오비탈과 π 오비탈이 같은 에너지로 겹치기 때문',
+  ]}
+  answer={1}
+  explanation="고리의 회전 대칭 때문에 서로 다른 두 오비탈의 에너지가 같아지는 축퇴입니다. 휘켈 근사 없이 계산한 RHF/STO-3G 결과에서도 같은 1:2:2:1 패턴이 나타나는 것이 그 증거입니다. 스핀은 한 오비탈에 전자 2개가 들어가는 이유이지 오비탈이 2개인 이유가 아닙니다."
+/>
+
+<Quiz
+  client:visible
+  question="다음 중 단순 휘켈 이론으로 얻을 수 없는 것은?"
+  options={[
+    '벤젠 π 준위의 축퇴 패턴',
+    '부타디엔 각 π 오비탈의 마디 수',
+    '벤젠의 원자화 에너지(kJ/mol)',
+    '사이클로부타디엔의 비편재화 에너지가 0이라는 결과',
+  ]}
+  answer={2}
+  explanation="휘켈 이론은 에너지를 α와 β 단위로만 주고, 두 매개변수는 측정량이 아니므로 kJ/mol 단위의 절대 에너지를 줄 수 없습니다. 축퇴 패턴, 마디, β 단위의 상대 에너지는 모형 안에서 바로 얻습니다."
+/>

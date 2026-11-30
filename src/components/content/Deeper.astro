@@ -1,0 +1,63 @@
+---
+/**
+ * <Deeper level={3} title="...">…</Deeper>
+ * A collapsed block for content above the concept's entry level (derivations, extensions).
+ * Minimal version (WP-110): closed by default. "내 레벨" auto-open is added later (WP-204)
+ * via the `data-level` attribute.
+ */
+interface Props {
+  level: 2 | 3 | 4 | 5;
+  title?: string;
+}
+
+const { level, title } = Astro.props;
+// Same names as `levels[].name` in src/data/curriculum.yaml.
+const LEVEL_NAMES: Record<number, string> = { 1: '입문', 2: '중수', 3: '고수', 4: '전문가', 5: '교수·방법론 개발자' };
+const levelName = LEVEL_NAMES[level] ?? '';
+---
+
+<details class="deeper" data-level={level} style={`--deeper-color: var(--level-${level});`}>
+  <summary class="deeper__summary">
+    <span class="deeper__tag">더 깊이 · L{level} {levelName}</span>{title && <span class="deeper__title"> — {title}</span>}
+  </summary>
+  <div class="deeper__body"><slot /></div>
+</details>
+
+<style>
+  .deeper {
+    margin: 1.25rem 0;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--deeper-color, var(--accent));
+    border-radius: 0 var(--radius) var(--radius) 0;
+    background: var(--surface);
+  }
+  .deeper__summary {
+    cursor: pointer;
+    padding: 0.55rem 0.9rem;
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--text);
+  }
+  .deeper__summary:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .deeper__tag {
+    color: var(--deeper-color, var(--accent));
+  }
+  .deeper__title {
+    color: var(--text);
+  }
+  .deeper__body {
+    padding: 0 0.9rem 0.6rem;
+    border-top: 1px solid var(--border);
+    min-width: 0;
+    overflow-x: auto;
+  }
+  .deeper__body > :global(:first-child) {
+    margin-top: 0.7rem;
+  }
+  .deeper__body > :global(:last-child) {
+    margin-bottom: 0.2rem;
+  }
+</style>
