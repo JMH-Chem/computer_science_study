@@ -129,6 +129,7 @@ export default function MOViewer({
         viewer.addModel(text, 'xyz');
         applyMolStyle(viewer, 'ballstick');
         viewer.zoomTo();
+        viewer.zoom(1.3);
         viewer.rotate(-55, 'x'); // planar molecules lie in the xy plane: tilt to see both faces of the pi lobes
         viewer.render();
         setModelReady(molXyz);
@@ -237,7 +238,7 @@ export default function MOViewer({
             ))}
           </select>
         </div>
-        <div className="mol3d-field">
+        <div className="mol3d-field mol3d-field-wide">
           <label htmlFor={`${uid}-orb`}>오비탈 (에너지 낮은 순)</label>
           <select id={`${uid}-orb`} value={orb?.label ?? ''} disabled={!orb} onChange={(e) => setOrbLabel(e.target.value)}>
             {orbitals.map((o) => (

@@ -80,6 +80,7 @@ export default function MoleculeViewer({
       viewer.addModel(text, 'xyz');
       applyMolStyle(viewer, molStyle);
       viewer.zoomTo();
+      viewer.zoom(1.25);
       viewer.render();
       initialView.current = viewer.getView() as number[];
       setLoadError(null);

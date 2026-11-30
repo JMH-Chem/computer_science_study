@@ -95,6 +95,9 @@
   margin-right: 0.35rem;
   border: 1px solid var(--border);
 }
+@media (min-width: 640px) {
+  .mol3d-field-wide { flex: 2 1 18rem; }
+}
 @media (max-width: 480px) {
   .mol3d-field { flex-basis: 100%; }
 }
