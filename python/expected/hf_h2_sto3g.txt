@@ -1,0 +1,9 @@
+H2 RHF/STO-3G  R = 1.4000 bohr  zeta = 1.24
+iter            E_elec           E_total            dE
+   1     -1.8309999891     -1.1167142748             -
+   2     -1.8309999891     -1.1167142748     0.000e+00
+SCF converged in 2 iterations
+E_elec  = -1.8309999891 Ha
+E_nuc   = 0.7142857143 Ha
+E_total = -1.1167142748 Ha
+orbital energies (Ha): -0.578203  0.670267

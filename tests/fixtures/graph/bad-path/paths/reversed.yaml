@@ -1,0 +1,4 @@
+title: 순서가 뒤집힌 경로
+description: 선수 개념이 뒤에 오는 경로 (오류 기대)
+level: 1
+steps: [eigenvalue-problem, linear-algebra, no-such-concept]

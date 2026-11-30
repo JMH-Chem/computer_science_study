@@ -1,0 +1,1233 @@
+# CompChem Atlas 용어집 (WP-104b 초판). 단일 출처: 본문 표기는 이 파일의 ko를 따른다.
+# 정렬: en 알파벳순. note "확인 필요"는 번역·표기 미확정 항목.
+terms:
+  - ko: 활성 공간
+    en: active space
+    def: 다참조 계산에서 전자를 완전히 배치하는 오비탈의 부분집합.
+  - ko: 각운동량
+    en: angular momentum
+    def: 회전 운동의 크기를 나타내는 물리량.
+  - ko: 각 마디
+    en: angular node
+    def: 오비탈의 각도 방향에서 파동함수가 영이 되는 면.
+  - ko: 비조화성
+    en: anharmonicity
+    def: 퍼텐셜이 이차식에서 벗어나는 정도.
+  - ko: 안티 형태
+    en: anti conformation
+    avoid:
+      - 안티 구조
+    note: "확인 필요: 통용 표기 여부"
+    def: 두 치환기의 이면각이 가장 멀어진 엇갈린 형태.
+  - ko: 반방향족성
+    en: antiaromaticity
+    def: 고리 모양 켤레 구조에서 비편재화가 오히려 불안정을 낳는 성질.
+  - ko: 반결합 오비탈
+    en: antibonding orbital
+    def: 원자 사이 전자 밀도를 줄여 결합을 약하게 하는 분자 오비탈.
+  - ko: 반교환 관계
+    en: anticommutation relation
+    def: 두 연산자의 곱을 양쪽 순서로 더한 값이 정해진 값이 되는 관계.
+  - ko: 반대칭성
+    en: antisymmetry
+    def: 두 전자를 맞바꾸면 파동함수의 부호가 바뀌는 성질.
+  - ko: 방향족성
+    en: aromaticity
+    def: 고리 모양 켤레 π 계가 특별한 안정성을 보이는 성질.
+  - ko: 원자 유형
+    en: atom type
+    def: 힘장에서 같은 매개변수를 쓰는 원자의 화학적 분류.
+  - ko: 원자 오비탈
+    en: atomic orbital
+    abbr: AO
+    def: 원자 안에서 전자 하나의 상태를 나타내는 공간 함수.
+  - ko: 원자 단위
+    en: atomic units
+    abbr: a.u.
+    def: 전자 질량과 기본 전하 등을 단위로 삼는 계산용 단위계.
+  - ko: 쌓음 원리
+    en: aufbau principle
+    avoid:
+      - 구성 원리
+      - 아우프바우 원리
+    note: "확인 필요: 대한화학회 표기 미확인"
+    def: 전자를 에너지가 낮은 오비탈부터 차례로 채우는 규칙.
+  - ko: 보조 기저 집합
+    en: auxiliary basis set
+    note: 확인 필요
+    def: 적분 근사에 쓰이는 보조 전개용 기저 집합.
+  - ko: 밴드 갭
+    en: band gap
+    avoid:
+      - 띠 간격
+    def: 채워진 밴드와 빈 밴드 사이의 에너지 간격.
+  - ko: 밴드 구조
+    en: band structure
+    avoid:
+      - 띠 구조
+    def: 결정에서 전자 에너지를 파동 벡터에 따라 나타낸 관계.
+  - ko: 압력 조절 장치
+    en: barostat
+    avoid:
+      - 바로스탯
+    note: 압력 조절기로도 쓰임; 확인 필요
+    def: 시뮬레이션의 압력을 일정하게 유지하는 알고리즘.
+  - ko: 기저 함수
+    en: basis function
+    avoid:
+      - 기저함수 집합
+    def: 분자 오비탈을 전개할 때 쓰는 개별 수학 함수.
+  - ko: 기저 집합
+    en: basis set
+    avoid:
+      - 기저함수계
+      - 기저계
+    note: 통용 표기가 기저 함수 집합으로도 쓰임; 확인 필요
+    def: 오비탈 전개에 쓰는 기저 함수들의 모음.
+  - ko: 기저 집합 중첩 오차
+    en: basis set superposition error
+    abbr: BSSE
+    def: 상호작용 계산에서 이웃 기저 함수를 빌려 생기는 에너지 오차.
+  - ko: 블로흐 정리
+    en: Bloch theorem
+    avoid:
+      - 블로치 정리
+    def: 주기 퍼텐셜 속 파동함수가 평면파와 주기 함수의 곱이라는 정리.
+  - ko: 보어 반지름
+    en: Bohr radius
+    avoid:
+      - 보어 반경
+    def: 수소 원자 바닥 상태의 가장 확률 높은 핵–전자 거리.
+  - ko: 볼츠만 분포
+    en: Boltzmann distribution
+    def: 열평형에서 상태의 점유 확률이 에너지에 따라 정해지는 분포.
+  - ko: 볼츠만 가중
+    en: Boltzmann weighting
+    def: 에너지에 따른 볼츠만 인자로 각 상태의 비중을 정하는 일.
+  - ko: 결합 차수
+    en: bond order
+    def: 두 원자 사이 결합의 정도를 나타내는 값.
+  - ko: 결합 오비탈
+    en: bonding orbital
+    def: 원자 사이 전자 밀도를 늘려 결합을 강하게 하는 분자 오비탈.
+  - ko: 본–오펜하이머 근사
+    en: Born–Oppenheimer approximation
+    abbr: BO
+    avoid:
+      - 본-오펜하이머
+    note: 오펜하이머/오펜하이머 표기 병존; 확인 필요
+    def: 핵이 전자보다 훨씬 느리다고 보고 둘의 운동을 분리하는 근사.
+  - ko: 경계 조건
+    en: boundary condition
+    def: 파동함수가 영역 끝에서 만족해야 하는 조건.
+  - ko: 브릴루앙 영역
+    en: Brillouin zone
+    avoid:
+      - 브릴루앙 지역
+    def: 역격자 공간에서 원점에 가장 가까운 단위 세포.
+  - ko: BFGS 방법
+    en: Broyden–Fletcher–Goldfarb–Shanno algorithm
+    abbr: BFGS
+    note: 확인 필요
+    def: 기울기 변화로 헤시안을 갱신하는 준뉴턴 최적화 방법.
+  - ko: 정준 앙상블
+    en: canonical ensemble
+    avoid:
+      - 표준 앙상블
+    def: 입자 수, 부피, 온도가 일정한 통계 앙상블.
+  - ko: 직교 좌표
+    en: Cartesian coordinates
+    avoid:
+      - 데카르트 좌표
+    def: 서로 수직인 축으로 원자 위치를 나타낸 좌표.
+  - ko: 공동
+    en: cavity
+    note: 용매화 모형의 공동(cavity); 확인 필요
+    def: 연속체 용매화 모형에서 용질이 차지하는 빈 영역.
+  - ko: 지표표
+    en: character table
+    def: 점군의 기약 표현마다 대칭 조작의 지표를 모은 표.
+  - ko: 클러스터–연속체 접근
+    en: cluster–continuum approach
+    note: 확인 필요
+    def: 가까운 용매 분자는 명시적으로, 나머지는 연속체로 다루는 방법.
+  - ko: 거친 입자 모형
+    en: coarse-grained model
+    note: 확인 필요
+    def: 여러 원자를 하나의 입자로 묶어 단순화한 모형.
+  - ko: 교환자
+    en: commutator
+    def: 두 연산자의 곱을 앞뒤 순서로 빼서 만든 연산자.
+  - ko: 완전 활성 공간 이차 섭동 이론
+    en: complete active space second-order perturbation theory
+    abbr: CASPT2
+    note: 확인 필요
+    def: CASSCF 위에 이차 섭동으로 동적 상관을 더하는 방법.
+  - ko: 완전 활성 공간 자기무모순장
+    en: complete active space self-consistent field
+    abbr: CASSCF
+    def: 활성 공간 안의 모든 배치를 고려하는 다배치 SCF 방법.
+  - ko: 완전 기저 집합 외삽
+    en: complete basis set extrapolation
+    abbr: CBS
+    note: CBS 한계 외삽; 확인 필요
+    def: 기저 집합을 키워 가며 무한 기저 한계의 값을 추정하는 방법.
+  - ko: 계산 비용 스케일링
+    en: computational scaling
+    avoid:
+      - 계산 규모 확장
+    note: 확인 필요
+    def: 계의 크기에 따라 계산 비용이 늘어나는 방식.
+  - ko: 배치 상호작용
+    en: configuration interaction
+    abbr: CI
+    avoid:
+      - 구성 상호작용
+    def: 여러 전자 배치의 선형 결합으로 파동함수를 구성하는 방법.
+  - ko: 형태
+    en: conformation
+    avoid:
+      - 구조 형태
+    def: 단일 결합 회전으로 서로 바뀌는 분자의 공간 배열.
+  - ko: 형태 분석
+    en: conformational analysis
+    avoid:
+      - 입체 형태 분석
+    def: 분자의 가능한 형태와 그 상대 에너지를 조사하는 일.
+  - ko: 형태 탐색
+    en: conformational search
+    def: 분자의 가능한 형태를 체계적으로 또는 무작위로 찾는 절차.
+  - ko: 축약
+    en: contraction
+    note: 축약 기저 함수; 확인 필요
+    def: 여러 원시 함수를 고정 계수로 묶어 하나의 기저 함수로 만드는 일.
+  - ko: 수렴 기준
+    en: convergence criterion
+    avoid:
+      - 수렴 조건
+    def: 반복 계산을 끝낼 만큼 충분히 수렴했는지 판단하는 문턱값.
+  - ko: 상관 에너지
+    en: correlation energy
+    def: 정확한 에너지와 하트리–폭 에너지의 차이.
+  - ko: 상관 일치 기저 집합
+    en: correlation-consistent basis set
+    abbr: cc-pVXZ
+    note: 더닝 계열; 확인 필요
+    def: 상관 에너지를 체계적으로 수렴시키도록 설계한 기저 집합 계열.
+  - ko: 쿨롱 구멍
+    en: Coulomb hole
+    def: 전자 상관 때문에 한 전자 주변에서 다른 전자가 줄어드는 영역.
+  - ko: 쿨롱 적분
+    en: Coulomb integral
+    note: 휘켈 이론의 α와 구별; 확인 필요
+    def: 전자 밀도 사이의 정전기 반발을 나타내는 적분.
+  - ko: 쿨롱 연산자
+    en: Coulomb operator
+    abbr: J
+    def: 전자 밀도가 만드는 평균 반발 퍼텐셜을 나타내는 연산자.
+  - ko: 결합 클러스터
+    en: coupled cluster
+    abbr: CC
+    avoid:
+      - 짝지은 클러스터
+      - 결합 군집
+    def: 지수 형태의 여기 연산자로 상관을 기술하는 방법.
+  - ko: 생성 연산자
+    en: creation operator
+    def: 한 상태에 입자를 하나 더하는 연산자.
+  - ko: 결정장 분리 에너지
+    en: crystal field splitting energy
+    avoid:
+      - 결정장 갈라짐
+    def: 리간드장에서 d 오비탈 준위가 갈라진 에너지 간격.
+  - ko: 결정장 안정화 에너지
+    en: crystal field stabilization energy
+    abbr: CFSE
+    def: d 전자가 갈라진 준위에 배치되어 얻는 에너지 이득.
+  - ko: 결정장 이론
+    en: crystal field theory
+    abbr: CFT
+    def: 리간드를 점전하로 보고 d 오비탈 분리를 설명하는 이론.
+  - ko: 결정 격자
+    en: crystal lattice
+    avoid:
+      - 결정 격자 구조
+    def: 결정을 이루는 점들의 주기적인 배열.
+  - ko: 첨점 조건
+    en: cusp condition
+    avoid:
+      - 커스프 조건
+    note: 확인 필요
+    def: 핵 위치에서 파동함수가 가져야 하는 기울기의 조건.
+  - ko: 차단 에너지
+    en: cutoff energy
+    avoid:
+      - 절단 에너지
+    note: 확인 필요
+    def: 평면파 기저에 포함하는 가장 큰 운동 에너지.
+  - ko: 감쇠
+    en: damping
+    note: SCF 수렴 안정화 기법; 확인 필요
+    def: 이전 단계 값을 섞어 반복 계산의 진동을 줄이는 기법.
+  - ko: def2 기저 집합
+    en: def2 basis set
+    note: 확인 필요
+    def: 바이스–알라히르스 계열의 기저 집합.
+  - ko: 자유도
+    en: degrees of freedom
+    def: 계의 상태를 정하는 독립적인 좌표의 수.
+  - ko: 비편재화 에너지
+    en: delocalization energy
+    avoid:
+      - 비편재 에너지
+    note: 확인 필요
+    def: 전자가 여러 원자에 퍼져 얻는 추가 안정화 에너지.
+  - ko: 대각화
+    en: diagonalization
+    def: 행렬의 고유값과 고유벡터를 구해 대각 행렬로 바꾸는 일.
+  - ko: 확산 함수
+    en: diffuse function
+    avoid:
+      - 분산 함수
+    def: 핵에서 멀리 퍼진 전자 분포를 기술하는 느리게 감소하는 기저 함수.
+  - ko: 이면각
+    en: dihedral angle
+    avoid:
+      - 비틀림각
+    note: 비틀림 각(torsion angle)과 같은 뜻으로 쓰임
+    def: 네 원자로 정해지는 두 평면 사이의 각.
+  - ko: 쌍극자 미분
+    en: dipole derivative
+    note: 확인 필요
+    def: 정상 모드를 따라 쌍극자 모멘트가 변하는 비율.
+  - ko: 쌍극자 모멘트
+    en: dipole moment
+    avoid:
+      - 쌍극자 능률
+    def: 전하 분포의 치우침을 나타내는 벡터량.
+  - ko: 반복 부분공간 직접 역변환
+    en: direct inversion in the iterative subspace
+    abbr: DIIS
+    note: 확인 필요
+    def: 과거 반복의 오차를 이용해 SCF 수렴을 가속하는 기법.
+  - ko: 분산 보정
+    en: dispersion correction
+    avoid:
+      - 분산력 보정
+    def: 범함수가 놓치는 장거리 분산 상호작용을 더하는 보정.
+  - ko: 분산 상호작용
+    en: dispersion interaction
+    avoid:
+      - 런던 힘
+    def: 순간 쌍극자 사이에 생기는 약한 인력.
+  - ko: 해리 곡선
+    en: dissociation curve
+    def: 결합 길이에 따른 이원자 분자의 에너지 곡선.
+  - ko: 이중 혼성 범함수
+    en: double-hybrid functional
+    def: 정확한 교환과 섭동 상관을 함께 섞은 범함수.
+  - ko: 더닝 기저 집합
+    en: Dunning basis set
+    note: 확인 필요
+    def: 상관 에너지의 체계적 수렴을 위한 기저 집합 계열 중 하나.
+  - ko: 동적 상관
+    en: dynamic correlation
+    def: 전자들이 순간순간 서로 피하며 생기는 상관.
+  - ko: 유효 코어 퍼텐셜
+    en: effective core potential
+    abbr: ECP
+    avoid:
+      - 유효 핵 포텐셜
+    note: 확인 필요
+    def: 안쪽 전자를 퍼텐셜로 대체해 무거운 원소를 다루는 방법.
+  - ko: 고유함수
+    en: eigenfunction
+    def: 연산자를 작용시키면 자기 자신의 상수배가 되는 함수.
+  - ko: 고유값
+    en: eigenvalue
+    def: 고유벡터에 연산자가 작용할 때 곱해지는 상수.
+  - ko: 고유값 문제
+    en: eigenvalue problem
+    def: 행렬이나 연산자의 고유값과 고유벡터를 찾는 문제.
+  - ko: 고유벡터
+    en: eigenvector
+    def: 행렬을 곱해도 방향이 바뀌지 않는 벡터.
+  - ko: 전자 상관
+    en: electron correlation
+    def: 전자들이 서로의 위치에 영향을 받아 움직이는 효과.
+  - ko: 전자 밀도
+    en: electron density
+    def: 공간의 한 점에서 전자를 발견할 확률 밀도.
+  - ko: 전자 분배함수
+    en: electronic partition function
+    def: 전자 상태에 대한 볼츠만 인자의 합.
+  - ko: 앙상블
+    en: ensemble
+    def: 같은 거시 조건을 만족하는 계의 통계적 모임.
+  - ko: 엔탈피
+    en: enthalpy
+    abbr: H
+    def: 일정한 압력에서 흡수하는 열에 해당하는 열역학 함수.
+  - ko: 엔트로피
+    en: entropy
+    abbr: S
+    def: 계의 무질서도나 가능한 미시 상태 수를 나타내는 양.
+  - ko: 평형화
+    en: equilibration
+    def: 시뮬레이션이 안정한 상태에 도달하게 하는 사전 단계.
+  - ko: 교환 구멍
+    en: exchange hole
+    def: 같은 스핀 전자 주변에서 전자 밀도가 줄어드는 영역.
+  - ko: 교환 연산자
+    en: exchange operator
+    abbr: K
+    def: 파울리 원리에서 나오는 비국소적 교환 항을 나타내는 연산자.
+  - ko: 교환–상관 범함수
+    en: exchange–correlation functional
+    abbr: XC
+    avoid:
+      - 교환-상관 범함수
+    def: 밀도범함수 이론에서 교환과 상관 효과를 담는 범함수.
+  - ko: 여기 연산자
+    en: excitation operator
+    def: 점유 오비탈의 전자를 빈 오비탈로 옮기는 연산자.
+  - ko: 기댓값
+    en: expectation value
+    avoid:
+      - 기대값
+    def: 주어진 상태에서 관측량을 여러 번 측정한 평균값.
+  - ko: 명시적 용매 모형
+    en: explicit solvent model
+    def: 용매 분자를 하나하나 직접 포함하는 모형.
+  - ko: 아이링 식
+    en: Eyring equation
+    avoid:
+      - 아이링 방정식
+    def: 전이상태 이론에서 반응 속도 상수를 자유 에너지로 나타낸 식.
+  - ko: 페르미 준위
+    en: Fermi level
+    avoid:
+      - 페르미 에너지
+    def: 절대 영도에서 전자가 채워진 가장 높은 에너지 준위.
+  - ko: 폭 행렬
+    en: Fock matrix
+    abbr: F
+    avoid:
+      - 포크 행렬
+    def: 폭 연산자를 기저 함수로 나타낸 행렬.
+  - ko: 폭 연산자
+    en: Fock operator
+    avoid:
+      - 포크 연산자
+    def: 하트리–폭 방법에서 한 전자가 느끼는 유효 연산자.
+  - ko: 힘장
+    en: force field
+    avoid:
+      - 역장
+    def: 원자 사이의 상호작용을 함수식과 매개변수로 나타낸 모형.
+  - ko: 자유 에너지 섭동
+    en: free energy perturbation
+    abbr: FEP
+    note: 확인 필요
+    def: 두 상태 사이의 자유 에너지 차이를 표본 평균으로 구하는 방법.
+  - ko: 진동수 계산
+    en: frequency calculation
+    avoid:
+      - 주파수 계산
+    def: 헤시안으로부터 진동수와 정상 모드를 구하는 계산.
+  - ko: 프런티어 분자 오비탈
+    en: frontier molecular orbital
+    abbr: FMO
+    avoid:
+      - 경계 분자 오비탈
+    note: 프런티어/프론티어 표기 병존; 확인 필요
+    def: 반응성을 좌우하는 HOMO와 LUMO.
+  - ko: 전체 배치 상호작용
+    en: full configuration interaction
+    abbr: FCI
+    def: 기저 집합 안에서 가능한 모든 배치를 고려하는 정확한 해.
+  - ko: 고시 형태
+    en: gauche conformation
+    avoid:
+      - 고쉬 형태
+    note: 확인 필요
+    def: 두 치환기의 이면각이 작게 벌어진 엇갈린 형태.
+  - ko: 가우스형 오비탈
+    en: Gaussian-type orbital
+    abbr: GTO
+    avoid:
+      - 가우시안 오비탈
+    def: 가우스 함수 형태의 기저 함수.
+  - ko: 일반화 고유값 문제
+    en: generalized eigenvalue problem
+    def: 겹침 행렬이 있는 형태의 고유값 문제.
+  - ko: 일반화 기울기 근사
+    en: generalized gradient approximation
+    abbr: GGA
+    def: 전자 밀도와 그 기울기에 범함수가 의존하는 근사.
+  - ko: 구조 최적화
+    en: geometry optimization
+    avoid:
+      - 기하 최적화
+      - 구조 최적화 계산
+    def: 에너지가 극소가 되는 원자 배열을 찾는 계산.
+  - ko: 깁스 자유 에너지
+    en: Gibbs free energy
+    abbr: G
+    avoid:
+      - 기브스 자유 에너지
+    def: 일정한 온도와 압력에서 자발성을 판단하는 열역학 함수.
+  - ko: 활성화 자유 에너지
+    en: Gibbs free energy of activation
+    def: 반응물에서 전이상태로 가는 데 필요한 자유 에너지.
+  - ko: 기울기
+    en: gradient
+    avoid:
+      - 그래디언트
+    def: 좌표에 대한 에너지의 일차 도함수.
+  - ko: 바닥 상태
+    en: ground state
+    avoid:
+      - 기저 상태
+    note: 기저 상태는 basis와 혼동되므로 비권장
+    def: 계의 에너지가 가장 낮은 양자 상태.
+  - ko: 군론
+    en: group theory
+    def: 대칭 조작의 집합을 다루는 수학 분야.
+  - ko: 해밀토니안
+    en: Hamiltonian
+    abbr: H
+    avoid:
+      - 해밀턴 연산자
+    def: 계의 전체 에너지에 대응하는 연산자.
+  - ko: 조화 근사
+    en: harmonic approximation
+    def: 퍼텐셜을 극소점 근처에서 이차식으로 근사하는 방법.
+  - ko: 조화 진동자
+    en: harmonic oscillator
+    avoid:
+      - 조화 진동기
+    def: 복원력이 변위에 비례하는 진동계 모형.
+  - ko: 하트리 (에너지 단위)
+    en: hartree
+    abbr: Ha
+    note: 원자 단위의 에너지 단위
+    def: 원자 단위계의 에너지 단위.
+  - ko: 하트리 곱
+    en: Hartree product
+    def: 오비탈의 단순한 곱으로 쓴 다전자 파동함수.
+  - ko: 하트리–폭 방법
+    en: Hartree–Fock method
+    abbr: HF
+    avoid:
+      - 하트리-포크
+      - 하트리–포크
+      - 하트리-폭
+    def: 전자 하나가 나머지의 평균장을 받는다고 보는 방법.
+  - ko: 열욕
+    en: heat bath
+    avoid:
+      - 열저장소
+    def: 온도를 일정하게 유지하는 가상의 열 저장소.
+  - ko: 에르미트 다항식
+    en: Hermite polynomial
+    def: 조화 진동자의 파동함수에 나타나는 직교 다항식.
+  - ko: 에르미트 행렬
+    en: Hermitian matrix
+    avoid:
+      - 허미션 행렬
+      - 헤르미트 행렬
+    def: 켤레 전치가 자기 자신과 같은 행렬.
+  - ko: 에르미트 연산자
+    en: Hermitian operator
+    avoid:
+      - 허미션 연산자
+      - 헤르미트 연산자
+    def: 관측량에 대응하며 실수 고유값을 갖는 연산자.
+  - ko: 헤시안
+    en: Hessian
+    avoid:
+      - 헤세 행렬
+    note: 헤세 행렬로도 쓰임; 확인 필요
+    def: 좌표에 대한 에너지의 이차 도함수 행렬.
+  - ko: 고스핀
+    en: high-spin
+    avoid:
+      - 높은 스핀
+    def: 홀전자 수가 가능한 한 많은 스핀 배치.
+  - ko: 최고 점유 분자 오비탈
+    en: highest occupied molecular orbital
+    abbr: HOMO
+    def: 전자가 채워진 가장 높은 에너지의 분자 오비탈.
+  - ko: 호헨베르크–콘 정리
+    en: Hohenberg–Kohn theorem
+    avoid:
+      - 호엔베르크-콘 정리
+    note: 호헨베르크/호엔베르크 표기 병존; 확인 필요
+    def: 바닥 상태 에너지가 전자 밀도의 범함수라는 정리.
+  - ko: 혼성 범함수
+    en: hybrid functional
+    avoid:
+      - 하이브리드 범함수
+    def: 정확한 교환 일부를 섞은 범함수.
+  - ko: 수소 원자
+    en: hydrogen atom
+    def: 핵 하나와 전자 하나로 이루어진, 정확히 풀리는 원자.
+  - ko: 휘켈 이론
+    en: Hückel theory
+    avoid:
+      - 휴켈 이론
+      - 허켈 이론
+    def: 켤레 π 계를 간단한 행렬로 다루는 분자 오비탈 이론.
+  - ko: 허수 진동수
+    en: imaginary frequency
+    avoid:
+      - 허진동수
+    def: 헤시안의 음의 고유값에서 나오는, 곡률이 음인 방향의 진동수.
+  - ko: 암시적 용매 모형
+    en: implicit solvent model
+    avoid:
+      - 연속체 모형
+    def: 용매를 연속적인 매질로 근사하는 모형.
+  - ko: 적외선 세기
+    en: infrared intensity
+    avoid:
+      - IR 세기
+    def: 진동 모드가 적외선을 흡수하는 정도.
+  - ko: 적외선 분광법
+    en: infrared spectroscopy
+    abbr: IR
+    def: 분자 진동에 의한 적외선 흡수를 측정하는 분광법.
+  - ko: 초기 추측
+    en: initial guess
+    def: 반복 계산을 시작할 때 쓰는 오비탈이나 구조의 출발값.
+  - ko: 내부 좌표
+    en: internal coordinates
+    def: 결합 길이, 결합각, 이면각으로 나타낸 좌표.
+  - ko: 고유 반응 좌표
+    en: intrinsic reaction coordinate
+    abbr: IRC
+    avoid:
+      - 내재 반응 좌표
+    note: 확인 필요
+    def: 전이상태에서 반응물과 생성물로 내려가는 최소 에너지 경로.
+  - ko: 등온등압 앙상블
+    en: isothermal–isobaric ensemble
+    avoid:
+      - NPT 앙상블
+    note: 확인 필요
+    def: 입자 수, 압력, 온도가 일정한 통계 앙상블.
+  - ko: 야곱의 사다리
+    en: Jacob's ladder
+    note: 범함수 분류 비유; 확인 필요
+    def: 교환–상관 범함수를 정확도 단계로 분류한 비유.
+  - ko: k점
+    en: k-point
+    avoid:
+      - k 점
+    def: 브릴루앙 영역 안에서 계산에 쓰는 파동 벡터 표본점.
+  - ko: 콘–샴 방정식
+    en: Kohn–Sham equations
+    abbr: KS
+    avoid:
+      - 콘-샴
+      - 콘–섐 방정식
+    note: 콘/콘 표기와 샴/섐 표기 병존; 확인 필요
+    def: 상호작용 없는 가상계로 밀도를 구하는 한 전자 방정식.
+  - ko: 쿠프만스 정리
+    en: Koopmans theorem
+    avoid:
+      - 쿠프만 정리
+    note: Koopmans' theorem 표기 병존; 확인 필요
+    def: 점유 오비탈 에너지를 이온화 에너지로 해석하는 정리.
+  - ko: 레너드–존스 퍼텐셜
+    en: Lennard–Jones potential
+    abbr: LJ
+    avoid:
+      - 레너드-존스 포텐셜
+    def: 반발과 인력을 거듭제곱 항으로 나타낸 쌍 퍼텐셜.
+  - ko: 리간드
+    en: ligand
+    avoid:
+      - 배위자
+    note: 배위자는 구용어
+    def: 중심 금속에 전자쌍을 주어 배위하는 분자나 이온.
+  - ko: 리간드장 이론
+    en: ligand field theory
+    def: 결정장 이론에 공유 결합 효과를 더한 이론.
+  - ko: 원자 오비탈 선형 결합
+    en: linear combination of atomic orbitals
+    abbr: LCAO
+    def: 분자 오비탈을 원자 오비탈의 선형 결합으로 표현하는 방식.
+  - ko: 선형 변분법
+    en: linear variation method
+    note: 확인 필요
+    def: 시도함수를 기저의 선형 결합으로 두고 계수를 최적화하는 방법.
+  - ko: 국소 상관 근사
+    en: local correlation approximation
+    note: 확인 필요
+    def: 상관 계산을 국소 오비탈 쌍으로 제한해 비용을 줄이는 방법.
+  - ko: 국소 밀도 근사
+    en: local density approximation
+    abbr: LDA
+    def: 각 지점의 밀도만으로 교환–상관 에너지를 정하는 근사.
+  - ko: 극소점
+    en: local minimum
+    avoid:
+      - 극솟점
+    def: 주변보다 에너지가 낮은 퍼텐셜 곡면의 점.
+  - ko: 저진동수 문제
+    en: low-frequency mode problem
+    note: 확인 필요
+    def: 아주 낮은 진동수 모드가 엔트로피를 과대평가하는 문제.
+  - ko: 저스핀
+    en: low-spin
+    avoid:
+      - 낮은 스핀
+    def: 홀전자 수가 적도록 낮은 준위를 먼저 채운 스핀 배치.
+  - ko: 최저 비점유 분자 오비탈
+    en: lowest unoccupied molecular orbital
+    abbr: LUMO
+    def: 전자가 비어 있는 가장 낮은 에너지의 분자 오비탈.
+  - ko: 질량 가중 헤시안
+    en: mass-weighted Hessian
+    def: 질량으로 보정해 정상 모드 계산에 쓰는 헤시안.
+  - ko: 평균장
+    en: mean-field
+    def: 다른 입자들의 효과를 평균 장 하나로 대체하는 근사.
+  - ko: 메타 일반화 기울기 근사
+    en: meta-generalized gradient approximation
+    abbr: meta-GGA
+    note: 확인 필요
+    def: 운동 에너지 밀도까지 범함수에 포함하는 근사.
+  - ko: 메타다이내믹스
+    en: metadynamics
+    note: 확인 필요
+    def: 지난 경로에 편향을 쌓아 에너지 장벽을 넘게 하는 샘플링 기법.
+  - ko: 미시 정준 앙상블
+    en: microcanonical ensemble
+    avoid:
+      - 미시 앙상블
+    note: 확인 필요
+    def: 입자 수, 부피, 에너지가 일정한 통계 앙상블.
+  - ko: 최소 기저 집합
+    en: minimal basis set
+    avoid:
+      - 최소 기저
+    def: 각 원자 오비탈에 기저 함수를 하나씩 쓰는 기저 집합.
+  - ko: 분자동역학
+    en: molecular dynamics
+    abbr: MD
+    avoid:
+      - 분자 동역학
+    def: 뉴턴 운동 방정식을 풀어 원자의 시간 변화를 따르는 시뮬레이션.
+  - ko: 분자 해밀토니안
+    en: molecular Hamiltonian
+    def: 핵과 전자의 운동 에너지와 상호작용 항을 모두 담은 해밀토니안.
+  - ko: 분자 오비탈
+    en: molecular orbital
+    abbr: MO
+    def: 분자 전체에 퍼진 전자 하나의 상태를 나타내는 함수.
+  - ko: 몬테카를로 방법
+    en: Monte Carlo method
+    abbr: MC
+    avoid:
+      - 몬테 카를로
+    def: 무작위 표본으로 평균이나 적분을 추정하는 방법.
+  - ko: 모스 퍼텐셜
+    en: Morse potential
+    avoid:
+      - 모오스 퍼텐셜
+    def: 결합 해리를 기술하는 비조화 이원자 퍼텐셜.
+  - ko: 다참조
+    en: multireference
+    avoid:
+      - 다중 참조
+    def: 하나 이상의 배치가 중요한 전자 상태.
+  - ko: 묄러–플레세트 섭동 이론
+    en: Møller–Plesset perturbation theory
+    abbr: MP
+    avoid:
+      - 뫼러-플레셋
+    note: 묄러/뫼러 표기 병존; 확인 필요
+    def: 하트리–폭 해밀토니안을 기준으로 상관을 섭동으로 더하는 방법.
+  - ko: N-전자 원자가 상태 섭동 이론
+    en: N-electron valence state perturbation theory
+    abbr: NEVPT2
+    note: 확인 필요
+    def: 다참조 파동함수에 동적 상관을 더하는 이차 섭동 이론.
+  - ko: 뉴턴–랩슨 방법
+    en: Newton–Raphson method
+    avoid:
+      - 뉴턴-랩슨
+    def: 기울기와 곡률로 영점이나 극값을 찾는 반복 방법.
+  - ko: 마디
+    en: node
+    def: 파동함수가 영이 되며 부호가 바뀌는 지점이나 면.
+  - ko: 비결합 상호작용
+    en: nonbonded interaction
+    avoid:
+      - 비결합 항
+    def: 화학 결합으로 이어지지 않은 원자 사이의 상호작용.
+  - ko: 정상 모드
+    en: normal mode
+    avoid:
+      - 기준 진동 모드
+      - 표준 모드
+    note: 기준 진동 모드로도 쓰임; 확인 필요
+    def: 모든 원자가 같은 진동수로 함께 움직이는 독립 진동 방식.
+  - ko: 정규 순서
+    en: normal ordering
+    def: 소멸 연산자를 오른쪽에 모아 쓰는 연산자 배열.
+  - ko: 규격화
+    en: normalization
+    avoid:
+      - 정규화
+    note: 정규화는 normalization의 다른 번역; 확인 필요
+    def: 파동함수의 전체 확률을 하나로 맞추는 일.
+  - ko: 관측 가능량
+    en: observable
+    avoid:
+      - 관측량
+    def: 측정할 수 있는 물리량으로 에르미트 연산자에 대응된다.
+  - ko: 팔면체장
+    en: octahedral field
+    def: 리간드 여섯 개가 팔면체로 배치될 때의 장.
+  - ko: 연산자
+    en: operator
+    def: 함수를 다른 함수로 바꾸는 규칙.
+  - ko: 오비탈
+    en: orbital
+    avoid:
+      - 궤도 함수
+      - 궤도함수
+    def: 전자 하나의 공간 상태를 나타내는 함수.
+  - ko: 직교성
+    en: orthogonality
+    def: 두 함수나 벡터의 내적이 영인 성질.
+  - ko: 겹침 적분
+    en: overlap integral
+    abbr: S
+    avoid:
+      - 중첩 적분
+    def: 두 함수가 공간에서 겹치는 정도를 나타내는 적분.
+  - ko: 겹침 행렬
+    en: overlap matrix
+    avoid:
+      - 중첩 행렬
+    def: 기저 함수들 사이의 겹침 적분을 모은 행렬.
+  - ko: 쌍 분포 함수
+    en: pair distribution function
+    abbr: RDF
+    note: 분자동역학의 g(r); radial distribution function으로도 불림
+    def: 원자 사이 거리에 따른 상대적 존재 확률의 분포.
+  - ko: 상자 속 입자
+    en: particle in a box
+    avoid:
+      - 입자 상자 모형
+    def: 벽에 갇힌 입자를 다루는 가장 단순한 양자 모형.
+  - ko: 분배함수
+    en: partition function
+    avoid:
+      - 분할함수
+    def: 열역학적 성질을 모두 담는 볼츠만 인자의 합.
+  - ko: 파울리 배타 원리
+    en: Pauli exclusion principle
+    avoid:
+      - 파울리 금지 원리
+    def: 같은 양자 상태에 두 전자가 들어갈 수 없다는 원리.
+  - ko: 주기 경계 조건
+    en: periodic boundary conditions
+    abbr: PBC
+    def: 시뮬레이션 상자를 무한히 반복해 표면 효과를 없애는 조건.
+  - ko: 섭동 이론
+    en: perturbation theory
+    avoid:
+      - 섭동론
+    def: 풀 수 있는 계에 작은 변화를 더해 근사해를 구하는 이론.
+  - ko: 포논
+    en: phonon
+    def: 결정 격자 진동을 양자화한 준입자.
+  - ko: 평면파
+    en: plane wave
+    def: 일정한 파동 벡터를 갖는 사인파 형태의 기저 함수.
+  - ko: 점군
+    en: point group
+    def: 분자의 대칭 조작이 이루는 군.
+  - ko: 편극 가능 연속체 모형
+    en: polarizable continuum model
+    abbr: PCM
+    note: 확인 필요
+    def: 용매를 편극되는 연속 매질로 보는 암시적 용매 모형.
+  - ko: 분극 힘장
+    en: polarizable force field
+    avoid:
+      - 편극 힘장
+    note: 분극/편극 표기 병존; 확인 필요
+    def: 원자의 전하가 환경에 따라 변하도록 한 힘장.
+  - ko: 분극 함수
+    en: polarization function
+    avoid:
+      - 편극 함수
+    note: 분극/편극 표기 병존; 확인 필요
+    def: 오비탈의 모양 변형을 허용하는 높은 각운동량의 기저 함수.
+  - ko: 포플 기저 집합
+    en: Pople basis set
+    avoid:
+      - 포플 기저
+    note: 확인 필요
+    def: 분할 원자가 구조를 쓰는 기저 집합 계열.
+  - ko: 퍼텐셜 에너지 곡면
+    en: potential energy surface
+    abbr: PES
+    avoid:
+      - 포텐셜 에너지 표면
+      - 퍼텐셜 에너지 표면
+    note: 퍼텐셜/포텐셜, 곡면/표면 표기 병존; 확인 필요
+    def: 핵의 배치에 따른 전자 에너지를 나타낸 함수.
+  - ko: 생산 계산
+    en: production run
+    note: 확인 필요
+    def: 평형화 뒤에 데이터를 모으는 시뮬레이션 단계.
+  - ko: 의사퍼텐셜
+    en: pseudopotential
+    avoid:
+      - 의사포텐셜
+    note: 퍼텐셜/포텐셜 표기 병존; 확인 필요
+    def: 안쪽 전자의 효과를 부드러운 퍼텐셜로 대체한 것.
+  - ko: 양자화
+    en: quantization
+    def: 경계 조건 때문에 에너지가 불연속 값만 갖는 현상.
+  - ko: 양자역학/분자역학 혼합법
+    en: quantum mechanics/molecular mechanics
+    abbr: QM/MM
+    note: 확인 필요
+    def: 반응 중심은 양자역학, 환경은 힘장으로 다루는 방법.
+  - ko: 양자수
+    en: quantum number
+    def: 양자화된 상태를 구별하는 정수나 반정수 값.
+  - ko: 준뉴턴 방법
+    en: quasi-Newton method
+    def: 헤시안을 반복적으로 근사해 최적화하는 방법.
+  - ko: 방사 분포 함수
+    en: radial distribution function
+    note: 수소 원자에서 핵으로부터 거리별 전자 존재 확률; 확인 필요
+    def: 핵으로부터 거리에 따른 전자의 존재 확률 분포.
+  - ko: 방사 마디
+    en: radial node
+    def: 오비탈의 반지름 방향에서 파동함수가 영이 되는 구면.
+  - ko: 라만 분광법
+    en: Raman spectroscopy
+    def: 빛의 비탄성 산란으로 분자 진동을 관찰하는 분광법.
+  - ko: 범위 분리
+    en: range separation
+    avoid:
+      - 영역 분리
+    def: 전자 간 거리에 따라 교환 처리 방식을 나누는 방법.
+  - ko: 반응 속도 상수
+    en: rate constant
+    avoid:
+      - 속도 상수
+    note: 속도 상수로도 쓰임; 확인 필요
+    def: 반응 속도를 농도와 연결하는 비례 상수.
+  - ko: 반응 좌표
+    en: reaction coordinate
+    def: 반응이 진행되는 정도를 나타내는 좌표.
+  - ko: 반응 메커니즘
+    en: reaction mechanism
+    avoid:
+      - 반응 기구
+    def: 반응물이 생성물로 가는 단계별 경로.
+  - ko: 실수 오비탈
+    en: real orbital
+    note: 확인 필요
+    def: 복소 오비탈을 결합해 만든 실수 값의 오비탈.
+  - ko: 역격자
+    en: reciprocal lattice
+    avoid:
+      - 역 격자
+    def: 실제 격자의 푸리에 변환에 대응하는 격자.
+  - ko: 위치 선택성
+    en: regioselectivity
+    avoid:
+      - 위치 선택도
+    def: 반응이 분자의 특정 위치에서 우선 일어나는 성질.
+  - ko: 상대 에너지
+    en: relative energy
+    def: 기준 상태에 대한 에너지 차이.
+  - ko: 상대론 효과
+    en: relativistic effect
+    def: 빠르게 움직이는 전자에서 나타나는 상대성 이론의 효과.
+  - ko: 공명 적분
+    en: resonance integral
+    abbr: β
+    avoid:
+      - 베타 적분
+    note: 휘켈 이론의 β; 확인 필요
+    def: 휘켈 이론에서 이웃 원자 사이의 결합 에너지 매개변수.
+  - ko: 제한 하트리–폭
+    en: restricted Hartree–Fock
+    abbr: RHF
+    def: 알파와 베타 스핀 전자가 같은 공간 오비탈을 쓰는 방법.
+  - ko: 제한 열린 껍질 하트리–폭
+    en: restricted open-shell Hartree–Fock
+    abbr: ROHF
+    def: 홀전자 계에서 같은 공간 오비탈을 짝 전자에 쓰는 방법.
+  - ko: 강체 회전자
+    en: rigid rotor
+    avoid:
+      - 강체 회전기
+    def: 모양이 변하지 않는 물체의 회전 모형.
+  - ko: 강체 회전자–조화 진동자 근사
+    en: rigid rotor–harmonic oscillator approximation
+    abbr: RRHO
+    def: 회전은 강체, 진동은 조화로 보는 열화학 근사.
+  - ko: 로타안 방정식
+    en: Roothaan equations
+    avoid:
+      - 룻한 방정식
+    note: Roothaan 표기의 한글 음역 미확정; 확인 필요
+    def: 기저 함수로 나타낸 하트리–폭 방정식의 행렬 형태.
+  - ko: 회전 장벽
+    en: rotational barrier
+    avoid:
+      - 회전 에너지 장벽
+    def: 결합 회전에 필요한 에너지 장벽.
+  - ko: 회전 분배함수
+    en: rotational partition function
+    def: 분자의 회전에 대한 볼츠만 인자의 합.
+  - ko: 안장점
+    en: saddle point
+    avoid:
+      - 말안장점
+    def: 한 방향은 극대이고 나머지는 극소인 정류점.
+  - ko: 스케일링 인자
+    en: scaling factor
+    note: 진동수 보정 인자; 확인 필요
+    def: 조화 진동수의 체계적 오차를 보정하는 곱셈 인자.
+  - ko: 슈뢰딩거 방정식
+    en: Schrödinger equation
+    avoid:
+      - 쉬뢰딩거 방정식
+      - 슈레딩거 방정식
+    def: 양자 상태의 시간 변화와 에너지를 결정하는 기본 방정식.
+  - ko: 2차 양자화
+    en: second quantization
+    avoid:
+      - 이차 양자화
+    def: 생성과 소멸 연산자로 다입자 계를 기술하는 형식.
+  - ko: 영년 방정식
+    en: secular equation
+    avoid:
+      - 세속 방정식
+    def: 선형 변분에서 계수 행렬식을 영으로 놓은 방정식.
+  - ko: 자기무모순장
+    en: self-consistent field
+    abbr: SCF
+    avoid:
+      - 자체 일관장
+      - 자체 충족장
+    def: 출력 오비탈이 입력 오비탈과 같아질 때까지 반복하는 방법.
+  - ko: 자기상호작용 오차
+    en: self-interaction error
+    def: 전자가 자기 자신과 반발하는 것으로 계산되는 오차.
+  - ko: 단일점 계산
+    en: single-point calculation
+    avoid:
+      - 단일 지점 계산
+      - SP 계산
+    def: 주어진 구조에서 에너지만 한 번 계산하는 일.
+  - ko: 크기 일관성
+    en: size consistency
+    def: 멀리 떨어진 두 계의 에너지가 각각의 합이 되는 성질.
+  - ko: 크기 확장성
+    en: size extensivity
+    def: 에너지가 계의 크기에 비례해 커지는 성질.
+  - ko: 슬레이터 행렬식
+    en: Slater determinant
+    avoid:
+      - 슬레이터 결정식
+    def: 스핀 오비탈로 만든 반대칭 다전자 파동함수.
+  - ko: 슬레이터형 오비탈
+    en: Slater-type orbital
+    abbr: STO
+    def: 지수 함수로 감소하는 형태의 기저 함수.
+  - ko: 용매화 자유 에너지
+    en: solvation free energy
+    def: 용질이 용매에 녹을 때의 자유 에너지 변화.
+  - ko: 분광화학 계열
+    en: spectrochemical series
+    def: 리간드를 결정장 분리의 크기 순으로 나열한 계열.
+  - ko: 구면 조화 함수
+    en: spherical harmonics
+    def: 구면 위에서 각운동량의 고유함수가 되는 함수.
+  - ko: 스핀
+    en: spin
+    def: 전자 등이 지닌 고유한 각운동량.
+  - ko: 스핀 오염
+    en: spin contamination
+    def: 제한 없는 파동함수에 다른 스핀 상태가 섞이는 현상.
+  - ko: 스핀 다중도
+    en: spin multiplicity
+    avoid:
+      - 다중도
+    note: 계산 입력의 다중도; 확인 필요
+    def: 홀전자 수에 따라 정해지는 스핀 상태의 수.
+  - ko: 스핀 오비탈
+    en: spin orbital
+    def: 공간 오비탈과 스핀 함수의 곱.
+  - ko: 스핀 상태
+    en: spin state
+    def: 전이금속 착물에서 홀전자 배치에 따른 상태.
+  - ko: 분할 원자가 기저 집합
+    en: split-valence basis set
+    note: 확인 필요
+    def: 원자가 오비탈에 기저 함수를 둘 이상 쓰는 기저 집합.
+  - ko: 엇갈린 형태
+    en: staggered conformation
+    def: 이웃 치환기가 서로 엇갈려 놓인 형태.
+  - ko: 표준 상태
+    en: standard state
+    def: 열역학 값을 비교하기 위해 정한 기준 조건.
+  - ko: 표준 상태 보정
+    en: standard state correction
+    def: 기체 상 농도 기준을 용액 기준으로 바꾸는 자유 에너지 보정.
+  - ko: 정적 상관
+    en: static correlation
+    avoid:
+      - 비동적 상관
+    def: 거의 같은 에너지의 배치들이 섞여 생기는 상관.
+  - ko: 정류점
+    en: stationary point
+    avoid:
+      - 정상점
+    def: 기울기가 영이 되는 퍼텐셜 곡면의 점.
+  - ko: 최급강하법
+    en: steepest descent
+    avoid:
+      - 최대 경사법
+    def: 기울기 반대 방향으로 이동하는 최적화 방법.
+  - ko: 입체 선택성
+    en: stereoselectivity
+    avoid:
+      - 입체 선택도
+    def: 한 입체 이성질체가 우선 생성되는 성질.
+  - ko: 입체 장애
+    en: steric hindrance
+    avoid:
+      - 입체 방해
+    def: 원자단의 크기 때문에 반응이나 형태가 제약되는 효과.
+  - ko: 대칭 요소
+    en: symmetry element
+    def: 대칭 조작이 일어나는 점, 선, 면 같은 기하 요소.
+  - ko: 대칭 조작
+    en: symmetry operation
+    def: 분자를 겹치게 되돌리는 움직임.
+  - ko: 사면체장
+    en: tetrahedral field
+    def: 리간드 네 개가 사면체로 배치될 때의 장.
+  - ko: 열 보정
+    en: thermal correction
+    def: 영점 에너지와 열 에너지를 전자 에너지에 더하는 보정.
+  - ko: 온도 조절 장치
+    en: thermostat
+    avoid:
+      - 서모스탯
+    note: 온도 조절기로도 쓰임; 확인 필요
+    def: 시뮬레이션의 온도를 일정하게 유지하는 알고리즘.
+  - ko: 시간 간격
+    en: time step
+    avoid:
+      - 시간 단계
+    def: 시뮬레이션에서 한 번에 진행하는 시간의 크기.
+  - ko: 시간 의존 슈뢰딩거 방정식
+    en: time-dependent Schrödinger equation
+    def: 파동함수가 시간에 따라 변하는 방식을 나타내는 방정식.
+  - ko: 시간 비의존 슈뢰딩거 방정식
+    en: time-independent Schrödinger equation
+    def: 정상 상태의 에너지와 파동함수를 정하는 방정식.
+  - ko: 비틀림
+    en: torsion
+    note: 비틀림 항/각; 확인 필요
+    def: 결합을 축으로 한 회전에 따른 에너지 항.
+  - ko: 전이상태
+    en: transition state
+    abbr: TS
+    avoid:
+      - 전이 상태
+      - 천이상태
+    def: 반응 경로에서 에너지가 가장 높은 안장점.
+  - ko: 전이상태 이론
+    en: transition state theory
+    abbr: TST
+    def: 전이상태의 열평형 가정으로 반응 속도를 구하는 이론.
+  - ko: 병진 분배함수
+    en: translational partition function
+    def: 분자의 직선 운동에 대한 볼츠만 인자의 합.
+  - ko: 시도함수
+    en: trial function
+    avoid:
+      - 시험 함수
+    def: 변분법에서 바닥 상태를 근사하려고 가정하는 함수.
+  - ko: 터널링
+    en: tunneling
+    avoid:
+      - 터널 효과
+    def: 입자가 고전적으로 넘을 수 없는 장벽을 통과하는 현상.
+  - ko: 우산 표집
+    en: umbrella sampling
+    avoid:
+      - 엄브렐라 샘플링
+    note: 확인 필요
+    def: 조화 편향을 걸어 반응 좌표를 구간별로 표본 추출하는 기법.
+  - ko: 불확정성 원리
+    en: uncertainty principle
+    avoid:
+      - 불확정성 정리
+      - 불확정성 관계
+    def: 짝이 되는 두 관측량을 동시에 정확히 알 수 없다는 원리.
+  - ko: 단위 세포
+    en: unit cell
+    avoid:
+      - 단위 격자
+    def: 결정을 이루는 반복 단위.
+  - ko: 비제한 하트리–폭
+    en: unrestricted Hartree–Fock
+    abbr: UHF
+    def: 알파와 베타 스핀 전자가 서로 다른 공간 오비탈을 쓰는 방법.
+  - ko: 변분 원리
+    en: variational principle
+    avoid:
+      - 변분 법칙
+    def: 시도함수의 에너지가 바닥 상태 에너지 이상이라는 원리.
+  - ko: 속도 베를레 알고리즘
+    en: velocity Verlet algorithm
+    avoid:
+      - 속도 베를렛
+    note: 확인 필요
+    def: 위치와 속도를 함께 갱신하는 시간 적분 알고리즘.
+  - ko: 진동 분석
+    en: vibrational analysis
+    avoid:
+      - 진동수 해석
+    def: 헤시안으로 정상 모드와 진동수를 구하는 분석.
+  - ko: 진동 분배함수
+    en: vibrational partition function
+    def: 분자의 진동에 대한 볼츠만 인자의 합.
+  - ko: 파동함수
+    en: wave function
+    avoid:
+      - 파동 함수
+    def: 양자 상태를 나타내는 복소 함수.
+  - ko: 비크 정리
+    en: Wick theorem
+    avoid:
+      - 위크 정리
+    note: 확인 필요
+    def: 연산자 곱을 정규 순서 항들로 전개하는 정리.
+  - ko: 영점 에너지
+    en: zero-point energy
+    abbr: ZPE
+    avoid:
+      - 영점에너지
+    def: 양자 진동자가 바닥 상태에서도 갖는 최소 에너지.

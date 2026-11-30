@@ -1,0 +1,253 @@
+{
+  "meta": {
+    "method": "RHF",
+    "basis": "STO-3G",
+    "program": "PySCF 2.15.1",
+    "script": "scripts/gen_mo_cubes.py",
+    "units": {
+      "energy": "Hartree",
+      "length": "Angstrom"
+    }
+  },
+  "molecules": [
+    {
+      "id": "h2",
+      "name": "수소 분자",
+      "nameEn": "Hydrogen",
+      "formula": "H2",
+      "xyz": "xyz/h2.xyz",
+      "totalEnergy": -1.11675931,
+      "orbitals": [
+        {
+          "index": 1,
+          "label": "HOMO",
+          "role": "HOMO",
+          "energy": -0.57855386,
+          "occupation": 2,
+          "isPi": false,
+          "file": "cubes/h2_HOMO.cube"
+        },
+        {
+          "index": 2,
+          "label": "LUMO",
+          "role": "LUMO",
+          "energy": 0.67114349,
+          "occupation": 0,
+          "isPi": false,
+          "file": "cubes/h2_LUMO.cube"
+        }
+      ]
+    },
+    {
+      "id": "h2o",
+      "name": "물",
+      "nameEn": "Water",
+      "formula": "H2O",
+      "xyz": "xyz/h2o.xyz",
+      "totalEnergy": -74.96304854,
+      "orbitals": [
+        {
+          "index": 1,
+          "label": "HOMO-4",
+          "role": null,
+          "energy": -20.24186136,
+          "occupation": 2,
+          "isPi": false,
+          "file": "cubes/h2o_HOMOm4.cube"
+        },
+        {
+          "index": 2,
+          "label": "HOMO-3",
+          "role": null,
+          "energy": -1.2680221,
+          "occupation": 2,
+          "isPi": false,
+          "file": "cubes/h2o_HOMOm3.cube"
+        },
+        {
+          "index": 3,
+          "label": "HOMO-2",
+          "role": null,
+          "energy": -0.61747867,
+          "occupation": 2,
+          "isPi": false,
+          "file": "cubes/h2o_HOMOm2.cube"
+        },
+        {
+          "index": 4,
+          "label": "HOMO-1",
+          "role": null,
+          "energy": -0.45294579,
+          "occupation": 2,
+          "isPi": false,
+          "file": "cubes/h2o_HOMOm1.cube"
+        },
+        {
+          "index": 5,
+          "label": "HOMO",
+          "role": "HOMO",
+          "energy": -0.39120633,
+          "occupation": 2,
+          "isPi": false,
+          "file": "cubes/h2o_HOMO.cube"
+        },
+        {
+          "index": 6,
+          "label": "LUMO",
+          "role": "LUMO",
+          "energy": 0.60491144,
+          "occupation": 0,
+          "isPi": false,
+          "file": "cubes/h2o_LUMO.cube"
+        },
+        {
+          "index": 7,
+          "label": "LUMO+1",
+          "role": null,
+          "energy": 0.74138967,
+          "occupation": 0,
+          "isPi": false,
+          "file": "cubes/h2o_LUMOp1.cube"
+        }
+      ]
+    },
+    {
+      "id": "ethylene",
+      "name": "에틸렌",
+      "nameEn": "Ethylene",
+      "formula": "C2H4",
+      "xyz": "xyz/ethylene.xyz",
+      "totalEnergy": -77.07209022,
+      "orbitals": [
+        {
+          "index": 8,
+          "label": "π1",
+          "role": "HOMO",
+          "energy": -0.32304104,
+          "occupation": 2,
+          "isPi": true,
+          "file": "cubes/ethylene_pi1.cube"
+        },
+        {
+          "index": 9,
+          "label": "π2",
+          "role": "LUMO",
+          "energy": 0.31749873,
+          "occupation": 0,
+          "isPi": true,
+          "file": "cubes/ethylene_pi2.cube"
+        }
+      ]
+    },
+    {
+      "id": "butadiene",
+      "name": "1,3-부타디엔 (s-trans)",
+      "nameEn": "1,3-Butadiene (s-trans)",
+      "formula": "C4H6",
+      "xyz": "xyz/butadiene.xyz",
+      "totalEnergy": -153.0161312,
+      "orbitals": [
+        {
+          "index": 14,
+          "label": "π1",
+          "role": null,
+          "energy": -0.39455877,
+          "occupation": 2,
+          "isPi": true,
+          "file": "cubes/butadiene_pi1.cube"
+        },
+        {
+          "index": 15,
+          "label": "π2",
+          "role": "HOMO",
+          "energy": -0.26145045,
+          "occupation": 2,
+          "isPi": true,
+          "file": "cubes/butadiene_pi2.cube"
+        },
+        {
+          "index": 16,
+          "label": "π3",
+          "role": "LUMO",
+          "energy": 0.24502593,
+          "occupation": 0,
+          "isPi": true,
+          "file": "cubes/butadiene_pi3.cube"
+        },
+        {
+          "index": 17,
+          "label": "π4",
+          "role": null,
+          "energy": 0.41731897,
+          "occupation": 0,
+          "isPi": true,
+          "file": "cubes/butadiene_pi4.cube"
+        }
+      ]
+    },
+    {
+      "id": "benzene",
+      "name": "벤젠",
+      "nameEn": "Benzene",
+      "formula": "C6H6",
+      "xyz": "xyz/benzene.xyz",
+      "totalEnergy": -227.89060057,
+      "orbitals": [
+        {
+          "index": 17,
+          "label": "π1",
+          "role": null,
+          "energy": -0.45488056,
+          "occupation": 2,
+          "isPi": true,
+          "file": "cubes/benzene_pi1.cube"
+        },
+        {
+          "index": 20,
+          "label": "π2",
+          "role": null,
+          "energy": -0.27913562,
+          "occupation": 2,
+          "isPi": true,
+          "file": "cubes/benzene_pi2.cube"
+        },
+        {
+          "index": 21,
+          "label": "π3",
+          "role": "HOMO",
+          "energy": -0.27913562,
+          "occupation": 2,
+          "isPi": true,
+          "file": "cubes/benzene_pi3.cube"
+        },
+        {
+          "index": 22,
+          "label": "π4",
+          "role": "LUMO",
+          "energy": 0.26810723,
+          "occupation": 0,
+          "isPi": true,
+          "file": "cubes/benzene_pi4.cube"
+        },
+        {
+          "index": 23,
+          "label": "π5",
+          "role": null,
+          "energy": 0.26810723,
+          "occupation": 0,
+          "isPi": true,
+          "file": "cubes/benzene_pi5.cube"
+        },
+        {
+          "index": 24,
+          "label": "π6",
+          "role": null,
+          "energy": 0.50210081,
+          "occupation": 0,
+          "isPi": true,
+          "file": "cubes/benzene_pi6.cube"
+        }
+      ]
+    }
+  ]
+}

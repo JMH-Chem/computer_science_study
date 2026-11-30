@@ -1,0 +1,27 @@
+---
+import Base from '../../layouts/Base.astro';
+import PyRunner from '../../components/code/PyRunner';
+import hfExpected from '../../../python/expected/hf_h2_sto3g.txt?raw';
+
+const hfCode = `import hf_h2_sto3g as m
+
+result = m.run_scf(R=1.4)
+`;
+
+const errorCode = `import hf_h2_sto3g as m
+
+# 일부러 오류를 냅니다: 존재하지 않는 함수 이름
+m.run_scf_typo(R=1.4)
+`;
+---
+
+<Base title="WP-108 PyRunner 확인" description="Python 실습 컴포넌트 개발용 확인 페이지">
+  <h1>PyRunner 확인 (WP-108)</h1>
+  <p>"실행"을 누를 때만 브라우저 안 Python(Pyodide)을 불러옵니다.</p>
+
+  <h2>H₂ 하트리–폭 계산</h2>
+  <PyRunner client:visible module="hf_h2_sto3g" code={hfCode} expected={hfExpected} title="H₂ RHF/STO-3G" />
+
+  <h2>예외 표시</h2>
+  <PyRunner client:visible module="hf_h2_sto3g" code={errorCode} title="일부러 내는 예외" />
+</Base>

@@ -1,0 +1,9 @@
+# Fixture: a 3-node prerequisite cycle (alpha -> beta -> gamma -> alpha).
+tracks:
+  - { id: math, code: A, title: 수학, titleEn: Mathematics, color: '#4c6ef5', description: 테스트 트랙 }
+levels:
+  - { level: 1, name: 입문, audience: 테스트, outcome: 테스트 }
+concepts:
+  - { id: alpha, title: 알파, titleEn: Alpha, level: 1, tracks: [math], prerequisites: [gamma], summary: 순환 테스트 노드 }
+  - { id: beta, title: 베타, titleEn: Beta, level: 1, tracks: [math], prerequisites: [alpha], summary: 순환 테스트 노드 }
+  - { id: gamma, title: 감마, titleEn: Gamma, level: 1, tracks: [math], prerequisites: [beta], summary: 순환 테스트 노드 }

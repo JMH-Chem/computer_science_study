@@ -1,0 +1,137 @@
+.pyrunner {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 0.75rem;
+  margin: 1.25rem 0;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.pyrunner__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.pyrunner__title {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.pyrunner__modules,
+.pyrunner__label,
+.pyrunner__out-label {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.pyrunner__label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.pyrunner__editor {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  tab-size: 4;
+  color: var(--text);
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  padding: 0.5rem;
+  resize: vertical;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.pyrunner__editor:focus-visible,
+.pyrunner__btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.pyrunner__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.pyrunner__btn {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.3rem 0.9rem;
+  border-radius: calc(var(--radius) - 2px);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.pyrunner__btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.pyrunner__btn--run {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.pyrunner__btn--stop {
+  border-color: var(--track-math);
+  color: var(--track-math);
+}
+
+.pyrunner__status {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pyrunner__notice {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--track-inorganic);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.pyrunner__out {
+  min-width: 0;
+}
+
+.pyrunner__pre {
+  margin: 0.25rem 0 0;
+  padding: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  overflow-x: auto;
+  max-height: 24rem;
+  white-space: pre;
+}
+
+.pyrunner__out--expected .pyrunner__pre {
+  border-style: dashed;
+}
+
+.pyrunner__err {
+  color: var(--track-math);
+}
