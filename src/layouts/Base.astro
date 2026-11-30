@@ -1,6 +1,8 @@
 ---
 import '../styles/global.css';
+import '../styles/pages.css';
 import { withBase } from '../lib/paths';
+import ConceptHoverCard from '../components/content/ConceptHoverCard';
 
 interface Props {
   title: string;
@@ -14,10 +16,12 @@ const currentPath = Astro.url.pathname;
 
 const nav = [
   { label: '홈', path: '/' },
+  { label: '개념', path: '/concepts/' },
   { label: '지식 지도', path: '/map/' },
   { label: '학습 경로', path: '/paths/' },
   { label: '용어집', path: '/glossary/' },
   { label: '검색', path: '/search/' },
+  { label: '소개', path: '/about/' },
 ].map((item) => ({ ...item, href: withBase(item.path) }));
 ---
 
@@ -69,13 +73,14 @@ const nav = [
     <footer class="site-footer">
       <div class="site-footer-inner">
         <p>
-          코드는 <a href="https://opensource.org/license/mit">MIT 라이선스</a>, 학습 콘텐츠는
-          <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>
+          코드는 <a href="https://opensource.org/license/mit">MIT 라이선스</a>, 학습 콘텐츠는{' '}
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>{' '}
           라이선스로 공개됩니다.
         </p>
         <p>CompChem Atlas contributors</p>
       </div>
     </footer>
+    <ConceptHoverCard client:idle />
     <script>
       const KEY = 'cca:theme';
       const root = document.documentElement;

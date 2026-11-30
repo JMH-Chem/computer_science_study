@@ -1,0 +1,36 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getSiteGraph } from '../../lib/site-graph';
+import { withBase } from '../../lib/paths';
+
+const { graph, curriculum } = await getSiteGraph();
+const nodes = [...graph.nodes.values()];
+const stats = (id: string) => {
+  const own = nodes.filter((n) => n.tracks[0] === id);
+  return { n: own.length, done: own.filter((n) => n.status !== 'planned').length };
+};
+---
+
+<Base title="트랙" description="계산화학을 11개 분야로 나눈 학습 트랙 목록">
+  <div class="page-wide">
+    <h1 class="page-title">트랙</h1>
+    <p class="page-lead">개념은 11개 분야(트랙)로 나뉩니다. 한 개념이 여러 트랙에 걸칠 수 있으며, 첫 번째 트랙이 주 트랙입니다.</p>
+    <ul class="card-grid">
+      {
+        curriculum.tracks.map((t) => {
+          const s = stats(t.id);
+          return (
+            <li>
+              <a class="info-card info-card--track" href={withBase(`/tracks/${t.id}/`)} style={`--tc: var(--track-${t.id})`}>
+                <span class="info-card-title">{t.code}. {t.title}</span>
+                <span class="info-card-sub">{t.titleEn}</span>
+                <span class="info-card-body">{t.description}</span>
+                <span class="info-card-foot">주 트랙 개념 {s.n}개 · 본문 있음 {s.done}개</span>
+              </a>
+            </li>
+          );
+        })
+      }
+    </ul>
+  </div>
+</Base>

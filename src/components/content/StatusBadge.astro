@@ -1,0 +1,17 @@
+---
+interface Props {
+  status: 'published' | 'draft' | 'planned';
+  /** Expert-reviewed flag (only meaningful for published). Unknown is treated as not reviewed. */
+  reviewed?: boolean;
+  /** Short label ("검토 전") for dense lists. */
+  compact?: boolean;
+}
+
+const { status, reviewed = false, compact = false } = Astro.props;
+let label: string | null = null;
+if (status === 'planned') label = '준비 중';
+else if (status === 'draft') label = '초안';
+else if (!reviewed) label = compact ? '검토 전' : '전문가 검토 전';
+---
+
+{label && <span class="status-badge" data-status={status}>{label}</span>}

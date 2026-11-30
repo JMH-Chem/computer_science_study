@@ -1,0 +1,19 @@
+---
+import LocalGraph from './LocalGraph';
+import { getSiteGraph } from '../../lib/site-graph';
+import { getNeighborhood, toClientJson } from '../../lib/graph';
+
+interface Props {
+  id: string;
+}
+const { id } = Astro.props;
+const { graph } = await getSiteGraph();
+
+// 2 hops, reduced to 1 hop when the picture would become crowded.
+let hood = getNeighborhood(graph, id, 2);
+if (hood.nodes.size > 25) hood = getNeighborhood(graph, id, 1);
+const { nodes, edges } = toClientJson(hood);
+const base = import.meta.env.BASE_URL ?? '/';
+---
+
+{nodes.length > 0 && <LocalGraph client:visible centerId={id} nodes={nodes} edges={edges} base={base} />}

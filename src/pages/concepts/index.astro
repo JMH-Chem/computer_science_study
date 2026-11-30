@@ -1,0 +1,97 @@
+---
+import Base from '../../layouts/Base.astro';
+import ConceptList from '../../components/content/ConceptList.astro';
+import { getSiteGraph } from '../../lib/site-graph';
+import { withBase } from '../../lib/paths';
+
+const { graph, curriculum } = await getSiteGraph();
+const nodes = [...graph.nodes.values()];
+---
+
+<Base title="전체 개념" description="CompChem Atlas의 모든 개념을 레벨별로 훑어보고 트랙·상태로 걸러 봅니다.">
+  <div class="page-wide">
+    <h1 class="page-title">전체 개념</h1>
+    <p class="page-lead">
+      {nodes.length}개 개념을 레벨 순으로 나열했습니다. 점선 테두리는 본문이 아직 준비 중인 개념입니다.{' '}
+      <a href={withBase('/tracks/')}>트랙별</a> · <a href={withBase('/levels/')}>레벨별</a> 보기도 있습니다.
+    </p>
+
+    <form class="filter-bar" id="concept-filter" role="search" aria-label="개념 필터" onsubmit="return false">
+      <label>검색 (제목·영어 제목·요약)
+        <input type="search" id="f-q" autocomplete="off" placeholder="예: 하트리, orbital" />
+      </label>
+      <label>트랙
+        <select id="f-track">
+          <option value="">전체</option>
+          {curriculum.tracks.map((t) => <option value={t.id}>{t.code}. {t.title}</option>)}
+        </select>
+      </label>
+      <label>레벨
+        <select id="f-level">
+          <option value="">전체</option>
+          {curriculum.levels.map((l) => <option value={String(l.level)}>L{l.level} {l.name}</option>)}
+        </select>
+      </label>
+      <label>상태
+        <select id="f-status">
+          <option value="">전체</option>
+          <option value="published">본문 있음</option>
+          <option value="draft">초안</option>
+          <option value="planned">준비 중</option>
+        </select>
+      </label>
+    </form>
+    <p class="filter-status" id="f-count" role="status" aria-live="polite">전체 {nodes.length}개</p>
+
+    <ul class="jump-nav" aria-label="레벨로 이동">
+      {curriculum.levels.map((l) => <li><a href={`#level-${l.level}`}>L{l.level} {l.name}</a></li>)}
+    </ul>
+
+    <div id="concept-groups">
+      <ConceptList concepts={nodes} group="level" compact />
+    </div>
+    <p class="empty-note" id="f-empty" hidden>조건에 맞는 개념이 없습니다.</p>
+  </div>
+</Base>
+
+<script>
+  const q = document.getElementById('f-q') as HTMLInputElement | null;
+  const selTrack = document.getElementById('f-track') as HTMLSelectElement | null;
+  const selLevel = document.getElementById('f-level') as HTMLSelectElement | null;
+  const selStatus = document.getElementById('f-status') as HTMLSelectElement | null;
+  const count = document.getElementById('f-count');
+  const empty = document.getElementById('f-empty');
+  const items = Array.from(document.querySelectorAll<HTMLElement>('#concept-groups .clist-item'));
+  const groups = Array.from(document.querySelectorAll<HTMLElement>('#concept-groups .clist-group'));
+  const total = items.length;
+
+  function apply() {
+    const text = (q?.value ?? '').trim().toLowerCase();
+    const track = selTrack?.value ?? '';
+    const level = selLevel?.value ?? '';
+    const status = selStatus?.value ?? '';
+    let shown = 0;
+    for (const el of items) {
+      const ok =
+        (!text || (el.dataset.search ?? '').includes(text)) &&
+        (!track || (el.dataset.tracks ?? '').split(' ').includes(track)) &&
+        (!level || el.dataset.level === level) &&
+        (!status || el.dataset.status === status);
+      el.hidden = !ok;
+      if (ok) shown++;
+    }
+    for (const g of groups) {
+      const n = g.querySelectorAll('.clist-item:not([hidden])').length;
+      g.hidden = n === 0;
+      const c = g.querySelector('.clist-count-n');
+      if (c) c.textContent = String(n);
+    }
+    if (count) count.textContent = shown === total ? `전체 ${total}개` : `${total}개 중 ${shown}개 표시`;
+    if (empty) empty.hidden = shown !== 0;
+  }
+  for (const el of [q, selTrack, selLevel, selStatus]) {
+    el?.addEventListener('input', apply);
+    el?.addEventListener('change', apply);
+  }
+  apply();
+</script>

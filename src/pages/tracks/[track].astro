@@ -1,0 +1,38 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Base from '../../layouts/Base.astro';
+import ConceptList from '../../components/content/ConceptList.astro';
+import { getSiteGraph } from '../../lib/site-graph';
+import { withBase } from '../../lib/paths';
+
+export const getStaticPaths = (async () => {
+  const { curriculum } = await getSiteGraph();
+  return curriculum.tracks.map((t) => ({ params: { track: t.id } }));
+}) satisfies GetStaticPaths;
+
+const { track: trackId } = Astro.params;
+const { graph, curriculum } = await getSiteGraph();
+const track = curriculum.tracks.find((t) => t.id === trackId)!;
+const nodes = [...graph.nodes.values()].filter((n) => n.tracks.includes(track.id));
+const primary = nodes.filter((n) => n.tracks[0] === track.id).length;
+const published = nodes.filter((n) => n.status !== 'planned').length;
+const levels = curriculum.levels.filter((l) => nodes.some((n) => n.level === l.level));
+---
+
+<Base title={`${track.code}. ${track.title}`} description={track.description}>
+  <div class="page-wide">
+    <p class="small muted"><a href={withBase('/tracks/')}>트랙 목록</a></p>
+    <h1 class="page-title" style={`border-left: 6px solid var(--track-${track.id}); padding-left: 0.7rem`}>
+      {track.code}. {track.title}
+    </h1>
+    <p class="muted" style="margin-top:-0.25rem">{track.titleEn}</p>
+    <p class="page-lead">{track.description}</p>
+    <p class="muted small">
+      개념 {nodes.length}개 (주 트랙 {primary}개, 다른 트랙과 겹침 {nodes.length - primary}개) · 본문 있음 {published}개
+    </p>
+    <ul class="jump-nav" aria-label="레벨로 이동">
+      {levels.map((l) => <li><a href={`#level-${l.level}`}>L{l.level} {l.name}</a></li>)}
+    </ul>
+    <ConceptList concepts={nodes} group="level" />
+  </div>
+</Base>

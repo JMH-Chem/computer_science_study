@@ -1,0 +1,17 @@
+---
+import { getSiteGraph } from '../../lib/site-graph';
+
+interface Props {
+  level: number;
+  /** Show only "L2" without the level name. */
+  short?: boolean;
+}
+
+const { level, short = false } = Astro.props;
+const { curriculum } = await getSiteGraph();
+const name = curriculum.levels.find((l) => l.level === level)?.name ?? '';
+---
+
+<span class="level-badge" data-level={level} title={name ? `L${level} ${name}` : undefined}>
+  L{level}{!short && name ? ` ${name}` : ''}
+</span>

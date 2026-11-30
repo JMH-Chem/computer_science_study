@@ -1,0 +1,191 @@
+---
+import Base from '../layouts/Base.astro';
+import { getSiteGraph } from '../lib/site-graph';
+import { withBase } from '../lib/paths';
+
+const { curriculum } = await getSiteGraph();
+---
+
+<Base title="검색" description="개념 제목, 영어 이름, 약어, 본문에서 찾기">
+  <div class="page-wide">
+    <h1 class="page-title">검색</h1>
+    <p class="page-lead">개념의 한국어 이름, 영어 이름, 약어(예: HF), 요약과 본문에서 찾습니다.</p>
+
+    <div id="search-root" data-base={withBase('/')}>
+      <form class="search-box" role="search" onsubmit="return false">
+        <label>검색어
+          <input type="search" id="s-q" class="field" autocomplete="off" placeholder="예: 하트리, Hartree, HF, 밀도범함수" autofocus />
+        </label>
+        <label>레벨
+          <select id="s-level" class="field">
+            <option value="">전체</option>
+            {curriculum.levels.map((l) => <option value={`L${l.level}`}>L{l.level} {l.name}</option>)}
+          </select>
+        </label>
+        <label>트랙
+          <select id="s-track" class="field">
+            <option value="">전체</option>
+            {curriculum.tracks.map((t) => <option value={t.id}>{t.code}. {t.title}</option>)}
+          </select>
+        </label>
+      </form>
+      <p class="filter-status" id="s-status" role="status" aria-live="polite">검색어를 입력하세요.</p>
+      <ul class="search-results" id="s-results"></ul>
+      <p><button type="button" class="btn btn--ghost" id="s-more" hidden>결과 더 보기</button></p>
+      <noscript><p class="empty-note">검색은 JavaScript가 필요합니다. <a href={withBase('/concepts/')}>전체 개념 목록</a>에서 찾아보세요.</p></noscript>
+    </div>
+  </div>
+</Base>
+
+<script>
+  interface Hit {
+    url: string;
+    title: string;
+    titleEn: string;
+    excerpt: string;
+    level: string;
+    status: string;
+  }
+  const root = document.getElementById('search-root') as HTMLElement;
+  const base = root.dataset.base ?? '/';
+  const input = document.getElementById('s-q') as HTMLInputElement;
+  const selLevel = document.getElementById('s-level') as HTMLSelectElement;
+  const selTrack = document.getElementById('s-track') as HTMLSelectElement;
+  const statusEl = document.getElementById('s-status') as HTMLElement;
+  const list = document.getElementById('s-results') as HTMLElement;
+  const more = document.getElementById('s-more') as HTMLButtonElement;
+  const PAGE = 30;
+
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const STATUS: Record<string, string> = { planned: '준비 중', draft: '초안', published: '' };
+
+  type Runner = (q: string, level: string, track: string) => Promise<{ total: number; load: (from: number, n: number) => Promise<Hit[]> }>;
+  let runner: Runner | undefined;
+  let mode = '';
+
+  // Primary: Pagefind index generated at build time.
+  async function pagefindRunner(): Promise<Runner> {
+    const pf = await import(/* @vite-ignore */ `${base}pagefind/pagefind.js`);
+    await pf.options({ basePath: `${base}pagefind/` });
+    await pf.init();
+    mode = 'pagefind';
+    return async (q, level, track) => {
+      const filters: Record<string, string> = {};
+      if (level) filters.level = level;
+      if (track) filters.track = track;
+      const res = await pf.search(q || null, { filters });
+      return {
+        total: res.results.length,
+        load: async (from, n) => {
+          const part = await Promise.all(res.results.slice(from, from + n).map((r: { data: () => Promise<any> }) => r.data()));
+          return part.map((d) => ({
+            url: d.url,
+            title: d.meta?.title ?? d.url,
+            titleEn: d.meta?.titleEn ?? '',
+            excerpt: d.excerpt ?? '',
+            level: d.filters?.level?.[0] ?? '',
+            status: d.filters?.status?.[0] ?? '',
+          }));
+        },
+      };
+    };
+  }
+
+  // Fallback: substring search over concept-index.json (title, English title, summary).
+  async function jsonRunner(): Promise<Runner> {
+    const r = await fetch(`${base}concept-index.json`);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const idx = (await r.json()) as Record<string, { title: string; titleEn: string; level: number; summary: string; status: string }>;
+    mode = 'json';
+    return async (q, level) => {
+      const t = q.toLowerCase();
+      const hits = Object.entries(idx)
+        .filter(([, c]) => (!level || `L${c.level}` === level) && (!t || [c.title, c.titleEn, c.summary].join(' ').toLowerCase().includes(t)))
+        .map(([id, c]) => ({ url: `${base}concepts/${id}/`, title: c.title, titleEn: c.titleEn, excerpt: esc(c.summary), level: `L${c.level}`, status: c.status }));
+      return { total: hits.length, load: async (from, n) => hits.slice(from, from + n) };
+    };
+  }
+
+  async function getRunner(): Promise<Runner> {
+    if (runner) return runner;
+    try {
+      runner = await pagefindRunner();
+    } catch {
+      runner = await jsonRunner();
+    }
+    return runner;
+  }
+
+  let seq = 0;
+  let current: { total: number; load: (from: number, n: number) => Promise<Hit[]> } | undefined;
+  let shown = 0;
+
+  function render(h: Hit): string {
+    const st = STATUS[h.status] ?? '';
+    return `<li><a class="search-hit" href="${esc(h.url)}"><span class="search-hit-title">${esc(h.title)}</span>${
+      h.titleEn ? `<span class="search-hit-en">${esc(h.titleEn)}</span>` : ''
+    }<span class="search-hit-excerpt">${h.excerpt}</span><span class="search-hit-meta">${
+      h.level ? `<span class="level-badge" data-level="${esc(h.level.replace('L', ''))}">${esc(h.level)}</span>` : ''
+    }${st ? `<span class="status-badge" data-status="${esc(h.status)}">${st}</span>` : ''}</span></a></li>`;
+  }
+
+  async function run() {
+    const my = ++seq;
+    const q = input.value.trim();
+    const level = selLevel.value;
+    const track = selTrack.value;
+    try {
+      const url = new URL(location.href);
+      if (q) url.searchParams.set('q', q);
+      else url.searchParams.delete('q');
+      history.replaceState(null, '', url);
+    } catch {
+      /* ignore */
+    }
+    if (!q && !level && !track) {
+      list.innerHTML = '';
+      more.hidden = true;
+      current = undefined;
+      statusEl.textContent = '검색어를 입력하세요.';
+      return;
+    }
+    statusEl.textContent = '검색 중...';
+    let r: Runner;
+    try {
+      r = await getRunner();
+    } catch {
+      statusEl.textContent = '검색 색인을 불러오지 못했습니다. 전체 개념 목록에서 찾아보세요.';
+      return;
+    }
+    const res = await r(q, level, track);
+    if (my !== seq) return;
+    current = res;
+    const hits = await res.load(0, PAGE);
+    if (my !== seq) return;
+    shown = hits.length;
+    list.innerHTML = hits.map(render).join('');
+    more.hidden = shown >= res.total;
+    statusEl.textContent = res.total === 0 ? '검색 결과가 없습니다. 다른 표기(영어, 약어)로 시도해 보세요.' : `${res.total}개 결과`;
+    root.dataset.mode = mode;
+  }
+
+  more.addEventListener('click', async () => {
+    if (!current) return;
+    const hits = await current.load(shown, PAGE);
+    shown += hits.length;
+    list.insertAdjacentHTML('beforeend', hits.map(render).join(''));
+    more.hidden = shown >= current.total;
+  });
+
+  let timer: number | undefined;
+  input.addEventListener('input', () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(run, 150);
+  });
+  selLevel.addEventListener('change', run);
+  selTrack.addEventListener('change', run);
+
+  const initial = new URLSearchParams(location.search).get('q');
+  if (initial) input.value = initial;
+  run();
+</script>

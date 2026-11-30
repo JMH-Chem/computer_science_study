@@ -1,0 +1,25 @@
+---
+import { getSiteGraph } from '../../lib/site-graph';
+import { withBase } from '../../lib/paths';
+
+interface Props {
+  /** Track id (e.g. "electronic-structure"). */
+  id: string;
+  /** Link to the track page. Use false inside another link (cards). */
+  link?: boolean;
+  /** Show only the track code (A–K). */
+  short?: boolean;
+}
+
+const { id, link = true, short = false } = Astro.props;
+const { curriculum } = await getSiteGraph();
+const track = curriculum.tracks.find((t) => t.id === id);
+const Tag = link ? 'a' : 'span';
+const href = link ? withBase(`/tracks/${id}/`) : undefined;
+---
+
+<Tag class="track-tag" href={href} style={`--tc: var(--track-${id})`} title={track?.title}>
+  <span class="track-tag-dot" aria-hidden="true"></span>
+  <span class="track-tag-code">{track?.code ?? ''}</span>
+  {!short && <span class="track-tag-name">{track?.title ?? id}</span>}
+</Tag>

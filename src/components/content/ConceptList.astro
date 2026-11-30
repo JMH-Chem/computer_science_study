@@ -1,0 +1,109 @@
+---
+import type { ConceptNode } from '../../lib/graph';
+import { getSiteGraph } from '../../lib/site-graph';
+import { withBase } from '../../lib/paths';
+import ConceptCard from './ConceptCard.astro';
+import LevelBadge from './LevelBadge.astro';
+import TrackTag from './TrackTag.astro';
+import StatusBadge from './StatusBadge.astro';
+
+interface Props {
+  concepts: ConceptNode[];
+  /** Group headings: by level (default), by primary track, or none. */
+  group?: 'level' | 'track' | 'none';
+  /** Dense one-row-per-concept list instead of cards. */
+  compact?: boolean;
+  /** Heading tag for group titles. */
+  headingLevel?: 2 | 3;
+  /** Prefix for group anchor ids (level-1, track-math, ...). */
+  idPrefix?: string;
+}
+
+const { concepts, group = 'level', compact = false, headingLevel = 2, idPrefix = '' } = Astro.props;
+const { curriculum } = await getSiteGraph();
+const trackOrder = new Map<string, number>(curriculum.tracks.map((t, i) => [t.id as string, i]));
+const Heading = `h${headingLevel}` as 'h2' | 'h3';
+
+interface Group {
+  key: string;
+  id: string;
+  label: string;
+  sub: string;
+  items: ConceptNode[];
+}
+
+const sorted = [...concepts].sort(
+  (a, b) =>
+    a.level - b.level ||
+    (trackOrder.get(a.tracks[0]) ?? 99) - (trackOrder.get(b.tracks[0]) ?? 99) ||
+    a.title.localeCompare(b.title, 'ko'),
+);
+
+const groups: Group[] = [];
+if (group === 'none') {
+  groups.push({ key: 'all', id: '', label: '', sub: '', items: sorted });
+} else if (group === 'level') {
+  for (const lv of curriculum.levels) {
+    const items = sorted.filter((c) => c.level === lv.level);
+    if (items.length) groups.push({ key: String(lv.level), id: `${idPrefix}level-${lv.level}`, label: `L${lv.level} ${lv.name}`, sub: lv.audience, items });
+  }
+} else {
+  for (const t of curriculum.tracks) {
+    const items = sorted.filter((c) => c.tracks[0] === t.id);
+    if (items.length) groups.push({ key: t.id, id: `${idPrefix}track-${t.id}`, label: `${t.code}. ${t.title}`, sub: '', items });
+  }
+}
+---
+
+{
+  groups.map((g) => (
+    <section class="clist-group" data-group={g.key} id={g.id || undefined}>
+      {g.label && (
+        <Heading class="clist-heading">
+          {g.label}
+          <span class="clist-count"><span class="clist-count-n">{g.items.length}</span>개</span>
+          {g.sub && <span class="clist-sub">{g.sub}</span>}
+        </Heading>
+      )}
+      {compact ? (
+        <ul class="clist-rows">
+          {g.items.map((c) => (
+            <li
+              class="clist-item"
+              data-level={c.level}
+              data-status={c.status}
+              data-tracks={c.tracks.join(' ')}
+              data-search={[c.title, c.titleEn, ...c.aliases, c.summary].join(' ').toLowerCase()}
+            >
+              <a class="crow" href={withBase(`/concepts/${c.id}/`)} data-status={c.status}>
+                <span class="crow-main">
+                  <span class="crow-title">{c.title}</span>
+                  <span class="crow-en">{c.titleEn}</span>
+                </span>
+                <span class="crow-meta">
+                  <StatusBadge status={c.status} compact />
+                  <TrackTag id={c.tracks[0]} link={false} short />
+                  {group !== 'level' && <LevelBadge level={c.level} short />}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ul class="card-grid">
+          {g.items.map((c) => (
+            <li
+              class="clist-item"
+              data-level={c.level}
+              data-status={c.status}
+              data-tracks={c.tracks.join(' ')}
+              data-search={[c.title, c.titleEn, ...c.aliases, c.summary].join(' ').toLowerCase()}
+            >
+              <ConceptCard concept={c} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  ))
+}

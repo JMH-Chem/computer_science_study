@@ -1,8 +1,89 @@
 ---
 import Base from '../layouts/Base.astro';
+import ConceptCard from '../components/content/ConceptCard.astro';
+import { getSiteGraph } from '../lib/site-graph';
+import { withBase } from '../lib/paths';
+
+const { graph, curriculum } = await getSiteGraph();
+const nodes = [...graph.nodes.values()];
+const total = nodes.length;
+const published = nodes.filter((n) => n.status === 'published');
+const countByLevel = (lv: number) => nodes.filter((n) => n.level === lv).length;
+const countByTrack = (id: string) => nodes.filter((n) => n.tracks[0] === id).length;
+const recent = published.sort((a, b) => a.level - b.level || a.id.localeCompare(b.id)).slice(0, 6);
 ---
 
 <Base title="CompChem Atlas" description="계산화학을 지도처럼 탐색하며 배우는 한국어 학습 사이트">
-  <h1>CompChem Atlas</h1>
-  <p>계산화학의 개념을 선수 관계로 이어진 지도 위에서 탐색하며 배우는 학습 사이트입니다.</p>
+  <div class="page-wide">
+    <section class="hero">
+      <h1>CompChem Atlas</h1>
+      <p>
+        계산화학은 양자역학, 수치해석, 통계역학, 프로그래밍이 겹치는 분야라서 무엇부터 공부해야 할지 알기 어렵습니다.
+        CompChem Atlas는 입문부터 방법론 개발까지 {total}개 개념을 선수 관계로 이어 놓은 학습 지도입니다. 지금 아는 곳에서
+        시작해 필요한 선수 개념을 따라 내려가고, 다음에 배울 개념으로 올라갈 수 있습니다.
+      </p>
+      <div class="stat-row" aria-label="사이트 통계">
+        <div class="stat"><span class="stat-n">{total}</span><span class="stat-label">개념</span></div>
+        <div class="stat"><span class="stat-n">{published.length}</span><span class="stat-label">본문 완료</span></div>
+        <div class="stat"><span class="stat-n">{curriculum.tracks.length}</span><span class="stat-label">트랙</span></div>
+      </div>
+      <div class="btn-row">
+        <a class="btn" href={withBase('/map/')}>지식 지도 보기</a>
+        <a class="btn btn--ghost" href={withBase('/concepts/')}>전체 개념 목록</a>
+      </div>
+    </section>
+
+    <section class="page-section" aria-labelledby="by-level">
+      <h2 id="by-level">레벨로 시작하기</h2>
+      <p class="muted">현재 수준에 맞는 레벨에서 시작하세요. 각 레벨은 이전 레벨의 내용을 바탕으로 합니다.</p>
+      <ul class="card-grid card-grid--5">
+        {
+          curriculum.levels.map((lv) => (
+            <li>
+              <a class="info-card info-card--level" href={withBase(`/levels/${lv.level}/`)} style={`--lc: var(--level-${lv.level})`}>
+                <span class="info-card-title">L{lv.level} {lv.name}</span>
+                <span class="info-card-sub">{lv.audience} · 개념 {countByLevel(lv.level)}개</span>
+                <span class="info-card-body"><span class="label">도달 목표</span><br />{lv.outcome}</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section class="page-section" aria-labelledby="by-track">
+      <h2 id="by-track">분야별로 보기</h2>
+      <ul class="card-grid">
+        {
+          curriculum.tracks.map((t) => (
+            <li>
+              <a class="info-card info-card--track" href={withBase(`/tracks/${t.id}/`)} style={`--tc: var(--track-${t.id})`}>
+                <span class="info-card-title">{t.code}. {t.title}</span>
+                <span class="info-card-sub">{t.titleEn}</span>
+                <span class="info-card-body">{t.description}</span>
+                <span class="info-card-foot">개념 {countByTrack(t.id)}개</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    {
+      recent.length > 0 && (
+        <section class="page-section" aria-labelledby="recent">
+          <h2 id="recent">본문이 있는 개념</h2>
+          <ul class="card-grid">
+            {recent.map((c) => <li><ConceptCard concept={c} /></li>)}
+          </ul>
+        </section>
+      )
+    }
+
+    <section class="page-section">
+      <p class="muted small">
+        학습 내용은 AI가 작성한 초안이며 전문가 검토 전 배지가 붙어 있습니다. 자세한 내용은 <a href={withBase('/about/')}>소개</a>를 참고하세요.
+      </p>
+    </section>
+  </div>
 </Base>

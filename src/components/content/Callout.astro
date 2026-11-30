@@ -1,0 +1,18 @@
+---
+interface Props {
+  type?: 'note' | 'tip' | 'warning' | 'misconception';
+  title?: string;
+}
+
+const { type = 'note', title } = Astro.props;
+const LABELS = { note: '참고', tip: '팁', warning: '주의', misconception: '흔한 오해' } as const;
+const label = LABELS[type] ?? LABELS.note;
+---
+
+<aside class={`callout callout--${type}`} role="note">
+  <p class="callout-title">
+    <span class="callout-label">{label}</span>
+    {title && <span class="callout-heading">{title}</span>}
+  </p>
+  <div class="callout-body"><slot /></div>
+</aside>

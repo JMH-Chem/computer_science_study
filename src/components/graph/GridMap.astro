@@ -1,0 +1,106 @@
+---
+import { getSiteGraph } from '../../lib/site-graph';
+import { withBase } from '../../lib/paths';
+import { STATUS_LABEL } from './graph-style';
+import type { ConceptNode } from '../../lib/graph';
+import './graph.css';
+
+const { graph, curriculum } = await getSiteGraph();
+const nodes = [...graph.nodes.values()];
+const levels = [1, 2, 3, 4, 5].map((l) => ({
+  level: l,
+  name: curriculum.levels.find((x) => x.level === l)?.name ?? '',
+}));
+
+const cell = new Map<string, ConceptNode[]>();
+for (const n of nodes) {
+  const key = `${n.tracks[0]}|${n.level}`;
+  (cell.get(key) ?? cell.set(key, []).get(key)!).push(n);
+}
+for (const list of cell.values()) list.sort((a, b) => (a.id < b.id ? -1 : 1));
+
+const rows = curriculum.tracks.map((t) => {
+  const byLevel = levels.map((l) => ({ ...l, items: cell.get(`${t.id}|${l.level}`) ?? [] }));
+  return { track: t, byLevel, total: byLevel.reduce((s, l) => s + l.items.length, 0) };
+});
+const href = (id: string) => withBase(`/concepts/${id}/`);
+---
+
+<section class="gm" aria-labelledby="gm-heading">
+  <h2 id="gm-heading">트랙 x 레벨 목록</h2>
+  <p class="gm-legend">
+    모든 개념을 주 트랙(행)과 레벨(열)로 나눈 목록입니다. 굵은 글씨는 본문이 있는 개념, 점선 밑줄은 준비 중인 개념입니다.
+  </p>
+
+  <div class="gm-table-wrap">
+    <table class="gm-table">
+      <caption class="visually-hidden">트랙과 레벨별 개념 목록</caption>
+      <thead>
+        <tr>
+          <th scope="col">트랙</th>
+          {levels.map((l) => <th scope="col">레벨 {l.level}{l.name && <><br /><small>{l.name}</small></>}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {
+          rows.map(({ track, byLevel }) => (
+            <tr>
+              <th scope="row">
+                <span class="gm-track-bar" style={`background:var(--track-${track.id})`} aria-hidden="true" />
+                {track.code}. {track.title}
+              </th>
+              {byLevel.map((l) => (
+                <td>
+                  {l.items.length > 0 && (
+                    <ul>
+                      {l.items.map((n) => (
+                        <li>
+                          <a class="gm-link" data-status={n.status} href={href(n.id)}>
+                            {n.title}
+                            {n.status !== 'published' && <span class="visually-hidden"> ({STATUS_LABEL[n.status]})</span>}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </td>
+              ))}
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="gm-list">
+    {
+      rows.map(({ track, byLevel, total }) => (
+        <details>
+          <summary>
+            <span class="gm-track-bar" style={`background:var(--track-${track.id})`} aria-hidden="true" />
+            {track.code}. {track.title} ({total})
+          </summary>
+          <div class="gm-body">
+            {byLevel
+              .filter((l) => l.items.length > 0)
+              .map((l) => (
+                <>
+                  <h4>레벨 {l.level}{l.name && ` · ${l.name}`}</h4>
+                  <ul>
+                    {l.items.map((n) => (
+                      <li>
+                        <a class="gm-link" data-status={n.status} href={href(n.id)}>
+                          {n.title}
+                          {n.status !== 'published' && <span class="visually-hidden"> ({STATUS_LABEL[n.status]})</span>}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ))}
+          </div>
+        </details>
+      ))
+    }
+  </div>
+</section>

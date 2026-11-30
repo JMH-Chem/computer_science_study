@@ -1,0 +1,71 @@
+---
+import Base from '../layouts/Base.astro';
+import ConceptGraph from '../components/graph/ConceptGraph';
+import GridMap from '../components/graph/GridMap.astro';
+import { getSiteGraph } from '../lib/site-graph';
+import '../components/graph/graph.css';
+
+const { graph, curriculum } = await getSiteGraph();
+const total = graph.nodes.size;
+const edgeCount = graph.edges.filter((e) => e.type === 'prerequisite').length;
+const ready = [...graph.nodes.values()].filter((n) => n.status !== 'planned').length;
+---
+
+<Base title="지식 지도" description="계산화학 개념과 선수 관계를 한눈에 보는 전체 지식 지도">
+  <div class="map-page">
+    <h1>전체 지식 지도</h1>
+    <p class="map-lead">
+      개념 {total}개와 선수 관계 {edgeCount}개를 한 장에 담았습니다. 색은 분야(트랙), 크기와 테두리 굵기는 레벨입니다.
+      개념을 누르면 선수와 다음 개념으로 이어 갈 수 있습니다.
+    </p>
+    <ul class="map-stats" aria-label="통계">
+      <li><strong>{total}</strong> 개념</li>
+      <li><strong>{edgeCount}</strong> 선수 관계</li>
+      <li><strong>{curriculum.tracks.length}</strong> 트랙</li>
+      <li><strong>{ready}</strong> 본문 있음</li>
+    </ul>
+
+    <p class="map-skip"><a href="#gm-heading">그래프 없이 트랙 x 레벨 목록으로 바로 가기</a></p>
+
+    <ConceptGraph client:only="react" />
+
+    <GridMap />
+  </div>
+</Base>
+
+<style is:global>
+  main:has(.map-page) {
+    max-width: 96rem;
+  }
+  .map-page h1 {
+    margin-bottom: 0.4rem;
+  }
+  .map-lead {
+    color: var(--text-muted);
+    margin-bottom: 0.6rem;
+  }
+  .map-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1.4rem;
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1rem;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+  }
+  .map-stats li + li {
+    margin-top: 0;
+  }
+  .map-stats strong {
+    color: var(--text);
+    font-size: 1.15rem;
+  }
+  .map-skip {
+    margin: 0 0 0.5rem;
+    font-size: 0.9rem;
+  }
+  .map-page .gm {
+    margin-top: 2rem;
+  }
+</style>

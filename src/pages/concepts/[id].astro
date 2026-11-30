@@ -1,0 +1,54 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { getEntry, render } from 'astro:content';
+import { parse as parseYaml } from 'yaml';
+import termsRaw from '../../data/terms.yaml?raw';
+import Concept from '../../layouts/Concept.astro';
+import Callout from '../../components/content/Callout.astro';
+import { getSiteGraph } from '../../lib/site-graph';
+import { getApplications, getBridges, getContrasts, getLearningPath, getLeadsTo, getPrerequisites, getRelated, getUsedBy } from '../../lib/graph';
+
+export const getStaticPaths = (async () => {
+  const { graph } = await getSiteGraph();
+  return [...graph.nodes.keys()].map((id) => ({ params: { id } }));
+}) satisfies GetStaticPaths;
+
+const { id } = Astro.params;
+const { graph } = await getSiteGraph();
+const node = graph.nodes.get(id)!;
+
+const entry = node.status === 'planned' ? undefined : await getEntry('concepts', id);
+const rendered = entry ? await render(entry) : undefined;
+const Content = rendered?.Content;
+const headings = (rendered?.headings ?? []).filter((h) => h.depth === 2).map((h) => ({ slug: h.slug, text: h.text }));
+
+// Abbreviations from the glossary whose term names this concept.
+interface Term { ko: string; en: string; abbr?: string }
+const terms = (parseYaml(termsRaw) as { terms: Term[] }).terms;
+const norm = (s: string) => s.toLowerCase().replace(/[\s\-–—]/g, '');
+const abbrs = terms
+  .filter((t) => t.abbr && (norm(t.ko) === norm(node.title) || norm(t.en) === norm(node.titleEn)))
+  .map((t) => t.abbr as string);
+const aliases = [...new Set([...node.aliases, ...abbrs])];
+
+const pathIds = getLearningPath(graph, id).filter((x) => x !== id);
+const path = pathIds.map((x) => graph.nodes.get(x)!);
+---
+
+<Concept
+  node={node}
+  reviewed={entry?.data.reviewed ?? false}
+  aliases={aliases}
+  references={entry?.data.references ?? []}
+  headings={headings}
+  prerequisites={getPrerequisites(graph, id)}
+  path={path}
+  leadsTo={getLeadsTo(graph, id)}
+  related={getRelated(graph, id)}
+  applications={getApplications(graph, id)}
+  usedBy={getUsedBy(graph, id)}
+  contrasts={getContrasts(graph, id)}
+  bridges={getBridges(graph, id)}
+>
+  {Content && <Content components={{ Callout }} />}
+</Concept>

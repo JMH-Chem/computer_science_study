@@ -1,0 +1,74 @@
+---
+import Base from '../layouts/Base.astro';
+import StatusBadge from '../components/content/StatusBadge.astro';
+import { getSiteGraph } from '../lib/site-graph';
+import { withBase } from '../lib/paths';
+
+const { graph, curriculum } = await getSiteGraph();
+const total = graph.nodes.size;
+---
+
+<Base title="소개" description="CompChem Atlas의 목적, 레벨과 트랙, 콘텐츠 품질 표시, 라이선스, 기여 방법">
+  <div class="page-wide">
+    <div style="max-width: var(--measure)">
+      <h1 class="page-title">소개</h1>
+
+      <h2>이 사이트의 목적</h2>
+      <p>
+        CompChem Atlas는 계산화학을 처음 접하는 학부생부터 방법론을 개발하는 연구자까지, 무엇을 어떤 순서로 배워야 하는지
+        한눈에 볼 수 있게 하려는 한국어 학습 사이트입니다. 개념 {total}개가 선수 관계로 연결되어 있어서, 어떤 개념이
+        어려우면 그 개념의 선수 개념으로 내려가고, 이해한 뒤에는 후행 개념으로 올라갈 수 있습니다.
+        <a href={withBase('/map/')}>지식 지도</a>에서 전체 구조를 볼 수 있습니다.
+      </p>
+      <p>한국어 본문에 영어 용어를 병기하며, 용어 표기는 <a href={withBase('/glossary/')}>용어집</a>을 기준으로 합니다.</p>
+
+      <h2>레벨</h2>
+      <p>개념마다 처음 만나는 레벨이 정해져 있습니다.</p>
+      <ul>
+        {
+          curriculum.levels.map((l) => (
+            <li>
+              <a href={withBase(`/levels/${l.level}/`)}><strong>L{l.level} {l.name}</strong></a> ({l.audience}): {l.outcome}
+            </li>
+          ))
+        }
+      </ul>
+
+      <h2>트랙</h2>
+      <p>개념은 11개 분야로 나뉘며, 한 개념이 여러 트랙에 걸칠 수 있습니다. 첫 번째 트랙이 주 트랙입니다.</p>
+      <ul>
+        {
+          curriculum.tracks.map((t) => (
+            <li><a href={withBase(`/tracks/${t.id}/`)}><strong>{t.code}. {t.title}</strong></a></li>
+          ))
+        }
+      </ul>
+
+      <h2>콘텐츠 상태와 검토 표시</h2>
+      <p>
+        본문은 AI가 작성한 초안이며, 사람 전문가의 검토를 거치기 전까지 틀린 내용이 있을 수 있습니다. 수치와 식은 가능한 한
+        검증된 계산이나 교재 근거를 따르지만, 학습 결과를 연구에 쓰기 전에는 참고문헌에서 직접 확인하세요.
+      </p>
+      <ul>
+        <li><StatusBadge status="planned" /> 본문이 아직 없고 제목과 한 줄 요약, 선수 관계만 있는 개념.</li>
+        <li><StatusBadge status="draft" /> 본문 초안이 있으나 편집 중인 개념.</li>
+        <li><StatusBadge status="published" /> 본문은 공개되었지만 전문가 검토를 받지 않은 개념.</li>
+        <li>배지가 없는 개념은 전문가 검토를 마친 것입니다.</li>
+      </ul>
+
+      <h2>라이선스</h2>
+      <p>
+        코드는 <a href="https://opensource.org/license/mit">MIT 라이선스</a>, 학습 콘텐츠(본문과 커리큘럼)는
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a> 라이선스로 공개됩니다. 출처를 밝히면
+        복사·변형해 쓸 수 있고, 변형물은 같은 라이선스로 공개해야 합니다.
+      </p>
+
+      <h2>기여 방법</h2>
+      <p>
+        오류 제보, 용어 제안, 새 개념 본문은 저장소의 이슈와 풀 리퀘스트로 받습니다. 새 본문은 개념 하나당 MDX 파일 하나이며,
+        작성 규칙은 저장소의 <code>docs/content-guide.md</code>에 정리됩니다. 전문가 검토 표시(<code>reviewed</code>)는 검토자가
+        확인한 뒤에만 바꿉니다.
+      </p>
+    </div>
+  </div>
+</Base>

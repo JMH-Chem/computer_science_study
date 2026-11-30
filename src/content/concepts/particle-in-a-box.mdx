@@ -1,0 +1,39 @@
+---
+title: 상자 속 입자
+titleEn: Particle in a box
+aliases: [무한 퍼텐셜 우물, 1차원 상자]
+level: 1
+tracks: [quantum-basics]
+summary: 경계조건이 에너지 양자화를 낳는 과정을 보여 주는 가장 단순한 양자 모형.
+prerequisites: [schrodinger-equation]
+related: [harmonic-oscillator]
+estimatedMinutes: 15
+references:
+  - text: "Atkins, Physical Chemistry, 양자 이론 입문 장 (임시 초안, 정식 본문에서 장·절 확정)"
+status: draft
+reviewed: false
+---
+
+이 문서는 페이지 레이아웃 확인용 임시 초안이며, 정식 본문 작성자가 교체합니다.
+
+## 모형의 설정
+
+길이 $L$인 일차원 상자 안에서 입자가 자유롭게 움직이고, 벽에서는 퍼텐셜이 무한대라고 합니다. 입자는 상자 밖으로 나갈 수 없으므로 파동함수는 두 벽에서 0이어야 합니다. 이 경계조건을 [[schrodinger-equation]]에 적용하는 것이 전부입니다.
+
+## 에너지 준위
+
+경계조건을 만족하는 해는 사인 함수이고, 허용되는 에너지는 양자수 $n = 1, 2, 3, \dots$에 따라 띄엄띄엄 놓입니다.
+
+$$
+E_n = \frac{n^2 h^2}{8 m L^2}
+$$
+
+상자가 좁아질수록 $L^{-2}$에 비례해 준위 간격이 커집니다. 에너지가 연속적이지 않고 끊어진 값만 가지는 이 현상이 양자화입니다.
+
+<Callout type="misconception" title="바닥 상태의 에너지는 0이 아니다">
+$n=0$은 허용되지 않으므로 입자는 가만히 있을 수 없습니다. 가장 낮은 에너지 $E_1$도 0보다 큽니다.
+</Callout>
+
+## 다른 모형과의 연결
+
+상자 속 입자는 구속이 양자화를 만든다는 사실을 가장 쉽게 보여 줍니다. 퍼텐셜이 이차 함수인 [[harmonic-oscillator|조화 진동자]]에서도 같은 원리가 나타나지만 준위 간격이 일정해지는 점이 다릅니다.

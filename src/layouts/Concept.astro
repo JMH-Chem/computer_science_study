@@ -1,0 +1,196 @@
+---
+import Base from './Base.astro';
+import type { ConceptNode } from '../lib/graph';
+import { withBase } from '../lib/paths';
+import LevelBadge from '../components/content/LevelBadge.astro';
+import TrackTag from '../components/content/TrackTag.astro';
+import StatusBadge from '../components/content/StatusBadge.astro';
+import ConceptCard from '../components/content/ConceptCard.astro';
+
+interface Props {
+  node: ConceptNode;
+  reviewed: boolean;
+  /** Aliases plus abbreviations from the glossary. */
+  aliases: string[];
+  references: { text: string; url?: string }[];
+  /** h2 headings of the body (published/draft only). */
+  headings: { slug: string; text: string }[];
+  prerequisites: ConceptNode[];
+  path: ConceptNode[];
+  leadsTo: ConceptNode[];
+  related: ConceptNode[];
+  applications: ConceptNode[];
+  usedBy: ConceptNode[];
+  contrasts: ConceptNode[];
+  bridges: ConceptNode[];
+}
+
+const { node, reviewed, aliases, references, headings, prerequisites, path, leadsTo, related, applications, usedBy, contrasts, bridges } =
+  Astro.props;
+const hasBody = node.status !== 'planned';
+const showToc = hasBody && headings.length > 0;
+const description = `${node.title} (${node.titleEn}) — ${node.summary}`;
+---
+
+<Base title={node.title} description={description}>
+  <div class:list={['concept-layout', showToc && 'concept-layout--toc']}>
+    {
+      showToc && (
+        <nav class="toc" aria-label="목차">
+          <details open>
+            <summary>목차</summary>
+            <p class="toc-title">목차</p>
+            <ol>
+              {headings.map((h) => (
+                <li><a href={`#${h.slug}`}>{h.text}</a></li>
+              ))}
+            </ol>
+          </details>
+        </nav>
+      )
+    }
+    <article class="concept-main" data-pagefind-body data-concept-id={node.id}>
+      <header class="concept-header">
+        <p class="small muted" data-pagefind-ignore>
+          <a href={withBase('/concepts/')}>개념 목록</a>
+        </p>
+        <h1 data-pagefind-meta="title" data-pagefind-weight="10">{node.title}</h1>
+        <p class="concept-title-en" data-pagefind-meta="titleEn" data-pagefind-weight="6">{node.titleEn}</p>
+        <div class="concept-badges" data-pagefind-ignore>
+          <LevelBadge level={node.level} />
+          {node.tracks.map((t) => <TrackTag id={t} />)}
+          <StatusBadge status={node.status} reviewed={reviewed} />
+        </div>
+        {node.estimatedMinutes && <p class="concept-meta" data-pagefind-ignore>예상 학습 시간 약 {node.estimatedMinutes}분</p>}
+        {aliases.length > 0 && <p class="concept-meta" data-pagefind-weight="8">별칭·약어: {aliases.join(', ')}</p>}
+        <span hidden data-pagefind-filter="level[data-v]" data-v={`L${node.level}`}></span>
+        {node.tracks.map((t) => <span hidden data-pagefind-filter="track[data-v]" data-v={t}></span>)}
+        <span hidden data-pagefind-filter="status[data-v]" data-v={node.status}></span>
+      </header>
+
+      <div class="summary-box" data-pagefind-meta="summary"><p>{node.summary}</p></div>
+
+      <section class="concept-section concept-section--first" aria-labelledby="sec-prereq" data-pagefind-ignore>
+        <h2 id="sec-prereq" data-pagefind-ignore>먼저 알아야 할 것</h2>
+        {
+          prerequisites.length > 0 ? (
+            <ul class="card-grid card-grid--2">
+              {prerequisites.map((c) => <li><ConceptCard concept={c} /></li>)}
+            </ul>
+          ) : (
+            <p class="empty-note" data-pagefind-ignore>선수 개념 없이 시작할 수 있습니다.</p>
+          )
+        }
+      </section>
+
+      {
+        path.length > 0 && (
+          <section class="concept-section" data-pagefind-ignore>
+            <details class="path-details">
+              <summary>여기까지 오는 길 ({path.length}단계)</summary>
+              <ol class="path-list">
+                {path.map((c) => (
+                  <li>
+                    <a class="concept-link" data-concept={c.id} data-status={c.status} href={withBase(`/concepts/${c.id}/`)}>{c.title}</a>
+                    <LevelBadge level={c.level} short />
+                  </li>
+                ))}
+              </ol>
+            </details>
+          </section>
+        )
+      }
+
+      <section class="concept-section" aria-label="본문">
+        {
+          hasBody ? (
+            <div class="prose"><slot /></div>
+          ) : (
+            <div class="planned-notice" data-pagefind-ignore>
+              <p><strong>이 개념의 본문은 준비 중입니다.</strong></p>
+              <p>위의 한 줄 요약과 아래 선수·후행 개념을 따라가며 전체 학습 순서에서 이 개념의 위치를 확인할 수 있습니다.</p>
+              <p class="small muted">{node.summary}</p>
+            </div>
+          )
+        }
+      </section>
+
+      <div id="local-graph-slot" data-concept={node.id} data-pagefind-ignore></div>
+
+      <div data-pagefind-ignore>
+        {
+          leadsTo.length > 0 && (
+            <section class="concept-section" aria-labelledby="sec-next">
+              <h2 id="sec-next">다음에 배울 것</h2>
+              <ul class="card-grid">{leadsTo.map((c) => <li><ConceptCard concept={c} /></li>)}</ul>
+            </section>
+          )
+        }
+        {
+          related.length > 0 && (
+            <section class="concept-section" aria-labelledby="sec-related">
+              <h2 id="sec-related">관련 개념</h2>
+              <ul class="card-grid">{related.map((c) => <li><ConceptCard concept={c} /></li>)}</ul>
+            </section>
+          )
+        }
+        {
+          (applications.length > 0 || usedBy.length > 0) && (
+            <section class="concept-section" aria-labelledby="sec-apps">
+              <h2 id="sec-apps">이 개념이 쓰이는 곳</h2>
+              {applications.length > 0 && (
+                <>
+                  <h3>응용되는 개념</h3>
+                  <ul class="card-grid">{applications.map((c) => <li><ConceptCard concept={c} /></li>)}</ul>
+                </>
+              )}
+              {usedBy.length > 0 && (
+                <>
+                  <h3>이 개념을 활용하는 개념</h3>
+                  <ul class="card-grid">{usedBy.map((c) => <li><ConceptCard concept={c} /></li>)}</ul>
+                </>
+              )}
+            </section>
+          )
+        }
+        {
+          contrasts.length > 0 && (
+            <section class="concept-section" aria-labelledby="sec-contrast">
+              <h2 id="sec-contrast">헷갈리기 쉬운 개념</h2>
+              <ul class="card-grid">{contrasts.map((c) => <li><ConceptCard concept={c} /></li>)}</ul>
+            </section>
+          )
+        }
+        {
+          bridges.length > 0 && (
+            <section class="concept-section" aria-labelledby="sec-bridge">
+              <h2 id="sec-bridge">다른 분야에서는</h2>
+              <p class="muted small">이 개념과 이어지는, 주 분야가 다른 개념입니다.</p>
+              <ul class="card-grid bridge-grid">{bridges.map((c) => <li><ConceptCard concept={c} /></li>)}</ul>
+            </section>
+          )
+        }
+        {
+          references.length > 0 && (
+            <section class="concept-section" aria-labelledby="sec-refs">
+              <h2 id="sec-refs">참고문헌</h2>
+              <ol class="reference-list">
+                {references.map((r) => (
+                  <li>
+                    {r.text}
+                    {r.url && (
+                      <>
+                        {' '}
+                        <a href={r.url} rel="noopener noreferrer">링크</a>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )
+        }
+      </div>
+    </article>
+  </div>
+</Base>

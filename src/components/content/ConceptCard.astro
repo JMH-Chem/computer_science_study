@@ -1,0 +1,28 @@
+---
+import type { ConceptNode } from '../../lib/graph';
+import { withBase } from '../../lib/paths';
+import LevelBadge from './LevelBadge.astro';
+import TrackTag from './TrackTag.astro';
+import StatusBadge from './StatusBadge.astro';
+
+interface Props {
+  concept: ConceptNode;
+  /** Show the summary line (default true). */
+  summary?: boolean;
+}
+
+const { concept, summary = true } = Astro.props;
+---
+
+<a class="ccard" href={withBase(`/concepts/${concept.id}/`)} data-status={concept.status}>
+  <span class="ccard-badges">
+    <LevelBadge level={concept.level} />
+    <StatusBadge status={concept.status} compact />
+  </span>
+  <span class="ccard-title">{concept.title}</span>
+  <span class="ccard-en">{concept.titleEn}</span>
+  {summary && <span class="ccard-summary">{concept.summary}</span>}
+  <span class="ccard-tracks">
+    <TrackTag id={concept.tracks[0]} link={false} />
+  </span>
+</a>

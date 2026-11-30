@@ -1,0 +1,225 @@
+---
+import { parse as parseYaml } from 'yaml';
+import termsRaw from '../data/terms.yaml?raw';
+import Base from '../layouts/Base.astro';
+import { getSiteGraph } from '../lib/site-graph';
+import { withBase } from '../lib/paths';
+
+interface Term {
+  ko: string;
+  en: string;
+  abbr?: string;
+  avoid?: string[];
+  def: string;
+  note?: string;
+}
+interface Entry {
+  ko: string;
+  en: string;
+  abbr?: string;
+  avoid: string[];
+  def: string;
+  concept?: { id: string; title: string };
+  /** Extra line for alias-only entries ("→ concept"). */
+  aliasOf?: string;
+}
+
+const terms = (parseYaml(termsRaw) as { terms: Term[] }).terms;
+const { graph } = await getSiteGraph();
+const concepts = [...graph.nodes.values()];
+
+const norm = (s: string) => s.toLowerCase().replace(/[\s\-–—]/g, '');
+const byTitle = new Map<string, { id: string; title: string }>();
+for (const c of concepts) {
+  byTitle.set(norm(c.title), c);
+  byTitle.set(norm(c.titleEn), c);
+}
+
+const entries: Entry[] = terms.map((t) => ({
+  ko: t.ko,
+  en: t.en,
+  abbr: t.abbr,
+  avoid: t.avoid ?? [],
+  def: t.def,
+  concept: byTitle.get(norm(t.ko)) ?? byTitle.get(norm(t.en)),
+}));
+
+// Concept aliases that are not already a term name or abbreviation.
+const known = new Set(entries.flatMap((e) => [e.ko, e.en, e.abbr ?? ''].map(norm)));
+for (const c of concepts) {
+  for (const a of c.aliases) {
+    if (known.has(norm(a))) continue;
+    known.add(norm(a));
+    entries.push({ ko: a, en: '', avoid: [], def: `${c.title}(${c.titleEn})의 다른 이름.`, concept: c, aliasOf: c.title });
+  }
+}
+
+// Hangul initial consonant index (double consonants folded into their base).
+const CHO = ['ㄱ', 'ㄱ', 'ㄴ', 'ㄷ', 'ㄷ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅂ', 'ㅅ', 'ㅅ', 'ㅇ', 'ㅈ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+const CHO_ORDER = ['ㄱ', 'ㄴ', 'ㄷ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅅ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+function choseong(s: string): string {
+  const code = s.trim().codePointAt(0) ?? 0;
+  if (code >= 0xac00 && code <= 0xd7a3) return CHO[Math.floor((code - 0xac00) / 588)];
+  return '기타';
+}
+function letter(s: string): string {
+  const ch = s.trim().charAt(0).toUpperCase();
+  return /[A-Z]/.test(ch) ? ch : '기타';
+}
+
+function group(list: Entry[], key: (e: Entry) => string, order: string[], sortBy: (e: Entry) => string, locale: string) {
+  const map = new Map<string, Entry[]>();
+  for (const e of list) {
+    const k = key(e);
+    if (!map.has(k)) map.set(k, []);
+    map.get(k)!.push(e);
+  }
+  const keys = [...map.keys()].sort((a, b) => {
+    const ia = order.indexOf(a);
+    const ib = order.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
+  return keys.map((k) => ({ key: k, items: map.get(k)!.sort((a, b) => sortBy(a).localeCompare(sortBy(b), locale)) }));
+}
+
+const koGroups = group(entries, (e) => choseong(e.ko), CHO_ORDER, (e) => e.ko, 'ko');
+const enGroups = group(
+  entries.filter((e) => e.en),
+  (e) => letter(e.en),
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''),
+  (e) => e.en,
+  'en',
+);
+const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+const koKeys = new Set(koGroups.map((g) => g.key));
+const enKeys = new Set(enGroups.map((g) => g.key));
+const modes = [
+  { id: 'ko', groups: koGroups, index: [...CHO_ORDER, ...(koKeys.has('기타') ? ['기타'] : [])], keys: koKeys },
+  { id: 'en', groups: enGroups, index: [...ALPHA, ...(enKeys.has('기타') ? ['기타'] : [])], keys: enKeys },
+];
+---
+
+<Base title="용어집" description="계산화학 용어의 한국어 표기, 영어 원어, 약어, 정의 모음">
+  <div class="page-wide">
+    <h1 class="page-title">용어집</h1>
+    <p class="page-lead">본문에서 쓰는 용어 {entries.length}개의 표기 기준입니다. 같은 이름의 개념 페이지가 있으면 링크됩니다.</p>
+
+    <div class="gl-tabs" role="group" aria-label="색인 방식">
+      <button type="button" data-mode="ko" aria-pressed="true">가나다순</button>
+      <button type="button" data-mode="en" aria-pressed="false">ABC순</button>
+    </div>
+    <div class="filter-bar" style="grid-template-columns: 1fr">
+      <label>용어 찾기 (한글·영어·약어·정의)
+        <input type="search" id="gl-q" autocomplete="off" placeholder="예: 오비탈, HF, basis" />
+      </label>
+    </div>
+    <p class="filter-status" id="gl-count" role="status" aria-live="polite"></p>
+
+    {
+      modes.map((m) => (
+        <div class="gl-mode" data-mode={m.id} hidden={m.id !== 'ko'}>
+          <ul class="gl-index" aria-label="색인">
+            {m.index.map((k) => (
+              <li>
+                {m.keys.has(k) ? <a href={`#${m.id}-${k}`}>{k}</a> : <a href="#" aria-disabled="true" tabindex="-1">{k}</a>}
+              </li>
+            ))}
+          </ul>
+          {m.groups.map((g) => (
+            <section class="gl-group" id={`${m.id}-${g.key}`}>
+              <h2>{g.key}</h2>
+              <dl class="gl-list">
+                {g.items.map((e) => (
+                  <div
+                    class="gl-term"
+                    data-q={[e.ko, e.en, e.abbr ?? '', e.def, ...e.avoid].join(' ').toLowerCase()}
+                  >
+                    <dt>
+                      <span class="gl-ko">{e.ko}</span>
+                      {e.en && <span class="gl-en"> {e.en}</span>}
+                      {e.abbr && <span class="gl-abbr">{e.abbr}</span>}
+                    </dt>
+                    <dd class="gl-def">
+                      {e.def}
+                      {e.concept && (
+                        <>
+                          {' '}
+                          <a class="gl-link" href={withBase(`/concepts/${e.concept.id}/`)}>
+                            개념: {e.concept.title}
+                          </a>
+                        </>
+                      )}
+                    </dd>
+                    {e.avoid.length > 0 && <dd class="gl-avoid">비권장 표기: {e.avoid.join(', ')}</dd>}
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+        </div>
+      ))
+    }
+    <p class="empty-note" id="gl-empty" hidden>조건에 맞는 용어가 없습니다.</p>
+  </div>
+</Base>
+
+<script>
+  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.gl-tabs button'));
+  const modes = Array.from(document.querySelectorAll<HTMLElement>('.gl-mode'));
+  const q = document.getElementById('gl-q') as HTMLInputElement | null;
+  const count = document.getElementById('gl-count');
+  const empty = document.getElementById('gl-empty');
+  let mode = 'ko';
+  try {
+    const saved = localStorage.getItem('cca:glossary-mode');
+    if (saved === 'ko' || saved === 'en') mode = saved;
+  } catch {
+    /* storage unavailable */
+  }
+
+  function apply() {
+    const text = (q?.value ?? '').trim().toLowerCase();
+    for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+    let shown = 0;
+    let total = 0;
+    for (const m of modes) {
+      const active = m.dataset.mode === mode;
+      m.hidden = !active;
+      if (!active) continue;
+      for (const g of m.querySelectorAll<HTMLElement>('.gl-group')) {
+        let n = 0;
+        for (const t of g.querySelectorAll<HTMLElement>('.gl-term')) {
+          total++;
+          const ok = !text || (t.dataset.q ?? '').includes(text);
+          t.hidden = !ok;
+          if (ok) n++;
+        }
+        g.hidden = n === 0;
+        shown += n;
+      }
+      for (const a of m.querySelectorAll<HTMLAnchorElement>('.gl-index a')) {
+        const target = a.getAttribute('href')?.slice(1);
+        const group = target ? document.getElementById(target) : null;
+        if (group) {
+          if (group.hidden) a.setAttribute('aria-disabled', 'true');
+          else a.removeAttribute('aria-disabled');
+        }
+      }
+    }
+    if (count) count.textContent = text ? `${total}개 중 ${shown}개 표시` : `${total}개 용어`;
+    if (empty) empty.hidden = shown !== 0;
+  }
+  for (const b of buttons) {
+    b.addEventListener('click', () => {
+      mode = b.dataset.mode ?? 'ko';
+      try {
+        localStorage.setItem('cca:glossary-mode', mode);
+      } catch {
+        /* storage unavailable */
+      }
+      apply();
+    });
+  }
+  q?.addEventListener('input', apply);
+  apply();
+</script>
