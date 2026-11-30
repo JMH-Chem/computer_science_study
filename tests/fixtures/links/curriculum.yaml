@@ -1,0 +1,10 @@
+# Fixture for concept-links tests: one published, one draft, one planned concept.
+tracks:
+  - { id: math, code: A, title: 수학, titleEn: Mathematics, color: '#4c6ef5', description: 테스트 트랙 }
+  - { id: electronic-structure, code: C, title: 전자 구조, titleEn: Electronic Structure, color: '#0d5fb8', description: 테스트 트랙 }
+levels:
+  - { level: 1, name: 입문, audience: 테스트, outcome: 테스트 }
+concepts:
+  - { id: eigenvalue-problem, title: 고유값 문제, titleEn: Eigenvalue Problem, level: 1, tracks: [math], summary: 테스트 노드 }
+  - { id: hartree-fock, title: 하트리-폭 방법, titleEn: Hartree-Fock Method, level: 3, tracks: [electronic-structure], prerequisites: [eigenvalue-problem], summary: 평균장 근사로 다전자 파동함수를 구하는 방법. }
+  - { id: scf-procedure, title: SCF 절차, titleEn: SCF Procedure, level: 3, tracks: [electronic-structure], prerequisites: [hartree-fock], summary: 계획된 개념 테스트 노드 }

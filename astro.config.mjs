@@ -4,6 +4,7 @@ import react from '@astrojs/react';
 import { unified } from '@astrojs/markdown-remark';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
+import remarkConceptLinks from './src/plugins/remark-concept-links.ts';
 
 // rehype-katex only records a non-fatal vfile message when KaTeX fails (and renders an error span).
 // Turn those messages into a hard build error with file and line information.
@@ -30,7 +31,7 @@ export default defineConfig({
     // MDX inherits this processor. remark-math / rehype-katex are unified plugins,
     // so the unified processor is required (the default processor does not run them).
     processor: unified({
-      remarkPlugins: [remarkMath],
+      remarkPlugins: [remarkMath, remarkConceptLinks],
       // strict: KaTeX strict mode; rehypeKatexFailOnError makes any KaTeX error fail the build.
       rehypePlugins: [[rehypeKatex, { strict: true }], rehypeKatexFailOnError],
     }),

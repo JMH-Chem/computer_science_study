@@ -25,6 +25,7 @@ const lastEnergy = (text) => {
   return m.length ? Number(m[m.length - 1][1]) : NaN;
 };
 const cpythonE = lastEnergy(readFileSync(join(root, 'python/expected/hf_h2_sto3g.txt'), 'utf8'));
+const cpythonHeH = lastEnergy(readFileSync(join(root, 'python/expected/hf_heh_sto3g.txt'), 'utf8'));
 
 async function openPage(browser, { blockCdn = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 1000, height: 900 } });
@@ -46,9 +47,10 @@ try {
   // ② no Pyodide/CDN requests before "실행".
   const { context, page, requests } = await openPage(browser);
   const runners = page.locator('section.pyrunner');
-  check('two PyRunners rendered', (await runners.count()) === 2);
+  check('three PyRunners rendered', (await runners.count()) === 3);
   const first = runners.nth(0);
-  const second = runners.nth(1);
+  const heh = runners.nth(1);
+  const second = runners.nth(2);
   await first.getByRole('button', { name: '실행' }).waitFor();
   await page.waitForTimeout(1000);
   const early = requests.filter((u) => CDN.test(u));
@@ -81,6 +83,17 @@ try {
   );
   if (out) console.log('--- browser output ---\n' + out + '\n----------------------');
   await page.screenshot({ path: join(shotDir, 'wp108-after-run.png'), fullPage: true });
+
+  // ③' HeH+ SCF in the browser vs CPython.
+  if (Number.isFinite(browserE)) {
+    await heh.getByRole('button', { name: '실행' }).click();
+    await heh.getByText(/완료 \(\d+ ms\)/).waitFor({ timeout: RUN_TIMEOUT });
+    const hehOut = await heh.getByTestId('pyrunner-output').innerText();
+    const hehE = lastEnergy(hehOut);
+    check("③' HeH+ final E_total matches CPython to 6 decimals", hehE.toFixed(6) === cpythonHeH.toFixed(6), `browser ${hehE} vs CPython ${cpythonHeH}`);
+    console.log('--- HeH+ browser output ---\n' + hehOut + '\n--------------------------');
+    await page.screenshot({ path: join(shotDir, 'wp108-heh.png'), fullPage: true });
+  }
 
   // ④ Python exception shown, then fix code and re-run.
   if (Number.isFinite(browserE)) {

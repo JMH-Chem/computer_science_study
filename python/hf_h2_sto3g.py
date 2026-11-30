@@ -1,4 +1,4 @@
-"""H₂ 분자의 제한 하트리–폭(RHF) 계산 — STO-3G 최소 기저.
+"""H₂(와 HeH⁺) 분자의 제한 하트리–폭(RHF) 계산 — STO-3G 최소 기저.
 
 Szabo & Ostlund, "Modern Quantum Chemistry" 3.5절의 방식을 따라
 모든 적분을 s형 가우스 함수의 해석식으로 직접 계산한다.
@@ -8,6 +8,8 @@ numpy와 표준 라이브러리만 사용한다. 원자 단위(길이 bohr, 에�
     import hf_h2_sto3g as m
     result = m.run_scf(R=1.4)
     m.scan([1.0, 1.2, 1.4, 1.6, 2.0])
+    m.run_scf_heh()                  # 이핵 분자 HeH⁺: 수렴 과정이 보인다
+    m.run_scf_heh(damping=0.5)       # 감쇠를 주면 반복 수가 달라진다
 """
 
 import math
@@ -81,16 +83,19 @@ def gaussian_center(a, ra, b, rb):
     return (a * ra + b * rb) / (a + b)
 
 
-def one_electron_integrals(centers, charges, alpha, coef):
-    """겹침 S, 운동 T, 핵 인력 V 행렬을 만든다. 기저 함수는 각 원자에 하나씩."""
+def one_electron_integrals(centers, charges, basis):
+    """겹침 S, 운동 T, 핵 인력 V 행렬을 만든다.
+
+    basis[i] = (지수 배열, 계수 배열): 원자 i에 놓인 축약 1s 함수 하나.
+    """
     n = len(centers)
     S, T, V = np.zeros((n, n)), np.zeros((n, n)), np.zeros((n, n))
     for i in range(n):
         for j in range(n):
             rab2 = float(np.sum((centers[i] - centers[j]) ** 2))
             # 축약 함수 적분 = 원시 적분에 계수를 곱해 모두 더한 것.
-            for a, ca in zip(alpha, coef):
-                for b, cb in zip(alpha, coef):
+            for a, ca in zip(*basis[i]):
+                for b, cb in zip(*basis[j]):
                     w = ca * cb
                     S[i, j] += w * overlap_prim(a, b, rab2)
                     T[i, j] += w * kinetic_prim(a, b, rab2)
@@ -101,11 +106,11 @@ def one_electron_integrals(centers, charges, alpha, coef):
     return S, T, V
 
 
-def two_electron_integrals(centers, alpha, coef):
+def two_electron_integrals(centers, basis):
     """모든 (ij|kl) 2전자 적분을 4차원 배열로 만든다."""
     n = len(centers)
     eri = np.zeros((n, n, n, n))
-    prims = list(zip(alpha, coef))
+    prims = [list(zip(*b)) for b in basis]
     for i in range(n):
         for j in range(n):
             for k in range(n):
@@ -120,11 +125,11 @@ def _contracted_eri(centers, prims, i, j, k, l):
     rab2 = float(np.sum((ri - rj) ** 2))
     rcd2 = float(np.sum((rk - rl) ** 2))
     total = 0.0
-    for a, ca in prims:
-        for b, cb in prims:
+    for a, ca in prims[i]:
+        for b, cb in prims[j]:
             rp = gaussian_center(a, ri, b, rj)
-            for c, cc in prims:
-                for d, cd in prims:
+            for c, cc in prims[k]:
+                for d, cd in prims[l]:
                     rq = gaussian_center(c, rk, d, rl)
                     rpq2 = float(np.sum((rp - rq) ** 2))
                     w = ca * cb * cc * cd
@@ -201,9 +206,9 @@ def run_scf(R=1.4, zeta=1.24, max_iter=50, tol=1e-10, verbose=True):
     n_occ = 1  # 전자 2개 → 점유 오비탈 1개
 
     # (1) 적분: 계산 전체에서 변하지 않으므로 한 번만 구한다.
-    alpha, coef = contracted_1s(zeta)
-    S, T, V = one_electron_integrals(centers, charges, alpha, coef)
-    eri = two_electron_integrals(centers, alpha, coef)
+    basis = [contracted_1s(zeta), contracted_1s(zeta)]  # 두 원자 모두 같은 1s
+    S, T, V = one_electron_integrals(centers, charges, basis)
+    eri = two_electron_integrals(centers, basis)
     Hcore = T + V  # 전자-전자 반발을 뺀 1전자 해밀토니안
     E_nuc = nuclear_repulsion(centers, charges)
     X = symmetric_orthogonalizer(S)
@@ -271,7 +276,112 @@ def _print_summary(converged, it, E_elec, E_nuc, E_total, eps):
 
 
 # ---------------------------------------------------------------------------
-# 6. 결합 길이 스캔 (퍼텐셜 에너지 곡선)
+# 6. 이핵 분자 HeH⁺ — 대칭이 없어 SCF 반복이 실제로 필요한 예
+# ---------------------------------------------------------------------------
+# H₂는 두 원자가 같아서 분자 오비탈이 대칭만으로 (φ_A + φ_B)/정규화 로 정해지고,
+# 첫 추측이 곧 답이 된다. HeH⁺는 두 원자가 달라 전자가 He 쪽으로 얼마나
+# 치우칠지를 반복으로 찾아야 하므로, 수렴 과정을 눈으로 볼 수 있다.
+def heh_geometry(R):
+    """z축 위의 He(Z=2)와 H(Z=1). 전자는 2개(양이온)."""
+    centers = [np.array([0.0, 0.0, 0.0]), np.array([0.0, 0.0, float(R)])]
+    charges = [2.0, 1.0]
+    return centers, charges
+
+
+def rms(M):
+    """행렬 원소의 제곱평균제곱근 — 밀도 행렬이 얼마나 바뀌었는지 재는 척도."""
+    return float(np.sqrt(np.mean(M**2)))
+
+
+def initial_density(guess, Hcore, X, n_occ):
+    """초기 밀도: 'core'는 H_core 대각화, 'zero'는 P=0(Szabo–Ostlund 방식)."""
+    if guess == "core":
+        _, C = solve_roothaan(Hcore, X)
+        return density_matrix(C, n_occ)
+    if guess == "zero":
+        return np.zeros_like(Hcore)
+    raise ValueError(f"guess must be 'core' or 'zero', not {guess!r}")
+
+
+def run_scf_heh(R=1.4632, zeta_he=2.0925, zeta_h=1.24, guess="core", damping=0.0,
+                max_iter=50, tol=1e-10, verbose=True):
+    """HeH⁺ RHF/STO-3G 계산 (Szabo–Ostlund 3.5.3절).
+
+    damping: 0~1. 새 밀도에 이전 밀도를 이 비율만큼 섞는다
+             (P_다음 = (1-damping)·P_새 + damping·P_이전). 크면 진동은 줄지만 느려진다.
+    """
+    if not 0.0 <= damping < 1.0:
+        raise ValueError("damping must be in [0, 1)")
+    centers, charges = heh_geometry(R)
+    n_occ = 1
+
+    # (1) 적분: 원자마다 지수가 다른 축약 1s 함수를 쓴다.
+    basis = [contracted_1s(zeta_he), contracted_1s(zeta_h)]
+    S, T, V = one_electron_integrals(centers, charges, basis)
+    eri = two_electron_integrals(centers, basis)
+    Hcore = T + V
+    E_nuc = nuclear_repulsion(centers, charges)
+    X = symmetric_orthogonalizer(S)
+
+    # (2) 초기 추측
+    P = initial_density(guess, Hcore, X, n_occ)
+
+    if verbose:
+        print(f"HeH+ RHF/STO-3G  R = {R:.4f} bohr  zeta(He) = {zeta_he}  zeta(H) = {zeta_h}")
+        print(f"guess = {guess}  damping = {damping}")
+        print(f"{'iter':>4}  {'E_elec':>16}  {'E_total':>16}  {'dE':>12}  {'rms(dP)':>10}")
+
+    history, dP_history, E_old, converged, it = [], [], None, False, 0
+    for it in range(1, max_iter + 1):
+        # (3) 현재 밀도 → 포크 행렬 → 에너지
+        F = fock_matrix(Hcore, P, eri)
+        E_elec = electronic_energy(P, Hcore, F)
+        history.append(E_elec + E_nuc)
+
+        # (4) 대각화 → 새 밀도. 바뀐 정도(RMS)로 자기 일관성을 잰다.
+        eps, C = solve_roothaan(F, X)
+        P_new = density_matrix(C, n_occ)
+        dP = rms(P_new - P)
+        dP_history.append(dP)
+        dE = 0.0 if E_old is None else E_elec - E_old
+
+        if verbose:
+            dE_text = "-" if E_old is None else f"{dE:.3e}"
+            print(f"{it:>4}  {E_elec:16.10f}  {E_elec + E_nuc:16.10f}  {dE_text:>12}  {dP:10.3e}")
+
+        # (5) 수렴 판정
+        if E_old is not None and abs(dE) < tol and dP < tol:
+            converged = True
+            break
+        # (6) 감쇠(damping): 이전 밀도를 섞어 다음 반복의 입력으로 쓴다.
+        P = (1.0 - damping) * P_new + damping * P
+        E_old = E_elec
+
+    E_total = E_elec + E_nuc
+    if verbose:
+        _print_summary(converged, it, E_elec, E_nuc, E_total, eps)
+        print("MO coefficients (He 1s, H 1s) of occupied orbital: "
+              + "  ".join(f"{c:.6f}" for c in C[:, 0] * np.sign(C[0, 0])))
+
+    return {
+        "R": float(R),
+        "converged": converged,
+        "iterations": it,
+        "E_elec": E_elec,
+        "E_nuc": E_nuc,
+        "E_total": E_total,
+        "orbital_energies": eps.copy(),
+        "coefficients": C.copy(),
+        "density": P_new.copy(),
+        "energy_history": history,
+        "density_change_history": dP_history,
+        "S": S,
+        "Hcore": Hcore,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 7. 결합 길이 스캔 (퍼텐셜 에너지 곡선)
 # ---------------------------------------------------------------------------
 def scan(R_values, zeta=1.24, verbose=True):
     """여러 결합 길이에서 SCF를 돌려 [(R, E_total), ...]를 돌려준다."""

@@ -2,10 +2,17 @@
 import Base from '../../layouts/Base.astro';
 import PyRunner from '../../components/code/PyRunner';
 import hfExpected from '../../../python/expected/hf_h2_sto3g.txt?raw';
+import hehExpected from '../../../python/expected/hf_heh_sto3g.txt?raw';
 
 const hfCode = `import hf_h2_sto3g as m
 
 result = m.run_scf(R=1.4)
+`;
+
+const hehCode = `import hf_h2_sto3g as m
+
+# damping(0~1)을 바꿔 가며 반복 횟수가 어떻게 달라지는지 보세요.
+result = m.run_scf_heh(damping=0.0)
 `;
 
 const errorCode = `import hf_h2_sto3g as m
@@ -21,6 +28,9 @@ m.run_scf_typo(R=1.4)
 
   <h2>H₂ 하트리–폭 계산</h2>
   <PyRunner client:visible module="hf_h2_sto3g" code={hfCode} expected={hfExpected} title="H₂ RHF/STO-3G" />
+
+  <h2>HeH⁺ — SCF 수렴 과정</h2>
+  <PyRunner client:visible module="hf_h2_sto3g" code={hehCode} expected={hehExpected} title="HeH⁺ RHF/STO-3G" />
 
   <h2>예외 표시</h2>
   <PyRunner client:visible module="hf_h2_sto3g" code={errorCode} title="일부러 내는 예외" />

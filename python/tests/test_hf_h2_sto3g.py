@@ -55,3 +55,48 @@ def test_verbose_output_lists_iterations(capsys):
     out = capsys.readouterr().out
     assert "iter" in out and "E_total" in out
     assert out.strip().splitlines()[-2].startswith("E_total = ")
+
+
+# --- HeH+ (Szabo & Ostlund sec. 3.5.3): R=1.4632 bohr, zeta_He=2.0925, zeta_H=1.24 ---
+SZABO_HEH_E_TOTAL = -2.860662
+
+
+@pytest.fixture(scope="module")
+def heh():
+    return hf.run_scf_heh(verbose=False)
+
+
+def test_heh_total_energy_matches_szabo_ostlund(heh):
+    assert heh["converged"]
+    assert heh["E_total"] == pytest.approx(SZABO_HEH_E_TOTAL, abs=1e-4)
+
+
+def test_heh_needs_real_iterations(heh):
+    assert heh["iterations"] > 3
+
+
+def test_heh_energy_history_non_increasing(heh):
+    assert np.all(np.diff(heh["energy_history"]) <= 1e-12)
+
+
+def test_heh_density_change_recorded_and_shrinks(heh):
+    dp = heh["density_change_history"]
+    assert len(dp) == heh["iterations"]
+    assert dp[-1] < 1e-10 < dp[0]
+
+
+def test_heh_damping_same_energy_different_iterations(heh):
+    damped = hf.run_scf_heh(damping=0.5, verbose=False)
+    assert damped["converged"]
+    assert damped["E_total"] == pytest.approx(heh["E_total"], abs=1e-9)
+    assert damped["iterations"] != heh["iterations"]
+
+
+def test_heh_zero_guess_converges_to_same_energy(heh):
+    zero = hf.run_scf_heh(guess="zero", verbose=False)
+    assert zero["E_total"] == pytest.approx(heh["E_total"], abs=1e-9)
+
+
+def test_heh_invalid_damping_rejected():
+    with pytest.raises(ValueError):
+        hf.run_scf_heh(damping=1.0, verbose=False)

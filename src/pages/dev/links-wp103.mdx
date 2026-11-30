@@ -1,0 +1,20 @@
+import Base from '../../layouts/Base.astro';
+import ConceptHoverCard from '../../components/content/ConceptHoverCard';
+
+<Base title="위키링크 확인 (WP-103)" description="위키링크와 호버 카드 개발 확인용 페이지">
+
+# 위키링크 확인 (WP-103)
+
+기본형: [[particle-in-a-box]]를 이해하면 [[huckel-theory]]로 넘어갈 수 있습니다.
+
+표시 문구: [[hartree-fock|HF 방법]]은 [[ scf-procedure ]]로 풀립니다(공백 허용).
+
+코드와 수식 안은 변환되지 않습니다: `[[hartree-fock]]` 그리고 $[[x]]$.
+
+```text
+[[hartree-fock]]
+```
+
+<ConceptHoverCard client:idle />
+
+</Base>

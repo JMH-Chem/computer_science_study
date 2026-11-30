@@ -1,0 +1,78 @@
+/* Wiki links ([[id]]) and the hover card. Global CSS variables only (light/dark via global.css). */
+a.concept-link {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+}
+a.concept-link:hover {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
+}
+a.concept-link[data-status='draft'] {
+  text-decoration-style: dashed;
+}
+a.concept-link[data-status='planned'] {
+  color: var(--text-muted);
+  text-decoration-style: dotted;
+  text-decoration-color: var(--text-muted);
+}
+a.concept-link[data-status='planned']:hover {
+  color: var(--text);
+}
+a.concept-link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.concept-card {
+  position: fixed;
+  z-index: 1000;
+  max-width: min(22rem, calc(100vw - 16px));
+  padding: 0.7rem 0.85rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  pointer-events: none;
+}
+.concept-card-head {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin-bottom: 0.3rem;
+}
+.concept-card-level {
+  padding: 0 0.45rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--level-1);
+}
+.concept-card-level[data-level='2'] { color: var(--level-2); }
+.concept-card-level[data-level='3'] { color: var(--level-3); }
+.concept-card-level[data-level='4'] { color: var(--level-4); }
+.concept-card-level[data-level='5'] { color: var(--level-5); }
+.concept-card-planned {
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+.concept-card-title {
+  font-weight: 700;
+}
+.concept-card-title-en {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+.concept-card-summary {
+  margin: 0.4rem 0 0;
+}
