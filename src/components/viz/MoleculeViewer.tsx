@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import VizFrame from './VizFrame';
 import { MOL_STYLE_LABELS, applyMolStyle, fetchDataText, useMolViewer, type MolStyle } from './mol3d';
 import './mol3d.css';
@@ -27,6 +27,7 @@ export default function MoleculeViewer({
   hint = '드래그로 회전, 휠 또는 두 손가락 벌리기로 확대·축소합니다.',
   question = '결합 길이와 각도가 평면 위에서 어떻게 배치되어 있나요?',
 }: MoleculeViewerProps) {
+  const styleId = useId();
   const { containerRef, viewer, error: viewerError } = useMolViewer();
   const [molStyle, setMolStyle] = useState<MolStyle>(style);
   const [text, setText] = useState<string | null>(xyz ?? null);
@@ -131,8 +132,8 @@ export default function MoleculeViewer({
       </div>
       <div className="mol3d-controls">
         <div className="mol3d-field">
-          <label htmlFor="mol3d-style">표시 방식</label>
-          <select id="mol3d-style" value={molStyle} onChange={(e) => setMolStyle(e.target.value as MolStyle)}>
+          <label htmlFor={styleId}>표시 방식</label>
+          <select id={styleId} value={molStyle} onChange={(e) => setMolStyle(e.target.value as MolStyle)}>
             {(Object.keys(MOL_STYLE_LABELS) as MolStyle[]).map((s) => (
               <option key={s} value={s}>
                 {MOL_STYLE_LABELS[s]}
