@@ -1,0 +1,1657 @@
+# CompChem Atlas — 전체 커리큘럼 지도 (WP-104a)
+# 계약: docs/work-orders.md §2-3. 개념의 level은 "처음 만나는 레벨".
+# tracks의 첫 번째가 주 트랙. prerequisites는 직접 선수만 적는다(이행적 중복 금지).
+# 같은 id의 MDX가 있으면 MDX가 우선하며, 없으면 status는 planned로 표시된다.
+
+tracks:
+  - id: math
+    code: A
+    title: "수학·수치해석"
+    titleEn: "Mathematics & Numerical Methods"
+    color: "var(--track-math)"
+    description: "선형대수, 미분방정식, 최적화, 대칭과 텐서 등 계산화학 전반을 받치는 수학과 수치 기법."
+  - id: quantum-basics
+    code: B
+    title: "양자역학 기초"
+    titleEn: "Quantum Mechanics Fundamentals"
+    color: "var(--track-quantum-basics)"
+    description: "공준과 연산자, 모델계, 각운동량과 스핀, 섭동과 변분 등 양자화학의 출발점이 되는 양자역학."
+  - id: electronic-structure
+    code: C
+    title: "전자구조(양자화학)"
+    titleEn: "Electronic Structure Theory"
+    color: "var(--track-electronic-structure)"
+    description: "하트리–폭과 밀도범함수에서 상관 방법, 다참조, 상대론, 방법론 개발까지 분자의 전자 문제를 푸는 이론."
+  - id: physical-chemistry
+    code: D
+    title: "물리화학"
+    titleEn: "Physical Chemistry"
+    color: "var(--track-physical-chemistry)"
+    description: "열역학, 통계역학, 반응 속도론, 분광학을 계산 결과와 실험 관측량을 잇는 관점에서 다룬다."
+  - id: organic
+    code: E
+    title: "계산 유기화학"
+    titleEn: "Computational Organic Chemistry"
+    color: "var(--track-organic)"
+    description: "형태, 방향족성, 오비탈 상호작용, 반응 메커니즘과 선택성 등 유기화학 문제에 계산을 적용한다."
+  - id: inorganic
+    code: F
+    title: "계산 무기화학"
+    titleEn: "Computational Inorganic Chemistry"
+    color: "var(--track-inorganic)"
+    description: "대칭, 리간드장, 전이금속 스핀 상태, 유기금속 촉매, 무거운 원소의 계산을 다룬다."
+  - id: simulation
+    code: G
+    title: "분자 시뮬레이션"
+    titleEn: "Molecular Simulation"
+    color: "var(--track-simulation)"
+    description: "힘장, 분자동역학, 몬테카를로, 자유에너지와 강화 샘플링으로 많은 입자의 거동을 모사한다."
+  - id: solid-state
+    code: H
+    title: "고체·재료·표면"
+    titleEn: "Solids, Materials & Surfaces"
+    color: "var(--track-solid-state)"
+    description: "결정과 역격자, 평면파 DFT, 밴드 구조, 표면 흡착과 촉매, 포논 등 주기계의 계산."
+  - id: biomolecular
+    code: I
+    title: "생체분자·의약"
+    titleEn: "Biomolecular Modeling & Drug Design"
+    color: "var(--track-biomolecular)"
+    description: "단백질 구조와 동역학, 도킹, QM/MM, 결합 자유에너지, 약물 설계에 계산을 적용한다."
+  - id: data-ml
+    code: J
+    title: "데이터·머신러닝"
+    titleEn: "Data Science & Machine Learning"
+    color: "var(--track-data-ml)"
+    description: "분자 표현, 케모인포매틱스, 머신러닝 퍼텐셜, 고처리량 스크리닝과 생성 모형을 다룬다."
+  - id: practice
+    code: K
+    title: "실무·소프트웨어·HPC"
+    titleEn: "Practice, Software & HPC"
+    color: "var(--track-practice)"
+    description: "명령줄과 파이썬, 계산 프로그램, 클러스터, 워크플로, 재현성과 결과 보고까지 실제 계산의 기술."
+
+levels:
+  - level: 1
+    name: "입문"
+    audience: "학부 1–2학년"
+    outcome: "계산화학이 무엇을 푸는지 이해, 기본 양자 개념, 첫 계산을 돌려봄"
+  - level: 2
+    name: "중수"
+    audience: "학부 3–4학년"
+    outcome: "HF/DFT 원리, 기저·범함수 선택, 구조최적화·진동수·열화학 수행·해석"
+  - level: 3
+    name: "고수"
+    audience: "석사"
+    outcome: "Post-HF, 반응 메커니즘(TS/IRC), 용매화, MD, 스펙트럼, 벤치마킹, HPC"
+  - level: 4
+    name: "전문가"
+    audience: "박사·연구원"
+    outcome: "다참조, 여기상태, 자유에너지, QM/MM, 주기계 DFT, ML 포텐셜, 오차 분석·연구 설계"
+  - level: 5
+    name: "교수·방법론 개발자"
+    audience: "방법 개발"
+    outcome: "2차 양자화, CC/MBPT 유도, 적분 알고리즘, 국소 상관·임베딩, 양자컴퓨팅, 코드 개발"
+
+concepts:
+  # ───────────────────────── A. 수학·수치해석 ─────────────────────────
+  - id: vector-and-matrix
+    title: "벡터와 행렬"
+    titleEn: "Vectors and matrices"
+    level: 1
+    tracks: [math]
+    prerequisites: []
+    summary: "벡터 공간, 행렬 곱, 내적과 직교성 등 계산화학 전반의 언어가 되는 선형대수 기초."
+  - id: multivariable-calculus
+    title: "다변수 미적분"
+    titleEn: "Multivariable calculus"
+    level: 1
+    tracks: [math]
+    prerequisites: []
+    summary: "편미분, 기울기, 다중 적분 등 에너지 곡면과 파동함수를 다루는 데 필요한 미적분."
+  - id: probability-and-statistics
+    title: "확률과 통계"
+    titleEn: "Probability and statistics"
+    level: 1
+    tracks: [math]
+    prerequisites: []
+    summary: "확률 분포, 기댓값, 분산과 표본 통계 등 통계역학과 데이터 분석의 기초."
+  - id: differential-equation
+    title: "미분방정식"
+    titleEn: "Differential equations"
+    level: 1
+    tracks: [math]
+    prerequisites: [multivariable-calculus]
+    summary: "상미분·편미분방정식과 경계조건, 고유값 형태의 방정식을 푸는 기본 기법."
+  - id: eigenvalue-problem
+    title: "고유값 문제와 행렬 대각화"
+    titleEn: "Eigenvalue problems and matrix diagonalization"
+    level: 1
+    tracks: [math]
+    prerequisites: [vector-and-matrix]
+    summary: "행렬을 대각화해 고유값과 고유벡터를 얻는 문제로, 양자화학 계산의 핵심 연산이다."
+  - id: finite-difference-method
+    title: "유한차분법"
+    titleEn: "Finite difference method"
+    level: 1
+    tracks: [math]
+    prerequisites: [differential-equation, eigenvalue-problem]
+    summary: "도함수를 격자점 값의 차분으로 근사해 미분방정식을 행렬 문제로 바꾸는 수치 기법."
+  - id: generalized-eigenvalue-problem
+    title: "일반화 고유값 문제"
+    titleEn: "Generalized eigenvalue problem"
+    level: 2
+    tracks: [math]
+    prerequisites: [eigenvalue-problem]
+    summary: "겹침 행렬이 들어간 고유값 문제를 직교화 변환으로 표준형으로 바꾸어 푸는 방법."
+  - id: fourier-transform
+    title: "푸리에 변환"
+    titleEn: "Fourier transform"
+    level: 2
+    tracks: [math]
+    prerequisites: [differential-equation]
+    summary: "함수를 진동수 성분으로 분해하는 변환으로 분광학, 평면파, 정전기 계산에 쓰인다."
+  - id: numerical-optimization
+    title: "수치 최적화"
+    titleEn: "Numerical optimization"
+    level: 2
+    tracks: [math]
+    prerequisites: [multivariable-calculus, vector-and-matrix]
+    summary: "최급강하법, 곡률 정보를 쓰는 방법과 그 근사 등 함수의 극소를 반복적으로 찾는 알고리즘."
+  - id: numerical-integration
+    title: "수치 적분"
+    titleEn: "Numerical integration (quadrature)"
+    level: 2
+    tracks: [math]
+    prerequisites: [multivariable-calculus]
+    summary: "구적법과 적분 격자로 해석적으로 풀 수 없는 적분을 근사하는 방법."
+  - id: group-theory
+    title: "군론 기초"
+    titleEn: "Introduction to group theory"
+    level: 2
+    tracks: [math]
+    prerequisites: [vector-and-matrix]
+    summary: "군의 정의, 표현, 지표 등 분자 대칭을 수학적으로 다루는 도구."
+  - id: matrix-decomposition
+    title: "행렬 분해"
+    titleEn: "Matrix decompositions"
+    level: 3
+    tracks: [math]
+    prerequisites: [eigenvalue-problem]
+    summary: "LU, 촐레스키, 특이값 분해 등 선형 방정식 풀이와 저랭크 근사의 기반이 되는 기법."
+  - id: iterative-diagonalization
+    title: "반복 대각화와 데이비드슨 방법"
+    titleEn: "Iterative diagonalization and the Davidson method"
+    level: 3
+    tracks: [math]
+    prerequisites: [eigenvalue-problem]
+    summary: "큰 행렬의 일부 고유값만 부분공간 확장으로 구하는 방법으로, CI와 여기상태 계산에 쓰인다."
+  - id: tensor-contraction
+    title: "텐서 축약"
+    titleEn: "Tensor contraction"
+    level: 4
+    tracks: [math, practice]
+    prerequisites: [numpy-scientific-computing, coupled-cluster-theory]
+    summary: "다차원 배열의 지표를 합산하는 연산과 표기법으로, 상관 방법 구현의 계산 핵심이다."
+  - id: tensor-decomposition
+    title: "텐서 분해와 저랭크 근사"
+    titleEn: "Tensor decomposition and low-rank approximation"
+    level: 5
+    tracks: [math]
+    prerequisites: [tensor-contraction, matrix-decomposition]
+    summary: "고차 텐서를 작은 인자들의 곱으로 근사해 저장량과 계산량을 줄이는 기법."
+
+  # ───────────────────────── B. 양자역학 기초 ─────────────────────────
+  - id: wave-particle-duality
+    title: "파동–입자 이중성"
+    titleEn: "Wave–particle duality"
+    level: 1
+    tracks: [quantum-basics]
+    prerequisites: []
+    summary: "빛과 전자가 상황에 따라 파동과 입자의 성질을 모두 보인다는 양자역학의 출발점."
+  - id: schrodinger-equation
+    title: "슈뢰딩거 방정식"
+    titleEn: "Schrödinger equation"
+    level: 1
+    tracks: [quantum-basics]
+    prerequisites: [wave-particle-duality, differential-equation]
+    summary: "해밀토니안으로 계의 파동함수와 에너지를 결정하는 양자역학의 기본 방정식."
+  - id: operators-observables
+    title: "연산자와 관측가능량"
+    titleEn: "Operators and observables"
+    level: 1
+    tracks: [quantum-basics]
+    prerequisites: [schrodinger-equation, eigenvalue-problem]
+    summary: "물리량을 에르미트 연산자로 나타내고 고유값과 기댓값으로 측정 결과를 해석하는 틀."
+  - id: particle-in-a-box
+    title: "상자 속 입자"
+    titleEn: "Particle in a box"
+    level: 1
+    tracks: [quantum-basics]
+    prerequisites: [schrodinger-equation]
+    summary: "경계조건이 에너지 양자화를 낳는 과정을 보여 주는 가장 단순한 양자 모형."
+  - id: harmonic-oscillator
+    title: "조화 진동자"
+    titleEn: "Harmonic oscillator"
+    level: 1
+    tracks: [quantum-basics, physical-chemistry]
+    prerequisites: [particle-in-a-box, operators-observables]
+    summary: "포물선 퍼텐셜 속 입자의 양자화된 준위로, 분자 진동과 적외선 분광의 기본 모형."
+  - id: quantum-tunneling
+    title: "양자 터널링"
+    titleEn: "Quantum tunneling"
+    level: 1
+    tracks: [quantum-basics]
+    prerequisites: [particle-in-a-box]
+    summary: "고전적으로 넘을 수 없는 에너지 장벽을 파동함수가 투과하는 현상."
+  - id: rigid-rotor
+    title: "강체 회전자"
+    titleEn: "Rigid rotor"
+    level: 1
+    tracks: [quantum-basics]
+    prerequisites: [operators-observables]
+    summary: "결합 길이가 고정된 분자의 양자화된 회전 준위와 구면 조화 함수."
+  - id: hydrogen-atom
+    title: "수소 원자와 원자 오비탈"
+    titleEn: "Hydrogen atom and atomic orbitals"
+    level: 1
+    tracks: [quantum-basics]
+    prerequisites: [rigid-rotor]
+    summary: "수소 원자의 정확한 해에서 양자수와 원자 오비탈의 모양이 나오는 과정."
+  - id: electron-spin
+    title: "전자 스핀"
+    titleEn: "Electron spin"
+    level: 1
+    tracks: [quantum-basics]
+    prerequisites: [hydrogen-atom]
+    summary: "전자의 고유 각운동량인 스핀과 스핀 양자수, 스핀 함수의 표기."
+  - id: many-electron-atom
+    title: "다전자 원자와 전자 배치"
+    titleEn: "Many-electron atoms and electron configurations"
+    level: 1
+    tracks: [quantum-basics]
+    prerequisites: [electron-spin]
+    summary: "가려막기와 쌓음 원리로 다전자 원자의 전자 배치와 주기성을 이해한다."
+  - id: angular-momentum
+    title: "각운동량"
+    titleEn: "Angular momentum"
+    level: 2
+    tracks: [quantum-basics]
+    prerequisites: [electron-spin]
+    summary: "각운동량 연산자의 교환 관계, 사다리 연산자, 고유상태에 관한 일반 이론."
+  - id: term-symbol
+    title: "각운동량 결합과 항 기호"
+    titleEn: "Angular momentum coupling and term symbols"
+    level: 2
+    tracks: [quantum-basics]
+    prerequisites: [angular-momentum, many-electron-atom]
+    summary: "여러 전자의 궤도·스핀 각운동량을 결합해 원자 상태와 스핀 다중도를 항 기호로 분류한다."
+  - id: dirac-notation
+    title: "디랙 표기법"
+    titleEn: "Dirac notation"
+    level: 2
+    tracks: [quantum-basics]
+    prerequisites: [operators-observables]
+    summary: "브라와 켓으로 상태와 행렬 요소를 간결하게 쓰는 양자역학의 표준 표기."
+  - id: variational-principle
+    title: "변분 원리"
+    titleEn: "Variational principle"
+    level: 2
+    tracks: [quantum-basics]
+    prerequisites: [hydrogen-atom, dirac-notation]
+    summary: "어떤 시도함수의 에너지 기댓값도 바닥상태 에너지보다 낮지 않다는 원리와 그 활용."
+  - id: perturbation-theory
+    title: "섭동 이론"
+    titleEn: "Perturbation theory"
+    level: 2
+    tracks: [quantum-basics]
+    prerequisites: [dirac-notation, harmonic-oscillator]
+    summary: "풀 수 있는 계에 작은 변화를 더해 에너지와 파동함수의 보정을 차수별로 구하는 방법."
+  - id: time-dependent-perturbation-theory
+    title: "시간 의존 섭동 이론"
+    titleEn: "Time-dependent perturbation theory"
+    level: 3
+    tracks: [quantum-basics]
+    prerequisites: [perturbation-theory]
+    summary: "시간에 따라 변하는 섭동에 의한 상태 간 전이 확률과 선택 규칙을 다룬다."
+  - id: density-matrix
+    title: "밀도 행렬"
+    titleEn: "Density matrix"
+    level: 3
+    tracks: [quantum-basics, electronic-structure]
+    prerequisites: [slater-determinant]
+    summary: "파동함수의 정보를 축약한 밀도 행렬과 축약 밀도 행렬, 자연 오비탈의 개념."
+  - id: relativistic-quantum-mechanics
+    title: "상대론적 양자역학과 디랙 방정식"
+    titleEn: "Relativistic quantum mechanics and the Dirac equation"
+    level: 4
+    tracks: [quantum-basics]
+    prerequisites: [angular-momentum, perturbation-theory]
+    summary: "특수 상대론을 반영한 전자의 운동 방정식과 그 안에서 스핀이 자연스럽게 나타나는 과정."
+
+  # ───────────────────────── C. 전자구조(양자화학) ─────────────────────────
+  - id: born-oppenheimer
+    title: "보른–오펜하이머 근사"
+    titleEn: "Born–Oppenheimer approximation"
+    level: 2
+    tracks: [electronic-structure]
+    prerequisites: [many-electron-atom]
+    summary: "무거운 핵을 고정하고 전자 문제를 먼저 풀어 분자 문제를 분리하는 근사."
+  - id: potential-energy-surface
+    title: "퍼텐셜 에너지 곡면"
+    titleEn: "Potential energy surface"
+    level: 2
+    tracks: [electronic-structure, physical-chemistry]
+    prerequisites: [born-oppenheimer]
+    summary: "핵 배치의 함수로 나타낸 에너지 곡면으로, 극소와 안장점이 구조와 반응을 결정한다."
+  - id: lcao-molecular-orbitals
+    title: "LCAO와 분자 오비탈"
+    titleEn: "LCAO and molecular orbitals"
+    level: 2
+    tracks: [electronic-structure]
+    prerequisites: [variational-principle, born-oppenheimer]
+    summary: "원자 오비탈의 선형 결합으로 분자 오비탈을 만들고 결합과 반결합을 이해한다."
+  - id: huckel-theory
+    title: "휘켈 이론"
+    titleEn: "Hückel theory"
+    level: 2
+    tracks: [electronic-structure, organic]
+    prerequisites: [lcao-molecular-orbitals]
+    summary: "π 전자만 단순한 매개변수로 다루어 공액계의 오비탈 에너지를 손으로 구하는 모형."
+  - id: slater-determinant
+    title: "파울리 원리와 슬레이터 행렬식"
+    titleEn: "Pauli principle and Slater determinants"
+    level: 2
+    tracks: [electronic-structure]
+    prerequisites: [many-electron-atom, dirac-notation]
+    summary: "전자 파동함수의 반대칭성을 행렬식으로 보장하고 배타 원리를 이끌어 낸다."
+  - id: basis-sets
+    title: "기저함수"
+    titleEn: "Basis sets"
+    level: 2
+    tracks: [electronic-structure]
+    prerequisites: [lcao-molecular-orbitals]
+    summary: "분자 오비탈을 전개하는 원자 중심 함수 집합의 구성과 계열, 선택 기준."
+  - id: hartree-fock
+    title: "하트리–폭 방법"
+    titleEn: "Hartree–Fock method"
+    level: 2
+    tracks: [electronic-structure]
+    prerequisites: [slater-determinant, basis-sets]
+    summary: "각 전자가 다른 전자들의 평균장 속에서 움직인다고 보고 최적의 단일 행렬식을 구한다."
+  - id: scf-procedure
+    title: "SCF 반복과 수렴"
+    titleEn: "SCF iterations and convergence"
+    level: 2
+    tracks: [electronic-structure]
+    prerequisites: [hartree-fock, generalized-eigenvalue-problem]
+    summary: "추측 밀도에서 유효 연산자 행렬을 만들고 대각화를 반복해 자기일관 해에 이르는 절차."
+  - id: unrestricted-hartree-fock
+    title: "비제한·제한 열린 껍질 하트리–폭"
+    titleEn: "Unrestricted and restricted open-shell Hartree–Fock"
+    level: 2
+    tracks: [electronic-structure]
+    prerequisites: [hartree-fock, term-symbol]
+    summary: "열린 껍질 분자를 위한 비제한·제한 열린 껍질 방법의 차이와 스핀 오염 문제."
+  - id: population-analysis
+    title: "전하 분포 분석"
+    titleEn: "Population analysis"
+    level: 2
+    tracks: [electronic-structure]
+    prerequisites: [hartree-fock]
+    summary: "계산된 전자 밀도를 원자별 부분 전하와 결합 차수로 나누어 해석하는 방법들."
+  - id: density-functional-theory
+    title: "밀도범함수 이론"
+    titleEn: "Density functional theory"
+    level: 2
+    tracks: [electronic-structure]
+    prerequisites: [hartree-fock, numerical-integration]
+    summary: "전자 밀도를 기본 변수로 삼고 교환–상관 효과를 범함수로 다루는 전자구조 이론."
+  - id: geometry-optimization
+    title: "구조 최적화"
+    titleEn: "Geometry optimization"
+    level: 2
+    tracks: [electronic-structure]
+    prerequisites: [potential-energy-surface, numerical-optimization, scf-procedure]
+    summary: "에너지 기울기를 따라 퍼텐셜 에너지 곡면의 극소 구조를 찾는 반복 계산."
+  - id: vibrational-analysis
+    title: "진동수 계산과 IR"
+    titleEn: "Vibrational frequency calculation and IR spectra"
+    level: 2
+    tracks: [electronic-structure, physical-chemistry]
+    prerequisites: [geometry-optimization, harmonic-oscillator]
+    summary: "헤시안을 대각화해 정상 모드와 진동수, 적외선 세기를 얻고 정류점의 성격을 판정한다."
+  - id: electron-correlation
+    title: "전자 상관"
+    titleEn: "Electron correlation"
+    level: 3
+    tracks: [electronic-structure]
+    prerequisites: [unrestricted-hartree-fock]
+    summary: "평균장 근사가 놓친 전자 간 상관을 동적 상관과 정적 상관으로 나누어 이해한다."
+  - id: post-hf-methods
+    title: "MP2·CI·CC 개요"
+    titleEn: "Overview of post-Hartree–Fock methods"
+    level: 3
+    tracks: [electronic-structure]
+    prerequisites: [electron-correlation]
+    summary: "평균장 해 위에 상관을 더하는 섭동, 배치 상호작용, 결합 클러스터 방법의 비교."
+  - id: moller-plesset-perturbation-theory
+    title: "묄러–플레셋 섭동 이론"
+    titleEn: "Møller–Plesset perturbation theory"
+    level: 3
+    tracks: [electronic-structure]
+    prerequisites: [post-hf-methods, perturbation-theory]
+    summary: "평균장 연산자를 기준 해밀토니안으로 삼은 섭동 전개로 상관 에너지를 구하는 방법."
+  - id: configuration-interaction
+    title: "배치 상호작용"
+    titleEn: "Configuration interaction"
+    level: 3
+    tracks: [electronic-structure]
+    prerequisites: [post-hf-methods, iterative-diagonalization]
+    summary: "들뜬 행렬식들의 선형 결합으로 파동함수를 확장하는 방법과 크기 일관성 문제."
+  - id: coupled-cluster-theory
+    title: "결합 클러스터 이론"
+    titleEn: "Coupled-cluster theory"
+    level: 3
+    tracks: [electronic-structure]
+    prerequisites: [configuration-interaction, moller-plesset-perturbation-theory]
+    summary: "지수형 여기 연산자로 크기 일관적인 상관 파동함수를 만드는 고정밀 방법."
+  - id: xc-functionals
+    title: "교환–상관 범함수와 야곱의 사다리"
+    titleEn: "Exchange–correlation functionals and Jacob's ladder"
+    level: 3
+    tracks: [electronic-structure]
+    prerequisites: [density-functional-theory]
+    summary: "국소 밀도 근사에서 이중 혼성까지 범함수의 계층과 대표 범함수, 선택 지침."
+  - id: dispersion-correction
+    title: "분산 보정"
+    titleEn: "Dispersion corrections"
+    level: 3
+    tracks: [electronic-structure]
+    prerequisites: [xc-functionals, noncovalent-interaction]
+    summary: "범함수가 놓치는 장거리 분산 인력을 경험적 항이나 비국소 항으로 보완하는 방법."
+  - id: direct-inversion-in-iterative-subspace
+    title: "DIIS 수렴 가속"
+    titleEn: "Direct inversion in the iterative subspace (DIIS)"
+    level: 3
+    tracks: [electronic-structure, math]
+    prerequisites: [scf-procedure, numerical-optimization]
+    summary: "이전 반복들의 오차 벡터를 외삽해 SCF 수렴을 빠르고 안정적으로 만드는 기법."
+  - id: density-fitting
+    title: "밀도 맞춤과 RI 근사"
+    titleEn: "Density fitting (resolution of the identity)"
+    level: 3
+    tracks: [electronic-structure]
+    prerequisites: [hartree-fock, matrix-decomposition]
+    summary: "보조 기저로 전자 반발 적분을 분해해 계산 비용을 크게 줄이는 근사."
+  - id: basis-set-superposition-error
+    title: "기저 겹침 오차와 완전 기저 외삽"
+    titleEn: "Basis set superposition error and complete basis set extrapolation"
+    level: 3
+    tracks: [electronic-structure]
+    prerequisites: [post-hf-methods, noncovalent-interaction]
+    summary: "유한 기저 때문에 생기는 상호작용 에너지 오차의 보정과 완전 기저 극한으로의 외삽."
+  - id: effective-core-potential
+    title: "유효 핵심 퍼텐셜"
+    titleEn: "Effective core potentials"
+    level: 3
+    tracks: [electronic-structure, inorganic]
+    prerequisites: [basis-sets, periodic-trend]
+    summary: "무거운 원자의 핵심 전자를 퍼텐셜로 대체해 비용을 줄이고 상대론 효과를 일부 반영한다."
+  - id: semiempirical-method
+    title: "반경험적 방법"
+    titleEn: "Semiempirical methods"
+    level: 3
+    tracks: [electronic-structure]
+    prerequisites: [hartree-fock, huckel-theory]
+    summary: "적분을 근사하고 매개변수화해 큰 계를 빠르게 계산하는 NDDO 계열과 밀착 결합 계열 방법."
+  - id: molecular-property
+    title: "분자 성질: 쌍극자와 분극률"
+    titleEn: "Molecular properties: dipole moments and polarizabilities"
+    level: 3
+    tracks: [electronic-structure]
+    prerequisites: [scf-procedure, perturbation-theory]
+    summary: "쌍극자 모멘트, 분극률처럼 외부장에 대한 에너지 미분으로 정의되는 분자 성질."
+  - id: time-dependent-dft
+    title: "시간 의존 밀도범함수 이론"
+    titleEn: "Time-dependent density functional theory"
+    level: 3
+    tracks: [electronic-structure]
+    prerequisites: [time-dependent-perturbation-theory, xc-functionals]
+    summary: "선형 응답으로 들뜸 에너지와 진동자 세기를 구하는, 가장 널리 쓰이는 들뜬 상태 방법."
+  - id: transition-state
+    title: "전이상태와 반응 경로(IRC)"
+    titleEn: "Transition states and reaction paths (IRC)"
+    level: 3
+    tracks: [electronic-structure, organic]
+    prerequisites: [vibrational-analysis, chemical-kinetics]
+    summary: "허수 진동수가 하나인 안장점을 찾고 고유 반응 좌표로 반응물·생성물과 잇는다."
+  - id: solvation-models
+    title: "용매화 모델"
+    titleEn: "Solvation models"
+    level: 3
+    tracks: [electronic-structure, simulation]
+    prerequisites: [density-functional-theory, noncovalent-interaction]
+    summary: "연속체 모델과 명시적 용매로 용매 효과와 용매화 자유에너지를 계산하는 방법."
+  - id: casscf
+    title: "다참조 방법과 CASSCF"
+    titleEn: "Multireference methods and CASSCF"
+    level: 4
+    tracks: [electronic-structure]
+    prerequisites: [configuration-interaction, scf-procedure]
+    summary: "활성 공간 안의 완전 CI와 오비탈 최적화를 함께 수행해 정적 상관을 다룬다."
+  - id: multireference-perturbation-theory
+    title: "다참조 섭동 이론(CASPT2·NEVPT2)"
+    titleEn: "Multireference perturbation theory (CASPT2, NEVPT2)"
+    level: 4
+    tracks: [electronic-structure]
+    prerequisites: [casscf, moller-plesset-perturbation-theory]
+    summary: "다참조 기준 파동함수 위에 섭동으로 동적 상관을 더하는 방법."
+  - id: equation-of-motion-coupled-cluster
+    title: "운동 방정식 결합 클러스터"
+    titleEn: "Equation-of-motion coupled-cluster"
+    level: 4
+    tracks: [electronic-structure]
+    prerequisites: [coupled-cluster-theory, time-dependent-perturbation-theory]
+    summary: "결합 클러스터 바닥상태에서 출발해 들뜬 상태와 이온화 상태를 구하는 고정밀 방법."
+  - id: scalar-relativistic-method
+    title: "스칼라 상대론 방법(DKH·ZORA)"
+    titleEn: "Scalar relativistic methods (DKH, ZORA)"
+    level: 4
+    tracks: [electronic-structure, inorganic]
+    prerequisites: [relativistic-quantum-mechanics, hartree-fock]
+    summary: "상대론적 해밀토니안을 근사·변환해 무거운 원소의 스칼라 상대론 효과를 분자 계산에 넣는다."
+  - id: spin-orbit-coupling
+    title: "스핀–궤도 결합"
+    titleEn: "Spin–orbit coupling"
+    level: 4
+    tracks: [electronic-structure, inorganic]
+    prerequisites: [scalar-relativistic-method, term-symbol]
+    summary: "전자 스핀과 궤도 운동 사이의 상대론적 상호작용과 그것이 준위·반응에 주는 영향."
+  - id: conical-intersection
+    title: "원뿔 교차"
+    titleEn: "Conical intersections"
+    level: 4
+    tracks: [electronic-structure, physical-chemistry]
+    prerequisites: [casscf, time-dependent-dft]
+    summary: "두 전자 상태의 퍼텐셜 곡면이 만나는 점으로, 빠른 비복사 전이의 통로가 된다."
+  - id: second-quantization
+    title: "2차 양자화"
+    titleEn: "Second quantization"
+    level: 5
+    tracks: [electronic-structure]
+    prerequisites: [configuration-interaction, density-matrix]
+    summary: "생성·소멸 연산자로 다전자 상태와 해밀토니안을 표현하는 형식론."
+  - id: many-body-perturbation-theory
+    title: "다체 섭동 이론과 다이어그램"
+    titleEn: "Many-body perturbation theory and diagrams"
+    level: 5
+    tracks: [electronic-structure]
+    prerequisites: [second-quantization, coupled-cluster-theory]
+    summary: "다이어그램 기법으로 섭동 이론과 결합 클러스터 방정식을 체계적으로 유도하고 분류한다."
+  - id: molecular-integral-evaluation
+    title: "분자 적분 계산 알고리즘"
+    titleEn: "Molecular integral evaluation"
+    level: 5
+    tracks: [electronic-structure, math]
+    prerequisites: [density-fitting, numerical-integration]
+    summary: "기저함수 사이의 전자 반발 적분을 점화식과 특수 함수로 효율적으로 계산하는 알고리즘."
+  - id: analytic-gradient
+    title: "해석적 에너지 미분"
+    titleEn: "Analytic energy derivatives"
+    level: 5
+    tracks: [electronic-structure]
+    prerequisites: [geometry-optimization, molecular-integral-evaluation, molecular-property]
+    summary: "에너지의 핵 좌표 미분을 해석적으로 유도·구현해 최적화와 진동수 계산을 가능하게 한다."
+  - id: response-theory
+    title: "응답 이론"
+    titleEn: "Response theory"
+    level: 5
+    tracks: [electronic-structure]
+    prerequisites: [analytic-gradient, time-dependent-dft]
+    summary: "외부 섭동에 대한 파동함수의 응답으로 분광 성질과 들뜬 상태를 통일적으로 유도한다."
+  - id: local-correlation
+    title: "국소 상관 방법(DLPNO 등)"
+    titleEn: "Local correlation methods (e.g., DLPNO)"
+    level: 5
+    tracks: [electronic-structure]
+    prerequisites: [coupled-cluster-theory, density-fitting]
+    summary: "상관의 국소성을 이용해 쌍과 가상 공간을 압축하고 큰 분자의 상관 계산을 가능하게 한다."
+  - id: explicitly-correlated-method
+    title: "명시적 상관 방법(F12)"
+    titleEn: "Explicitly correlated (F12) methods"
+    level: 5
+    tracks: [electronic-structure]
+    prerequisites: [coupled-cluster-theory, basis-set-superposition-error]
+    summary: "전자 간 거리를 파동함수에 직접 넣어 상관 에너지의 기저 수렴을 크게 가속하는 방법."
+  - id: quantum-embedding
+    title: "양자 임베딩"
+    titleEn: "Quantum embedding methods"
+    level: 5
+    tracks: [electronic-structure]
+    prerequisites: [casscf, quantum-mechanics-molecular-mechanics]
+    summary: "관심 영역은 고수준, 나머지는 저수준 방법으로 다루어 자기일관적으로 결합하는 이론."
+  - id: density-matrix-renormalization-group
+    title: "밀도 행렬 재규격화군"
+    titleEn: "Density matrix renormalization group"
+    level: 5
+    tracks: [electronic-structure]
+    prerequisites: [casscf, tensor-decomposition]
+    summary: "행렬 곱 상태로 큰 활성 공간의 강한 상관을 다루는 방법."
+  - id: quantum-monte-carlo
+    title: "양자 몬테카를로"
+    titleEn: "Quantum Monte Carlo"
+    level: 5
+    tracks: [electronic-structure]
+    prerequisites: [monte-carlo-simulation, post-hf-methods]
+    summary: "확률적 표본 추출로 다전자 문제를 푸는 변분·확산 방법."
+  - id: quantum-computing-chemistry
+    title: "양자컴퓨팅과 양자화학"
+    titleEn: "Quantum computing for chemistry"
+    level: 5
+    tracks: [electronic-structure]
+    prerequisites: [second-quantization, numerical-optimization]
+    summary: "큐비트로 전자 해밀토니안을 표현하고 변분 양자 고유값 해법 등으로 에너지를 구한다."
+
+  # ───────────────────────── D. 물리화학 ─────────────────────────
+  - id: law-of-thermodynamics
+    title: "열역학 법칙"
+    titleEn: "Laws of thermodynamics"
+    level: 1
+    tracks: [physical-chemistry]
+    prerequisites: []
+    summary: "에너지 보존, 엔트로피 증가 등 계의 거시적 변화를 지배하는 기본 법칙."
+  - id: chemical-equilibrium
+    title: "화학 평형과 깁스 자유에너지"
+    titleEn: "Chemical equilibrium and Gibbs free energy"
+    level: 1
+    tracks: [physical-chemistry]
+    prerequisites: [law-of-thermodynamics]
+    summary: "자유에너지 변화와 평형 상수의 관계로 반응의 자발성과 평형 위치를 판단한다."
+  - id: chemical-kinetics
+    title: "반응 속도론 기초"
+    titleEn: "Introduction to chemical kinetics"
+    level: 1
+    tracks: [physical-chemistry]
+    prerequisites: [chemical-equilibrium]
+    summary: "속도 법칙, 반응 차수, 활성화 에너지로 반응이 얼마나 빨리 일어나는지 기술한다."
+  - id: boltzmann-distribution
+    title: "볼츠만 분포"
+    titleEn: "Boltzmann distribution"
+    level: 1
+    tracks: [physical-chemistry]
+    prerequisites: [probability-and-statistics, law-of-thermodynamics]
+    summary: "열평형에서 에너지 준위의 점유 확률이 에너지와 온도로 결정되는 분포."
+  - id: spectroscopy-basics
+    title: "분광학 기초"
+    titleEn: "Fundamentals of spectroscopy"
+    level: 1
+    tracks: [physical-chemistry]
+    prerequisites: [hydrogen-atom]
+    summary: "빛의 흡수·방출과 에너지 준위의 관계, 회전·진동·전자 분광의 개관."
+  - id: statistical-ensemble
+    title: "통계 앙상블"
+    titleEn: "Statistical ensembles"
+    level: 2
+    tracks: [physical-chemistry]
+    prerequisites: [boltzmann-distribution]
+    summary: "미시 정준, 정준, 등온등압 앙상블과 분배함수로 거시 성질을 계산하는 틀."
+  - id: magnetic-resonance-basics
+    title: "자기 공명 기초"
+    titleEn: "Fundamentals of magnetic resonance"
+    level: 2
+    tracks: [physical-chemistry]
+    prerequisites: [electron-spin, spectroscopy-basics]
+    summary: "자기장 속에서 핵·전자 스핀 준위가 갈라지는 현상에 기반한 NMR과 EPR의 원리."
+  - id: statistical-thermochemistry
+    title: "분배함수와 열화학"
+    titleEn: "Partition functions and thermochemistry"
+    level: 3
+    tracks: [physical-chemistry]
+    prerequisites: [statistical-ensemble, vibrational-analysis]
+    summary: "병진·회전·진동·전자 분배함수로 계산 결과에서 엔탈피, 엔트로피, 자유에너지를 얻는다."
+  - id: transition-state-theory
+    title: "전이상태 이론"
+    titleEn: "Transition state theory"
+    level: 3
+    tracks: [physical-chemistry]
+    prerequisites: [transition-state, statistical-thermochemistry]
+    summary: "반응물과 활성화 착물 사이의 준평형을 가정해 반응 속도 상수를 계산하는 이론."
+  - id: uv-vis-spectrum-calculation
+    title: "UV-Vis 흡수 스펙트럼 계산"
+    titleEn: "Calculation of UV-Vis absorption spectra"
+    level: 3
+    tracks: [physical-chemistry, electronic-structure]
+    prerequisites: [time-dependent-dft, spectroscopy-basics]
+    summary: "들뜸 에너지와 진동자 세기로 흡수 스펙트럼을 모사하고 실험과 비교하는 방법."
+  - id: nmr-parameter-calculation
+    title: "NMR 매개변수 계산"
+    titleEn: "Calculation of NMR parameters"
+    level: 3
+    tracks: [physical-chemistry, electronic-structure]
+    prerequisites: [magnetic-resonance-basics, molecular-property]
+    summary: "자기 차폐 텐서와 스핀–스핀 결합 상수를 계산하는 방법과 게이지 원점 문제."
+  - id: rrkm-theory
+    title: "RRKM 이론"
+    titleEn: "RRKM theory"
+    level: 4
+    tracks: [physical-chemistry]
+    prerequisites: [transition-state-theory]
+    summary: "에너지가 정해진 분자의 단분자 반응 속도를 상태 밀도로 계산하는 미시적 속도 이론."
+  - id: tunneling-correction
+    title: "터널링 보정"
+    titleEn: "Tunneling corrections to reaction rates"
+    level: 4
+    tracks: [physical-chemistry]
+    prerequisites: [transition-state-theory, quantum-tunneling]
+    summary: "가벼운 입자가 이동하는 반응에서 장벽 투과가 속도 상수에 주는 기여를 근사적으로 반영한다."
+  - id: kinetic-isotope-effect
+    title: "동위원소 효과"
+    titleEn: "Kinetic isotope effects"
+    level: 4
+    tracks: [physical-chemistry, organic]
+    prerequisites: [tunneling-correction]
+    summary: "동위원소 치환에 따른 영점 에너지와 터널링 차이로 반응 속도가 달라지는 현상과 그 계산."
+  - id: marcus-theory
+    title: "마커스 이론"
+    titleEn: "Marcus theory"
+    level: 4
+    tracks: [physical-chemistry]
+    prerequisites: [transition-state-theory, solvation-models]
+    summary: "재배열 에너지와 반응 자유에너지로 전자 전달 속도를 기술하는 이론."
+  - id: nonadiabatic-dynamics
+    title: "비단열 동역학"
+    titleEn: "Nonadiabatic dynamics"
+    level: 4
+    tracks: [physical-chemistry, simulation]
+    prerequisites: [conical-intersection, ab-initio-molecular-dynamics]
+    summary: "여러 전자 상태 사이의 전이를 포함해 광화학 과정의 시간 변화를 모사하는 방법."
+  - id: epr-parameter-calculation
+    title: "EPR 매개변수 계산"
+    titleEn: "Calculation of EPR parameters"
+    level: 4
+    tracks: [physical-chemistry, inorganic]
+    prerequisites: [magnetic-resonance-basics, spin-orbit-coupling]
+    summary: "g-텐서와 초미세 결합 상수를 계산해 라디칼과 금속 착물의 EPR 스펙트럼을 해석한다."
+  - id: anharmonic-vibrational-method
+    title: "비조화 진동 계산"
+    titleEn: "Anharmonic vibrational methods"
+    level: 5
+    tracks: [physical-chemistry]
+    prerequisites: [vibrational-analysis, perturbation-theory]
+    summary: "진동 섭동 이론과 진동 자기일관장 방법으로 조화 근사를 넘어선 진동 준위를 계산한다."
+  - id: multiconfiguration-time-dependent-hartree
+    title: "다배치 시간 의존 하트리 방법(MCTDH)"
+    titleEn: "Multiconfiguration time-dependent Hartree (MCTDH)"
+    level: 5
+    tracks: [physical-chemistry]
+    prerequisites: [nonadiabatic-dynamics, tensor-decomposition]
+    summary: "다차원 핵 파동함수를 시간 의존 기저의 곱으로 전개해 양자 동역학을 푸는 방법."
+
+  # ───────────────────────── E. 계산 유기화학 ─────────────────────────
+  - id: chemical-bonding-and-lewis-structure
+    title: "화학 결합과 루이스 구조"
+    titleEn: "Chemical bonding and Lewis structures"
+    level: 1
+    tracks: [organic]
+    prerequisites: [many-electron-atom]
+    summary: "원자가 전자로 공유·이온 결합과 분자 구조를 표현하고 분자 모양을 예측하는 기초."
+  - id: resonance-and-hybridization
+    title: "공명과 혼성 오비탈"
+    titleEn: "Resonance and orbital hybridization"
+    level: 1
+    tracks: [organic]
+    prerequisites: [chemical-bonding-and-lewis-structure]
+    summary: "공명 구조와 혼성 오비탈로 유기 분자의 결합과 전자 비편재화를 설명한다."
+  - id: stereochemistry
+    title: "입체화학"
+    titleEn: "Stereochemistry"
+    level: 1
+    tracks: [organic]
+    prerequisites: [chemical-bonding-and-lewis-structure]
+    summary: "키랄성, 입체 이성질체, 배열 표기 등 분자의 공간적 구조를 기술하는 방법."
+  - id: acid-base-chemistry
+    title: "산과 염기"
+    titleEn: "Acids and bases"
+    level: 1
+    tracks: [organic]
+    prerequisites: [chemical-equilibrium, chemical-bonding-and-lewis-structure]
+    summary: "양성자 주고받기와 산 해리 상수로 산과 염기의 세기를 비교하는 기초."
+  - id: reaction-mechanism-basics
+    title: "반응 메커니즘 기초"
+    titleEn: "Fundamentals of reaction mechanisms"
+    level: 1
+    tracks: [organic]
+    prerequisites: [resonance-and-hybridization, chemical-kinetics]
+    summary: "굽은 화살표, 친핵체와 친전자체, 중간체로 유기 반응의 단계를 기술한다."
+  - id: aromaticity
+    title: "방향족성"
+    titleEn: "Aromaticity"
+    level: 2
+    tracks: [organic]
+    prerequisites: [huckel-theory, resonance-and-hybridization]
+    summary: "고리형 공액계의 특별한 안정성과 그 오비탈적 근거, 방향족성의 계산 지표."
+  - id: conformational-analysis
+    title: "형태 분석"
+    titleEn: "Conformational analysis"
+    level: 2
+    tracks: [organic]
+    prerequisites: [stereochemistry, potential-energy-surface, boltzmann-distribution]
+    summary: "결합 회전에 따른 형태 이성질체의 에너지와 분포, 형태 탐색 방법."
+  - id: noncovalent-interaction
+    title: "비공유 상호작용"
+    titleEn: "Noncovalent interactions"
+    level: 2
+    tracks: [organic]
+    prerequisites: [chemical-bonding-and-lewis-structure]
+    summary: "수소 결합, 분산, π 쌓임 등 분자 사이와 분자 안에서 작용하는 약한 상호작용."
+  - id: substituent-effect
+    title: "치환기 효과와 하메트 식"
+    titleEn: "Substituent effects and the Hammett equation"
+    level: 2
+    tracks: [organic]
+    prerequisites: [acid-base-chemistry, resonance-and-hybridization]
+    summary: "치환기의 유발·공명 효과가 반응성과 산도에 주는 영향을 선형 자유에너지 관계로 정량화한다."
+  - id: frontier-molecular-orbital-theory
+    title: "프런티어 분자 오비탈 이론"
+    titleEn: "Frontier molecular orbital theory"
+    level: 2
+    tracks: [organic]
+    prerequisites: [huckel-theory, reaction-mechanism-basics]
+    summary: "최고 점유 오비탈과 최저 비점유 오비탈의 상호작용으로 반응성과 선택성을 설명한다."
+  - id: pericyclic-reaction
+    title: "주기환 반응과 우드워드–호프만 규칙"
+    titleEn: "Pericyclic reactions and the Woodward–Hoffmann rules"
+    level: 3
+    tracks: [organic]
+    prerequisites: [frontier-molecular-orbital-theory, molecular-symmetry]
+    summary: "고리형 전이상태를 거치는 반응의 허용과 금지를 오비탈 대칭 보존으로 판단한다."
+  - id: reaction-mechanism-calculation
+    title: "반응 메커니즘 계산"
+    titleEn: "Computational study of reaction mechanisms"
+    level: 3
+    tracks: [organic]
+    prerequisites: [transition-state, solvation-models, reaction-mechanism-basics]
+    summary: "치환·제거 반응 등의 전이상태와 자유에너지 프로필을 계산해 메커니즘을 판별한다."
+  - id: selectivity-prediction
+    title: "위치·입체 선택성 예측"
+    titleEn: "Prediction of regio- and stereoselectivity"
+    level: 3
+    tracks: [organic]
+    prerequisites: [reaction-mechanism-calculation, conformational-analysis]
+    summary: "경쟁하는 전이상태들의 자유에너지 차이로 생성물 선택성을 예측하는 방법."
+  - id: pka-calculation
+    title: "pKa 계산"
+    titleEn: "pKa calculation"
+    level: 3
+    tracks: [organic, physical-chemistry]
+    prerequisites: [solvation-models, acid-base-chemistry, statistical-thermochemistry]
+    summary: "열역학 순환과 용매화 자유에너지로 산 해리 상수를 예측하는 방법과 오차 요인."
+  - id: nmr-chemical-shift-prediction
+    title: "NMR 화학적 이동 예측"
+    titleEn: "NMR chemical shift prediction"
+    level: 3
+    tracks: [organic]
+    prerequisites: [nmr-parameter-calculation, conformational-analysis]
+    summary: "계산한 차폐 상수를 형태 평균해 화학적 이동을 예측하고 구조 결정에 활용한다."
+  - id: bonding-analysis
+    title: "결합 분석(NBO·QTAIM)"
+    titleEn: "Chemical bonding analysis (NBO, QTAIM)"
+    level: 3
+    tracks: [organic, electronic-structure]
+    prerequisites: [population-analysis, density-matrix]
+    summary: "자연 결합 오비탈과 전자 밀도 위상 분석으로 계산 결과에서 화학 결합을 해석한다."
+  - id: distortion-interaction-analysis
+    title: "변형–상호작용 분석"
+    titleEn: "Distortion/interaction analysis (activation strain model)"
+    level: 4
+    tracks: [organic]
+    prerequisites: [reaction-mechanism-calculation, frontier-molecular-orbital-theory]
+    summary: "활성화 에너지를 반응물의 변형 에너지와 상호작용 에너지로 나누어 반응성을 해석한다."
+  - id: organocatalysis-modeling
+    title: "유기촉매 계산"
+    titleEn: "Computational organocatalysis"
+    level: 4
+    tracks: [organic]
+    prerequisites: [selectivity-prediction, distortion-interaction-analysis]
+    summary: "유기 분자 촉매의 반응 경로와 비공유 상호작용으로 촉매 활성과 선택성을 설명한다."
+  - id: reaction-network-exploration
+    title: "자동 반응 경로 탐색"
+    titleEn: "Automated reaction network exploration"
+    level: 5
+    tracks: [organic, practice]
+    prerequisites: [reaction-mechanism-calculation, workflow-automation]
+    summary: "가능한 중간체와 전이상태를 자동으로 생성·탐색해 복잡한 반응 네트워크를 구성한다."
+
+  # ───────────────────────── F. 계산 무기화학 ─────────────────────────
+  - id: periodic-trend
+    title: "주기적 경향성"
+    titleEn: "Periodic trends"
+    level: 1
+    tracks: [inorganic]
+    prerequisites: [many-electron-atom]
+    summary: "이온화 에너지, 전자 친화도, 원자 반지름 등 주기율표를 따라 나타나는 성질의 경향."
+  - id: coordination-compound
+    title: "배위 화합물"
+    titleEn: "Coordination compounds"
+    level: 1
+    tracks: [inorganic]
+    prerequisites: [chemical-bonding-and-lewis-structure, periodic-trend]
+    summary: "중심 금속과 리간드가 이루는 착물의 구조, 배위수, 산화 상태, 명명."
+  - id: molecular-symmetry
+    title: "분자 대칭과 점군"
+    titleEn: "Molecular symmetry and point groups"
+    level: 2
+    tracks: [inorganic]
+    prerequisites: [group-theory, chemical-bonding-and-lewis-structure]
+    summary: "대칭 요소와 대칭 조작으로 분자의 점군을 판정하고 계산에 활용한다."
+  - id: crystal-field-theory
+    title: "결정장·리간드장 이론"
+    titleEn: "Crystal field and ligand field theory"
+    level: 2
+    tracks: [inorganic]
+    prerequisites: [coordination-compound, molecular-symmetry]
+    summary: "리간드가 만드는 장에서 d 오비탈이 갈라지는 양상으로 착물의 색, 자성, 스핀 상태를 설명한다."
+  - id: eighteen-electron-rule
+    title: "18전자 규칙"
+    titleEn: "18-electron rule"
+    level: 2
+    tracks: [inorganic]
+    prerequisites: [coordination-compound, lcao-molecular-orbitals]
+    summary: "전이금속 착물의 원자가 전자 수를 세어 안정성을 판단하는 경험 규칙과 그 오비탈적 근거."
+  - id: organometallic-reaction
+    title: "유기금속 기본 반응"
+    titleEn: "Elementary organometallic reactions"
+    level: 2
+    tracks: [inorganic, organic]
+    prerequisites: [eighteen-electron-rule, reaction-mechanism-basics]
+    summary: "산화성 첨가, 환원성 제거, 이동 삽입 등 촉매 사이클을 이루는 기본 단계."
+  - id: jahn-teller-effect
+    title: "얀–텔러 효과"
+    titleEn: "Jahn–Teller effect"
+    level: 3
+    tracks: [inorganic]
+    prerequisites: [crystal-field-theory, vibrational-analysis]
+    summary: "축퇴된 전자 상태를 가진 비선형 분자가 대칭을 낮추며 뒤틀리는 현상."
+  - id: spin-state-energetics
+    title: "스핀 상태 에너지학"
+    titleEn: "Spin-state energetics"
+    level: 3
+    tracks: [inorganic]
+    prerequisites: [crystal-field-theory, xc-functionals]
+    summary: "전이금속 착물의 고스핀·저스핀 상태 에너지 차이와 범함수 선택에 따른 민감성."
+  - id: catalytic-cycle-energy-span
+    title: "촉매 사이클과 에너지 스팬 모형"
+    titleEn: "Catalytic cycles and the energy span model"
+    level: 3
+    tracks: [inorganic, physical-chemistry]
+    prerequisites: [organometallic-reaction, transition-state-theory]
+    summary: "계산한 촉매 사이클의 자유에너지 프로필에서 전환 빈도를 결정하는 상태들을 찾는다."
+  - id: spin-crossover
+    title: "스핀 교차"
+    titleEn: "Spin crossover"
+    level: 4
+    tracks: [inorganic]
+    prerequisites: [spin-state-energetics, statistical-thermochemistry]
+    summary: "온도나 압력에 따라 스핀 상태가 바뀌는 착물의 열역학과 계산적 예측."
+  - id: energy-decomposition-analysis
+    title: "에너지 분해 분석(EDA)"
+    titleEn: "Energy decomposition analysis"
+    level: 4
+    tracks: [inorganic, organic]
+    prerequisites: [bonding-analysis, crystal-field-theory]
+    summary: "금속–리간드 결합 등의 에너지를 정전기, 교환 반발, 오비탈 상호작용 항으로 분해해 해석한다."
+  - id: magnetic-exchange-coupling
+    title: "자기 교환 결합과 깨진 대칭 방법"
+    titleEn: "Magnetic exchange coupling and the broken-symmetry approach"
+    level: 4
+    tracks: [inorganic]
+    prerequisites: [spin-state-energetics, unrestricted-hartree-fock]
+    summary: "다핵 착물에서 스핀 사이의 교환 상호작용을 깨진 대칭 계산으로 추정하는 방법."
+  - id: f-element-chemistry
+    title: "f-원소 계산화학"
+    titleEn: "Computational chemistry of f-elements"
+    level: 4
+    tracks: [inorganic]
+    prerequisites: [spin-orbit-coupling, effective-core-potential]
+    summary: "란타넘족·악티늄족의 강한 상대론 효과와 다참조성을 다루는 계산 전략."
+  - id: ab-initio-ligand-field-theory
+    title: "순이론 리간드장 이론"
+    titleEn: "Ab initio ligand field theory"
+    level: 5
+    tracks: [inorganic]
+    prerequisites: [multireference-perturbation-theory, spin-state-energetics]
+    summary: "다참조 계산 결과에서 리간드장 매개변수를 추출해 전이금속 착물의 성질을 해석한다."
+
+  # ───────────────────────── G. 분자 시뮬레이션 ─────────────────────────
+  - id: classical-mechanics
+    title: "고전역학과 운동 방정식"
+    titleEn: "Classical mechanics and equations of motion"
+    level: 1
+    tracks: [simulation]
+    prerequisites: [differential-equation]
+    summary: "힘과 가속도의 관계, 에너지 보존으로 입자의 궤적을 기술하는 기초."
+  - id: force-fields
+    title: "분자역학과 힘장"
+    titleEn: "Molecular mechanics and force fields"
+    level: 2
+    tracks: [simulation]
+    prerequisites: [potential-energy-surface, noncovalent-interaction]
+    summary: "결합·각·비틀림·비결합 항의 고전 함수로 분자 에너지를 빠르게 계산하는 모형."
+  - id: energy-minimization
+    title: "에너지 최소화"
+    titleEn: "Energy minimization"
+    level: 2
+    tracks: [simulation]
+    prerequisites: [force-fields, numerical-optimization]
+    summary: "힘장 에너지를 최소화해 원자 충돌을 풀고 시뮬레이션의 시작 구조를 준비한다."
+  - id: periodic-boundary-condition
+    title: "주기 경계 조건"
+    titleEn: "Periodic boundary conditions"
+    level: 2
+    tracks: [simulation]
+    prerequisites: [classical-mechanics]
+    summary: "시뮬레이션 상자를 무한히 복제해 유한한 계로 벌크를 흉내 내는 방법과 최소 영상 규약."
+  - id: water-model
+    title: "물 모형"
+    titleEn: "Water models"
+    level: 2
+    tracks: [simulation]
+    prerequisites: [force-fields]
+    summary: "점전하 배치와 강체성 여부로 구분되는 물 분자 힘장 모형과 그 선택."
+  - id: molecular-dynamics
+    title: "분자동역학"
+    titleEn: "Molecular dynamics"
+    level: 3
+    tracks: [simulation]
+    prerequisites: [force-fields, periodic-boundary-condition, statistical-ensemble]
+    summary: "운동 방정식을 수치 적분해 분자의 시간 변화와 평형 성질을 얻는 시뮬레이션."
+  - id: thermostat-barostat
+    title: "열욕과 압력욕"
+    titleEn: "Thermostats and barostats"
+    level: 3
+    tracks: [simulation]
+    prerequisites: [molecular-dynamics]
+    summary: "온도와 압력을 조절해 원하는 앙상블에서 시뮬레이션하는 알고리즘."
+  - id: long-range-electrostatics
+    title: "장거리 정전기(Ewald·PME)"
+    titleEn: "Long-range electrostatics (Ewald summation, PME)"
+    level: 3
+    tracks: [simulation]
+    prerequisites: [periodic-boundary-condition, fourier-transform, force-fields]
+    summary: "주기계의 느리게 감소하는 정전기 상호작용을 실공간과 역공간으로 나누어 계산한다."
+  - id: monte-carlo-simulation
+    title: "몬테카를로 시뮬레이션"
+    titleEn: "Monte Carlo simulation"
+    level: 3
+    tracks: [simulation]
+    prerequisites: [statistical-ensemble, force-fields]
+    summary: "무작위 이동과 수락 규칙으로 앙상블을 표본 추출해 평형 성질을 계산한다."
+  - id: force-field-parameterization
+    title: "힘장 매개변수화"
+    titleEn: "Force field parameterization"
+    level: 4
+    tracks: [simulation]
+    prerequisites: [molecular-dynamics, scf-procedure]
+    summary: "양자화학 계산과 실험 자료로 부분 전하, 비틀림 항 등 힘장 매개변수를 결정한다."
+  - id: free-energy-perturbation
+    title: "자유에너지 섭동"
+    titleEn: "Free energy perturbation"
+    level: 4
+    tracks: [simulation]
+    prerequisites: [thermostat-barostat, statistical-thermochemistry]
+    summary: "두 상태의 에너지 차이를 앙상블 평균해 자유에너지 차이를 구하는 알케미컬 방법."
+  - id: thermodynamic-integration
+    title: "열역학 적분"
+    titleEn: "Thermodynamic integration"
+    level: 4
+    tracks: [simulation]
+    prerequisites: [free-energy-perturbation]
+    summary: "결합 매개변수를 따라 에너지 미분의 평균을 적분해 자유에너지 차이를 구한다."
+  - id: collective-variable
+    title: "집단 변수와 자유에너지 곡면"
+    titleEn: "Collective variables and free energy surfaces"
+    level: 4
+    tracks: [simulation]
+    prerequisites: [thermostat-barostat]
+    summary: "느린 운동을 나타내는 집단 변수를 정의하고 그 위의 자유에너지 곡면을 해석한다."
+  - id: umbrella-sampling
+    title: "우산 샘플링과 WHAM"
+    titleEn: "Umbrella sampling and WHAM"
+    level: 4
+    tracks: [simulation]
+    prerequisites: [collective-variable, free-energy-perturbation]
+    summary: "편향 퍼텐셜로 드문 영역을 표본 추출하고 가중 히스토그램으로 자유에너지를 재구성한다."
+  - id: metadynamics
+    title: "메타다이내믹스"
+    titleEn: "Metadynamics"
+    level: 4
+    tracks: [simulation]
+    prerequisites: [collective-variable]
+    summary: "방문한 집단 변수 영역에 편향을 쌓아 장벽을 넘고 자유에너지 곡면을 추정한다."
+  - id: replica-exchange
+    title: "레플리카 교환"
+    titleEn: "Replica exchange"
+    level: 4
+    tracks: [simulation]
+    prerequisites: [thermostat-barostat, monte-carlo-simulation]
+    summary: "서로 다른 온도의 복제본을 교환해 거친 에너지 지형의 표본 추출을 가속한다."
+  - id: coarse-grained-model
+    title: "거친입자 모형"
+    titleEn: "Coarse-grained models"
+    level: 4
+    tracks: [simulation]
+    prerequisites: [force-field-parameterization]
+    summary: "여러 원자를 하나의 입자로 묶어 더 큰 계와 더 긴 시간 규모를 시뮬레이션한다."
+  - id: ab-initio-molecular-dynamics
+    title: "제일원리 분자동역학"
+    titleEn: "Ab initio molecular dynamics"
+    level: 4
+    tracks: [simulation, electronic-structure]
+    prerequisites: [molecular-dynamics, density-functional-theory]
+    summary: "힘을 매 단계 전자구조 계산으로 구해 결합 형성과 절단을 포함하는 동역학을 수행한다."
+  - id: markov-state-model
+    title: "마르코프 상태 모형"
+    titleEn: "Markov state models"
+    level: 4
+    tracks: [simulation]
+    prerequisites: [collective-variable, chemical-kinetics]
+    summary: "많은 짧은 궤적을 상태 간 전이 행렬로 엮어 느린 동역학과 속도를 추정한다."
+  - id: path-integral-molecular-dynamics
+    title: "경로적분 분자동역학"
+    titleEn: "Path integral molecular dynamics"
+    level: 5
+    tracks: [simulation]
+    prerequisites: [ab-initio-molecular-dynamics, statistical-thermochemistry]
+    summary: "핵을 고리형 고분자로 사상해 영점 에너지와 터널링 같은 핵 양자 효과를 반영한다."
+  - id: transition-path-sampling
+    title: "전이 경로 샘플링"
+    titleEn: "Transition path sampling"
+    level: 5
+    tracks: [simulation]
+    prerequisites: [markov-state-model, transition-state-theory]
+    summary: "반응물과 생성물을 잇는 드문 반응 궤적 자체를 몬테카를로 방식으로 표본 추출한다."
+  - id: polarizable-force-field
+    title: "분극 힘장"
+    titleEn: "Polarizable force fields"
+    level: 5
+    tracks: [simulation]
+    prerequisites: [force-field-parameterization, molecular-property]
+    summary: "유도 쌍극자나 요동 전하로 환경에 따른 전하 분포 변화를 반영하는 힘장."
+
+  # ───────────────────────── H. 고체·재료·표면 ─────────────────────────
+  - id: crystal-structure
+    title: "결정 구조와 격자"
+    titleEn: "Crystal structures and lattices"
+    level: 1
+    tracks: [solid-state]
+    prerequisites: [vector-and-matrix]
+    summary: "단위 세포, 격자 유형, 결정면 지수로 결정의 주기적 원자 배열을 기술한다."
+  - id: reciprocal-lattice
+    title: "역격자와 브릴루앙 영역"
+    titleEn: "Reciprocal lattice and Brillouin zone"
+    level: 2
+    tracks: [solid-state]
+    prerequisites: [crystal-structure, fourier-transform]
+    summary: "실공간 격자에 대응하는 파수 공간 격자와 그 기본 영역으로 파동 벡터를 다룬다."
+  - id: bloch-theorem
+    title: "블로흐 정리"
+    titleEn: "Bloch's theorem"
+    level: 2
+    tracks: [solid-state]
+    prerequisites: [reciprocal-lattice, particle-in-a-box]
+    summary: "주기 퍼텐셜 속 전자 파동함수가 평면파와 주기 함수의 곱으로 쓰인다는 정리."
+  - id: tight-binding-model
+    title: "밀착 결합 모형"
+    titleEn: "Tight-binding model"
+    level: 2
+    tracks: [solid-state]
+    prerequisites: [huckel-theory, bloch-theorem]
+    summary: "원자 오비탈의 결합으로 고체의 띠를 만드는 모형으로, 분자 오비탈 이론의 주기계 확장이다."
+  - id: plane-wave-basis
+    title: "평면파 기저"
+    titleEn: "Plane-wave basis sets"
+    level: 3
+    tracks: [solid-state]
+    prerequisites: [bloch-theorem, basis-sets]
+    summary: "차단 에너지로 크기가 정해지는 평면파 기저의 원리와 원자 중심 기저와의 비교."
+  - id: pseudopotential
+    title: "의사퍼텐셜과 PAW"
+    titleEn: "Pseudopotentials and the projector augmented-wave method"
+    level: 3
+    tracks: [solid-state]
+    prerequisites: [plane-wave-basis, effective-core-potential]
+    summary: "핵 근처에서 급변하는 파동함수를 매끄럽게 대체해 평면파 계산을 가능하게 한다."
+  - id: k-point-sampling
+    title: "k점 샘플링"
+    titleEn: "k-point sampling"
+    level: 3
+    tracks: [solid-state]
+    prerequisites: [bloch-theorem, numerical-integration]
+    summary: "역공간 기본 영역에 대한 적분을 유한한 k점 격자로 근사하는 방법과 수렴 점검."
+  - id: periodic-dft
+    title: "주기계 DFT 계산"
+    titleEn: "Periodic DFT calculations"
+    level: 3
+    tracks: [solid-state, electronic-structure]
+    prerequisites: [pseudopotential, k-point-sampling, density-functional-theory]
+    summary: "평면파와 의사퍼텐셜로 결정과 표면의 전자구조를 계산하는 표준 절차."
+  - id: band-structure
+    title: "밴드 구조와 상태밀도"
+    titleEn: "Band structure and density of states"
+    level: 3
+    tracks: [solid-state]
+    prerequisites: [periodic-dft, tight-binding-model]
+    summary: "파동 벡터에 따른 에너지 띠와 상태밀도로 금속, 반도체, 절연체를 구분한다."
+  - id: surface-slab-model
+    title: "표면 슬랩 모형"
+    titleEn: "Surface slab models"
+    level: 3
+    tracks: [solid-state]
+    prerequisites: [periodic-dft]
+    summary: "진공층을 둔 유한 두께의 판으로 표면을 모형화하는 방법과 수렴 점검."
+  - id: surface-adsorption
+    title: "표면 흡착"
+    titleEn: "Surface adsorption"
+    level: 4
+    tracks: [solid-state]
+    prerequisites: [surface-slab-model, dispersion-correction]
+    summary: "흡착 자리와 흡착 에너지를 계산해 표면과 분자 사이의 상호작용을 이해한다."
+  - id: dft-plus-u
+    title: "DFT+U 방법"
+    titleEn: "DFT+U method"
+    level: 4
+    tracks: [solid-state]
+    prerequisites: [band-structure, crystal-field-theory]
+    summary: "국재된 d·f 전자에 현장 반발 보정을 더해 자기상호작용 오차를 줄이는 방법."
+  - id: phonon
+    title: "포논과 격자 동역학"
+    titleEn: "Phonons and lattice dynamics"
+    level: 4
+    tracks: [solid-state]
+    prerequisites: [periodic-dft, vibrational-analysis]
+    summary: "결정의 집단 진동을 계산해 열적 성질과 동적 안정성을 평가한다."
+  - id: nudged-elastic-band
+    title: "NEB 방법"
+    titleEn: "Nudged elastic band method"
+    level: 4
+    tracks: [solid-state, electronic-structure]
+    prerequisites: [transition-state, periodic-dft]
+    summary: "이미지 사슬을 최적화해 최소 에너지 경로와 반응 장벽을 찾는 방법."
+  - id: heterogeneous-catalysis
+    title: "불균일 촉매 계산"
+    titleEn: "Computational heterogeneous catalysis"
+    level: 4
+    tracks: [solid-state, physical-chemistry]
+    prerequisites: [surface-adsorption, nudged-elastic-band, transition-state-theory]
+    summary: "표면 반응 단계의 에너지와 속도 모형으로 고체 촉매의 활성과 경향을 분석한다."
+  - id: gw-approximation
+    title: "GW 근사"
+    titleEn: "GW approximation"
+    level: 4
+    tracks: [solid-state, electronic-structure]
+    prerequisites: [band-structure, xc-functionals]
+    summary: "다체 섭동 이론의 준입자 보정으로 띠 간격과 이온화 에너지를 개선하는 방법."
+  - id: bethe-salpeter-equation
+    title: "베테–살피터 방정식"
+    titleEn: "Bethe–Salpeter equation"
+    level: 5
+    tracks: [solid-state, electronic-structure]
+    prerequisites: [gw-approximation, response-theory]
+    summary: "전자–정공 상호작용을 포함해 고체와 분자의 광학 흡수와 엑시톤을 계산한다."
+
+  # ───────────────────────── I. 생체분자·의약 ─────────────────────────
+  - id: amino-acid-and-protein-structure
+    title: "아미노산과 단백질 구조"
+    titleEn: "Amino acids and protein structure"
+    level: 1
+    tracks: [biomolecular]
+    prerequisites: [stereochemistry]
+    summary: "아미노산의 성질과 단백질의 일차부터 사차 구조까지의 계층."
+  - id: protein-ligand-binding
+    title: "단백질–리간드 결합"
+    titleEn: "Protein–ligand binding"
+    level: 2
+    tracks: [biomolecular]
+    prerequisites: [amino-acid-and-protein-structure, chemical-equilibrium, noncovalent-interaction]
+    summary: "결합 친화도와 해리 상수, 결합을 이루는 상호작용을 열역학적으로 이해한다."
+  - id: protein-data-bank
+    title: "단백질 구조 데이터와 PDB"
+    titleEn: "Protein structure data and the Protein Data Bank"
+    level: 2
+    tracks: [biomolecular, practice]
+    prerequisites: [amino-acid-and-protein-structure, molecular-file-format]
+    summary: "실험 구조 데이터베이스에서 구조를 찾고 품질을 판단해 계산용으로 정리하는 방법."
+  - id: biomolecular-force-field
+    title: "생체분자 힘장"
+    titleEn: "Biomolecular force fields"
+    level: 3
+    tracks: [biomolecular, simulation]
+    prerequisites: [force-fields, amino-acid-and-protein-structure]
+    summary: "단백질, 핵산, 지질을 위한 힘장 계열의 구성과 선택, 리간드 매개변수 처리."
+  - id: molecular-docking
+    title: "분자 도킹"
+    titleEn: "Molecular docking"
+    level: 3
+    tracks: [biomolecular]
+    prerequisites: [protein-ligand-binding, conformational-analysis, protein-data-bank]
+    summary: "리간드의 결합 자세를 탐색하고 점수화해 단백질과의 결합 모드를 예측한다."
+  - id: scoring-function
+    title: "스코어링 함수"
+    titleEn: "Scoring functions"
+    level: 3
+    tracks: [biomolecular]
+    prerequisites: [molecular-docking, force-fields]
+    summary: "도킹 자세의 결합 강도를 빠르게 추정하는 물리·경험·지식 기반 함수와 그 한계."
+  - id: protein-md-simulation
+    title: "단백질 분자동역학"
+    titleEn: "Molecular dynamics of proteins"
+    level: 3
+    tracks: [biomolecular, simulation]
+    prerequisites: [biomolecular-force-field, molecular-dynamics]
+    summary: "용매화된 단백질 계의 준비, 평형화, 생산 시뮬레이션과 구조 변화 분석."
+  - id: homology-modeling
+    title: "호몰로지 모델링"
+    titleEn: "Homology modeling"
+    level: 3
+    tracks: [biomolecular]
+    prerequisites: [protein-data-bank]
+    summary: "서열이 유사한 단백질의 실험 구조를 주형으로 삼아 미지 단백질의 구조를 만든다."
+  - id: quantum-mechanics-molecular-mechanics
+    title: "QM/MM 방법"
+    titleEn: "QM/MM methods"
+    level: 4
+    tracks: [biomolecular, electronic-structure, simulation]
+    prerequisites: [protein-md-simulation, density-functional-theory]
+    summary: "반응 중심은 양자역학으로, 주변 환경은 힘장으로 다루어 큰 계의 화학 반응을 계산한다."
+  - id: binding-free-energy
+    title: "결합 자유에너지 계산"
+    titleEn: "Binding free energy calculations"
+    level: 4
+    tracks: [biomolecular, simulation]
+    prerequisites: [scoring-function, free-energy-perturbation, protein-md-simulation]
+    summary: "말단점 방법과 알케미컬 자유에너지 방법으로 리간드 결합 친화도를 예측한다."
+  - id: enzyme-mechanism
+    title: "효소 반응 메커니즘 계산"
+    titleEn: "Computational enzyme mechanisms"
+    level: 4
+    tracks: [biomolecular]
+    prerequisites: [quantum-mechanics-molecular-mechanics, reaction-mechanism-calculation]
+    summary: "활성 부위 모형과 QM/MM으로 효소 촉매 반응의 경로와 장벽을 규명한다."
+  - id: protein-structure-prediction
+    title: "단백질 구조 예측"
+    titleEn: "Protein structure prediction"
+    level: 4
+    tracks: [biomolecular, data-ml]
+    prerequisites: [homology-modeling, neural-network]
+    summary: "서열로부터 단백질 구조를 예측하는 딥러닝 기반 방법과 그 신뢰도 지표."
+  - id: drug-design-workflow
+    title: "약물 설계 워크플로"
+    titleEn: "Computational drug design workflow"
+    level: 4
+    tracks: [biomolecular, data-ml]
+    prerequisites: [quantitative-structure-activity-relationship, binding-free-energy]
+    summary: "가상 탐색, 결합 친화도 예측, ADMET 평가를 엮어 후보 분자를 선별하는 과정."
+  - id: metalloenzyme-modeling
+    title: "금속효소 모델링"
+    titleEn: "Modeling of metalloenzymes"
+    level: 4
+    tracks: [biomolecular, inorganic]
+    prerequisites: [quantum-mechanics-molecular-mechanics, spin-state-energetics]
+    summary: "금속 활성 부위의 스핀 상태와 전자구조를 고려해 금속효소의 반응을 계산한다."
+  - id: enzyme-design
+    title: "계산 효소 설계"
+    titleEn: "Computational enzyme design"
+    level: 5
+    tracks: [biomolecular]
+    prerequisites: [enzyme-mechanism, protein-structure-prediction]
+    summary: "목표 반응의 전이상태를 안정화하도록 활성 부위와 서열을 설계하는 방법."
+
+  # ───────────────────────── J. 데이터·머신러닝 ─────────────────────────
+  - id: smiles-notation
+    title: "SMILES와 선형 표기법"
+    titleEn: "SMILES and line notations"
+    level: 1
+    tracks: [data-ml]
+    prerequisites: [chemical-bonding-and-lewis-structure]
+    summary: "분자 그래프를 문자열로 표기하는 규칙과 정규화, 컴퓨터에서의 분자 표현."
+  - id: molecular-fingerprint
+    title: "분자 지문과 기술자"
+    titleEn: "Molecular fingerprints and descriptors"
+    level: 2
+    tracks: [data-ml]
+    prerequisites: [smiles-notation]
+    summary: "분자 구조를 고정 길이 벡터나 수치 특성으로 바꾸어 유사도 검색과 모델링에 쓴다."
+  - id: regression-and-classification
+    title: "회귀와 분류 기초"
+    titleEn: "Fundamentals of regression and classification"
+    level: 2
+    tracks: [data-ml]
+    prerequisites: [probability-and-statistics, numerical-optimization]
+    summary: "손실 함수 최소화로 연속값과 범주를 예측하는 지도 학습의 기초."
+  - id: model-validation
+    title: "모델 검증과 과적합"
+    titleEn: "Model validation and overfitting"
+    level: 2
+    tracks: [data-ml]
+    prerequisites: [regression-and-classification]
+    summary: "데이터 분할, 교차 검증, 정규화로 모델의 일반화 성능을 정직하게 평가한다."
+  - id: quantitative-structure-activity-relationship
+    title: "정량적 구조–활성 관계(QSAR)"
+    titleEn: "Quantitative structure–activity relationship (QSAR)"
+    level: 3
+    tracks: [data-ml, biomolecular]
+    prerequisites: [molecular-fingerprint, model-validation]
+    summary: "분자 기술자와 활성·물성 사이의 통계 모델을 만들어 새 분자의 성질을 예측한다."
+  - id: neural-network
+    title: "신경망 기초"
+    titleEn: "Fundamentals of neural networks"
+    level: 3
+    tracks: [data-ml]
+    prerequisites: [model-validation]
+    summary: "층을 쌓은 비선형 함수와 역전파 학습으로 복잡한 관계를 근사하는 모델."
+  - id: gaussian-process-regression
+    title: "커널 방법과 가우스 과정 회귀"
+    titleEn: "Kernel methods and Gaussian process regression"
+    level: 3
+    tracks: [data-ml]
+    prerequisites: [model-validation, matrix-decomposition]
+    summary: "커널로 유사도를 정의해 비선형 회귀와 예측 불확실성을 함께 얻는 방법."
+  - id: dataset-and-benchmark
+    title: "화학 데이터셋과 벤치마크"
+    titleEn: "Chemical datasets and benchmarks"
+    level: 3
+    tracks: [data-ml]
+    prerequisites: [model-validation, smiles-notation]
+    summary: "공개 분자·물성 데이터셋의 구성과 편향, 공정한 비교를 위한 벤치마크 설계."
+  - id: high-throughput-screening
+    title: "고처리량 계산 스크리닝"
+    titleEn: "High-throughput computational screening"
+    level: 3
+    tracks: [data-ml, practice]
+    prerequisites: [workflow-automation, dataset-and-benchmark]
+    summary: "많은 후보 물질을 자동화된 계산으로 평가해 유망한 후보를 걸러내는 전략."
+  - id: graph-neural-network
+    title: "그래프 신경망"
+    titleEn: "Graph neural networks"
+    level: 4
+    tracks: [data-ml]
+    prerequisites: [neural-network, molecular-fingerprint]
+    summary: "원자를 노드, 결합을 간선으로 보고 메시지 전달로 분자 성질을 학습하는 모델."
+  - id: machine-learning-potential
+    title: "머신러닝 원자간 퍼텐셜"
+    titleEn: "Machine-learning interatomic potentials"
+    level: 4
+    tracks: [data-ml, simulation]
+    prerequisites: [graph-neural-network, gaussian-process-regression, ab-initio-molecular-dynamics]
+    summary: "양자화학 데이터로 학습한 모델로 제일원리 수준의 에너지와 힘을 빠르게 예측한다."
+  - id: uncertainty-quantification
+    title: "불확실성 정량화"
+    titleEn: "Uncertainty quantification"
+    level: 4
+    tracks: [data-ml]
+    prerequisites: [gaussian-process-regression, neural-network]
+    summary: "앙상블, 베이즈 방법 등으로 모델 예측의 신뢰 구간과 적용 영역을 평가한다."
+  - id: active-learning
+    title: "능동 학습"
+    titleEn: "Active learning"
+    level: 4
+    tracks: [data-ml]
+    prerequisites: [machine-learning-potential, uncertainty-quantification]
+    summary: "불확실성이 큰 구조를 골라 추가 계산하며 훈련 데이터를 효율적으로 늘리는 전략."
+  - id: generative-model
+    title: "분자 생성 모형"
+    titleEn: "Generative models for molecules"
+    level: 4
+    tracks: [data-ml]
+    prerequisites: [graph-neural-network, dataset-and-benchmark]
+    summary: "학습한 화학 공간에서 원하는 성질을 가진 새 분자를 생성하는 모델."
+  - id: equivariant-neural-network
+    title: "등변 신경망"
+    titleEn: "Equivariant neural networks"
+    level: 5
+    tracks: [data-ml]
+    prerequisites: [machine-learning-potential, group-theory]
+    summary: "회전과 병진 대칭을 구조적으로 보존하도록 설계한 신경망과 원자간 퍼텐셜에의 응용."
+  - id: machine-learned-electronic-structure
+    title: "머신러닝 전자구조 방법"
+    titleEn: "Machine-learned electronic structure methods"
+    level: 5
+    tracks: [data-ml, electronic-structure]
+    prerequisites: [neural-network, xc-functionals, quantum-monte-carlo]
+    summary: "학습된 범함수나 신경망 파동함수로 전자구조 계산의 정확도와 비용을 개선한다."
+
+  # ───────────────────────── K. 실무·소프트웨어·HPC ─────────────────────────
+  - id: linux-command-line
+    title: "리눅스 명령줄"
+    titleEn: "Linux command line"
+    level: 1
+    tracks: [practice]
+    prerequisites: []
+    summary: "파일 조작, 텍스트 처리, 원격 접속 등 계산 서버 작업의 기본 명령어."
+  - id: python-basics
+    title: "파이썬 기초"
+    titleEn: "Python basics"
+    level: 1
+    tracks: [practice]
+    prerequisites: []
+    summary: "변수, 제어문, 함수, 모듈 등 계산화학 스크립트 작성을 위한 파이썬 기초."
+  - id: numpy-scientific-computing
+    title: "NumPy와 과학 계산"
+    titleEn: "NumPy and scientific computing"
+    level: 1
+    tracks: [practice]
+    prerequisites: [python-basics, vector-and-matrix]
+    summary: "배열 연산과 선형대수 함수로 수치 계산을 빠르고 간결하게 작성한다."
+  - id: molecular-file-format
+    title: "분자 파일 형식"
+    titleEn: "Molecular file formats"
+    level: 1
+    tracks: [practice]
+    prerequisites: [linux-command-line, chemical-bonding-and-lewis-structure]
+    summary: "XYZ, PDB, SDF, CIF 등 분자 구조를 저장·교환하는 파일 형식의 구조와 변환."
+  - id: first-calculation
+    title: "첫 계산: 입력부터 해석까지"
+    titleEn: "Your first calculation: from input to interpretation"
+    level: 1
+    tracks: [practice]
+    prerequisites: [molecular-file-format]
+    summary: "좌표, 전하, 다중도, 방법, 기저를 지정해 첫 양자화학 계산을 실행하고 출력을 읽는다."
+  - id: quantum-chemistry-software
+    title: "양자화학 프로그램 사용"
+    titleEn: "Using quantum chemistry programs"
+    level: 2
+    tracks: [practice]
+    prerequisites: [first-calculation, basis-sets]
+    summary: "주요 분자 양자화학 프로그램의 특징과 입력 형식, 작업 유형별 사용법."
+  - id: ase-and-rdkit
+    title: "ASE와 RDKit"
+    titleEn: "ASE and RDKit"
+    level: 2
+    tracks: [practice, data-ml]
+    prerequisites: [numpy-scientific-computing, smiles-notation]
+    summary: "파이썬에서 원자 구조와 분자 그래프를 생성·변환·분석하는 대표 라이브러리."
+  - id: hpc-job-scheduler
+    title: "HPC와 작업 스케줄러"
+    titleEn: "HPC clusters and job schedulers"
+    level: 3
+    tracks: [practice]
+    prerequisites: [quantum-chemistry-software]
+    summary: "계산 클러스터의 구조와 작업 제출, 자원 요청, 모니터링 방법."
+  - id: parallel-computing
+    title: "병렬 계산 기초"
+    titleEn: "Fundamentals of parallel computing"
+    level: 3
+    tracks: [practice]
+    prerequisites: [hpc-job-scheduler]
+    summary: "공유·분산 메모리 병렬화와 확장성, 계산 프로그램의 병렬 설정 요령."
+  - id: periodic-code-usage
+    title: "주기계 프로그램 사용"
+    titleEn: "Using periodic DFT programs"
+    level: 3
+    tracks: [practice, solid-state]
+    prerequisites: [periodic-dft, hpc-job-scheduler]
+    summary: "평면파 코드의 입력 구성, 수렴 매개변수 점검, 결과 후처리 방법."
+  - id: md-engine-usage
+    title: "MD 프로그램 사용"
+    titleEn: "Using molecular dynamics engines"
+    level: 3
+    tracks: [practice, simulation]
+    prerequisites: [molecular-dynamics, hpc-job-scheduler]
+    summary: "생체분자·재료용 MD 프로그램으로 계를 준비하고 시뮬레이션을 실행·분석한다."
+  - id: benchmarking
+    title: "계산 방법 벤치마킹"
+    titleEn: "Benchmarking computational methods"
+    level: 3
+    tracks: [practice]
+    prerequisites: [xc-functionals, post-hf-methods, probability-and-statistics]
+    summary: "고정밀 기준값과 통계 지표로 방법과 기저 조합의 정확도를 체계적으로 평가한다."
+  - id: method-basis-selection
+    title: "방법·기저 선택 전략"
+    titleEn: "Choosing methods and basis sets"
+    level: 3
+    tracks: [practice]
+    prerequisites: [benchmarking, basis-set-superposition-error]
+    summary: "목표 성질, 계의 크기, 비용을 고려해 적절한 방법과 기저를 고르는 지침."
+  - id: workflow-automation
+    title: "워크플로 자동화"
+    titleEn: "Workflow automation"
+    level: 3
+    tracks: [practice]
+    prerequisites: [ase-and-rdkit, hpc-job-scheduler]
+    summary: "계산의 생성, 제출, 수집, 분석을 스크립트와 워크플로 도구로 자동화한다."
+  - id: reproducibility-data-management
+    title: "재현성과 데이터 관리"
+    titleEn: "Reproducibility and data management"
+    level: 3
+    tracks: [practice]
+    prerequisites: [workflow-automation]
+    summary: "입력, 출력, 소프트웨어 환경을 기록·보관해 계산을 재현 가능하고 공유 가능하게 만든다."
+  - id: error-analysis
+    title: "오차 분석"
+    titleEn: "Error analysis"
+    level: 4
+    tracks: [practice]
+    prerequisites: [benchmarking]
+    summary: "방법, 기저, 모형, 통계 오차의 원천을 구분하고 결과의 불확실성을 추정한다."
+  - id: research-design
+    title: "계산 연구 설계"
+    titleEn: "Designing computational studies"
+    level: 4
+    tracks: [practice]
+    prerequisites: [error-analysis, method-basis-selection]
+    summary: "연구 질문에 맞는 모형, 방법, 검증 계획을 세우고 계산 자원을 배분한다."
+  - id: scientific-reporting
+    title: "계산 결과 보고와 논문 작성"
+    titleEn: "Reporting computational results"
+    level: 4
+    tracks: [practice]
+    prerequisites: [research-design, reproducibility-data-management]
+    summary: "재현에 필요한 계산 세부를 빠짐없이 보고하고 결과를 설득력 있게 제시한다."
+  - id: method-implementation
+    title: "방법 구현과 코드 개발"
+    titleEn: "Method implementation and scientific software development"
+    level: 5
+    tracks: [practice, electronic-structure]
+    prerequisites: [molecular-integral-evaluation, parallel-computing]
+    summary: "새 이론을 효율적이고 검증 가능한 코드로 구현하고 기존 프로그램에 통합한다."

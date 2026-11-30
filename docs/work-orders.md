@@ -416,3 +416,6 @@ toClientJson(g): { nodes: ConceptNode[]; edges: Edge[] }
 ## 8. 총괄 공지 (계약 보충)
 - **2026-11-30 · WP-101 승인 후**: 설치된 스택은 Astro 7.4 / React 19 / Vitest 5 / TypeScript 6. Astro 7의 기본 마크다운 처리기는 remark/rehype 플러그인을 실행하지 않으므로, 모든 remark/rehype 플러그인은 `astro.config.mjs`의 `markdown.processor: unified({...})` 안에 등록한다(총괄이 등록). `mdx({ remarkPlugins })`는 쓰지 않는다.
 - 같은 웨이브의 작업자는 같은 작업 디렉토리를 공유한다(소유 파일이 겹치지 않음). 따라서 ① 자기 테스트만 실행(`npx vitest run tests/<자기 파일>`), ② 빌드 확인은 `npx astro build --outDir <스크래치 경로>`로 `dist/`를 건드리지 않게, ③ 다른 작업자의 진행 중 파일에서 나는 오류는 고치지 말고 보고서에 적는다.
+- **WP-108 승인 후**: Pyodide 워커의 `error` 메시지에 `phase: 'load' | 'run'` 필드 추가(로드 실패와 파이썬 예외 구분). `python/*.py`의 주석은 한국어(교재 역할). 수렴 과정을 보여 주는 예제는 `run_scf_heh()`(HeH⁺, Szabo–Ostlund −2.860662 Ha).
+- **WP-104a·b 승인 후**: 커리큘럼 220개 확정. 표기: 퍼텐셜(포텐셜 ✕), basis set = 기저 집합 / basis function = 기저 함수, normal mode = 정상 모드. 본문은 `src/data/terms.yaml`을 따른다.
+- **빌드 시 그래프 접근**: 페이지·엔드포인트는 `src/lib/site-graph.ts`의 `getSiteGraph()`(→ `{ graph, curriculum }`)만 사용한다(총괄 소유). 클라이언트 컴포넌트는 이를 import하지 않고 props/JSON으로 받는다.
