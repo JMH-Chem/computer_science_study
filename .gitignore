@@ -12,3 +12,4 @@ playwright-report
 .DS_Store
 *.log
 public/py/
+tests/e2e/screenshots/*.png
