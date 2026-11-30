@@ -1,0 +1,118 @@
+/* Shared styles for interactive widgets. Colors come only from global CSS variables. */
+.viz-frame {
+  margin: 1.5rem 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.9rem 1rem 1rem;
+  line-height: 1.55;
+  min-width: 0;
+}
+.viz-title {
+  margin: 0 0 0.25rem;
+  padding: 0;
+  border: 0;
+  font-size: 1.1rem;
+  line-height: 1.35;
+}
+.viz-hint {
+  margin: 0 0 0.85rem;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+.viz-body { min-width: 0; }
+.viz-question {
+  margin: 1rem 0 0;
+  padding: 0.55rem 0.8rem;
+  background: var(--bg);
+  border-left: 4px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  font-size: 0.95rem;
+}
+.viz-question-label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+/* Controls */
+.viz-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.6rem 1.25rem;
+  margin-bottom: 0.9rem;
+}
+.viz-control { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.viz-control > label, .viz-control > .viz-label { font-size: 0.9rem; font-weight: 600; }
+.viz-value { font-family: var(--font-mono); font-weight: 400; color: var(--accent); }
+.viz-control input[type='range'] { width: 100%; margin: 0.25rem 0; accent-color: var(--accent); }
+.viz-control select {
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+  max-width: 100%;
+}
+.viz-toggle { display: flex; flex-wrap: wrap; gap: 0.4rem; border: 0; padding: 0; margin: 0; min-width: 0; }
+.viz-toggle legend { font-size: 0.9rem; font-weight: 600; padding: 0; margin-bottom: 0.15rem; }
+.viz-toggle label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.65rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.viz-toggle label:has(input:checked) { border-color: var(--accent); background: var(--surface-2); }
+.viz-toggle label:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.viz-toggle input { accent-color: var(--accent); margin: 0; }
+
+/* Readouts and plots */
+.viz-readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0.6rem 0 0;
+  font-size: 0.92rem;
+}
+.viz-readout > div { display: flex; gap: 0.35rem; }
+.viz-readout dt { color: var(--text-muted); }
+.viz-readout dd { margin: 0; font-family: var(--font-mono); }
+.viz-chart {
+  width: 100%;
+  min-width: 0;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.viz-chart .uplot { max-width: 100%; }
+.viz-svg { display: block; width: 100%; height: auto; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
+.viz-svg text { font-family: var(--font-body); fill: var(--text); }
+.viz-svg .viz-muted { fill: var(--text-muted); }
+.viz-svg .viz-mono { font-family: var(--font-mono); }
+.viz-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  align-items: start;
+}
+@media (min-width: 40rem) {
+  .viz-grid-2 { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+.viz-caption { margin: 0.3rem 0 0; font-size: 0.85rem; color: var(--text-muted); }
+.viz-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

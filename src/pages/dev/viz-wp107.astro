@@ -1,0 +1,11 @@
+---
+import Base from '../../layouts/Base.astro';
+import ParticleInBox from '../../components/viz/ParticleInBox';
+import HuckelSolver from '../../components/viz/HuckelSolver';
+---
+
+<Base title="위젯 확인 (WP-107)" description="상자 속 입자와 휘켈 풀이기 위젯 개발 확인용 페이지">
+  <h1>위젯 확인 (WP-107)</h1>
+  <ParticleInBox client:visible />
+  <HuckelSolver client:visible />
+</Base>
