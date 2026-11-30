@@ -38,6 +38,7 @@
     "build": "npm run validate && node scripts/copy-python.mjs && astro check && astro build",
     "preview": "astro preview",
     "test": "vitest run --passWithNoTests",
-    "validate": "tsx scripts/validate.ts"
+    "validate": "tsx scripts/validate.ts",
+    "new:concept": "node scripts/new-concept.mjs"
   }
 }

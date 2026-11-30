@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-build:
+    name: 테스트와 빌드
+    runs-on: ubuntu-latest
+    steps:
+      - name: 소스 가져오기
+        uses: actions/checkout@v4
+
+      - name: Node 설정
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 의존성 설치
+        run: npm ci
+
+      - name: 단위 테스트
+        run: npm test
+
+      - name: 빌드 (validate, astro check 포함)
+        run: npm run build
+
+      - name: Python 설정
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Python 테스트 의존성 설치
+        run: pip install numpy pytest
+
+      - name: Python 교육 모듈 테스트
+        run: python -m pytest python/tests -q
