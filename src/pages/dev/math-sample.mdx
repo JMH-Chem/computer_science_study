@@ -1,0 +1,21 @@
+import Base from '../../layouts/Base.astro';
+
+<Base title="수식 렌더링 샘플" description="KaTeX 수식 렌더링 확인용 개발 샘플 페이지">
+
+# 수식 렌더링 샘플
+
+인라인 수식은 $E=mc^2$ 처럼 쓰고, 블록 수식은 다음과 같이 씁니다.
+
+$$
+\hat{H}\psi = E\psi, \qquad E_n = -\frac{1}{2n^2}\ \text{Ha}
+$$
+
+한글 텍스트가 든 수식도 빌드되어야 합니다: $E_{\text{바닥상태}} = -0.5\ \text{Ha}$
+
+아주 긴 블록 수식도 페이지 가로 스크롤을 만들지 않아야 합니다.
+
+$$
+E = \sum_{i=1}^{N} h_{ii} + \frac{1}{2}\sum_{i=1}^{N}\sum_{j=1}^{N}\left(J_{ij}-K_{ij}\right) + \sum_{i=1}^{N}\sum_{j=1}^{N}\sum_{k=1}^{N}\sum_{l=1}^{N} c_{ijkl}
+$$
+
+</Base>

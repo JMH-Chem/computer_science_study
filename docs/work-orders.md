@@ -410,3 +410,9 @@ toClientJson(g): { nodes: ConceptNode[]; edges: Edge[] }
 | 하위 모델이 미완료를 완료로 보고 | 총괄이 검증 명령 직접 재실행, 반려 2회 후 등급 상향 |
 | CDN·네트워크 의존(Pyodide) | 버전 고정, 실패 시 예상 출력 대체 |
 | 범위 팽창 | WP에 없는 것은 "변경 요청"으로만, 게이트에서 사용자와 결정 |
+
+---
+
+## 8. 총괄 공지 (계약 보충)
+- **2026-11-30 · WP-101 승인 후**: 설치된 스택은 Astro 7.4 / React 19 / Vitest 5 / TypeScript 6. Astro 7의 기본 마크다운 처리기는 remark/rehype 플러그인을 실행하지 않으므로, 모든 remark/rehype 플러그인은 `astro.config.mjs`의 `markdown.processor: unified({...})` 안에 등록한다(총괄이 등록). `mdx({ remarkPlugins })`는 쓰지 않는다.
+- 같은 웨이브의 작업자는 같은 작업 디렉토리를 공유한다(소유 파일이 겹치지 않음). 따라서 ① 자기 테스트만 실행(`npx vitest run tests/<자기 파일>`), ② 빌드 확인은 `npx astro build --outDir <스크래치 경로>`로 `dist/`를 건드리지 않게, ③ 다른 작업자의 진행 중 파일에서 나는 오류는 고치지 말고 보고서에 적는다.

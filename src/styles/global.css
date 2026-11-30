@@ -1,0 +1,288 @@
+@import 'katex/dist/katex.min.css';
+
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #f4f6f9;
+  --surface-2: #e9edf3;
+  --text: #1a1d23;
+  --text-muted: #565e6b;
+  --border: #cfd5de;
+  --accent: #1a4fc4;
+  --accent-contrast: #ffffff;
+  --code-bg: #f1f3f7;
+  --focus: #1a4fc4;
+
+  --track-math: #b4232a;
+  --track-quantum-basics: #6d3bc4;
+  --track-electronic-structure: #0d5fb8;
+  --track-physical-chemistry: #0b7a75;
+  --track-organic: #2f7d32;
+  --track-inorganic: #8a6a00;
+  --track-simulation: #c2570c;
+  --track-solid-state: #5b6470;
+  --track-biomolecular: #b3266f;
+  --track-data-ml: #3a4fc4;
+  --track-practice: #7a5230;
+
+  --level-1: #2f7d32;
+  --level-2: #0b7a75;
+  --level-3: #0d5fb8;
+  --level-4: #6d3bc4;
+  --level-5: #b4232a;
+
+  --font-body: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --measure: 46rem;
+  --gutter: 1rem;
+  --radius: 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: #12151a;
+    --surface: #1b1f27;
+    --surface-2: #262b35;
+    --text: #e8eaee;
+    --text-muted: #a6aebb;
+    --border: #3a414d;
+    --accent: #8db4ff;
+    --accent-contrast: #0b1020;
+    --code-bg: #1d222b;
+    --focus: #8db4ff;
+
+    --track-math: #ff8a8f;
+    --track-quantum-basics: #b69bff;
+    --track-electronic-structure: #7fb8ff;
+    --track-physical-chemistry: #5fd6cf;
+    --track-organic: #8fd694;
+    --track-inorganic: #e5c04d;
+    --track-simulation: #ffa76b;
+    --track-solid-state: #b3bcc9;
+    --track-biomolecular: #ff93c4;
+    --track-data-ml: #9aa9ff;
+    --track-practice: #d4a37a;
+
+    --level-1: #8fd694;
+    --level-2: #5fd6cf;
+    --level-3: #7fb8ff;
+    --level-4: #b69bff;
+    --level-5: #ff8a8f;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #12151a;
+  --surface: #1b1f27;
+  --surface-2: #262b35;
+  --text: #e8eaee;
+  --text-muted: #a6aebb;
+  --border: #3a414d;
+  --accent: #8db4ff;
+  --accent-contrast: #0b1020;
+  --code-bg: #1d222b;
+  --focus: #8db4ff;
+
+  --track-math: #ff8a8f;
+  --track-quantum-basics: #b69bff;
+  --track-electronic-structure: #7fb8ff;
+  --track-physical-chemistry: #5fd6cf;
+  --track-organic: #8fd694;
+  --track-inorganic: #e5c04d;
+  --track-simulation: #ffa76b;
+  --track-solid-state: #b3bcc9;
+  --track-biomolecular: #ff93c4;
+  --track-data-ml: #9aa9ff;
+  --track-practice: #d4a37a;
+
+  --level-1: #8fd694;
+  --level-2: #5fd6cf;
+  --level-3: #7fb8ff;
+  --level-4: #b69bff;
+  --level-5: #ff8a8f;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.8;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 1.5rem var(--gutter) 3rem;
+}
+
+h1, h2, h3, h4 {
+  line-height: 1.35;
+  margin: 2rem 0 0.75rem;
+  font-weight: 700;
+}
+h1 { font-size: 1.85rem; margin-top: 0.5rem; }
+h2 { font-size: 1.45rem; padding-bottom: 0.25rem; border-bottom: 1px solid var(--border); }
+h3 { font-size: 1.2rem; }
+h4 { font-size: 1.05rem; }
+
+p, ul, ol, blockquote, table, pre { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.5rem; }
+li + li { margin-top: 0.25rem; }
+
+a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+a:hover { text-decoration-thickness: 2px; }
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+blockquote {
+  padding: 0.5rem 1rem;
+  background: var(--surface);
+  border-left: 4px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+blockquote > :last-child { margin-bottom: 0; }
+
+hr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }
+
+code, kbd, samp, pre { font-family: var(--font-mono); font-size: 0.92em; }
+:not(pre) > code {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.05em 0.35em;
+}
+pre {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+  line-height: 1.55;
+  max-width: 100%;
+}
+pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+
+table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+th, td { border: 1px solid var(--border); padding: 0.45rem 0.7rem; text-align: left; vertical-align: top; }
+th { background: var(--surface); }
+
+img, svg, video, canvas { max-width: 100%; height: auto; }
+
+/* KaTeX: keep wide display equations scrollable inside their own box. */
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  padding: 0.25rem 0;
+}
+
+/* Site chrome */
+.site-header {
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.site-header-inner {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 0.6rem var(--gutter);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+}
+.site-title {
+  font-weight: 800;
+  font-size: 1.15rem;
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.site-nav {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.site-nav ul {
+  display: flex;
+  gap: 0.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.site-nav li + li { margin-top: 0; }
+.site-nav a {
+  display: block;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+  line-height: 1.4;
+}
+.site-nav a:hover { background: var(--surface-2); }
+.site-nav a[aria-current='page'] { background: var(--accent); color: var(--accent-contrast); }
+
+.theme-toggle {
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+  cursor: pointer;
+}
+.theme-toggle:hover { background: var(--surface-2); }
+
+.site-footer {
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+.site-footer-inner {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1rem var(--gutter);
+}
+.site-footer p { margin: 0 0 0.25rem; }

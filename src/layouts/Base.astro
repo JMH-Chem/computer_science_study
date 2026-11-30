@@ -1,0 +1,112 @@
+---
+import '../styles/global.css';
+import { withBase } from '../lib/paths';
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description = 'CompChem Atlas — 계산화학을 지도처럼 탐색하며 배우는 학습 사이트' } = Astro.props;
+const fullTitle = title === 'CompChem Atlas' ? title : `${title} | CompChem Atlas`;
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const currentPath = Astro.url.pathname;
+
+const nav = [
+  { label: '홈', path: '/' },
+  { label: '지식 지도', path: '/map/' },
+  { label: '학습 경로', path: '/paths/' },
+  { label: '용어집', path: '/glossary/' },
+  { label: '검색', path: '/search/' },
+].map((item) => ({ ...item, href: withBase(item.path) }));
+---
+
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="CompChem Atlas" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content="ko_KR" />
+    <script is:inline>
+      // Apply the stored theme before first paint to avoid a flash.
+      try {
+        var t = localStorage.getItem('cca:theme');
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="site-header-inner">
+        <a class="site-title" href={withBase('/')}>CompChem Atlas</a>
+        <nav class="site-nav" aria-label="주 메뉴">
+          <ul>
+            {
+              nav.map((item) => (
+                <li>
+                  <a href={item.href} aria-current={currentPath === item.href ? 'page' : undefined}>
+                    {item.label}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </nav>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="테마 전환">테마</button>
+      </div>
+    </header>
+    <main>
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <p>
+          코드는 <a href="https://opensource.org/license/mit">MIT 라이선스</a>, 학습 콘텐츠는
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>
+          라이선스로 공개됩니다.
+        </p>
+        <p>CompChem Atlas contributors</p>
+      </div>
+    </footer>
+    <script>
+      const KEY = 'cca:theme';
+      const root = document.documentElement;
+      const button = document.getElementById('theme-toggle');
+
+      function systemDark(): boolean {
+        try {
+          return window.matchMedia('(prefers-color-scheme: dark)').matches;
+        } catch {
+          return false;
+        }
+      }
+      function current(): 'light' | 'dark' {
+        const attr = root.getAttribute('data-theme');
+        if (attr === 'light' || attr === 'dark') return attr;
+        return systemDark() ? 'dark' : 'light';
+      }
+      function label() {
+        if (button) button.textContent = current() === 'dark' ? '라이트 모드' : '다크 모드';
+      }
+      label();
+      button?.addEventListener('click', () => {
+        const next = current() === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+        try {
+          localStorage.setItem(KEY, next);
+        } catch {
+          /* storage unavailable: theme still applies for this page view */
+        }
+        label();
+      });
+    </script>
+  </body>
+</html>
