@@ -56,7 +56,7 @@ export const EDGE_TYPE_LABEL: Record<EdgeType, string> = {
 
 /** Node diameter in px by level (map). */
 export function nodeSize(level: number): number {
-  return 14 + 4 * level;
+  return 16 + 5 * level;
 }
 /** Node border width in px by level (map). */
 export function nodeBorder(level: number): number {
@@ -134,7 +134,7 @@ export function searchNodes(nodes: ConceptNode[], query: string): ConceptNode[] 
 /** Initial fcose positions: tracks on a big circle, each track's nodes in a small spiral. */
 export function initialPositions(nodes: ConceptNode[], trackIds: string[]): Map<string, { x: number; y: number }> {
   const out = new Map<string, { x: number; y: number }>();
-  const R = 900;
+  const R = 1100;
   const golden = Math.PI * (3 - Math.sqrt(5));
   trackIds.forEach((tid, ti) => {
     const ang = (2 * Math.PI * ti) / Math.max(1, trackIds.length) - Math.PI / 2;
@@ -142,7 +142,7 @@ export function initialPositions(nodes: ConceptNode[], trackIds: string[]): Map<
     const cy = R * Math.sin(ang);
     const members = nodes.filter((n) => primaryTrack(n) === tid).sort((a, b) => a.level - b.level || (a.id < b.id ? -1 : 1));
     members.forEach((n, i) => {
-      const r = 28 * Math.sqrt(i + 0.5);
+      const r = 38 * Math.sqrt(i + 0.5);
       out.set(n.id, { x: cx + r * Math.cos(i * golden), y: cy + r * Math.sin(i * golden) });
     });
   });
@@ -159,22 +159,21 @@ export function initialPositions(nodes: ConceptNode[], trackIds: string[]): Map<
 
 export interface GridLayout {
   positions: Map<string, { x: number; y: number }>;
-  /** Track band labels (left) and level column labels (top). */
-  trackLabels: { id: string; x: number; y: number }[];
-  levelLabels: { level: number; x: number; y: number }[];
+  /** Model y of each track band's centre, and model x of each level column's left edge. */
+  trackY: Record<string, number>;
+  levelX: Record<number, number>;
 }
 
 /** Compact node diameter used in the level-order layout. */
 export function compactSize(level: number): number {
-  return 10 + 2.5 * level;
+  return 14 + 3 * level;
 }
 
 function gridFor(nodes: ConceptNode[], trackIds: string[], maxRows: number): GridLayout & { width: number; height: number } {
-  const ROW = 30; // vertical pitch inside a cell
+  const ROW = 26; // vertical pitch inside a cell
   const SUBCOL = 190; // horizontal pitch between sub-columns
-  const BAND_GAP = 26;
+  const BAND_GAP = 20;
   const COL_GAP = 50;
-  const HEAD_W = 190; // room for the track label on the left
   const cell = new Map<string, ConceptNode[]>();
   for (const n of nodes) {
     const key = `${primaryTrack(n)}|${n.level}`;
@@ -196,11 +195,11 @@ function gridFor(nodes: ConceptNode[], trackIds: string[], maxRows: number): Gri
     x += (subcols[l] ?? 1) * SUBCOL + COL_GAP;
   }
   const positions = new Map<string, { x: number; y: number }>();
-  const trackLabels: GridLayout['trackLabels'] = [];
+  const trackY: Record<string, number> = {};
   let y = 0;
   for (const tid of trackIds) {
     const rows = rowsInBand[tid] ?? 1;
-    trackLabels.push({ id: tid, x: -24, y: y + ((rows - 1) * ROW) / 2 });
+    trackY[tid] = y + ((rows - 1) * ROW) / 2;
     for (let l = 1; l <= 5; l++) {
       const list = cell.get(`${tid}|${l}`) ?? [];
       const nrows = Math.min(maxRows, list.length);
@@ -211,8 +210,7 @@ function gridFor(nodes: ConceptNode[], trackIds: string[], maxRows: number): Gri
     }
     y += (rows - 1) * ROW + BAND_GAP + ROW;
   }
-  const levelLabels = [1, 2, 3, 4, 5].map((l) => ({ level: l, x: colX[l] - 10, y: -ROW * 1.8 }));
-  return { positions, trackLabels, levelLabels, width: x + HEAD_W, height: y + ROW * 2 };
+  return { positions, trackY, levelX: colX, width: x, height: y };
 }
 
 /**
@@ -235,7 +233,7 @@ export function levelGridLayout(nodes: ConceptNode[], trackIds: string[], target
 
 /** Fill opacity by status. */
 export function fillOpacity(status: Status): number {
-  return status === 'published' ? 0.92 : status === 'draft' ? 0.5 : 0.16;
+  return status === 'published' ? 0.92 : status === 'draft' ? 0.55 : 0.4;
 }
 export function borderStyle(status: Status): 'solid' | 'dashed' | 'dotted' {
   return status === 'published' ? 'solid' : status === 'draft' ? 'dashed' : 'dotted';
@@ -283,12 +281,14 @@ export function mapStylesheet(theme: GraphTheme): any[] {
         'overlay-opacity': 0,
       },
     },
-    { selector: 'edge[?bridge]', style: { width: 1.7, 'line-color': theme.accent, 'target-arrow-color': theme.accent, opacity: 0.62 } },
+    { selector: 'edge[?bridge]', style: { width: 1.3, 'line-color': theme.accent, 'target-arrow-color': theme.accent, opacity: 0.4 } },
+    { selector: 'edge.lvl', style: { opacity: 0.2 } },
+    { selector: 'edge.lvl[?bridge]', style: { opacity: 0.3 } },
     { selector: 'edge[type = "related"]', style: { 'line-style': 'dashed', 'target-arrow-shape': 'none' } },
     { selector: 'edge[type = "application"]', style: { 'line-style': 'dotted', 'target-arrow-shape': 'vee' } },
     { selector: 'edge[type = "contrast"]', style: { 'line-style': 'dashed', 'source-arrow-shape': 'tee', 'target-arrow-shape': 'tee' } },
     { selector: '.hidden', style: { display: 'none' } },
-    { selector: '.faded', style: { opacity: 0.07, 'text-opacity': 0 } },
+    { selector: '.faded', style: { opacity: 0.1, 'text-opacity': 0 } },
     { selector: 'edge.faded', style: { opacity: 0.04 } },
     {
       selector: 'node.focus',
@@ -297,7 +297,7 @@ export function mapStylesheet(theme: GraphTheme): any[] {
     { selector: 'edge.focus', style: { opacity: 0.95, width: 2, 'line-color': theme.text, 'target-arrow-color': theme.text, 'z-index': 15 } },
     {
       selector: 'node.sel',
-      style: { 'border-width': 5, 'border-color': theme.text, 'font-weight': 'bold', 'font-size': 13, 'z-index': 30, 'background-opacity': 1 },
+      style: { 'border-width': 5, 'border-style': 'solid', 'border-color': theme.text, 'font-weight': 'bold', 'font-size': 13, 'z-index': 30, 'background-opacity': 1 },
     },
     // Level-order layout: compact nodes with the label to the right.
     {
@@ -315,32 +315,16 @@ export function mapStylesheet(theme: GraphTheme): any[] {
         'min-zoomed-font-size': 8,
       },
     },
-    // Axis labels of the "level order" layout: text only.
-    {
-      selector: 'node.axis',
-      style: {
-        width: 1,
-        height: 1,
-        'background-opacity': 0,
-        'border-width': 0,
-        label: 'data(label)',
-        color: theme.muted,
-        'font-size': 15,
-        'font-weight': 'bold',
-        'text-valign': 'center',
-        'text-halign': 'right',
-        'text-margin-x': 0,
-        'text-wrap': 'none',
-        'text-max-width': '400px',
-        'min-zoomed-font-size': 0,
-        'text-outline-width': 3,
-        'text-outline-color': theme.bg,
-        events: 'no',
-      },
-    },
-    { selector: 'node.axis.rowhead', style: { 'text-halign': 'left', 'font-size': 14 } },
   ];
   return s;
+}
+
+/** Estimated box size of a wrapped label (cytoscape's `width: label` is deprecated). */
+export function labelBox(label: string, fontSize: number, maxText = 120, pad = 18): { w: number; h: number } {
+  let width = 0;
+  for (const ch of label) width += (ch.charCodeAt(0) > 0x2e80 ? 1 : 0.58) * fontSize;
+  const lines = Math.max(1, Math.ceil(width / maxText));
+  return { w: Math.min(width, maxText) + pad, h: lines * fontSize * 1.3 + pad - 2 };
 }
 
 /** Cytoscape stylesheet for the concept-page local graph. */
@@ -350,9 +334,8 @@ export function localStylesheet(theme: GraphTheme): any[] {
       selector: 'node',
       style: {
         shape: 'round-rectangle',
-        width: 'label',
-        height: 'label',
-        padding: '8px',
+        width: 'data(w)',
+        height: 'data(h)',
         label: 'data(label)',
         'text-wrap': 'wrap',
         'text-max-width': '120px',
@@ -380,7 +363,6 @@ export function localStylesheet(theme: GraphTheme): any[] {
         color: theme.bg,
         'font-weight': 'bold',
         'font-size': 14,
-        padding: '11px',
         'z-index': 10,
       },
     },

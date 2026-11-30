@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ElementDefinition } from 'cytoscape';
 import { joinBase } from '../../lib/paths';
 import type { ConceptNode, Edge } from '../../lib/graph';
-import { borderStyle, fillOpacity, localStylesheet, primaryTrack, readTheme, trackColor, type GraphTheme } from './graph-style';
+import { borderStyle, fillOpacity, labelBox, localStylesheet, primaryTrack, readTheme, trackColor, type GraphTheme } from './graph-style';
 import './graph.css';
 
 interface Props {
@@ -63,7 +63,7 @@ export default function LocalGraph({ centerId, nodes, edges, base }: Props) {
         const els: ElementDefinition[] = [
           ...nodes.map((n) => ({
             group: 'nodes' as const,
-            data: { id: n.id, label: n.title, track: primaryTrack(n), color: trackColor(theme, primaryTrack(n)), fill: fillOpacity(n.status), bstyle: borderStyle(n.status) },
+            data: { id: n.id, label: n.title, ...(n.id === centerId ? { w: labelBox(n.title, 14, 120, 24).w, h: labelBox(n.title, 14, 120, 24).h } : labelBox(n.title, 12)), track: primaryTrack(n), color: trackColor(theme, primaryTrack(n)), fill: fillOpacity(n.status), bstyle: borderStyle(n.status) },
             classes: n.id === centerId ? 'center' : '',
           })),
           ...edges.map((e, i) => ({ group: 'edges' as const, data: { id: `e${i}`, source: e.source, target: e.target, type: e.type, bridge: bridgeOf(e) } })),
@@ -165,10 +165,10 @@ export default function LocalGraph({ centerId, nodes, edges, base }: Props) {
               본문 있음(실선)
             </span>
             <span className="it">색: 주 트랙</span>
-            <span className="it">화살표: 선수 → 후행(왼쪽 → 오른쪽)</span>
+            <span className="it">왼쪽 선수 → 오른쪽 후행</span>
             <span className="it">
               <span className="cg-line" style={{ borderTopColor: 'var(--accent)', borderTopWidth: 3 }} aria-hidden="true" />
-              다른 트랙과의 다리
+              다리(다른 트랙)
             </span>
           </div>
           <details className="lg-list">

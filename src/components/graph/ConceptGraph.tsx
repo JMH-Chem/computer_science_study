@@ -16,6 +16,7 @@ import {
   searchNodes,
   trackColor,
   type GraphTheme,
+  type GridLayout,
   type MapData,
 } from './graph-style';
 import type { ConceptNode } from '../../lib/graph';
@@ -48,6 +49,10 @@ const FCOSE_OPTIONS = {
 };
 
 let pluginsRegistered = false;
+
+function aspectOf(cy: Core): number {
+  return Math.max(0.8, (cy.width() - MARGINS_LEVEL.l - MARGINS_LEVEL.r) / Math.max(1, cy.height() - MARGINS_LEVEL.t - MARGINS_LEVEL.b));
+}
 
 function hashId(): string {
   try {
@@ -83,53 +88,31 @@ function nodeData(n: ConceptNode, theme: GraphTheme) {
   };
 }
 
-function runLayout(cy: Core, mode: LayoutMode, data: MapData, theme: GraphTheme): Promise<number> {
+function runLayout(cy: Core, mode: LayoutMode, data: MapData, aspect: number, gridRef: { current: GridLayout | null }): Promise<number> {
   const t0 = performance.now();
   const concepts = cy.nodes('.concept');
-  cy.nodes('.axis').remove();
+  cy.edges().toggleClass('lvl', mode === 'level');
   const trackIds = data.tracks.map((t) => t.id);
   return new Promise((resolve) => {
-    const done = () => resolve(performance.now() - t0);
+    const done = () => {
+      fitInto(cy, mode === 'level' ? MARGINS_LEVEL : MARGINS_CLUSTER);
+      resolve(performance.now() - t0);
+    };
     if (mode === 'cluster') {
       concepts.removeClass('rowlabel');
       const init = initialPositions(data.nodes, trackIds);
       concepts.positions((n) => init.get(n.id()) ?? { x: 0, y: 0 });
-      const layout = concepts.union(concepts.edgesWith(concepts)).layout(FCOSE_OPTIONS as any);
+      const layout = concepts.union(concepts.edgesWith(concepts)).layout({ ...FCOSE_OPTIONS, fit: false } as any);
       layout.one('layoutstop', done);
       layout.run();
     } else {
       concepts.addClass('rowlabel');
-      const grid = levelGridLayout(data.nodes, trackIds);
-      const axis: ElementDefinition[] = [];
-      for (const t of grid.trackLabels) {
-        const tr = data.tracks.find((x) => x.id === t.id);
-        axis.push({
-          group: 'nodes',
-          data: { id: `axis-track-${t.id}`, label: tr ? `${tr.code}. ${tr.title}` : t.id, trackId: t.id },
-          position: { x: t.x, y: t.y },
-          classes: 'axis rowhead',
-          grabbable: false,
-          selectable: false,
-          pannable: true,
-        } as ElementDefinition);
-      }
-      for (const l of grid.levelLabels) {
-        const lv = data.levels.find((x) => x.level === l.level);
-        axis.push({
-          group: 'nodes',
-          data: { id: `axis-level-${l.level}`, label: `레벨 ${l.level}${lv?.name ? ` · ${lv.name}` : ''}` },
-          position: { x: l.x, y: l.y },
-          classes: 'axis colhead',
-          grabbable: false,
-          selectable: false,
-        } as ElementDefinition);
-      }
-      cy.add(axis);
+      const grid = levelGridLayout(data.nodes, trackIds, aspect);
+      gridRef.current = grid;
       const layout = concepts.layout({
         name: 'preset',
         positions: (n: NodeSingular) => grid.positions.get(n.id()) ?? { x: 0, y: 0 },
-        fit: true,
-        padding: 30,
+        fit: false,
         animate: false,
       } as any);
       layout.one('layoutstop', done);
@@ -137,6 +120,22 @@ function runLayout(cy: Core, mode: LayoutMode, data: MapData, theme: GraphTheme)
     }
   });
 }
+
+/** Fit the visible concepts into the canvas leaving room (in px) for the overlay labels. */
+function fitInto(cy: Core, margins: { l: number; t: number; r: number; b: number }, animate = false) {
+  const vis = cy.nodes('.concept:visible');
+  const eles = vis.nonempty() ? vis : cy.nodes('.concept');
+  const bb = eles.boundingBox();
+  const w = Math.max(1, bb.x2 - bb.x1);
+  const h = Math.max(1, bb.y2 - bb.y1);
+  const z = Math.min((cy.width() - margins.l - margins.r) / w, (cy.height() - margins.t - margins.b) / h, 2);
+  const pan = { x: margins.l - bb.x1 * z, y: margins.t - bb.y1 * z };
+  if (animate) cy.animate({ zoom: z, pan }, { duration: 250 });
+  else cy.viewport({ zoom: z, pan });
+}
+
+const MARGINS_CLUSTER = { l: 30, t: 30, r: 30, b: 30 };
+const MARGINS_LEVEL = { l: 170, t: 46, r: 24, b: 24 };
 
 export default function ConceptGraph() {
   const [enabled, setEnabled] = useState<boolean>(() =>
@@ -152,13 +151,16 @@ export default function ConceptGraph() {
   const [levelOn, setLevelOn] = useState<Record<number, boolean>>({ 1: true, 2: true, 3: true, 4: true, 5: true });
   const [readyOn, setReadyOn] = useState(true);
   const [plannedOn, setPlannedOn] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [themeTick, setThemeTick] = useState(0);
   const [hover, setHover] = useState<{ x: number; y: number; text: string } | null>(null);
-  const [layoutMs, setLayoutMs] = useState<{ total: number; run: number } | null>(null);
+  const [layoutMs, setLayoutMs] = useState<{ total: number; run: number; at: number } | null>(null);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cyRef = useRef<Core | null>(null);
   const labelRefs = useRef<Record<string, HTMLSpanElement | null>>({});
+  const levelRefs = useRef<Record<number, HTMLSpanElement | null>>({});
+  const gridRef = useRef<GridLayout | null>(null);
   const updateLabelsRef = useRef<() => void>(() => {});
   const modeRef = useRef<LayoutMode>('cluster');
   const appliedMode = useRef<LayoutMode | null>(null);
@@ -235,10 +237,10 @@ export default function ConceptGraph() {
         });
         cyRef.current = cy;
         const mode = modeRef.current;
-        const run = await runLayout(cy, mode, data, theme);
+        const run = await runLayout(cy, mode, data, aspectOf(cy), gridRef);
         if (cancelled) return;
         appliedMode.current = mode;
-        setLayoutMs({ total: performance.now() - tStart, run });
+        setLayoutMs({ total: performance.now() - tStart, run, at: performance.now() });
         ro = new ResizeObserver(() => cy?.resize());
         ro.observe(container);
 
@@ -265,22 +267,39 @@ export default function ConceptGraph() {
         cy.on('pan zoom drag', () => setHover(null));
         const updateLabels = () => {
           if (!cy) return;
-          const show = modeRef.current === 'cluster' && cy.zoom() < 0.85;
           const pan = cy.pan();
           const z = cy.zoom();
+          const level = modeRef.current === 'level' && gridRef.current;
           for (const t of data.tracks) {
             const el = labelRefs.current[t.id];
             if (!el) continue;
             const vis = cy.nodes(`.concept[track = "${t.id}"]:visible`);
-            if (!show || vis.empty()) {
+            if (vis.empty() || (!level && z >= 0.85)) {
               el.style.display = 'none';
               continue;
             }
-            const bb = vis.boundingBox();
-            const x = ((bb.x1 + bb.x2) / 2) * z + pan.x;
-            const y = ((bb.y1 + bb.y2) / 2) * z + pan.y;
             el.style.display = 'block';
-            el.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px)`;
+            if (level) {
+              const y = gridRef.current!.trackY[t.id] * z + pan.y;
+              el.style.transform = `translate(0, -50%) translate(6px, ${y}px)`;
+            } else {
+              const bb = vis.boundingBox();
+              const x = ((bb.x1 + bb.x2) / 2) * z + pan.x;
+              const y = ((bb.y1 + bb.y2) / 2) * z + pan.y;
+              el.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px)`;
+            }
+          }
+          for (let l = 1; l <= 5; l++) {
+            const el = levelRefs.current[l];
+            if (!el) continue;
+            if (!level) {
+              el.style.display = 'none';
+              continue;
+            }
+            el.style.display = 'block';
+            const x = gridRef.current!.levelX[l] * z + pan.x - 8;
+            const w = el.offsetWidth;
+            el.style.transform = `translate(${Math.max(4, Math.min(x, cy.width() - w - 6))}px, 8px)`;
           }
         };
         updateLabelsRef.current = updateLabels;
@@ -309,7 +328,7 @@ export default function ConceptGraph() {
     const d = dataRef.current;
     if (!cyReady || !cy || !d || appliedMode.current === layoutMode) return;
     appliedMode.current = layoutMode;
-    void runLayout(cy, layoutMode, d, readTheme(d.tracks));
+    void runLayout(cy, layoutMode, d, aspectOf(cy), gridRef).then(() => updateLabelsRef.current());
   }, [layoutMode, cyReady]);
 
   // Theme changes: re-read CSS variables and restyle.
@@ -359,10 +378,6 @@ export default function ConceptGraph() {
       cy.nodes('.concept').forEach((n) => {
         n.toggleClass('hidden', !visibleIds.has(n.id()));
       });
-      cy.nodes('.axis').forEach((n) => {
-        const t = n.data('trackId');
-        if (t) n.toggleClass('hidden', !trackOn[t]);
-      });
     });
     updateLabelsRef.current();
   }, [visibleIds, trackOn, cyReady, layoutMode]);
@@ -374,7 +389,7 @@ export default function ConceptGraph() {
     const cy = cyRef.current;
     if (!cyReady || !cy) return;
     cy.batch(() => {
-      const all = cy.elements().not('.axis');
+      const all = cy.elements();
       all.removeClass('faded focus sel');
       let focus: any = null;
       if (selectedId && cy.getElementById(selectedId).nonempty()) {
@@ -399,7 +414,13 @@ export default function ConceptGraph() {
     if (!cy) return;
     const n = cy.getElementById(id);
     if (n.empty()) return;
-    cy.animate({ center: { eles: n }, zoom: Math.max(cy.zoom(), 1.15) }, { duration: 300 });
+    const bb = n.closedNeighborhood().nodes().boundingBox();
+    const w = Math.max(60, bb.x2 - bb.x1);
+    const h = Math.max(60, bb.y2 - bb.y1);
+    const z = Math.min(1.4, Math.max(1.0, Math.min((cy.width() - 160) / w, (cy.height() - 160) / h)));
+    const cx = (bb.x1 + bb.x2) / 2;
+    const cyy = (bb.y1 + bb.y2) / 2;
+    cy.animate({ zoom: z, pan: { x: cy.width() / 2 - cx * z, y: cy.height() / 2 - cyy * z } }, { duration: 300 });
   }, []);
 
   const choose = useCallback(
@@ -429,8 +450,7 @@ export default function ConceptGraph() {
   const fit = useCallback(() => {
     const cy = cyRef.current;
     if (!cy) return;
-    const vis = cy.nodes('.concept:visible');
-    cy.animate({ fit: { eles: vis.nonempty() ? vis : cy.elements(), padding: 30 } }, { duration: 250 });
+    fitInto(cy, modeRef.current === 'level' ? MARGINS_LEVEL : MARGINS_CLUSTER, true);
   }, []);
 
   const zoomBy = useCallback((f: number) => {
@@ -491,7 +511,7 @@ export default function ConceptGraph() {
   }, [data, selectedId]);
 
   return (
-    <div className="cg-root" data-layout-ms={layoutMs ? Math.round(layoutMs.total) : undefined} data-layout-run-ms={layoutMs ? Math.round(layoutMs.run) : undefined} data-layout-mode={layoutMode}>
+    <div className="cg-root" data-layout-ms={layoutMs ? Math.round(layoutMs.total) : undefined} data-layout-run-ms={layoutMs ? Math.round(layoutMs.run) : undefined} data-layout-at={layoutMs ? Math.round(layoutMs.at) : undefined} data-layout-mode={layoutMode}>
       {!enabled && (
         <div className="cg-gate">
           <button type="button" className="cg-btn cg-btn-primary" onClick={() => setEnabled(true)}>
@@ -529,6 +549,16 @@ export default function ConceptGraph() {
               </small>
             </div>
 
+            <button
+              type="button"
+              className="cg-btn cg-filter-toggle"
+              aria-expanded={filtersOpen}
+              aria-controls="cg-filters"
+              onClick={() => setFiltersOpen((v) => !v)}
+            >
+              필터·배치 {filtersOpen ? '접기' : '펴기'}
+            </button>
+            <div id="cg-filters" className={`cg-filters${filtersOpen ? ' open' : ''}`}>
             {data && (
               <fieldset className="cg-tracks">
                 <legend>트랙</legend>
@@ -604,6 +634,7 @@ export default function ConceptGraph() {
                 </button>
               </div>
             </fieldset>
+            </div>
           </div>
 
           <div className="cg-stage">
@@ -630,6 +661,21 @@ export default function ConceptGraph() {
                     style={{ color: `var(--track-${t.id})`, display: 'none' }}
                   >
                     {t.title}
+                  </span>
+                ))}
+              </div>
+              <div className="cg-tracklabels" aria-hidden="true">
+                {[1, 2, 3, 4, 5].map((l) => (
+                  <span
+                    key={l}
+                    className="cg-levellabel"
+                    ref={(el) => {
+                      levelRefs.current[l] = el;
+                    }}
+                    style={{ display: 'none' }}
+                  >
+                    레벨 {l}
+                    {data?.levels.find((x) => x.level === l)?.name ? ` · ${data.levels.find((x) => x.level === l)!.name}` : ''}
                   </span>
                 ))}
               </div>
@@ -692,7 +738,7 @@ export default function ConceptGraph() {
         </>
       )}
 
-      <Legend tracks={data?.tracks} />
+      {enabled && <Legend tracks={data?.tracks} />}
     </div>
   );
 }

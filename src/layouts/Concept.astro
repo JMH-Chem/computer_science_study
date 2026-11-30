@@ -1,4 +1,5 @@
 ---
+import LocalGraphMount from '../components/graph/LocalGraphMount.astro';
 import Base from './Base.astro';
 import type { ConceptNode } from '../lib/graph';
 import { withBase } from '../lib/paths';
@@ -115,7 +116,7 @@ const description = `${node.title} (${node.titleEn}) — ${node.summary}`;
         }
       </section>
 
-      <div id="local-graph-slot" data-concept={node.id} data-pagefind-ignore></div>
+      <div id="local-graph-slot" data-pagefind-ignore><LocalGraphMount id={node.id} /></div>
 
       <div data-pagefind-ignore>
         {

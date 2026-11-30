@@ -87,7 +87,7 @@ levels:
   - level: 4
     name: "전문가"
     audience: "박사·연구원"
-    outcome: "다참조, 여기상태, 자유에너지, QM/MM, 주기계 DFT, ML 포텐셜, 오차 분석·연구 설계"
+    outcome: "다참조, 여기상태, 자유에너지, QM/MM, 주기계 DFT, ML 퍼텐셜, 오차 분석·연구 설계"
   - level: 5
     name: "교수·방법론 개발자"
     audience: "방법 개발"
@@ -366,7 +366,7 @@ concepts:
     prerequisites: [many-electron-atom, dirac-notation]
     summary: "전자 파동함수의 반대칭성을 행렬식으로 보장하고 배타 원리를 이끌어 낸다."
   - id: basis-sets
-    title: "기저함수"
+    title: "기저 집합"
     titleEn: "Basis sets"
     level: 2
     tracks: [electronic-structure]
@@ -595,7 +595,7 @@ concepts:
     level: 5
     tracks: [electronic-structure, math]
     prerequisites: [density-fitting, numerical-integration]
-    summary: "기저함수 사이의 전자 반발 적분을 점화식과 특수 함수로 효율적으로 계산하는 알고리즘."
+    summary: "기저 함수 사이의 전자 반발 적분을 점화식과 특수 함수로 효율적으로 계산하는 알고리즘."
   - id: analytic-gradient
     title: "해석적 에너지 미분"
     titleEn: "Analytic energy derivatives"

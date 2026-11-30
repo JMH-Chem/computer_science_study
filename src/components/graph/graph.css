@@ -46,7 +46,7 @@
 }
 .cg-controls fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .cg-controls legend { font-weight: 700; padding: 0; margin-bottom: 0.2rem; font-size: 0.85rem; color: var(--text-muted); }
-.cg-search { display: flex; flex-direction: column; gap: 0.2rem; min-width: 12rem; flex: 1 1 14rem; }
+.cg-search { display: flex; flex-direction: column; gap: 0.2rem; min-width: 12rem; flex: 1 1 14rem; max-width: 20rem; }
 .cg-search label { font-weight: 700; font-size: 0.85rem; color: var(--text-muted); }
 .cg-search input {
   font: inherit;
@@ -179,7 +179,7 @@
 .lg-head span { font-size: 0.82rem; color: var(--text-muted); }
 .lg-canvas { position: relative; height: 320px; width: 100%; }
 .lg-empty { padding: 1.2rem 0.9rem; margin: 0; color: var(--text-muted); }
-.lg-legend { display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; padding: 0.45rem 0.9rem; border-top: 1px solid var(--border); background: var(--surface); font-size: 0.8rem; color: var(--text-muted); line-height: 1.5; }
+.lg-legend { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; padding: 0.45rem 0.9rem; border-top: 1px solid var(--border); background: var(--surface); font-size: 0.8rem; color: var(--text-muted); line-height: 1.5; }
 .lg-legend .it { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
 .lg-box { display: inline-block; width: 1.1rem; height: 0.7rem; border-radius: 3px; border: 2px solid var(--text-muted); flex: none; }
 .lg-list { padding: 0.4rem 0.9rem 0.6rem; font-size: 0.88rem; border-top: 1px solid var(--border); }
@@ -206,4 +206,14 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--bg) 82%, transparent);
   border: 1px solid currentColor;
+}
+.cg-tracklabels span.cg-levellabel { font-size: 13px; color: var(--text); border-color: var(--border); background: var(--surface); }
+.cg-tracklabels span.cg-levellabel { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
+
+.cg-filters { display: contents; }
+.cg-filter-toggle { display: none; align-self: flex-start; }
+@media (max-width: 767px) {
+  .cg-filter-toggle { display: inline-block; }
+  .cg-filters { display: none; }
+  .cg-filters.open { display: contents; }
 }
