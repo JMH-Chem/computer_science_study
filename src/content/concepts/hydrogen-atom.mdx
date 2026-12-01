@@ -55,7 +55,7 @@ print(f"2s 마디: r = {node:.3f} bohr")
 
 ## 왜 중요한가
 
-수소 원자(hydrogen atom)는 [[schrodinger-equation|슈뢰딩거 방정식]]을 정확히 풀 수 있는 유일한 실제 원자 계입니다. 그 해에서 나오는 1s, 2p, 3d 같은 원자 오비탈(atomic orbital)의 이름과 모양은 모든 원자와 분자의 전자 구조를 설명하는 어휘가 됩니다. [[basis-sets|기저 집합]]의 함수 모양, [[lcao-molecular-orbitals|분자 오비탈]]을 원자 오비탈의 조합으로 쓰는 방식, [[periodic-trend|주기율표의 전자 배치와 경향]]이 모두 여기서 출발합니다.
+수소 원자(hydrogen atom)는 [[schrodinger-equation|슈뢰딩거 방정식]]을 정확히 풀 수 있는 전자가 하나뿐인 원자·이온(수소꼴 원자)입니다. 그 해에서 나오는 1s, 2p, 3d 같은 원자 오비탈(atomic orbital)의 이름과 모양은 모든 원자와 분자의 전자 구조를 설명하는 어휘가 됩니다. [[basis-sets|기저 집합]]의 함수 모양, [[lcao-molecular-orbitals|분자 오비탈]]을 원자 오비탈의 조합으로 쓰는 방식, [[periodic-trend|주기율표의 전자 배치와 경향]]이 모두 여기서 출발합니다.
 
 ## 직관으로 이해하기
 
@@ -104,7 +104,7 @@ $n$이 정해지면 오비탈은 모두 $\sum_{l=0}^{n-1}(2l+1) = n^2$개이고 
 
 {/* src: tests/hydrogen.test.ts (radialNodes = n−l−1, angularNodes = l, meanRadius = (3n² − l(l+1))/2) — 표의 값은 이 식에 대입한 값 */}
 
-핵에서 거리 $r$인 얇은 껍질에서 전자를 찾을 확률은 방사 분포 함수(radial distribution function) $P(r) = r^2R_{nl}(r)^2$로 주어집니다. 확률 밀도 $\lvert\psi\rvert^2$ 자체는 1s에서 핵($r = 0$)에서 최대이지만, 껍질의 부피가 $r^2$에 비례해 커지기 때문에 $P(r)$은 핵에서 떨어진 곳에서 최대가 됩니다. 1s에서 그 거리는 1 bohr이고, 일반적으로 $l = n-1$인 오비탈에서는 $n^2$ bohr입니다{/* src: tests/hydrogen.test.ts ("most probable radius is n^2 for l = n-1 (1 bohr for 1s)") */}. 이 거리가 보어 반지름(Bohr radius)이고 0.529 Å입니다{/* src: tests/units.test.ts (BOHR_IN_ANGSTROM = 0.529177…) */}.
+핵에서 거리 $r$인 얇은 껍질에서 전자를 찾을 확률은 방사 분포 함수(radial distribution function) $P(r) = r^2R_{nl}(r)^2$로 주어집니다. 확률 밀도 $\lvert\psi\rvert^2$ 자체는 1s에서 핵($r = 0$)에서 최대이지만, 껍질의 부피가 $r^2$에 비례해 커지기 때문에 $P(r)$은 핵에서 떨어진 곳에서 최대가 됩니다. 1s에서 그 거리는 1 bohr이고, 일반적으로 $l = n-1$인 오비탈에서는 $n^2$ bohr입니다{/* src: tests/hydrogen.test.ts ("most probable radius is n^2 for l = n-1 (1 bohr for 1s)") */}. 이 중 1s의 1 bohr가 보어 반지름(Bohr radius)이고 0.529 Å입니다{/* src: tests/units.test.ts (BOHR_IN_ANGSTROM = 0.529177…) */}.
 
 화학에서는 복소수 오비탈 대신 실수 오비탈(real orbital)을 씁니다. $m$과 $-m$의 오비탈을 더하고 빼서 만들며, p는 $p_x, p_y, p_z$, d는 $d_{z^2}, d_{xz}, d_{yz}, d_{xy}, d_{x^2-y^2}$ 다섯 개입니다{/* src: tests/hydrogen.test.ts ("labels follow the chemistry convention"), src/lib/physics/hydrogen.ts (라벨 표) */}. $p_z$는 z축 방향으로 두 로브가 뻗은 아령이고, 이웃한 로브는 위상이 반대입니다.
 
