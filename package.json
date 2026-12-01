@@ -15,7 +15,7 @@
     "cytoscape": "3.35.0",
     "cytoscape-dagre": "4.1.0",
     "cytoscape-fcose": "2.2.0",
-    "katex": "0.19.1",
+    "katex": "0.16.47",
     "plotly.js-dist-min": "4.3.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",

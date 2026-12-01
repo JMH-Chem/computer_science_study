@@ -110,7 +110,7 @@ terms:
   - ko: 결합 오비탈
     en: bonding orbital
     def: 원자 사이 전자 밀도를 늘려 결합을 강하게 하는 분자 오비탈.
-  - ko: 본–오펜하이머 근사
+  - ko: 보른–오펜하이머 근사
     en: Born–Oppenheimer approximation
     abbr: BO
     avoid:

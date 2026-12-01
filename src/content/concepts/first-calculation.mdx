@@ -1,0 +1,300 @@
+---
+title: "첫 계산: 입력부터 해석까지"
+titleEn: "Your first calculation: from input to interpretation"
+aliases: [첫 계산, 첫 양자화학 계산, first calculation, 입력 파일, input file, 단일점 계산, single-point calculation, 계산 출력 읽기]
+level: 1
+tracks: [practice]
+summary: 좌표, 전하, 다중도, 방법, 기저를 지정해 첫 양자화학 계산을 실행하고 출력을 읽는다.
+prerequisites: [molecular-file-format]
+related: [basis-sets, hartree-fock, density-functional-theory]
+applications: [geometry-optimization, vibrational-analysis]
+contrasts: []
+estimatedMinutes: 30
+references:
+  - text: "Jensen, Introduction to Computational Chemistry (구조 최적화, 진동수 계산, 계산 결과의 단위와 해석)"
+  - text: "Cramer, Essentials of Computational Chemistry (분자 계산의 실제 흐름과 정류점 확인)"
+  - text: "PySCF·geomeTRIC로 실행한 물 분자 예제: 이 사이트의 scripts/examples/first_calculation_1_sp_hf.py, first_calculation_2_sp_b3lyp.py, first_calculation_3_opt_freq.py, 출력 python/expected/first_calc_*.txt"
+status: published
+reviewed: false
+---
+
+import MoleculeViewer from '../../components/viz/MoleculeViewer';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+
+## 왜 중요한가
+
+양자화학 계산 한 번은 "분자를 적은 입력 파일"을 프로그램에 넘기고 "숫자가 가득한 출력 파일"을 받아 읽는 일입니다. 입력에서 한 줄을 잘못 적으면 프로그램은 오류 없이 엉뚱한 분자를 계산하고, 출력에서 한 줄을 놓치면 수렴하지 않은 결과를 믿게 됩니다. 이 페이지는 물 분자 하나로 입력의 다섯 요소, 계산의 순서, 출력에서 확인할 것을 처음부터 끝까지 따라갑니다. 좌표 형식은 [[molecular-file-format]]에서 다룹니다.
+
+## 직관으로 이해하기
+
+실험실에 분석을 맡기는 의뢰서를 떠올려 보세요. 의뢰서에는 시료가 무엇인지, 시료가 어떤 상태인지, 어떤 장비로 잴지, 그 장비의 정밀도를 어느 정도로 할지가 적혀야 합니다. 계산 입력도 똑같습니다.
+
+1. **분자 구조**: 원자의 종류와 위치(좌표). 시료 자체입니다.
+2. **전하**: 전자를 더하거나 뺐는지. 중성 물 분자는 0입니다.
+3. **스핀 다중도**(spin multiplicity): 짝짓지 않은 전자가 몇 개인지.
+4. **방법**: 전자의 운동을 어떤 근사로 풀지(예: [[hartree-fock|하트리–폭]], [[density-functional-theory|밀도범함수 이론]]의 B3LYP).
+5. **기저 집합**: 오비탈을 얼마나 많은 함수로 표현할지(예: STO-3G, 6-31G(d)).
+
+의뢰서 비유가 틀리는 곳도 있습니다. 실제 실험은 같은 의뢰서로 다시 재면 값이 조금씩 흔들리지만, 계산은 같은 입력이면 같은 숫자가 나옵니다. 대신 방법과 기저 집합을 바꾸면 숫자가 체계적으로 달라집니다.
+
+계산은 보통 세 단계로 진행합니다.
+
+- **단일점 계산**(single-point calculation): 주어진 구조 그대로 에너지를 한 번 계산합니다.
+- **구조 최적화**(geometry optimization): 원자를 조금씩 움직여 에너지가 가장 낮은 구조를 찾습니다. 입력 구조는 대개 어림한 것이므로 이 단계가 필요합니다.
+- **진동수 계산**(frequency calculation): 찾은 구조가 정말 에너지 골짜기의 바닥인지 확인하고, 분자의 진동을 계산합니다. 반드시 최적화를 마친 구조에서 합니다.
+
+## 수식으로 보기
+
+### 전자 수와 스핀 다중도
+
+전자 수는 원자 번호의 합에서 전하를 뺀 값입니다. 물은 O(8) + H(1) + H(1) − 0 = 10개입니다{/* src: python/expected/first_calc_1_sp_hf.txt (electrons = 10) */}. 스핀 다중도는 짝짓지 않은 전자 수가 $n$일 때 다음과 같습니다.
+
+$$
+2S + 1 = n + 1, \qquad S = \frac{n}{2}
+$$
+
+- 물(전자 10개, 모두 짝지음): $n = 0$, 스핀 다중도 1(일중항)
+- 메틸 라디칼 $\mathrm{CH_3}$(전자 9개): $n = 1$, 스핀 다중도 2(이중항)
+- 산소 분자 $\mathrm{O_2}$의 바닥 상태: $n = 2$, 스핀 다중도 3(삼중항)
+
+전자 수가 홀수이면 스핀 다중도는 짝수(2, 4, …), 짝수이면 홀수(1, 3, …)여야 합니다. 이 짝이 맞지 않는 입력은 프로그램이 거부합니다. 스핀에 대해서는 [[electron-spin]]에서 다룹니다.
+
+### 단위와 에너지 차이
+
+양자화학 프로그램의 에너지 단위는 대개 하트리(hartree, Ha)이고, 길이는 Å 또는 bohr입니다.
+
+$$
+\begin{aligned}
+1\ \text{Ha} &= 627.5094740631\ \text{kcal/mol} = 27.211386245988\ \text{eV} \\
+1\ \text{bohr} &= 0.529177210903\ \text{Å}
+\end{aligned}
+$$
+
+{/* src: src/lib/units.ts (CODATA 2018) */}
+
+화학적 의미가 있는 것은 같은 방법·같은 기저로 계산한 두 에너지의 **차이** $\Delta E = E_B - E_A$입니다. 아래 예제에서 최적화로 내려간 에너지는 −0.00020719 Ha, 곧 −0.130 kcal/mol입니다{/* src: python/expected/first_calc_3_opt_freq.txt (E_opt − E_start) */}.
+
+<Deeper level={2} title="진동수 계산을 최적화한 구조에서만 하는 이유">
+
+원자 좌표를 $\mathbf{x}$, 정류점에서의 변위를 $\Delta\mathbf{x}$라 하면 에너지는 다음처럼 전개됩니다([[potential-energy-surface]]).
+
+$$
+E(\mathbf{x}_0 + \Delta\mathbf{x}) \approx E_0 + \mathbf{g}^{\mathsf T}\Delta\mathbf{x} + \tfrac12\,\Delta\mathbf{x}^{\mathsf T}\mathbf{H}\,\Delta\mathbf{x}
+$$
+
+1. $\mathbf{g}$는 에너지의 기울기(원자에 걸리는 힘의 반대), $\mathbf{H}$는 2차 미분 행렬인 헤시안(Hessian)입니다.
+2. 조화 진동수는 $\mathbf{H}$만으로 계산하므로 $\mathbf{g} = \mathbf{0}$인 곳에서만 위 전개의 진동 해석이 성립합니다.
+3. 기울기가 남아 있으면 분자는 진동하기 전에 먼저 "굴러 내려가려" 하므로, 그 자리에서 계산한 진동수는 어떤 실제 상태의 진동도 아닙니다.
+4. 헤시안의 고유값이 모두 양수이면 극소점이고, 하나가 음수이면 허수 진동수(imaginary frequency) 하나를 가진 1차 안장점(전이상태 후보)입니다.
+
+PySCF의 `spin`은 스핀 다중도가 아니라 $2S$(α 전자 수 − β 전자 수)입니다. 물은 `spin=0`, 메틸 라디칼은 `spin=1`로 적습니다. ORCA·Gaussian은 스핀 다중도 $2S+1$을 적습니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 뷰어는 예제에 쓴 물 분자의 입력 구조입니다{/* src: public/data/xyz/h2o.xyz */}. 원자를 마우스로 돌려 보며 O–H 결합 두 개와 그 사이의 각을 확인하세요. 이어서 아래 두 입력 파일에서 다섯 요소를 각각 찾아보세요. ORCA는 `!` 줄에 방법·기저·작업 종류를, `* xyz 0 1` 줄에 전하와 스핀 다중도를 적습니다. Gaussian은 `#` 줄에 같은 정보를, 빈 줄과 제목 줄 다음의 `0 1`에 전하와 스핀 다중도를 적습니다. 마지막으로 "전하 0, 스핀 다중도 2"로 적은 물 분자가 왜 불가능한지 전자 수로 설명해 보세요.
+
+<MoleculeViewer
+  client:visible
+  src="xyz/h2o.xyz"
+  style="ballstick"
+  title="물 분자의 입력 구조 (Å)"
+  hint="드래그로 회전, 휠로 확대합니다. 원자 좌표는 아래 입력 파일의 좌표와 같습니다."
+  question="xyz 파일의 세 줄 좌표에서 O–H 거리와 H–O–H 각을 어림할 수 있나요?"
+/>
+
+ORCA 입력의 형식입니다(실행 결과는 싣지 않습니다. 기저 집합이 아래 PySCF 예제와 달라 숫자도 다릅니다).
+
+```text
+! B3LYP def2-SVP Opt
+* xyz 0 1
+O   0.000000  0.000000  0.000000
+H   0.757481  0.586504  0.000000
+H  -0.757481  0.586504  0.000000
+*
+```
+
+Gaussian 입력의 형식입니다. 경로 줄, 빈 줄, 제목, 빈 줄, 전하·스핀 다중도와 좌표, 마지막 빈 줄 순서입니다.
+
+```text
+# B3LYP/6-31G(d) Opt Freq
+
+water optimization and frequencies
+
+0 1
+O   0.000000  0.000000  0.000000
+H   0.757481  0.586504  0.000000
+H  -0.757481  0.586504  0.000000
+
+```
+
+## 코드로 확인하기
+
+같은 물 분자를 PySCF로 세 단계에 걸쳐 계산했습니다. PySCF는 브라우저에서 실행되지 않으므로, 이 사이트를 만들 때 실행한 코드와 출력을 그대로 옮깁니다.
+
+**1단계: 단일점, RHF/STO-3G.** 다섯 요소가 코드의 어느 줄에 있는지 주석으로 표시했습니다{/* src: scripts/examples/first_calculation_1_sp_hf.py */}.
+
+```python
+from pyscf import gto, scf
+
+GEOM = """
+O   0.000000  0.000000  0.000000
+H   0.757481  0.586504  0.000000
+H  -0.757481  0.586504  0.000000
+"""
+
+mol = gto.M(
+    atom=GEOM,
+    unit="Angstrom",  # (1) 좌표 단위
+    charge=0,         # (2) 전하
+    spin=0,           # (3) PySCF는 2S = 스핀 다중도 - 1 을 적음. 0이면 일중항
+    basis="STO-3G",   # (5) 기저 집합
+    verbose=0,
+)
+mf = scf.RHF(mol)     # (4) 방법: 제한 하트리–폭
+mf.conv_tol = 1e-10
+mf.kernel()
+```
+
+```text
+RHF/STO-3G single point, H2O
+electrons        = 10  (charge 0, multiplicity 1)
+basis functions  = 7
+SCF converged    = True
+E_nuc            = 9.18733144 Ha
+E_total          = -74.96304855 Ha
+HOMO / LUMO      = -0.39121 / 0.60491 Ha  (-10.645 / 16.460 eV)
+```
+
+{/* src: python/expected/first_calc_1_sp_hf.txt */}
+
+먼저 `SCF converged = True`를 확인합니다. 최종 에너지는 −74.96304855 Ha이고 단위가 Ha라는 것도 함께 읽습니다{/* src: python/expected/first_calc_1_sp_hf.txt */}.
+
+**2단계: 같은 구조, B3LYP/6-31G(d).** 바꾼 것은 방법과 기저 집합 두 줄뿐입니다{/* src: scripts/examples/first_calculation_2_sp_b3lyp.py */}.
+
+```python
+from pyscf import dft, gto
+
+mol = gto.M(atom=GEOM, unit="Angstrom", charge=0, spin=0, basis="6-31G(d)", verbose=0)
+mf = dft.RKS(mol)
+mf.xc = "b3lyp"
+mf.grids.level = 3
+mf.conv_tol = 1e-10
+mf.kernel()
+```
+
+```text
+B3LYP/6-31G(d) single point, H2O (same geometry as step 1)
+electrons        = 10  (charge 0, multiplicity 1)
+basis functions  = 18
+SCF converged    = True
+E_total          = -76.40681686 Ha
+HOMO / LUMO      = -0.29079 / 0.06836 Ha  (-7.913 / 1.860 eV)
+```
+
+{/* src: python/expected/first_calc_2_sp_b3lyp.txt */}
+
+**3단계: 구조 최적화와 진동수, B3LYP/6-31G(d).** 최적화에는 geomeTRIC 프로그램을 PySCF에 연결해 썼습니다. 핵심 줄만 옮겼습니다{/* src: scripts/examples/first_calculation_3_opt_freq.py */}.
+
+```python
+from pyscf.geomopt import geometric_solver
+from pyscf.hessian import thermo
+
+# mf: 2단계와 같은 B3LYP/6-31G(d) 계산 (격자·수렴 기준 설정 줄은 생략)
+conv, mol_eq = geometric_solver.kernel(mf, maxsteps=50)       # 구조 최적화
+mf1 = dft.RKS(mol_eq); mf1.xc = "b3lyp"; mf1.kernel()         # 최적 구조에서 다시 SCF
+hess = mf1.Hessian().kernel()                                 # 헤시안(2차 미분)
+freq = thermo.harmonic_analysis(mol_eq, hess)["freq_wavenumber"]  # 조화 진동수, cm-1
+```
+
+```text
+B3LYP/6-31G(d), H2O
+[start geometry = step 1 geometry]
+  O-H = 0.9580 / 0.9580 A   H-O-H = 104.50 deg
+  E_total = -76.40681686 Ha   max |gradient| = 1.31e-02 Ha/bohr
+[geometry optimization (geomeTRIC)] converged = True
+  O-H = 0.9687 / 0.9687 A   H-O-H = 103.87 deg
+  E_total = -76.40702405 Ha   max |gradient| = 2.57e-06 Ha/bohr
+  E_opt - E_start = -0.00020719 Ha = -0.130 kcal/mol
+[harmonic frequencies / cm-1]
+  at optimized geometry : 1710.7  3720.8  3844.6
+  at start geometry     : 1679.9  3861.4  3991.0   (not a stationary point: do not use)
+```
+
+{/* src: python/expected/first_calc_3_opt_freq.txt */}
+
+출력에서 확인할 순서는 다음과 같습니다.
+
+1. **최적화 수렴**: `converged = True`이고, 가장 큰 기울기가 1.31×10⁻² Ha/bohr에서 2.57×10⁻⁶ Ha/bohr로 줄었습니다{/* src: python/expected/first_calc_3_opt_freq.txt */}.
+2. **구조 변화**: O–H 결합은 0.9580 Å에서 0.9687 Å로, 결합각은 104.50°에서 103.87°로 바뀌었습니다{/* src: python/expected/first_calc_3_opt_freq.txt */}. 이 값은 B3LYP/6-31G(d)의 최적 구조이지 실험 구조가 아닙니다.
+3. **진동수**: 원자가 3개인 굽은 분자는 진동 모드가 3 × 3 − 6 = 3개이고, 세 값 1710.7, 3720.8, 3844.6 cm⁻¹이 모두 실수(양수)이므로 허수 진동수가 없는 극소점입니다{/* src: python/expected/first_calc_3_opt_freq.txt */}.
+4. **잘못된 예**: 마지막 줄은 최적화하지 않은 출발 구조에서 계산한 진동수입니다. 숫자는 그럴듯하지만 최적 구조의 값과 최대 146.4 cm⁻¹ 다르고{/* src: 유도 — 3991.0 − 3844.6 = 146.4, python/expected/first_calc_3_opt_freq.txt */}, 어떤 실제 상태의 진동도 아닙니다.
+
+## 계산화학 실무에서는
+
+실제 연구에서도 흐름은 같습니다. 구조를 만들고, 적당한 방법과 [[basis-sets|기저 집합]]으로 [[geometry-optimization]]을 한 뒤, 같은 방법·같은 기저로 [[vibrational-analysis]]를 해서 극소점인지 확인합니다. 그다음 필요하면 더 큰 기저나 더 정확한 방법으로 단일점 에너지를 다시 계산합니다. 프로그램마다 입력 문법은 다르지만 다섯 요소는 같습니다([[quantum-chemistry-software]]).
+
+흔한 실수와 그 결과는 다음과 같습니다.
+
+- **전하·스핀 다중도 오류**: 라디칼을 일중항으로, 음이온을 중성으로 적으면 다른 화학종을 계산합니다. 프로그램이 거부하지 않는 조합도 많습니다.
+- **단위 혼동**: Å 좌표를 bohr로 읽게 하면 분자가 0.529배로 쪼그라들어 원자가 겹칩니다. 입력의 단위 지정과 출력의 단위(Ha, bohr)를 항상 확인합니다.
+- **최적화 안 한 구조로 진동수 계산**: 위 4번처럼 의미 없는 숫자가 나옵니다. 허수 진동수가 나오면 극소점이 아니라는 신호이므로 구조를 고쳐 다시 최적화합니다.
+- **수렴 실패를 못 보고 넘어감**: SCF나 최적화가 정해진 횟수 안에 수렴하지 않아도 마지막 숫자는 출력됩니다. 수렴 메시지를 먼저 찾고, 실패하면 [[scf-procedure]]의 처방을 봅니다.
+- **에너지의 한계**: 이 예제의 에너지는 0 K, 기체 상태의 전자 에너지입니다. 실온의 자유 에너지나 용액 속 값이 필요하면 열 보정([[statistical-thermochemistry]])과 용매 효과([[solvation-models]])를 더해야 합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="B3LYP 에너지가 HF보다 1.44 Ha 낮으니 B3LYP 계산에서 물이 더 안정하다">
+1단계(−74.96304855 Ha)와 2단계(−76.40681686 Ha)의 차이 −1.44376831 Ha에는 화학적 의미가 없습니다{/* src: 유도 — python/expected/first_calc_1_sp_hf.txt 와 first_calc_2_sp_b3lyp.txt 의 E_total 차 */}. 방법과 기저 집합이 다르면 에너지의 기준점이 다르기 때문입니다. 에너지는 같은 방법·같은 기저로 계산한 두 구조나 두 분자 사이의 차이로만 비교합니다.
+</Callout>
+
+<Callout type="misconception" title="계산이 오류 없이 끝났으면 결과를 믿어도 된다">
+프로그램이 정상 종료해도 SCF나 최적화가 수렴하지 않았을 수 있고, 전하·스핀 다중도를 잘못 적었을 수도 있습니다. 출력에서 수렴 메시지, 전자 수와 스핀 다중도, 최종 에너지의 단위, 허수 진동수의 개수를 차례로 확인하는 습관이 결과를 지킵니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="메틸 라디칼(CH₃, 전하 0)을 계산하려고 합니다. 스핀 다중도는?"
+  options={['1', '2', '3', '4']}
+  answer={1}
+  explanation="전자 수는 C(6) + H(1) × 3 = 9개로 홀수이고, 짝짓지 않은 전자가 1개입니다. 2S + 1 = 1 + 1 = 2, 곧 이중항입니다. 전자 수가 홀수이면 스핀 다중도 1(일중항)은 불가능합니다."
+/>
+
+<Quiz
+  client:visible
+  question="최적화로 에너지가 −0.00020719 Ha 내려갔습니다. kcal/mol로 바꾸면? (1 Ha = 627.5095 kcal/mol)"
+  options={['−0.130 kcal/mol', '−0.0056 kcal/mol', '−1.30 kcal/mol', '−130 kcal/mol']}
+  answer={0}
+  explanation="−0.00020719 × 627.5095 = −0.130 kcal/mol입니다. 출력의 E_opt − E_start 줄과 같습니다. −0.0056은 eV로 바꾼 값(× 27.21)입니다."
+/>
+
+<Quiz
+  client:visible
+  question="3단계 출력에서 출발 구조의 진동수(1679.9, 3861.4, 3991.0 cm⁻¹)를 쓰면 안 되는 까닭은?"
+  options={[
+    '허수 진동수가 들어 있기 때문',
+    '출발 구조에서는 기울기가 0이 아니어서 정류점이 아니기 때문',
+    'B3LYP로는 진동수를 계산할 수 없기 때문',
+    '진동 모드가 3개보다 많아야 하기 때문',
+  ]}
+  answer={1}
+  explanation="출발 구조의 가장 큰 기울기는 1.31×10⁻² Ha/bohr로, 최적 구조의 2.57×10⁻⁶ Ha/bohr보다 훨씬 큽니다. 조화 진동수는 기울기가 0인 정류점에서만 의미가 있습니다. 세 값 모두 실수라 허수 진동수 때문은 아니고, 굽은 3원자 분자의 진동 모드는 3개가 맞습니다."
+/>
+
+<Quiz
+  client:visible
+  question="새 분자를 처음 계산할 때 가장 알맞은 순서는?"
+  options={[
+    '진동수 계산 → 구조 최적화 → 단일점 에너지',
+    '구조 최적화 → 같은 방법·기저로 진동수 계산(허수 진동수 확인) → 필요하면 더 높은 수준의 단일점 에너지',
+    '큰 기저의 단일점 에너지 → 작은 기저로 진동수 계산',
+    '진동수 계산만 하면 구조 최적화는 필요 없다',
+  ]}
+  answer={1}
+  explanation="진동수는 최적화한 정류점에서만 의미가 있으므로 최적화가 먼저입니다. 진동수는 최적화와 같은 방법·기저로 계산해야 그 구조가 그 방법의 정류점입니다. 마지막으로 더 정확한 방법으로 에너지만 다시 계산하는 것이 흔한 흐름입니다."
+/>
