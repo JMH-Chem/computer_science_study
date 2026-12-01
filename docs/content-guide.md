@@ -362,6 +362,54 @@ console.log(f, [...s.replace(/\s+/g,"")].length);}' src/content/concepts/<id>.md
 
 ---
 
+### HarmonicOscillator — `../../components/viz/HarmonicOscillator` (React)
+
+조화 진동자의 준위·파동함수, Morse 퍼텐셜과의 비교. 무차원 단위(ħ = m = ω = 1).
+
+- props(모두 선택): `initialV`(0–8, 기본 2), `initialMorse`(기본 false), `initialD`(Morse 우물 깊이, ħω 단위 5–30, 기본 10)
+- 예: `<HarmonicOscillator client:visible initialV={3} initialMorse />`
+- 검증된 수치의 출처: `tests/ho.test.ts`
+
+### VariationalDemo — `../../components/viz/VariationalDemo` (React)
+
+수소 원자 바닥상태를 가우스 시도함수 exp(−αr²)로 근사. E(α) 곡선과 정확한 값 −0.5 Ha 비교.
+
+- props: `initialAlpha`(0.02–1.0, 기본 0.6)
+- 예: `<VariationalDemo client:visible initialAlpha={0.3} />`
+- 검증된 수치: 최적 α = 8/9π, E = −4/3π = −0.424413 Ha (`tests/variational.test.ts`)
+
+### BasisSetFit — `../../components/viz/BasisSetFit` (React)
+
+슬레이터 1s(ζ = 1)를 가우스 함수로 근사(STO-nG, 또는 가우스 1개 직접 맞추기).
+
+- props: `initialMode`(`'sto'` | `'fit'`, 기본 `'sto'`), `initialN`(1|2|3, 기본 3), `initialAlpha`(직접 맞추기 시작 지수, 기본 0.5)
+- 예: `<BasisSetFit client:visible initialMode="fit" initialAlpha={0.8} />`
+- 검증된 수치: 슬레이터와의 겹침 1G < 2G < 3G < 1 (`tests/sto.test.ts`). 구체적인 겹침 값을 본문에 쓰려면 위젯 화면이 아니라 테스트가 고정한 값만 인용
+
+### OrbitalViewer — `../../components/viz/OrbitalViewer` (React, 3D)
+
+수소 원자 실수 오비탈(n ≤ 4)의 3D 등가면과 방사 분포. 데이터 파일 없이 해석해로 계산.
+
+- props: `n`(기본 2), `l`(기본 1), `m`(기본 0; m = 0 띠 함수, m > 0 cos형, m < 0 sin형 — p_z = 0, p_x = +1, p_y = −1), `maxN`(기본 4), `height`(기본 360)
+- 예: `<OrbitalViewer client:visible n={3} l={2} m={0} />`
+- 방사상 마디가 있는 오비탈(2s 등)은 "속 보기: 앞쪽 1/8 잘라내기"로 안쪽 껍질을 보여 줌
+- 검증된 수치: `tests/hydrogen.test.ts` (E_n = −1/2n² Ha, 방사상 마디 n − l − 1, ⟨r⟩ = (3n² − l(l+1))/2 bohr)
+
+### PES3D — `../../components/viz/PES3D` (React, Plotly)
+
+Müller–Brown 모형 곡면 위의 극소·안장점과 최적화 경로(최급강하·고정 보폭 / 선탐색 / 뉴턴 / BFGS).
+
+- props: `mode`(`'contour'` | `'surface'`, 기본 `'contour'`), `showOptimizer`(기본 true), `showStationary`(기본 true), `initialStart`(기본 `[-0.2, 1.0]`), `methods`(기본 `['sd','sd-ls','newton','bfgs']`)
+- 예: `<PES3D client:visible mode="contour" methods={['sd-ls','newton','bfgs']} initialStart={[0.5, 1.5]} />`
+- 개념만 보여 줄 때: `<PES3D client:visible mode="surface" showOptimizer={false} />`
+- 검증된 수치: 극소 3개(−146.70, −108.17, −80.77), 안장점 2개(−72.25, −40.66), 모형의 무차원 에너지 (`tests/mullerbrown.test.ts`). 뉴턴법은 정류점에서 먼 곳에서 시작하면 수렴하지 않을 수 있음 — 본문에서 이 점을 설명할 것
+- 무거운 위젯(Plotly). 한 본문에 한 번만 쓸 것
+
+### 추가된 예상 출력 파일 (PyRunner의 `expected`)
+
+- `python/expected/hf_heh_sto3g_damping05.txt` — `m.run_scf_heh(damping=0.5)`
+- `python/expected/pib_fd_n400.txt` — `m.solve(n_grid=400)`
+
 ## (g) 위키링크 규칙
 
 - 형식: `[[id]]`(링크 문구 = 그 개념의 title) 또는 `[[id|표시 문구]]`. 문장 속에서 조사가 자연스럽게 붙도록 고릅니다: `[[wave-particle-duality|파동처럼 행동]]합니다`.
