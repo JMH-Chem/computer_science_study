@@ -1,0 +1,35 @@
+---
+import Base from '../../layouts/Base.astro';
+import { withBase } from '../../lib/paths';
+---
+
+<Base title="가이드" description="CompChem Atlas를 읽고 쓰는 데 필요한 규약과 실무 가이드 목록">
+  <div class="page-wide">
+    <h1 class="page-title">가이드</h1>
+    <p class="page-lead">개념 페이지를 읽을 때 기준이 되는 규약과, 실제 계산을 설계할 때 참고할 가이드를 모았습니다.</p>
+    <ul class="card-grid card-grid--2">
+      <li>
+        <a class="info-card" href={withBase('/guide/conventions/')}>
+          <span class="info-card-title">표기·단위 규약</span>
+          <span class="info-card-sub">Conventions</span>
+          <span class="info-card-body">원자 단위계, 에너지·길이 단위와 화학적 정확도, 수식 기호, 용어 표기, 배지의 뜻. 단위 변환기 포함.</span>
+        </a>
+      </li>
+      <li>
+        <a class="info-card" href={withBase('/placement/')}>
+          <span class="info-card-title">레벨 진단</span>
+          <span class="info-card-sub">Placement quiz</span>
+          <span class="info-card-body">10문항으로 내 레벨(L1–L5)을 가늠하고 어디서 시작할지 추천받습니다.</span>
+        </a>
+      </li>
+      <li>
+        <div class="info-card" aria-disabled="true">
+          <span class="info-card-title">방법 선택 가이드</span>
+          <span class="info-card-sub">Method selection guide</span>
+          <span class="info-card-body">범함수와 기저 집합을 고르는 결정 트리.</span>
+          <span class="info-card-foot"><span class="status-badge" data-status="planned">준비 중</span></span>
+        </div>
+      </li>
+    </ul>
+  </div>
+</Base>

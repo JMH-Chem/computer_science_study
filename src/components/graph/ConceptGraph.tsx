@@ -687,7 +687,7 @@ export default function ConceptGraph() {
                 </label>
               </div>
               <small className="cg-empty" aria-live="polite">
-                완료 {doneIds.size}개{readyHi ? ` · 배울 수 있는 개념 ${readyIds.size}개` : ''}
+                완료 {data ? data.nodes.filter((n) => n.status !== 'planned' && doneIds.has(n.id)).length : 0}개{readyHi ? ` · 배울 수 있는 개념 ${readyIds.size}개` : ''}
               </small>
             </fieldset>
             </div>

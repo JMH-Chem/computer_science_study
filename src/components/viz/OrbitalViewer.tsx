@@ -39,8 +39,11 @@ export interface OrbitalViewerProps {
 /** Same phase colors as MOViewer. */
 const POS_COLOR = '#2f6fe0';
 const NEG_COLOR = '#e8832a';
-/** Translucent so inner surfaces (2s, 3s, ...) stay visible through outer ones. */
-const SURFACE_ALPHA = 0.55;
+/**
+ * Surface opacity. 3Dmol primes the depth buffer with every transparent surface before blending, so only the
+ * frontmost translucent layer is ever drawn: nested shells (2s, 3p, ...) are revealed with the octant cutaway.
+ */
+const SURFACE_ALPHA = 0.75;
 const CHART_POINTS = 400;
 /** Show the "computing" overlay only when a recalculation takes longer than this. */
 const BUSY_DELAY_MS = 100;
@@ -73,7 +76,20 @@ function signed(m: number): string {
 
 function labelText(n: number, l: number, m: number): string {
   const p = orbitalLabelParts(n, l, m);
-  return p.sub ? `${p.shell} ${p.sub}` : p.shell;
+  return `${p.shell}${p.sub}`;
+}
+
+/**
+ * Copy of the grid values with the octant x > 0, y > 0, z > 0 (the one facing the default camera) set to zero,
+ * so the isosurfaces close along the cut planes and the nested radial shells become visible.
+ */
+function cutOctant(g: OrbitalGrid): Float32Array {
+  const out = g.values.slice();
+  const { N, half, step } = g;
+  const first = Math.ceil(half / step + 1e-9); // first index with coordinate > 0
+  for (let ix = first; ix < N; ix++)
+    for (let iy = first; iy < N; iy++) out.fill(0, (ix * N + iy) * N + first, (ix * N + iy) * N + N);
+  return out;
 }
 
 /** A Gaussian-cube header (lengths in bohr) for the grid; the values are attached directly afterwards. */
@@ -110,6 +126,7 @@ export default function OrbitalViewer({ n: n0 = 2, l: l0 = 1, m: m0 = 0, maxN = 
   const [m, setM] = useState(initM);
   const [prob, setProb] = useState(0.9);
   const [showAxes, setShowAxes] = useState(true);
+  const [cutaway, setCutaway] = useState(true);
   const [plotMode, setPlotMode] = useState<'P' | 'R'>('P');
   const [grid, setGrid] = useState<GridState | null>(null);
   const [slow, setSlow] = useState(false);
@@ -164,12 +181,14 @@ export default function OrbitalViewer({ n: n0 = 2, l: l0 = 1, m: m0 = 0, maxN = 
 
   const iso = useMemo(() => (current ? isoValueForProbability(current.values, current.dV, prob) : null), [current, prob]);
 
+  const hasShells = radialNodes(n, l) > 0;
+  const cut = cutaway && hasShells;
   const volume = useMemo<VolumeData | null>(() => {
     if (!lib || !current) return null;
     const v = new lib.VolumeData(cubeHeader(current), 'cube');
-    v.data = current.values as Float32Array<ArrayBuffer>;
+    v.data = (cut ? cutOctant(current) : current.values) as Float32Array<ArrayBuffer>;
     return v;
-  }, [lib, current]);
+  }, [lib, current, cut]);
 
   // Draw: isosurfaces, nucleus, optional axes. Rotation is kept; zoom follows only when the box size changes.
   const zoomedHalf = useRef<number | null>(null);
@@ -222,12 +241,14 @@ export default function OrbitalViewer({ n: n0 = 2, l: l0 = 1, m: m0 = 0, maxN = 
     }
     if (zoomedHalf.current === null) {
       // First draw: chemistry view with z up, x toward the viewer's lower left, y to the right.
+      // (3Dmol composes these in model coordinates, so they are listed in reverse screen order.)
+      viewer.rotate(20, 'x');
+      viewer.rotate(-120, 'y');
       viewer.rotate(-90, 'x');
-      viewer.rotate(-35, 'y');
-      viewer.rotate(18, 'x');
     }
     if (zoomedHalf.current !== current.half) {
       viewer.zoomTo();
+      viewer.zoom(0.9);
       zoomedHalf.current = current.half;
     }
     viewer.render();
@@ -366,6 +387,18 @@ export default function OrbitalViewer({ n: n0 = 2, l: l0 = 1, m: m0 = 0, maxN = 
           <label htmlFor={`${uid}-ax`} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minHeight: '2.5rem' }}>
             <input id={`${uid}-ax`} type="checkbox" checked={showAxes} onChange={(e) => setShowAxes(e.target.checked)} />
             좌표축 (x, y, z) 표시
+          </label>
+        </div>
+        <div className="mol3d-field">
+          <label htmlFor={`${uid}-cut`} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minHeight: '2.5rem' }}>
+            <input
+              id={`${uid}-cut`}
+              type="checkbox"
+              checked={cut}
+              disabled={!hasShells}
+              onChange={(e) => setCutaway(e.target.checked)}
+            />
+            속 보기: 앞쪽 1/8 잘라내기{hasShells ? '' : ' (방사상 마디가 있을 때)'}
           </label>
         </div>
       </div>

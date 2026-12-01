@@ -154,6 +154,17 @@ describe('pickStartConcepts / recommendConcepts', () => {
     expect(pickStartConcepts(2, cs, 99)).toHaveLength(5);
   });
 
+  it('breaks prerequisite ties by more dependents, then given order', () => {
+    const cs = [
+      { ...mk('a', 3, 'planned', 1), leadsToCount: 1 },
+      { ...mk('b', 3, 'planned', 1), leadsToCount: 5 },
+      { ...mk('c', 3, 'planned', 0), leadsToCount: 0 },
+      { ...mk('d', 3, 'planned', 1) },
+      { ...mk('e', 3, 'planned', 1), leadsToCount: 1 },
+    ];
+    expect(pickStartConcepts(3, cs).map((c) => c.id)).toEqual(['c', 'b', 'a', 'e']);
+  });
+
   it('uses only concepts with a body when there are enough', () => {
     const cs = [1, 2, 3, 4, 5, 6].map((i) => mk(`p${i}`, 3, i % 2 ? 'published' : 'draft', 5));
     cs.push(mk('q', 3, 'planned', 0));

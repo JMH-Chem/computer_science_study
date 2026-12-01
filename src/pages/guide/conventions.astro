@@ -1,0 +1,287 @@
+---
+import katex from 'katex';
+import Base from '../../layouts/Base.astro';
+import LevelBadge from '../../components/content/LevelBadge.astro';
+import StatusBadge from '../../components/content/StatusBadge.astro';
+import UnitConverter from '../../components/content/UnitConverter';
+import { withBase } from '../../lib/paths';
+import { getSiteGraph } from '../../lib/site-graph';
+import {
+  BOLTZMANN_IN_HARTREE_PER_K,
+  ENERGY_UNITS,
+  UNIT_LABELS,
+  convertEnergy,
+  convertLength,
+  formatSig,
+  type EnergyUnit,
+} from '../../lib/units';
+
+/** Render TeX at build time (strict, throws on error). KaTeX CSS is loaded globally. */
+const tex = (s: string, display = false) => katex.renderToString(s, { displayMode: display, strict: true, throwOnError: true });
+
+const { curriculum } = await getSiteGraph();
+
+// Every number on this page is computed from src/lib/units.ts (CODATA 2018).
+const f = formatSig;
+const oneHa = ENERGY_UNITS.filter((u) => u !== 'Ha').map((u) => ({ u, v: f(convertEnergy(1, 'Ha', u)) }));
+const kcalRow = (['Ha', 'kJ/mol', 'eV', 'cm-1', 'K'] as EnergyUnit[]).map((u) => ({ u, v: convertEnergy(1, 'kcal/mol', u) }));
+const mHaInKcal = convertEnergy(1e-3, 'Ha', 'kcal/mol');
+const kcalInMHa = convertEnergy(1, 'kcal/mol', 'Ha') * 1e3;
+const eVInKcal = convertEnergy(1, 'eV', 'kcal/mol');
+const T = 298.15;
+const kTkcal = convertEnergy(BOLTZMANN_IN_HARTREE_PER_K * T, 'Ha', 'kcal/mol');
+const boltzFactor = Math.exp(1 / kTkcal);
+const bohrInA = convertLength(1, 'bohr', 'Å');
+const aInBohr = convertLength(1, 'Å', 'bohr');
+const radInDeg = 180 / Math.PI;
+---
+
+<Base title="표기·단위 규약" description="CompChem Atlas에서 쓰는 원자 단위계, 에너지·길이 단위, 수식 기호, 용어 표기, 배지의 뜻과 단위 변환기">
+  <div class="page-wide">
+    <div class="prose" style="max-width: var(--measure)">
+      <p class="small muted"><a href={withBase('/guide/')}>가이드</a></p>
+      <h1 class="page-title">표기·단위 규약</h1>
+      <p class="page-lead">
+        이 사이트의 모든 개념 페이지가 따르는 단위, 기호, 용어 표기 규칙입니다. 처음 읽을 때 한 번 훑어보고, 본문에서 낯선
+        기호를 만나면 다시 찾아오세요.
+      </p>
+
+      <nav aria-label="이 페이지의 목차">
+        <ol class="small">
+          <li><a href="#atomic-units">원자 단위계</a></li>
+          <li><a href="#energy">에너지 단위와 화학적 정확도</a></li>
+          <li><a href="#length">길이와 각도</a></li>
+          <li><a href="#notation">수식 표기</a></li>
+          <li><a href="#terms">용어 표기 원칙</a></li>
+          <li><a href="#badges">레벨 배지와 검토 배지</a></li>
+          <li><a href="#converter">단위 변환기</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="atomic-units">1. 원자 단위계</h2>
+      <p>
+        양자화학 계산은 거의 언제나 원자 단위계(atomic units, a.u.)로 합니다. 원자 단위계는 다음 네 상수를 모두 1로 놓는
+        단위계입니다.
+      </p>
+      <Fragment set:html={tex(String.raw`\hbar = m_e = e = 4\pi\varepsilon_0 = 1`, true)} />
+      <p>
+        여기서 <Fragment set:html={tex(String.raw`\hbar`)} />는 환산 플랑크 상수, <Fragment set:html={tex('m_e')} />는 전자 질량,{' '}
+        <Fragment set:html={tex('e')} />는 기본 전하, <Fragment set:html={tex(String.raw`4\pi\varepsilon_0`)} />는 쿨롱 법칙의
+        비례 상수입니다. 이렇게 하면 에너지의 단위는 하트리(hartree, Ha), 길이의 단위는 보어(bohr,{' '}
+        <Fragment set:html={tex('a_0')} />)가 됩니다.
+      </p>
+      <p><strong>왜 쓰는가.</strong> 분자의 전자 해밀토니언(핵 고정)에서 상수가 모두 사라져 식이 간결해집니다.</p>
+      <Fragment
+        set:html={tex(
+          String.raw`\hat{H}_{\text{el}} = -\frac{1}{2}\sum_i \nabla_i^2 - \sum_{i,A}\frac{Z_A}{r_{iA}} + \sum_{i<j}\frac{1}{r_{ij}}`,
+          true,
+        )}
+      />
+      <ul>
+        <li>계산에 나오는 값이 1 근처의 크기여서 수치 오차를 다루기 쉽고, 프로그램 출력도 대부분 Ha와 bohr입니다.</li>
+        <li>
+          결과가 물리 상수 측정값의 개정에 따라 바뀌지 않습니다. 예를 들어 수소 원자 바닥 상태 에너지는 (핵 질량을 무한대로 둔
+          비상대론적 계산에서) 정확히 <Fragment set:html={tex(String.raw`-\tfrac{1}{2}`)} /> Ha입니다. 상수가 개정되면 바뀌는 것은 Ha를
+          eV나 kcal/mol로 바꾸는 환산 계수뿐입니다.
+        </li>
+      </ul>
+
+      <h2 id="energy">2. 에너지 단위와 화학적 정확도</h2>
+      <p>
+        이 사이트에서 에너지의 기본 단위는 Ha이고, 화학적 비교(반응 에너지, 활성화 장벽, 형태 에너지 차이)에는 kcal/mol을
+        함께 씁니다. kcal은 열화학 칼로리(1 kcal = 4.184 kJ, 정의값)입니다. 아래 값은 모두 CODATA 2018 권장값으로 계산했고,
+        유효숫자 6자리로 적었습니다.
+      </p>
+      <table>
+        <caption class="sr-only">1 Ha를 다른 에너지 단위로 나타낸 값</caption>
+        <thead><tr><th scope="col">1 Ha =</th><th scope="col">단위</th></tr></thead>
+        <tbody>
+          {oneHa.map(({ u, v }) => <tr><td>{v}</td><td>{UNIT_LABELS[u]}{u === 'K' ? ' (E/k_B로 나타낸 온도)' : ''}</td></tr>)}
+        </tbody>
+      </table>
+      <p>거꾸로, 1 kcal/mol은 다음과 같습니다.</p>
+      <table>
+        <caption class="sr-only">1 kcal/mol을 다른 에너지 단위로 나타낸 값</caption>
+        <thead><tr><th scope="col">1 kcal/mol =</th><th scope="col">단위</th></tr></thead>
+        <tbody>
+          {kcalRow.map(({ u, v }) => <tr><td>{f(v)}</td><td>{UNIT_LABELS[u]}</td></tr>)}
+        </tbody>
+      </table>
+
+      <h3>감각 익히기</h3>
+      <ul>
+        <li>
+          <strong>1 mHa(밀리하트리) = {f(mHaInKcal)} kcal/mol</strong>, 곧 약 0.63 kcal/mol입니다. 거꾸로 1 kcal/mol은
+          {f(kcalInMHa)} mHa입니다. 프로그램 출력의 소수점 셋째 자리(Ha)가 화학에서 의미 있는 크기라는 뜻입니다.
+        </li>
+        <li>1 eV = {f(eVInKcal)} kcal/mol. 들뜸 에너지나 밴드 간격처럼 큰 에너지는 eV로, 반응 에너지는 kcal/mol이나 kJ/mol로 흔히 씁니다.</li>
+        <li>
+          {T} K에서 열에너지 <Fragment set:html={tex(String.raw`k_{\mathrm{B}}T`)} />는 {f(kTkcal)} kcal/mol입니다. 따라서 두 상태의
+          에너지가 1 kcal/mol 다르면 이 온도에서 볼츠만 인자는 {f(boltzFactor, 3)}배 차이 납니다. 장벽이 1 kcal/mol 달라지면
+          전이상태 이론의 속도 상수도 같은 비율로 달라집니다.
+        </li>
+        <li>
+          열화학에서는 실험값과 1 kcal/mol 이내로 맞는 것을 흔히 <strong>화학적 정확도</strong>(chemical accuracy)라 부릅니다. 이는
+          반응 에너지·장벽 같은 <em>에너지 차이</em>에 대한 목표입니다. 분자의 총에너지 자체는 이보다 훨씬 큰 값이고, 계산 오차의
+          상당 부분이 서로 상쇄되기를 기대하며 차이를 비교합니다.
+        </li>
+      </ul>
+      <p>
+        표기: 값과 단위 사이는 한 칸 띄웁니다(<code>−1.1167 Ha</code>). 음수 부호는 유니코드 빼기(−, U+2212)를 쓰고, 지수는
+        <code>2.036×10⁻⁵</code>처럼 씁니다. 코드 출력을 그대로 옮길 때만 <code>2.036e-05</code>를 씁니다.
+      </p>
+
+      <h2 id="length">3. 길이와 각도</h2>
+      <ul>
+        <li>
+          본문의 결합 길이와 구조는 옹스트롬(Å)으로, 이론 유도와 원자 단위 계산은 bohr로 적습니다. 1 bohr = {f(bohrInA)} Å,
+          1 Å = {f(aInBohr)} bohr입니다. 프로그램마다 입력 좌표의 기본 단위가 다르므로(Å 또는 bohr) 입력 파일에서 꼭 확인하세요.
+        </li>
+        <li>pm(= 0.01 Å)과 nm(= 10 Å)는 결정학과 재료 분야에서 자주 보입니다.</li>
+        <li>
+          결합각과 이면각은 도(°)로 적습니다. 유도와 코드 내부에서는 라디안을 쓰며, 1 rad = {f(radInDeg)}°입니다.
+        </li>
+        <li>진동수는 파수(cm⁻¹)로 적습니다. 엄밀히는 진동수가 아니라 파수이지만, 계산화학에서는 관례로 "진동수"라 부릅니다.</li>
+      </ul>
+
+      <h2 id="notation">4. 수식 표기</h2>
+      <p>개념 페이지의 수식은 다음 규칙을 따릅니다.</p>
+      <table>
+        <caption class="sr-only">수식 기호 규칙</caption>
+        <thead><tr><th scope="col">대상</th><th scope="col">표기</th><th scope="col">예</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>연산자</td>
+            <td>모자(hat)</td>
+            <td><Fragment set:html={tex(String.raw`\hat{H},\ \hat{F},\ \hat{T}`)} /></td>
+          </tr>
+          <tr>
+            <td>행렬</td>
+            <td>굵은 대문자</td>
+            <td><Fragment set:html={tex(String.raw`\mathbf{F}\mathbf{C} = \mathbf{S}\mathbf{C}\boldsymbol{\varepsilon}`)} /></td>
+          </tr>
+          <tr>
+            <td>벡터</td>
+            <td>굵은 소문자</td>
+            <td><Fragment set:html={tex(String.raw`\mathbf{r},\ \mathbf{c}`)} /></td>
+          </tr>
+          <tr>
+            <td>행렬 원소</td>
+            <td>보통 글씨 + 첨자</td>
+            <td><Fragment set:html={tex(String.raw`F_{\mu\nu},\ S_{\mu\nu}`)} /></td>
+          </tr>
+          <tr>
+            <td>전치</td>
+            <td>산세리프 T</td>
+            <td><Fragment set:html={tex(String.raw`\mathbf{C}^{\mathsf T}`)} /></td>
+          </tr>
+          <tr>
+            <td>기저 함수</td>
+            <td>φ, 그리스 첨자</td>
+            <td><Fragment set:html={tex(String.raw`\phi_\mu,\ \phi_\nu,\ \phi_\lambda,\ \phi_\sigma`)} /></td>
+          </tr>
+          <tr>
+            <td>공간 오비탈</td>
+            <td>ψ, 위치 r의 함수</td>
+            <td><Fragment set:html={tex(String.raw`\psi_i(\mathbf{r}) = \sum_\mu C_{\mu i}\,\phi_\mu(\mathbf{r})`)} /></td>
+          </tr>
+          <tr>
+            <td>스핀 오비탈</td>
+            <td>χ, 위치와 스핀 x = (r, ω)의 함수</td>
+            <td><Fragment set:html={tex(String.raw`\chi(\mathbf{x}) = \psi(\mathbf{r})\,\alpha(\omega)`)} /></td>
+          </tr>
+          <tr>
+            <td>많은 전자 파동함수</td>
+            <td>대문자 Ψ, Φ</td>
+            <td><Fragment set:html={tex(String.raw`\Psi,\ \Phi_0`)} /></td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        분자 오비탈 첨자는 점유 오비탈 <Fragment set:html={tex('i, j, k, l')} />, 가상(비점유) 오비탈{' '}
+        <Fragment set:html={tex('a, b, c, d')} />, 구분 없는 일반 오비탈 <Fragment set:html={tex('p, q, r, s')} />를 씁니다.
+        기저 함수 첨자는 <Fragment set:html={tex(String.raw`\mu, \nu, \lambda, \sigma`)} />입니다.
+      </p>
+
+      <h3>디랙 표기</h3>
+      <p>
+        적분은 브라–켓으로 줄여 씁니다. <Fragment set:html={tex(String.raw`\langle\phi_\mu\vert\phi_\nu\rangle`)} />는 겹침 적분{' '}
+        <Fragment set:html={tex(String.raw`S_{\mu\nu} = \int \phi_\mu^*(\mathbf{r})\,\phi_\nu(\mathbf{r})\,d\mathbf{r}`)} />이고,{' '}
+        <Fragment set:html={tex(String.raw`\langle\Phi\vert\hat{H}\vert\Phi\rangle`)} />는 규격화된{' '}
+        <Fragment set:html={tex(String.raw`\Phi`)} />에 대한 에너지 기댓값입니다.
+      </p>
+
+      <h3>2전자 적분: 화학자 표기</h3>
+      <p>이 사이트는 2전자 적분을 화학자 표기(chemists' notation)로 씁니다. 같은 전자의 함수끼리 한쪽 괄호에 모읍니다.</p>
+      <Fragment
+        set:html={tex(
+          String.raw`(\mu\nu\vert\lambda\sigma) = \iint \phi_\mu^*(\mathbf{r}_1)\,\phi_\nu(\mathbf{r}_1)\,\frac{1}{r_{12}}\,\phi_\lambda^*(\mathbf{r}_2)\,\phi_\sigma(\mathbf{r}_2)\,d\mathbf{r}_1\,d\mathbf{r}_2`,
+          true,
+        )}
+      />
+      <p>
+        물리학자 표기 <Fragment set:html={tex(String.raw`\langle pq\vert rs\rangle`)} />는 전자 1의 함수 p, r과 전자 2의 함수 q, s를
+        묶는 방식이 달라서 <Fragment set:html={tex(String.raw`\langle pq\vert rs\rangle = (pr\vert qs)`)} />입니다. 교재마다 쓰는
+        표기가 다르므로, 식을 옮길 때는 어느 표기인지 먼저 확인하세요.
+      </p>
+
+      <h2 id="terms">5. 용어 표기 원칙</h2>
+      <ul>
+        <li>전문 용어는 처음 나올 때 <strong>한국어(English)</strong>로 함께 적고, 약어가 있으면 한국어(English, ABBR)로 적습니다. 두 번째부터는 한국어만 씁니다.</li>
+        <li>번역어는 <a href={withBase('/glossary/')}>용어집</a>(<code>src/data/terms.yaml</code>)이 기준입니다. 용어집과 다른 표기를 보면 오류로 알려 주세요.</li>
+      </ul>
+      <p>특히 자주 헷갈리는 확정 표기는 다음과 같습니다.</p>
+      <table>
+        <caption class="sr-only">확정 표기와 쓰지 않는 표기</caption>
+        <thead><tr><th scope="col">쓰는 표기</th><th scope="col">원어</th><th scope="col">쓰지 않는 표기</th></tr></thead>
+        <tbody>
+          <tr><td>퍼텐셜</td><td>potential</td><td>포텐셜</td></tr>
+          <tr><td>기저 집합</td><td>basis set</td><td>기저함수계, 기저계</td></tr>
+          <tr><td>기저 함수</td><td>basis function</td><td>기저함수 집합</td></tr>
+          <tr><td>정상 모드</td><td>normal mode</td><td>기준 진동 모드, 표준 모드</td></tr>
+          <tr><td>오비탈</td><td>orbital</td><td>궤도 함수</td></tr>
+          <tr><td>하트리–폭</td><td>Hartree–Fock</td><td>하트리-포크, 하트리-폭</td></tr>
+          <tr><td>폭 행렬, 폭 연산자</td><td>Fock matrix, Fock operator</td><td>포크 행렬, 포크 연산자</td></tr>
+        </tbody>
+      </table>
+      <p class="small muted">하트리–폭의 가운데 기호는 붙임표(-)가 아니라 줄표(–, en dash)입니다. 두 사람 이름을 잇는 방법명에 같은 규칙을 씁니다.</p>
+
+      <h2 id="badges">6. 레벨 배지와 검토 배지</h2>
+      <p>
+        <strong>레벨 배지</strong>는 그 개념을 처음 만나는 레벨입니다. 본문 안에 더 높은 레벨의 내용이 접혀 있을 수 있고, 내 레벨을
+        설정하면 그 레벨까지의 내용이 펼쳐집니다. 내 레벨을 모르겠다면 <a href={withBase('/placement/')}>레벨 진단</a>을 해 보세요.
+      </p>
+      <ul class="badge-legend">
+        {curriculum.levels.map((l) => <li><LevelBadge level={l.level} /> {l.audience}</li>)}
+      </ul>
+      <p><strong>상태 배지</strong>는 본문의 상태와 검토 여부입니다.</p>
+      <ul>
+        <li><StatusBadge status="published" /> 본문이 공개되었지만 사람 전문가의 검토를 아직 받지 않았습니다. AI가 쓴 초안이므로 틀린 곳이 있을 수 있으니, 연구에 쓰기 전에 참고문헌에서 확인하세요.</li>
+        <li><StatusBadge status="draft" /> 본문 초안이 있으나 아직 편집 중입니다.</li>
+        <li><StatusBadge status="planned" /> 본문이 아직 없고 제목, 한 줄 요약, 선수 관계만 있습니다.</li>
+        <li>배지가 없으면 전문가 검토를 마친 개념입니다.</li>
+      </ul>
+
+      <h2 id="converter">7. 단위 변환기</h2>
+      <p>
+        값을 입력하고 단위를 고르면 모든 단위로 한꺼번에 바꿔 보여 줍니다. "K"는 에너지를 볼츠만 상수로 나눈 온도{' '}
+        <Fragment set:html={tex(String.raw`T = E/k_{\mathrm{B}}`)} />이고, cm⁻¹은 <Fragment set:html={tex(String.raw`E = hc\tilde{\nu}`)} />로
+        환산한 파수입니다. mol이 붙은 단위는 분자 1몰에 대한 값입니다.
+      </p>
+      <UnitConverter client:visible />
+    </div>
+  </div>
+</Base>
+
+<style>
+  .badge-legend {
+    list-style: none;
+    padding-left: 0;
+  }
+  .badge-legend li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+</style>

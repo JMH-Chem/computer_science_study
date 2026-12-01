@@ -3,7 +3,7 @@ import quizRaw from '../data/placement-quiz.yaml?raw';
 import Base from '../layouts/Base.astro';
 import PlacementQuiz from '../components/content/PlacementQuiz';
 import { getSiteGraph } from '../lib/site-graph';
-import { getPrerequisites } from '../lib/graph';
+import { getLeadsTo, getPrerequisites } from '../lib/graph';
 import { withBase } from '../lib/paths';
 import {
   PLACEMENT_LEVELS,
@@ -34,6 +34,7 @@ for (const id of order) {
     status: n.status,
     summary: n.summary,
     prereqCount: getPrerequisites(graph, n.id).length,
+    leadsToCount: getLeadsTo(graph, n.id).length,
   });
 }
 

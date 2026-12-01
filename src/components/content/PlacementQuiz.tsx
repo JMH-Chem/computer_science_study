@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { withBase } from '../../lib/paths';
 import {
   DONT_KNOW,
@@ -93,7 +93,7 @@ export default function PlacementQuiz({ questions, levels, startByLevel, concept
     setIdx(next);
   };
 
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = (e: { preventDefault: () => void }) => {
     e.preventDefault();
     if (!answered) {
       setHint('답을 하나 고르거나 "모르겠음"을 선택해 주세요.');

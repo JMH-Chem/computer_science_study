@@ -16,7 +16,8 @@
  * Recommendation rule (pickStartConcepts / recommendConcepts):
  *   - Start concepts: concepts of the starting level that have a body (status published or draft) first,
  *     in the given (curriculum) order. If fewer than `count` (default 4, kept within 3–5), the rest is
- *     filled with that level's other concepts with the fewest direct prerequisites (ties: given order).
+ *     filled with that level's other concepts with the fewest direct prerequisites (ties: more direct
+ *     dependents first — foundational concepts — then the given order).
  *   - Review concepts: relatedConcepts of every wrongly answered question, in question order,
  *     without duplicates and without concepts already in the start list.
  */
@@ -146,11 +147,14 @@ export interface PlacementConcept {
   summary: string;
   /** Number of direct prerequisites. */
   prereqCount: number;
+  /** Number of concepts that list this one as a direct prerequisite (tie-breaker; default 0). */
+  leadsToCount?: number;
 }
 
 /**
  * Starting concepts for one level: concepts with a body first (given order), then, if fewer than
- * `count`, that level's other concepts with the fewest direct prerequisites (ties keep the given order).
+ * `count`, that level's other concepts with the fewest direct prerequisites (ties: more direct dependents
+ * first, then the given order).
  */
 export function pickStartConcepts(
   level: PlacementLevel,
@@ -164,7 +168,10 @@ export function pickStartConcepts(
   const rest = atLevel
     .map((c, i) => ({ c, i }))
     .filter(({ c }) => c.status === 'planned')
-    .sort((a, b) => a.c.prereqCount - b.c.prereqCount || a.i - b.i)
+    .sort(
+      (a, b) =>
+        a.c.prereqCount - b.c.prereqCount || (b.c.leadsToCount ?? 0) - (a.c.leadsToCount ?? 0) || a.i - b.i,
+    )
     .map(({ c }) => c);
   return [...withBody, ...rest].slice(0, n);
 }
