@@ -12,7 +12,7 @@ contrasts: [resonance-and-hybridization]
 estimatedMinutes: 40
 references:
   - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach, 9장 (이원자 분자: H₂⁺의 LCAO 분자 오비탈, 결합 차수)"
-  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 3장 (3.5절 최소 기저 H₂·HeH⁺ 모형 계산)"
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 3장 (3.5절 최소 기저 집합 H₂·HeH⁺ 모형 계산)"
   - text: "Atkins & Friedman, Molecular Quantum Mechanics (분자 구조: LCAO 분자 오비탈)"
   - text: "PySCF로 계산한 H₂·H₂O 분자 오비탈(RHF/STO-3G): 이 사이트의 public/data/mo_index.json, 생성 스크립트 scripts/gen_mo_cubes.py"
 status: published
@@ -97,7 +97,7 @@ $$
 \begin{pmatrix} c_A\\ c_B \end{pmatrix} = \mathbf{0}
 $$
 
-2. 0이 아닌 해가 있으려면 행렬식이 0이어야 하므로 $(H_{AA} - E)^2 = (H_{AB} - ES)^2$, 곧 $H_{AA} - E = \pm(H_{AB} - ES)$입니다.
+2. 0이 아닌 해가 있으려면 행렬식이 0이어야 하므로 $(H_{AA} - E)^2 = (H_{AB} - ES)^2$, 곧 $H_{AA} - E = \mp(H_{AB} - ES)$입니다(위 부호가 $E_+$, 아래 부호가 $E_-$).
 3. 이를 $E$에 대해 풀면 $E_\pm = (H_{AA} \pm H_{AB})/(1 \pm S)$이고, 대입하면 $c_B = \pm c_A$입니다.
 4. 규격화 $c_A^2 + c_B^2 + 2c_Ac_BS = 1$에서 $c_A = 1/\sqrt{2(1 \pm S)}$입니다.
 5. $E_\pm - H_{AA} = \pm(H_{AB} - H_{AA}S)/(1 \pm S)$이므로, 분모 차이 때문에 반결합 오비탈이 올라가는 폭이 결합 오비탈이 내려가는 폭보다 큽니다.
@@ -124,7 +124,7 @@ H₂⁺(전자 1개)는 1/2, H₂(2개)는 1, He₂⁺(3개)는 1/2, He₂(4개)
 
 ### 이핵 분자: 계수가 치우친다
 
-두 원자가 다르면 대칭이 없어 두 계수의 크기가 달라집니다. HeH⁺의 RHF/STO-3G 계산에서 점유 오비탈의 계수는 He 1s 0.801916, H 1s 0.336801로, 핵전하가 커서 1s 에너지가 낮은 He 쪽으로 크게 치우칩니다{/* src: python/expected/hf_heh_sto3g.txt */}. 결합 오비탈은 에너지가 낮은 원자 오비탈을, 반결합 오비탈은 높은 원자 오비탈을 더 많이 닮습니다.
+두 원자가 다르면 대칭이 없어 두 계수의 크기가 달라집니다. HeH⁺의 RHF/STO-3G 계산에서 점유 오비탈의 계수는 He 1s 0.801916, H 1s 0.336801로, 핵전하가 커서 1s 에너지가 낮은 He 쪽으로 크게 치우칩니다{/* src: python/expected/hf_heh_sto3g.txt */}. 반결합 오비탈은 반대로 H 쪽을 더 닮습니다.
 
 ### 다원자 분자: H₂O
 
@@ -172,11 +172,11 @@ MO 그림은 전자를 분자 전체에 퍼진 오비탈에 넣고, 원자가 �
 
 ## 계산화학 실무에서는
 
-실제 계산은 원자마다 기저 함수를 여러 개 두고([[basis-sets]]) 그 선형 결합으로 오비탈을 만듭니다. 계수는 [[scf-procedure|SCF 반복]]으로 정합니다. 결과로 나온 오비탈의 모양과 에너지는 반응성을 해석하는 데 쓰입니다. HOMO와 LUMO로 반응 위치를 가늠하는 [[frontier-molecular-orbital-theory]]가 대표적입니다.
+실제 계산은 원자마다 기저 함수를 여러 개 두고([[basis-sets]]) 그 선형 결합으로 오비탈을 만듭니다. 계수는 [[scf-procedure|SCF 반복]]으로 정합니다. 결과로 나온 오비탈은 HOMO와 LUMO로 반응 위치를 가늠하는 [[frontier-molecular-orbital-theory]]처럼 반응성 해석에 쓰입니다.
 
 오비탈 그림을 쓸 때 주의할 점은 다음과 같습니다.
 
-- **분자 오비탈은 관측량이 아닙니다**: 점유 오비탈끼리 섞어도 전체 파동함수와 에너지는 그대로이므로, 오비탈 모양은 한 가지로 정해지지 않습니다. 비편재화된 표준 오비탈과 결합별로 모은 국소화 오비탈은 같은 계산의 다른 표현입니다.
+- **분자 오비탈은 관측 가능량이 아닙니다**: 점유 오비탈끼리 섞어도 전체 파동함수와 에너지는 그대로이므로, 오비탈 모양은 한 가지로 정해지지 않습니다. 비편재화된 정준 오비탈(canonical orbital)과 결합별로 모은 국소화 오비탈은 같은 계산의 다른 표현입니다.
 - **최소 기저 집합은 정성적입니다**: STO-3G 같은 최소 기저 집합은 오비탈의 모양과 순서를 보여 주지만, 정량적인 에너지에는 더 큰 기저 집합이 필요합니다.
 - **결합이 끊어질 때**: 가장 단순한 MO 그림에서는 두 전자가 모두 결합 오비탈에 들어가므로, H₂를 멀리 떼어도 두 전자가 한 원자에 몰린 이온 배치가 섞여 남습니다. 그래서 해리 에너지가 크게 틀리고, 이를 바로잡으려면 [[electron-correlation|전자 상관]]을 넣어야 합니다.
 - **오비탈 에너지와 이온화 에너지**: 점유 오비탈 에너지의 부호를 바꾼 값은 오비탈 이완과 상관을 무시한 이온화 에너지 근사입니다.

@@ -40,3 +40,6 @@ jobs:
 
       - name: Python 교육 모듈 테스트
         run: python -m pytest python/tests -q
+
+      - name: 본문 Python 예제 출력 대조
+        run: python scripts/check-pyrunner-expected.py

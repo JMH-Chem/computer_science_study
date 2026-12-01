@@ -1,0 +1,6 @@
+H2O, fixed geometry (O-H 0.958 A, H-O-H 104.5 deg), 6-31G(d), HF density, PySCF
+E_x(HF)              = -8.958535 Ha
+E_x(LDA, Slater)     = -8.120968 Ha
+E_c(VWN)             = -0.665069 Ha
+E_x(LDA) - E_x(HF)   = 0.837567 Ha
+E_x(LDA) + E_c(VWN) - E_x(HF) = 0.172498 Ha

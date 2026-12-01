@@ -41,7 +41,7 @@ print("P 에르미트:", np.allclose(P, P.conj().T))
 
 # 2) 에르미트 행렬의 고유값은 모두 실수
 w = np.linalg.eigvals(P)      # 에르미트를 가정하지 않는 일반 고유값 계산
-print(f"P 고유값의 최대 허수 부분: {float(np.max(np.abs(np.imag(w)))):.1e}")
+print(f"P 고유값의 최대 허수 부분: {float(np.max(np.abs(np.imag(w)))):.1f}")
 
 # 3) 교환자 [X, P] = XP - PX 를 매끈한 함수 psi(가우스 봉우리)에 작용시켜 봅니다.
 #    기대: [X, P] psi = i psi (ħ = 1)
