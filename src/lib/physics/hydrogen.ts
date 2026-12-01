@@ -192,15 +192,24 @@ export function radialNodePositions(n: number, l: number, Z = 1): number[] {
   for (let i = 1; i <= steps && out.length < count; i++) {
     const r = i * h;
     const cur = f(r);
-    if (prev === 0 || prev * cur < 0) {
-      let a = r - h;
-      let b = r;
-      for (let k = 0; k < 80; k++) {
-        const mid = 0.5 * (a + b);
-        if (f(a) * f(mid) <= 0) b = mid;
-        else a = mid;
+    if (cur === 0) {
+      out.push(r);
+    } else if (prev !== 0 && prev * cur < 0) {
+      // bisection on [r - h, r]; `lo` keeps the sign of prev
+      let lo = r - h;
+      let hi = r;
+      const sLo = Math.sign(prev);
+      for (let k = 0; k < 100; k++) {
+        const mid = 0.5 * (lo + hi);
+        const fm = f(mid);
+        if (fm === 0) {
+          lo = hi = mid;
+          break;
+        }
+        if (Math.sign(fm) === sLo) lo = mid;
+        else hi = mid;
       }
-      out.push(0.5 * (a + b));
+      out.push(0.5 * (lo + hi));
     }
     prev = cur;
   }
@@ -285,6 +294,8 @@ export function gridFor(n: number, l: number, m: number, N: number, Z = 1): Orbi
 /**
  * Iso value c such that the region |psi| >= c holds the fraction `p` of the probability on the grid
  * (sum of psi^2 dV, which is ~1 for a box that encloses the orbital). Found by sorting |psi|.
+ * Symmetric grids contain many points with exactly equal |psi|; whole tie groups are kept together,
+ * the group boundary closest to the target is chosen, and c is placed halfway to the next lower value.
  */
 export function isoValueForProbability(values: ArrayLike<number>, dV: number, p: number): number {
   const len = values.length;
@@ -300,9 +311,22 @@ export function isoValueForProbability(values: ArrayLike<number>, dV: number, p:
   abs.sort(); // ascending
   const target = Math.min(Math.max(p, 0), 1) * total;
   let acc = 0;
-  for (let i = len - 1; i >= 0; i--) {
-    acc += abs[i] * abs[i] * dV;
-    if (acc >= target) return abs[i];
+  let i = len - 1;
+  while (i >= 0) {
+    // take the whole group of equal values ending at index i
+    const v = abs[i];
+    const before = acc;
+    let j = i;
+    while (j >= 0 && abs[j] === v) {
+      acc += v * v * dV;
+      j--;
+    }
+    if (acc >= target) {
+      const useGroup = acc - target <= target - before || i === len - 1;
+      if (useGroup) return j >= 0 ? 0.5 * (v + abs[j]) : v;
+      return 0.5 * (abs[i + 1] + v); // stop before this group
+    }
+    i = j;
   }
   return abs[0];
 }
