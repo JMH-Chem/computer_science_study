@@ -1,0 +1,83 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import ConceptCard from '../../components/content/ConceptCard.astro';
+import LevelBadge from '../../components/content/LevelBadge.astro';
+import PathProgress from '../../components/content/PathProgress';
+import '../../components/content/paths.css';
+import { getSiteGraph } from '../../lib/site-graph';
+import { withBase } from '../../lib/paths';
+
+export const getStaticPaths = (async () => {
+  const entries = await getCollection('paths');
+  return entries.map((e) => ({ params: { path: e.id }, props: { entry: e } }));
+}) satisfies GetStaticPaths;
+
+const { entry } = Astro.props;
+const { graph } = await getSiteGraph();
+const data = entry.data;
+const stepIds = data.steps;
+const nodes = stepIds.map((id) => graph.nodes.get(id)!);
+const prereqsOf = (id: string) => graph.edges.filter((e) => e.type === 'prerequisite' && e.target === id).map((e) => e.source);
+const totalMinutes = nodes.reduce((s, n) => s + (n.estimatedMinutes ?? 0), 0);
+const hours = data.estimatedHours ?? Math.ceil(totalMinutes / 60);
+const progressSteps = nodes.map((n) => ({ id: n.id, title: n.title, href: withBase(`/concepts/${n.id}/`) }));
+
+const steps = nodes.map((n, i) => {
+  const also = prereqsOf(n.id)
+    .filter((p) => !stepIds.includes(p))
+    .map((p) => graph.nodes.get(p))
+    .filter((p): p is NonNullable<typeof p> => !!p);
+  const prev = i > 0 ? nodes[i - 1]! : undefined;
+  return { node: n, also, requiresPrev: !!prev && prereqsOf(n.id).includes(prev.id) };
+});
+---
+
+<Base title={data.title} description={data.description}>
+  <div class="page-wide">
+    <p class="small muted"><a href={withBase('/paths/')}>학습 경로</a></p>
+    <h1 class="page-title">{data.title}</h1>
+    <p class="path-meta">
+      <LevelBadge level={data.level} />
+      <span>{nodes.length}단계</span>
+      <span>예상 {hours}시간</span>
+    </p>
+    <p class="page-lead">{data.description}</p>
+
+    <PathProgress client:load steps={progressSteps} />
+
+    <ol class="path-steps" aria-label="단계 목록">
+      {steps.map((s, i) => (
+        <>
+          {i > 0 && (
+            <li class="path-link" aria-hidden={s.requiresPrev ? undefined : 'true'}>
+              <span class="path-link-line"></span>
+              {s.requiresPrev && <span class="path-link-tag">선수: {steps[i - 1]!.node.title}</span>}
+            </li>
+          )}
+          <li class="path-step" value={i + 1}>
+            <span class="path-step-num" aria-hidden="true">{i + 1}</span>
+            <div class="path-step-body">
+              <ConceptCard concept={s.node} summary={false} />
+              <p class="path-step-learn"><b>이 단계에서 배우는 것</b> · {s.node.summary}</p>
+              {s.node.estimatedMinutes && <p class="path-step-time">예상 {s.node.estimatedMinutes}분</p>}
+              {s.also.length > 0 && (
+                <p class="path-step-also">
+                  함께 보면 좋은 개념:{' '}
+                  {s.also.map((a, k) => (
+                    <>
+                      {k > 0 && ', '}
+                      <a href={withBase(`/concepts/${a.id}/`)}>{a.title}</a>
+                      {a.status === 'planned' && ' (준비 중)'}
+                    </>
+                  ))}
+                </p>
+              )}
+            </div>
+          </li>
+        </>
+      ))}
+    </ol>
+  </div>
+</Base>

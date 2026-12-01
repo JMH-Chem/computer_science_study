@@ -1,0 +1,87 @@
+/* Learning paths (WP-209). Only global CSS variables are used. */
+
+/* ---------- Path list ---------- */
+.path-cards { display: grid; gap: 1rem; grid-template-columns: 1fr; list-style: none; padding: 0; margin: 0; }
+@media (min-width: 48rem) { .path-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.path-cards > li { margin: 0; min-width: 0; }
+.path-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  height: 100%;
+  padding: 1rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  text-decoration: none;
+  line-height: 1.5;
+}
+.path-card:hover { border-color: var(--accent); background: var(--surface-2); }
+.path-card-title { font-weight: 700; font-size: 1.1rem; line-height: 1.4; overflow-wrap: anywhere; }
+.path-card-desc { font-size: 0.92rem; color: var(--text-muted); }
+.path-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; font-size: 0.875rem; color: var(--text-muted); }
+.path-card-progress { margin-top: auto; padding-top: 0.4rem; font-size: 0.9rem; font-weight: 600; }
+.path-planned { margin: 0; padding-left: 1.25rem; }
+.path-planned li { margin: 0.25rem 0; }
+
+/* ---------- Path page: progress island ---------- */
+.pp { margin: 1.25rem 0 0; padding: 0.9rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.pp-count { margin: 0 0 0.5rem; }
+.pp-count strong { font-size: 1.5rem; line-height: 1.2; }
+.pp-bar { height: 0.8rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+.pp-bar > span { display: block; height: 100%; background: var(--accent); min-width: 0; }
+.pp-next, .pp-finished { margin: 0.8rem 0 0; }
+.pp-finished { font-weight: 600; color: var(--accent); }
+.pp-next-btn {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.4rem 1rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.pp-next-btn:hover { text-decoration: underline; }
+.pp-next-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---------- Path page: step list ---------- */
+.path-steps { list-style: none; padding: 0; margin: 1.5rem 0 0; }
+.path-step { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); gap: 0 0.75rem; margin: 0; padding-bottom: 0.25rem; }
+.path-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.path-step-body { min-width: 0; }
+.path-step-body .ccard { height: auto; }
+.path-step-learn { margin: 0.45rem 0 0; font-size: 0.92rem; }
+.path-step-learn b { font-weight: 700; }
+.path-step-time { margin: 0.15rem 0 0; font-size: 0.82rem; color: var(--text-muted); }
+.path-step-also { margin: 0.35rem 0 0; font-size: 0.82rem; color: var(--text-muted); }
+.path-step-also a { overflow-wrap: anywhere; }
+.path-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.15rem 0;
+}
+.path-link-line { width: 2rem; height: 1.3rem; border-left: 2px solid var(--border); margin-left: 1rem; flex: none; }
+.path-link-tag {
+  padding: 0 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  line-height: 1.6;
+}

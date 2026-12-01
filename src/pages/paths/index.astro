@@ -1,0 +1,70 @@
+---
+import Base from '../../layouts/Base.astro';
+import LevelBadge from '../../components/content/LevelBadge.astro';
+import '../../components/content/paths.css';
+import { getCollection } from 'astro:content';
+import { getSiteGraph } from '../../lib/site-graph';
+import { withBase } from '../../lib/paths';
+
+const { graph } = await getSiteGraph();
+const entries = (await getCollection('paths')).sort((a, b) => a.data.level - b.data.level || a.id.localeCompare(b.id));
+const paths = entries.map((e) => ({
+  id: e.id,
+  ...e.data,
+  minutes: e.data.steps.reduce((s, id) => s + (graph.nodes.get(id)?.estimatedMinutes ?? 0), 0),
+}));
+const planned = [
+  { title: '반응 메커니즘 계산(유기)', desc: '퍼텐셜 에너지 곡면, 구조 최적화, 전이 상태, 진동수, 열화학, 용매화 순서로 반응 경로를 계산하는 법.' },
+  { title: '분자 시뮬레이션 입문', desc: '힘장에서 형태 분석을 거쳐 분자동역학(MD)까지.' },
+];
+---
+
+<Base title="학습 경로" description="무엇을 어떤 순서로 공부할지 정해 둔 큐레이션 코스. 단계별로 개념을 따라가며 내 진도를 확인합니다.">
+  <div class="page-wide">
+    <h1 class="page-title">학습 경로</h1>
+    <p class="page-lead">
+      개념 지도에서 길을 잃지 않도록, 목표별로 개념을 순서대로 엮어 둔 코스입니다. 진도는 이 브라우저에만 저장됩니다.
+    </p>
+
+    <ul class="path-cards">
+      {paths.map((p) => (
+        <li>
+          <a class="path-card" href={withBase(`/paths/${p.id}/`)} data-path={p.id} data-steps={p.steps.join(' ')}>
+            <span class="path-card-title">{p.title}</span>
+            <span class="path-meta">
+              <LevelBadge level={p.level} />
+              <span>{p.steps.length}단계</span>
+              <span>예상 {p.estimatedHours ?? Math.ceil(p.minutes / 60)}시간</span>
+            </span>
+            <span class="path-card-desc">{p.description}</span>
+            <span class="path-card-progress" data-path-progress>0 / {p.steps.length} 완료</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+
+    <section class="page-section" aria-labelledby="planned-h">
+      <h2 id="planned-h">준비 중인 경로</h2>
+      <p class="small muted">해당 개념의 본문이 준비되면 열립니다.</p>
+      <ul class="path-planned">
+        {planned.map((p) => <li><strong>{p.title}</strong> <span class="muted">— {p.desc}</span></li>)}
+      </ul>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import { loadProgress, onProgressChange } from '../../lib/progress';
+
+  function update(): void {
+    const p = loadProgress();
+    for (const card of document.querySelectorAll<HTMLElement>('.path-card[data-steps]')) {
+      const ids = (card.dataset.steps ?? '').split(/\s+/).filter(Boolean);
+      const done = ids.filter((id) => p[id]?.done).length;
+      const out = card.querySelector<HTMLElement>('[data-path-progress]');
+      if (out) out.textContent = `${done} / ${ids.length} 완료`;
+    }
+  }
+  update();
+  onProgressChange(update);
+</script>
