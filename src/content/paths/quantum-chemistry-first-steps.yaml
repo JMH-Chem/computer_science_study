@@ -1,0 +1,23 @@
+title: "양자화학 첫걸음: 슈뢰딩거 방정식에서 하트리–폭까지"
+description: >-
+  선형대수와 기초 미분방정식을 알고 양자화학을 처음 배우는 사람을 위한 경로입니다.
+  고유값 문제와 슈뢰딩거 방정식에서 출발해 상자 속 입자, 조화 진동자, 수소 원자로 정확한 풀이를 익히고,
+  변분 원리와 보른–오펜하이머 근사, 슬레이터 행렬식을 거쳐 하트리–폭 방법과 SCF 절차까지 이어집니다.
+  마치면 하트리–폭 계산이 무엇을 근사하고 어떻게 수렴하는지 설명할 수 있습니다.
+level: 1
+steps:
+  - eigenvalue-problem
+  - schrodinger-equation
+  - operators-observables
+  - particle-in-a-box
+  - harmonic-oscillator
+  - hydrogen-atom
+  - variational-principle
+  - born-oppenheimer
+  - slater-determinant
+  - lcao-molecular-orbitals
+  - huckel-theory
+  - basis-sets
+  - hartree-fock
+  - scf-procedure
+estimatedHours: 9
