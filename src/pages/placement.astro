@@ -1,0 +1,66 @@
+---
+import quizRaw from '../data/placement-quiz.yaml?raw';
+import Base from '../layouts/Base.astro';
+import PlacementQuiz from '../components/content/PlacementQuiz';
+import { getSiteGraph } from '../lib/site-graph';
+import { getPrerequisites } from '../lib/graph';
+import { withBase } from '../lib/paths';
+import {
+  PLACEMENT_LEVELS,
+  parsePlacementQuiz,
+  pickStartConcepts,
+  unknownRelatedConcepts,
+  type PlacementConcept,
+} from '../lib/placement';
+
+const { graph, curriculum } = await getSiteGraph();
+const questions = parsePlacementQuiz(quizRaw);
+const missing = unknownRelatedConcepts(questions, graph.nodes.keys());
+if (missing.length > 0) throw new Error(`placement-quiz.yaml: 없는 개념 id: ${missing.join(', ')}`);
+
+// Curriculum order (track order within a level) is the tie-breaker for recommendations.
+const order = [...curriculum.concepts.map((c) => c.id), ...graph.nodes.keys()];
+const seen = new Set<string>();
+const all: PlacementConcept[] = [];
+for (const id of order) {
+  const n = graph.nodes.get(id);
+  if (!n || seen.has(id)) continue;
+  seen.add(id);
+  all.push({
+    id: n.id,
+    title: n.title,
+    titleEn: n.titleEn,
+    level: n.level,
+    status: n.status,
+    summary: n.summary,
+    prereqCount: getPrerequisites(graph, n.id).length,
+  });
+}
+
+const startByLevel = Object.fromEntries(PLACEMENT_LEVELS.map((l) => [String(l), pickStartConcepts(l, all)]));
+const byId = new Map(all.map((c) => [c.id, c]));
+const neededIds = new Set([...questions.flatMap((q) => q.relatedConcepts), ...Object.values(startByLevel).flat().map((c) => c.id)]);
+const concepts = Object.fromEntries([...neededIds].map((id) => [id, byId.get(id)!]));
+const levels = curriculum.levels.map(({ level, name, audience, outcome }) => ({ level, name, audience, outcome }));
+---
+
+<Base title="레벨 진단" description="10문항으로 계산화학 레벨(L1–L5)을 가늠하고 어디서 시작할지 추천받습니다.">
+  <div class="page-wide">
+    <div style="max-width: var(--measure)">
+      <h1 class="page-title">레벨 진단</h1>
+      <p class="page-lead">
+        10문항으로 지금의 계산화학 레벨을 가늠하고, 어느 레벨의 어떤 개념부터 시작하면 좋을지 추천받습니다.
+      </p>
+      <ul class="small muted">
+        <li>L1 입문부터 L5 방법론까지 레벨마다 1–3문항이 있습니다. 한 번에 한 문항씩 풀고, 모르면 "모르겠음"을 고르세요. 찍는 것보다 정확한 추천이 나옵니다.</li>
+        <li>낮은 레벨부터 레벨마다 절반 이상 맞혔는지 보고, 처음 막힌 레벨을 시작 레벨로 추천합니다.</li>
+        <li>진단은 참고용입니다. 10문항으로 실력을 정확히 잴 수는 없으니, 추천 개념을 읽어 보고 너무 쉽거나 어려우면 <a href={withBase('/levels/')}>레벨 목록</a>에서 직접 옮기세요.</li>
+        <li>답과 결과는 이 브라우저 안에서만 계산하며 어디로도 보내지 않습니다.</li>
+      </ul>
+      <PlacementQuiz client:load questions={questions} levels={levels} startByLevel={startByLevel} concepts={concepts} />
+      <p class="small muted">
+        단위와 기호가 낯설다면 <a href={withBase('/guide/conventions/')}>표기·단위 규약</a>을 먼저 보세요.
+      </p>
+    </div>
+  </div>
+</Base>

@@ -182,6 +182,7 @@
 .pes3d-table { font-size: 0.85rem; margin: 0; width: 100%; }
 .pes3d-table caption { text-align: left; padding-bottom: 0.25rem; }
 .pes3d-table th, .pes3d-table td { padding: 0.3rem 0.5rem; white-space: nowrap; }
+.pes3d-table tbody th { white-space: normal; min-width: 8.5rem; }
 .pes3d-table .viz-mono { font-family: var(--font-mono); }
 .pes3d-tag { font-weight: 700; }
 .pes3d-tag-min { color: var(--track-organic); }

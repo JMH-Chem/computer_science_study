@@ -164,7 +164,7 @@ function buildFigure(opts: {
       contours: { coloring: 'fill', start: E_MIN, end: E_CAP, size: 10, showlines: true },
       line: { width: 0.6, color: withAlpha(theme.dark ? '#ffffff' : '#0b1a33', 0.45) },
       colorbar: {
-        thickness: 10,
+        thickness: 9,
         len: 0.9,
         outlinewidth: 0,
         title: { text: 'V', side: 'top' },
@@ -195,7 +195,7 @@ function buildFigure(opts: {
       if (kind === 'minimum') {
         base.marker = { symbol: 'circle', size: is3d ? 5 : 10, color: theme.dark ? '#ffffff' : '#10141c', line: { color: theme.dark ? '#10141c' : '#ffffff', width: 1.5 } };
       } else {
-        base.marker = { symbol: 'x', size: is3d ? 5 : 11, color: theme.dark ? '#ffffff' : '#10141c', line: { color: theme.dark ? '#ffffff' : '#10141c', width: 3 } };
+        base.marker = { symbol: 'x', size: is3d ? 4 : 11, color: theme.dark ? '#ffffff' : '#10141c', line: { color: theme.dark ? '#ffffff' : '#10141c', width: is3d ? 2 : 3 } };
       }
       if (is3d) {
         base.type = 'scatter3d';
@@ -298,8 +298,8 @@ function buildFigure(opts: {
       yaxis: ax('y', MB_Y_RANGE),
       zaxis: ax('V', [-160, 120]),
       aspectmode: 'manual',
-      aspectratio: { x: 1.3, y: 1.1, z: 0.75 },
-      camera: { eye: { x: 1.35, y: -1.55, z: 0.95 } },
+      aspectratio: { x: 1.3, y: 1.1, z: 0.7 },
+      camera: { eye: { x: -1.45, y: -1.65, z: 1.15 } },
       bgcolor: theme.bg,
     };
   } else {
@@ -336,6 +336,7 @@ export default function PES3D({
   const [runs, setRuns] = useState<Run[]>([]);
   const [status, setStatus] = useState('');
   const [themeTick, setThemeTick] = useState(0);
+  const [isDark, setIsDark] = useState(false);
   const [plotState, setPlotState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [retry, setRetry] = useState(0);
 
@@ -358,6 +359,11 @@ export default function PES3D({
   clickRef.current = (x, y) => {
     if (view === 'contour') setStartClamped(x, y);
   };
+
+  // Legend colors follow the theme (read after mount, so SSR markup is never theme-dependent).
+  useEffect(() => {
+    setIsDark(readPlotlyTheme().dark);
+  }, [themeTick]);
 
   // Theme changes redraw with new colors.
   useEffect(() => watchTheme(() => setThemeTick((t) => t + 1)), []);
@@ -459,8 +465,7 @@ export default function PES3D({
 
   const is2d = view === 'contour';
   const stepIsFixed = method === 'sd';
-  const legendColors = readPlotlyTheme().dark ? METHOD_COLOR_DARK : METHOD_COLOR_LIGHT;
-  void themeTick; // legend colors re-read on theme change
+  const legendColors = isDark ? METHOD_COLOR_DARK : METHOD_COLOR_LIGHT;
 
   return (
     <VizFrame

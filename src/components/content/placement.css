@@ -1,0 +1,387 @@
+/* Placement quiz and unit converter (WP-205). Only global CSS variables are used. */
+
+.pq {
+  min-width: 0;
+  margin: 1rem 0 2rem;
+}
+
+.pq__progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pq__progress progress {
+  flex: 1 1 8rem;
+  max-width: 20rem;
+  height: 0.5rem;
+  accent-color: var(--accent);
+}
+
+.pq__fieldset {
+  margin: 0.8rem 0 0;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.pq__legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+
+.pq__legend + * {
+  clear: both;
+}
+
+.pq__question {
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.6;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pq__question:focus {
+  outline: none;
+}
+
+.pq__question:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.pq__qnum {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pq__options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.8rem;
+}
+
+.pq__option {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--bg);
+  cursor: pointer;
+  line-height: 1.55;
+}
+
+.pq__option[data-checked] {
+  border: 2px solid var(--accent);
+  padding: calc(0.5rem - 1px) calc(0.7rem - 1px);
+}
+
+.pq__option input {
+  margin: 0;
+  flex: none;
+  align-self: center;
+}
+
+.pq__option input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.pq__option--dk {
+  margin-top: 0.3rem;
+  border-style: dashed;
+  color: var(--text-muted);
+}
+
+.pq__num {
+  flex: none;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pq__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pq__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.pq__btn {
+  display: inline-block;
+  font: inherit;
+  font-size: 0.95rem;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+  line-height: 1.5;
+}
+
+.pq__btn:hover {
+  border-color: var(--accent);
+}
+
+.pq__btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.pq__btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 600;
+}
+
+.pq__btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.pq__status {
+  min-height: 1.5em;
+  margin: 0.5rem 0 0;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+}
+
+.pq__heading:focus {
+  outline: none;
+}
+
+.pq__heading:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.pq__level {
+  margin: 0.8rem 0 0.4rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-left: 6px solid var(--lc);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.pq__level-label {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.pq__level-name {
+  margin: 0.1rem 0 0.5rem;
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--lc);
+}
+
+.pq__level-meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 0.8rem;
+  margin: 0 0 0.6rem;
+}
+
+.pq__level-meta dt {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.pq__level-meta dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.pq__rationale {
+  margin: 0;
+}
+
+.pq__note {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+.pq__table {
+  width: 100%;
+  max-width: 32rem;
+}
+
+.pq__table th[scope='row'] {
+  font-weight: 600;
+  text-align: left;
+}
+
+.pq__review {
+  padding-left: 0;
+  list-style: none;
+}
+
+.pq__review-item {
+  margin: 0 0 0.9rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--track-math);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.pq__review-item p {
+  margin: 0 0 0.45rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.pq__review-item p:last-child {
+  margin-bottom: 0;
+}
+
+.pq__review-num {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.pq__review-q {
+  font-weight: 600;
+}
+
+.pq__review-a {
+  font-size: 0.95rem;
+}
+
+/* ---------- Unit converter ---------- */
+.uc {
+  margin: 1rem 0 1.5rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.uc__tabs {
+  display: flex;
+  gap: 0.3rem;
+  margin-bottom: 0.8rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.uc__tab {
+  font: inherit;
+  font-size: 0.95rem;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: calc(var(--radius) - 2px) calc(var(--radius) - 2px) 0 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  margin-bottom: -1px;
+}
+
+.uc__tab[aria-selected='true'] {
+  background: var(--bg);
+  border-color: var(--border);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.uc__tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.uc__inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: flex-end;
+}
+
+.uc__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  min-width: 0;
+}
+
+.uc__field input,
+.uc__field select {
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--bg);
+  color: var(--text);
+  min-width: 0;
+}
+
+.uc__field input {
+  width: 12rem;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.uc__field input:focus-visible,
+.uc__field select:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.uc__error {
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+  color: var(--track-math);
+}
+
+.uc__table {
+  width: 100%;
+  max-width: 28rem;
+  margin: 0.8rem 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.uc__table td:first-child {
+  text-align: right;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.uc__table tr[data-from] td {
+  font-weight: 700;
+}
+
+.uc__foot {
+  margin: 0.6rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
