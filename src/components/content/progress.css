@@ -1,0 +1,134 @@
+/* Progress, "내 레벨" and done marks (WP-204). Only global CSS variables are used. */
+
+/* ---------- Header tools ---------- */
+.site-tools { display: flex; align-items: center; gap: 0.4rem 0.6rem; flex-wrap: wrap; margin-left: auto; }
+.level-setting { display: inline-flex; align-items: center; gap: 0.35rem; }
+.level-setting__label { font-size: 0.85rem; color: var(--text-muted); white-space: nowrap; }
+.level-setting__select {
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.28rem 0.5rem;
+  min-width: 6.4rem;
+  max-width: 100%;
+}
+.level-setting__select:hover { background: var(--surface-2); }
+@media (max-width: 30rem) {
+  .site-tools { width: 100%; margin-left: 0; justify-content: space-between; }
+  .level-setting__label { font-size: 0.8rem; }
+}
+
+/* ---------- Completion toggle ---------- */
+.concept-progress { margin: 0.6rem 0 0; }
+.concept-progress--end { margin-top: 1.75rem; }
+.ptoggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.35rem 0.95rem 0.35rem 0.5rem;
+  cursor: pointer;
+  max-width: 100%;
+}
+.ptoggle:hover { border-color: var(--accent); background: var(--surface-2); }
+.ptoggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ptoggle__box {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border: 2px solid var(--text-muted);
+  border-radius: 50%;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+.ptoggle[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: var(--accent-contrast); }
+.ptoggle[aria-pressed='true']:hover { background: var(--accent); filter: brightness(1.08); }
+.ptoggle[aria-pressed='true'] .ptoggle__box { border-color: currentColor; }
+
+/* ---------- Done marks on cards, rows, links ---------- */
+.done-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex: none;
+  padding: 0 0.5rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+  text-decoration: none;
+  vertical-align: middle;
+}
+.gm-link .done-mark, .path-list .done-mark { margin-right: 0.35rem; padding: 0 0.35rem; font-size: 0.7rem; }
+.ccard[data-done='true'] { border-left: 4px solid var(--accent); }
+.crow[data-done='true'] { border-left: 4px solid var(--accent); }
+
+.prereq-progress { margin: 0 0 0.75rem; font-size: 0.95rem; font-weight: 600; color: var(--text-muted); }
+.prereq-progress[data-complete='true'] { color: var(--accent); }
+.path-remaining { margin-left: 0.5rem; font-size: 0.85rem; font-weight: 600; color: var(--text-muted); }
+
+/* ---------- Bridge flag on concept cards ---------- */
+.bridge-flag {
+  display: inline-block;
+  padding: 0 0.5rem;
+  border: 1px dashed var(--accent);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+/* ---------- /progress/ page ---------- */
+.pg-bar { height: 0.9rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+.pg-bar > span { display: block; height: 100%; background: var(--accent); min-width: 0; }
+.pg-bar--sm { height: 0.6rem; }
+.pg-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.8rem; margin: 0 0 0.5rem; }
+.pg-total strong { font-size: 1.8rem; line-height: 1.2; }
+.pg-grid { display: grid; gap: 0.5rem 1.5rem; grid-template-columns: 1fr; list-style: none; padding: 0; margin: 0; }
+@media (min-width: 48rem) { .pg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pg-grid > li { margin: 0; min-width: 0; }
+.pg-row { display: grid; gap: 0.2rem; }
+.pg-row-head { display: flex; justify-content: space-between; gap: 0.75rem; align-items: baseline; }
+.pg-row-name { display: inline-flex; align-items: baseline; gap: 0.4rem; min-width: 0; }
+.pg-row-count { font-variant-numeric: tabular-nums; color: var(--text-muted); white-space: nowrap; }
+.pg-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; flex: none; align-self: center; }
+.pg-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.4rem; }
+.pg-list > li { margin: 0; display: flex; flex-wrap: wrap; gap: 0.2rem 0.75rem; align-items: baseline; padding: 0.45rem 0.7rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.pg-list .pg-when { margin-left: auto; color: var(--text-muted); font-size: 0.85rem; }
+.pg-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 0.5rem 0; }
+.pg-btn {
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.4rem 0.9rem;
+  cursor: pointer;
+}
+.pg-btn:hover { border-color: var(--accent); background: var(--surface-2); }
+.pg-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pg-btn--danger { color: var(--text); border-style: dashed; }
+.pg-notice { padding: 0.7rem 0.9rem; border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 0 var(--radius) var(--radius) 0; background: var(--surface); margin: 0 0 1.25rem; }
+.pg-file { max-width: 100%; }
+.pg-msg { min-height: 1.5em; margin: 0.25rem 0 0; }

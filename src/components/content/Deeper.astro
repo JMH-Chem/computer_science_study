@@ -2,8 +2,8 @@
 /**
  * <Deeper level={3} title="...">…</Deeper>
  * A collapsed block for content above the concept's entry level (derivations, extensions).
- * Minimal version (WP-110): closed by default. "내 레벨" auto-open is added later (WP-204)
- * via the `data-level` attribute.
+ * Closed by default. src/scripts/progress-apply.ts opens blocks whose `data-level` is at or below
+ * the reader's "내 레벨" (WP-204) and respects blocks the reader opened or closed by hand.
  */
 interface Props {
   level: 2 | 3 | 4 | 5;

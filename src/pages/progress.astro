@@ -1,0 +1,274 @@
+---
+import Base from '../layouts/Base.astro';
+import { getSiteGraph } from '../lib/site-graph';
+import { withBase } from '../lib/paths';
+
+const { graph, curriculum } = await getSiteGraph();
+const nodes = [...graph.nodes.values()].map((n) => ({ id: n.id, title: n.title, level: n.level, tracks: n.tracks, status: n.status }));
+const edges = graph.edges.filter((e) => e.type === 'prerequisite').map((e) => ({ source: e.source, target: e.target }));
+const data = {
+  nodes,
+  edges,
+  tracks: curriculum.tracks.map((t) => ({ id: t.id, code: t.code, title: t.title })),
+  levels: curriculum.levels.map((l) => ({ level: l.level, name: l.name })),
+  base: withBase('/concepts/'),
+};
+---
+
+<Base title="내 진도" description="학습 완료한 개념, 레벨별·트랙별 진행 상황, 다음에 배울 수 있는 개념. 기록은 이 브라우저에만 저장됩니다.">
+  <div class="page-wide" id="pg-root">
+    <h1 class="page-title">내 진도</h1>
+    <p class="page-lead">
+      개념 페이지에서 "학습 완료로 표시"를 누르면 여기에 모입니다. 기록은 이 브라우저에만 저장되며 서버로 전송되지 않습니다.
+    </p>
+
+    <p class="pg-notice" id="pg-nostorage" role="status" hidden>
+      이 브라우저에서는 저장소(localStorage)를 쓸 수 없어 진도가 이 페이지를 닫으면 사라집니다. 시크릿 모드이거나 사이트 데이터가 차단된 경우입니다.
+      아래 "내보내기"로 파일에 보관할 수 있습니다.
+    </p>
+
+    <section class="page-section" aria-labelledby="pg-h-total">
+      <h2 id="pg-h-total">전체</h2>
+      <p class="pg-total"><strong id="pg-total-text">0 / 0</strong> <span class="muted" id="pg-total-sub"></span></p>
+      <div class="pg-bar" role="progressbar" aria-labelledby="pg-h-total" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="pg-total-bar"><span style="width:0%"></span></div>
+      <p class="small muted">본문이 있는 개념(초안 포함)만 셉니다. 본문이 준비 중인 개념은 완료 표시를 할 수 없습니다.</p>
+    </section>
+
+    <section class="page-section" aria-labelledby="pg-h-level">
+      <h2 id="pg-h-level">레벨별</h2>
+      <ul class="pg-grid" id="pg-levels"></ul>
+    </section>
+
+    <section class="page-section" aria-labelledby="pg-h-track">
+      <h2 id="pg-h-track">트랙별 (주 트랙 기준)</h2>
+      <ul class="pg-grid" id="pg-tracks"></ul>
+    </section>
+
+    <section class="page-section" aria-labelledby="pg-h-next">
+      <h2 id="pg-h-next">다음에 배울 수 있는 개념</h2>
+      <p class="small muted">선수 개념을 모두 완료했고 아직 완료하지 않은, 본문이 있는 개념입니다.</p>
+      <ul class="pg-list" id="pg-next"></ul>
+      <p class="empty-note" id="pg-next-empty" hidden>지금 바로 배울 수 있는 개념이 없습니다.</p>
+    </section>
+
+    <section class="page-section" aria-labelledby="pg-h-done">
+      <h2 id="pg-h-done">완료한 개념 (최근순)</h2>
+      <ul class="pg-list" id="pg-done"></ul>
+      <p class="empty-note" id="pg-done-empty" hidden>아직 완료한 개념이 없습니다. <a href={withBase('/concepts/')}>개념 목록</a>에서 시작해 보세요.</p>
+    </section>
+
+    <section class="page-section" aria-labelledby="pg-h-data">
+      <h2 id="pg-h-data">내 진도 파일</h2>
+      <p class="small muted">브라우저를 바꾸거나 기록을 백업할 때 사용하세요. 가져오기는 현재 기록에 합쳐집니다(기존 기록을 지우지 않음).</p>
+      <div class="pg-actions">
+        <button type="button" class="pg-btn" id="pg-export">내보내기 (JSON 파일)</button>
+        <label class="pg-btn" for="pg-import">가져오기 (JSON 파일 선택)</label>
+        <input type="file" id="pg-import" class="sr-only" accept="application/json,.json" />
+        <button type="button" class="pg-btn pg-btn--danger" id="pg-reset">전체 초기화</button>
+      </div>
+      <p class="pg-msg" id="pg-msg" role="status" aria-live="polite"></p>
+    </section>
+
+    <script type="application/json" id="pg-data" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+  </div>
+</Base>
+
+<script>
+  import {
+    clearAll,
+    exportData,
+    importData,
+    learnableNow,
+    loadProgress,
+    onLevelChange,
+    onProgressChange,
+    storageAvailable,
+    summarize,
+    type NodeLike,
+  } from '../lib/progress';
+
+  interface PageData {
+    nodes: (NodeLike & { title: string })[];
+    edges: { source: string; target: string }[];
+    tracks: { id: string; code: string; title: string }[];
+    levels: { level: number; name: string }[];
+    base: string;
+  }
+  const data = JSON.parse(document.getElementById('pg-data')?.textContent ?? '{}') as PageData;
+  const byId = new Map(data.nodes.map((n) => [n.id, n]));
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+  function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  const pct = (d: number, t: number) => (t > 0 ? Math.round((d / t) * 100) : 0);
+
+  function bar(d: number, t: number, small = false): HTMLElement {
+    const b = el('div', `pg-bar${small ? ' pg-bar--sm' : ''}`);
+    b.setAttribute('role', 'progressbar');
+    b.setAttribute('aria-valuemin', '0');
+    b.setAttribute('aria-valuemax', '100');
+    b.setAttribute('aria-valuenow', String(pct(d, t)));
+    const fill = el('span');
+    fill.style.width = `${pct(d, t)}%`;
+    b.append(fill);
+    return b;
+  }
+
+  function row(nameNode: Node, d: number, t: number, label: string): HTMLElement {
+    const li = el('li');
+    const wrap = el('div', 'pg-row');
+    const head = el('div', 'pg-row-head');
+    const name = el('span', 'pg-row-name');
+    name.append(nameNode);
+    head.append(name, el('span', 'pg-row-count', `${d} / ${t}개 (${pct(d, t)}%)`));
+    const b = bar(d, t, true);
+    b.setAttribute('aria-label', label);
+    wrap.append(head, b);
+    li.append(wrap);
+    return li;
+  }
+
+  function conceptLink(id: string): HTMLAnchorElement {
+    const a = el('a', undefined, byId.get(id)?.title ?? id);
+    a.href = `${data.base}${id}/`;
+    return a;
+  }
+
+  function dateText(iso: string): string {
+    const t = Date.parse(iso);
+    if (!iso || Number.isNaN(t)) return '';
+    const d = new Date(t);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  const NEXT_CAP = 24;
+
+  function render() {
+    const progress = loadProgress();
+    const s = summarize(progress, data.nodes);
+
+    $('pg-total-text').textContent = `${s.done} / ${s.total}`;
+    $('pg-total-sub').textContent = `개념 완료 (${pct(s.done, s.total)}%) · 전체 ${s.all}개 중 본문 있는 ${s.total}개 기준`;
+    const tb = $('pg-total-bar');
+    tb.setAttribute('aria-valuenow', String(pct(s.done, s.total)));
+    (tb.firstElementChild as HTMLElement).style.width = `${pct(s.done, s.total)}%`;
+
+    const levels = $('pg-levels');
+    levels.replaceChildren(
+      ...data.levels.map((l) => {
+        const t = s.byLevel[l.level] ?? { total: 0, done: 0 };
+        return row(document.createTextNode(`L${l.level} ${l.name}`), t.done, t.total, `레벨 ${l.level} 진행률`);
+      }),
+    );
+
+    const tracks = $('pg-tracks');
+    tracks.replaceChildren(
+      ...data.tracks.map((tr) => {
+        const t = s.byTrack[tr.id] ?? { total: 0, done: 0 };
+        const frag = document.createDocumentFragment();
+        const dot = el('span', 'pg-dot');
+        dot.style.background = `var(--track-${tr.id})`;
+        dot.setAttribute('aria-hidden', 'true');
+        frag.append(dot, document.createTextNode(`${tr.code}. ${tr.title}`));
+        return row(frag, t.done, t.total, `${tr.title} 진행률`);
+      }),
+    );
+
+    // Next learnable
+    const next = learnableNow(progress, data.nodes, data.edges);
+    const nextList = $('pg-next');
+    nextList.replaceChildren(
+      ...next.slice(0, NEXT_CAP).map((n) => {
+        const li = el('li');
+        li.append(conceptLink(n.id), el('span', 'muted small', `L${n.level}`));
+        return li;
+      }),
+    );
+    if (next.length > NEXT_CAP) {
+      const li = el('li', undefined, `외 ${next.length - NEXT_CAP}개 — 전체는 개념 목록에서 확인하세요.`);
+      nextList.append(li);
+    }
+    $('pg-next-empty').hidden = next.length > 0;
+
+    // Done list, newest first
+    const done = Object.entries(progress)
+      .filter(([id]) => byId.has(id))
+      .sort((a, b) => (b[1].at || '').localeCompare(a[1].at || '') || (a[0] < b[0] ? -1 : 1));
+    $('pg-done').replaceChildren(
+      ...done.map(([id, e]) => {
+        const li = el('li');
+        const mark = el('span', 'done-mark');
+        const check = el('span', undefined, '✓');
+        check.setAttribute('aria-hidden', 'true');
+        mark.append(check, document.createTextNode(' 완료'));
+        li.append(mark, conceptLink(id), el('span', 'pg-when', dateText(e.at)));
+        return li;
+      }),
+    );
+    $('pg-done-empty').hidden = done.length > 0;
+  }
+
+  function say(text: string) {
+    $('pg-msg').textContent = text;
+  }
+
+  $('pg-export').addEventListener('click', () => {
+    try {
+      const blob = new Blob([exportData()], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = el('a');
+      a.href = url;
+      a.download = `compchem-atlas-progress-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      say('진도 파일을 내려받았습니다.');
+    } catch {
+      say('파일을 만들지 못했습니다.');
+    }
+  });
+
+  $<HTMLInputElement>('pg-import').addEventListener('change', async (e) => {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > 1_000_000) {
+      say('파일이 너무 큽니다(1 MB 초과). 진도 파일이 맞는지 확인해 주세요.');
+      return;
+    }
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      say('파일을 읽지 못했습니다.');
+      return;
+    }
+    const r = importData(text);
+    if (r.ok) {
+      say(`가져왔습니다. 새로 추가된 완료 ${r.added}개, 현재 기록 ${r.total}개${r.levelSet ? ', 내 레벨도 복원했습니다' : ''}.`);
+      render();
+    } else {
+      say(`가져오지 못했습니다. ${r.reason}`);
+    }
+  });
+
+  $('pg-reset').addEventListener('click', () => {
+    if (!window.confirm('학습 완료 기록과 내 레벨 설정을 모두 지웁니다. 계속할까요?\n(먼저 "내보내기"로 백업할 수 있습니다.)')) return;
+    clearAll();
+    say('초기화했습니다.');
+    render();
+  });
+
+  $('pg-nostorage').hidden = storageAvailable();
+  render();
+  onProgressChange(render);
+  onLevelChange(() => {
+    /* level is shown in the header only */
+  });
+</script>

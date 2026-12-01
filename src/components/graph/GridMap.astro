@@ -55,7 +55,7 @@ const href = (id: string) => withBase(`/concepts/${id}/`);
                     <ul>
                       {l.items.map((n) => (
                         <li>
-                          <a class="gm-link" data-status={n.status} href={href(n.id)}>
+                          <a class="gm-link" data-status={n.status} data-concept={n.id} href={href(n.id)}>
                             {n.title}
                             {n.status !== 'published' && <span class="visually-hidden"> ({STATUS_LABEL[n.status]})</span>}
                           </a>
@@ -89,7 +89,7 @@ const href = (id: string) => withBase(`/concepts/${id}/`);
                   <ul>
                     {l.items.map((n) => (
                       <li>
-                        <a class="gm-link" data-status={n.status} href={href(n.id)}>
+                        <a class="gm-link" data-status={n.status} data-concept={n.id} href={href(n.id)}>
                           {n.title}
                           {n.status !== 'published' && <span class="visually-hidden"> ({STATUS_LABEL[n.status]})</span>}
                         </a>

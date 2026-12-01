@@ -3,6 +3,7 @@ import '../styles/global.css';
 import '../styles/pages.css';
 import { withBase } from '../lib/paths';
 import ConceptHoverCard from '../components/content/ConceptHoverCard';
+import LevelSetting from '../components/content/LevelSetting';
 
 interface Props {
   title: string;
@@ -20,6 +21,7 @@ const nav = [
   { label: '지식 지도', path: '/map/' },
   { label: '학습 경로', path: '/paths/' },
   { label: '용어집', path: '/glossary/' },
+  { label: '내 진도', path: '/progress/' },
   { label: '검색', path: '/search/' },
   { label: '소개', path: '/about/' },
 ].map((item) => ({ ...item, href: withBase(item.path) }));
@@ -64,7 +66,10 @@ const nav = [
             }
           </ul>
         </nav>
-        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="테마 전환">테마</button>
+        <div class="site-tools">
+          <LevelSetting client:load />
+          <button type="button" class="theme-toggle" id="theme-toggle" aria-label="테마 전환">테마</button>
+        </div>
       </div>
     </header>
     <main>
@@ -81,6 +86,9 @@ const nav = [
       </div>
     </footer>
     <ConceptHoverCard client:idle />
+    <script>
+      import '../scripts/progress-apply';
+    </script>
     <script>
       const KEY = 'cca:theme';
       const root = document.documentElement;

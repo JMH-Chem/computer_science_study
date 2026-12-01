@@ -72,10 +72,11 @@ if (group === 'none') {
               class="clist-item"
               data-level={c.level}
               data-status={c.status}
+              data-concept={c.id}
               data-tracks={c.tracks.join(' ')}
               data-search={[c.title, c.titleEn, ...c.aliases, c.summary].join(' ').toLowerCase()}
             >
-              <a class="crow" href={withBase(`/concepts/${c.id}/`)} data-status={c.status}>
+              <a class="crow" href={withBase(`/concepts/${c.id}/`)} data-status={c.status} data-concept={c.id}>
                 <span class="crow-main">
                   <span class="crow-title">{c.title}</span>
                   <span class="crow-en">{c.titleEn}</span>
@@ -96,6 +97,7 @@ if (group === 'none') {
               class="clist-item"
               data-level={c.level}
               data-status={c.status}
+              data-concept={c.id}
               data-tracks={c.tracks.join(' ')}
               data-search={[c.title, c.titleEn, ...c.aliases, c.summary].join(' ').toLowerCase()}
             >

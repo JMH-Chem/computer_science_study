@@ -1,0 +1,13 @@
+---
+import Base from '../../layouts/Base.astro';
+import HarmonicOscillator from '../../components/viz/HarmonicOscillator';
+import VariationalDemo from '../../components/viz/VariationalDemo';
+import BasisSetFit from '../../components/viz/BasisSetFit';
+---
+
+<Base title="위젯 확인 (WP-201)" description="조화 진동자, 변분 원리, 기저 함수 근사 위젯 개발 확인용 페이지">
+  <h1>위젯 확인 (WP-201)</h1>
+  <HarmonicOscillator client:visible />
+  <VariationalDemo client:visible />
+  <BasisSetFit client:visible />
+</Base>

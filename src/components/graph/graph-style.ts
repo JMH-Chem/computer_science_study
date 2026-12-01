@@ -315,8 +315,24 @@ export function mapStylesheet(theme: GraphTheme): any[] {
         'min-zoomed-font-size': 8,
       },
     },
+    // Progress overlay (WP-204): completed = heavy dark border (plus a "✓" label prefix),
+    // learnable now = outer ring (plus a "▶" label prefix). Shape and text, never colour alone.
+    {
+      selector: 'node.concept.done',
+      style: { 'border-style': 'solid', 'border-width': 4.5, 'border-color': theme.text, 'background-opacity': 1, 'font-weight': 'bold' },
+    },
+    { selector: 'node.concept.done.sel', style: { 'border-width': 6 } },
+    {
+      selector: 'node.concept.ready',
+      style: { 'outline-width': 3, 'outline-style': 'solid', 'outline-color': theme.accent, 'outline-offset': 3, 'font-weight': 'bold' },
+    },
   ];
   return s;
+}
+
+/** Label with the progress overlay marker: "✓ " for completed, "▶ " for learnable now. */
+export function progressLabel(title: string, state: 'done' | 'ready' | null): string {
+  return state === 'done' ? `✓ ${title}` : state === 'ready' ? `▶ ${title}` : title;
 }
 
 /** Estimated box size of a wrapped label (cytoscape's `width: label` is deprecated). */

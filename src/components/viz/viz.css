@@ -116,3 +116,75 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Chart legend (WP-201) */
+.viz-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+.viz-legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
+.viz-swatch { display: inline-block; width: 1.3rem; height: 0.2rem; border-radius: 2px; }
+.viz-button {
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.3rem 0.8rem;
+  cursor: pointer;
+  align-self: flex-start;
+}
+.viz-button:hover { border-color: var(--accent); }
+.viz-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.viz-check { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; font-weight: 600; }
+.viz-check input { accent-color: var(--accent); margin: 0; }
+.viz-check input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.viz-grid-eq { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; align-items: start; }
+@media (min-width: 40rem) { .viz-grid-eq { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* PES3D (potential energy surface widget) */
+.pes3d-plot { aspect-ratio: 1.2 / 1; min-height: 280px; }
+.pes3d-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  font-size: 0.88rem;
+}
+.pes3d-sym { font-weight: 700; }
+.pes3d-star { color: #c99a00; }
+.pes3d-opt { margin-top: 0.9rem; }
+.pes3d-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.2rem 0 0.8rem; }
+.pes3d-btn {
+  font: inherit;
+  font-size: 0.92rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.35rem 0.9rem;
+  min-height: 2.25rem;
+  cursor: pointer;
+}
+.pes3d-btn:hover:not(:disabled) { border-color: var(--accent); }
+.pes3d-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.pes3d-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.pes3d-btn-primary { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }
+.pes3d-table-wrap { max-width: 100%; overflow-x: auto; }
+.pes3d-table { font-size: 0.85rem; margin: 0; width: 100%; }
+.pes3d-table caption { text-align: left; padding-bottom: 0.25rem; }
+.pes3d-table th, .pes3d-table td { padding: 0.3rem 0.5rem; white-space: nowrap; }
+.pes3d-table .viz-mono { font-family: var(--font-mono); }
+.pes3d-tag { font-weight: 700; }
+.pes3d-tag-min { color: var(--track-organic); }
+.pes3d-tag-saddle { color: var(--track-simulation); }
+.pes3d-tag-fail { color: var(--track-math); }
+.pes3d-tag-run { color: var(--text-muted); }

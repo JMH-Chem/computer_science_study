@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Core, ElementDefinition, NodeSingular } from 'cytoscape';
 import { withBase } from '../../lib/paths';
+import { learnableNow, loadProgress, onProgressChange } from '../../lib/progress';
 import {
   STATUS_LABEL,
   borderStyle,
@@ -12,6 +13,7 @@ import {
   nodeBorder,
   nodeSize,
   primaryTrack,
+  progressLabel,
   readTheme,
   searchNodes,
   trackColor,
@@ -20,6 +22,7 @@ import {
   type MapData,
 } from './graph-style';
 import type { ConceptNode } from '../../lib/graph';
+import '../content/progress.css';
 import './graph.css';
 
 type LayoutMode = 'cluster' | 'level';
@@ -76,6 +79,7 @@ function nodeData(n: ConceptNode, theme: GraphTheme) {
   return {
     id: n.id,
     label: n.title,
+    title: n.title,
     level: n.level,
     track,
     status: n.status,
@@ -151,6 +155,9 @@ export default function ConceptGraph() {
   const [levelOn, setLevelOn] = useState<Record<number, boolean>>({ 1: true, 2: true, 3: true, 4: true, 5: true });
   const [readyOn, setReadyOn] = useState(true);
   const [plannedOn, setPlannedOn] = useState(true);
+  const [progressOn, setProgressOn] = useState(false);
+  const [readyHi, setReadyHi] = useState(false);
+  const [doneIds, setDoneIds] = useState<Set<string>>(() => new Set());
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [themeTick, setThemeTick] = useState(0);
   const [hover, setHover] = useState<{ x: number; y: number; text: string } | null>(null);
@@ -258,7 +265,7 @@ export default function ConceptGraph() {
         cy.on('mouseover', 'node.concept', (ev) => {
           const p = ev.target.renderedPosition();
           container.style.cursor = 'pointer';
-          setHover({ x: p.x, y: p.y, text: `${ev.target.data('label')} (레벨 ${ev.target.data('level')})` });
+          setHover({ x: p.x, y: p.y, text: `${ev.target.data('title') ?? ev.target.data('label')} (레벨 ${ev.target.data('level')})` });
         });
         cy.on('mouseout', 'node.concept', () => {
           container.style.cursor = '';
@@ -381,6 +388,38 @@ export default function ConceptGraph() {
     });
     updateLabelsRef.current();
   }, [visibleIds, trackOn, cyReady, layoutMode]);
+
+  // Progress: read from localStorage after mount and follow changes (same tab and other tabs).
+  useEffect(() => {
+    const sync = () => setDoneIds(new Set(Object.keys(loadProgress())));
+    sync();
+    return onProgressChange(sync);
+  }, []);
+
+  const readyIds = useMemo(() => {
+    if (!data) return new Set<string>();
+    const progress = Object.fromEntries([...doneIds].map((id) => [id, { done: true as const, at: '' }]));
+    const prereqEdges = data.edges.filter((e) => e.type === 'prerequisite');
+    return new Set(learnableNow(progress, data.nodes, prereqEdges).map((n) => n.id));
+  }, [data, doneIds]);
+
+  // Progress overlay on the graph: classes for the style, text prefixes for the label.
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (!cyReady || !cy) return;
+    cy.batch(() => {
+      cy.nodes('.concept').forEach((n) => {
+        const id = n.id();
+        const done = progressOn && doneIds.has(id);
+        const ready = readyHi && readyIds.has(id);
+        n.toggleClass('done', done);
+        n.toggleClass('ready', ready && !done);
+        const state = done ? 'done' : ready ? 'ready' : null;
+        const label = progressLabel(n.data('title'), state);
+        if (n.data('label') !== label) n.data('label', label);
+      });
+    });
+  }, [cyReady, progressOn, readyHi, doneIds, readyIds]);
 
   const matches = useMemo(() => (data ? searchNodes(data.nodes.filter((n) => visibleIds.has(n.id)), query) : []), [data, visibleIds, query]);
 
@@ -634,6 +673,23 @@ export default function ConceptGraph() {
                 </button>
               </div>
             </fieldset>
+
+            <fieldset>
+              <legend>내 진도</legend>
+              <div className="cg-checks">
+                <label className="cg-check">
+                  <input type="checkbox" checked={progressOn} onChange={(e) => setProgressOn(e.target.checked)} />
+                  <span>내 진도 표시</span>
+                </label>
+                <label className="cg-check">
+                  <input type="checkbox" checked={readyHi} onChange={(e) => setReadyHi(e.target.checked)} />
+                  <span>지금 배울 수 있는 개념 강조</span>
+                </label>
+              </div>
+              <small className="cg-empty" aria-live="polite">
+                완료 {doneIds.size}개{readyHi ? ` · 배울 수 있는 개념 ${readyIds.size}개` : ''}
+              </small>
+            </fieldset>
             </div>
           </div>
 
@@ -711,6 +767,7 @@ export default function ConceptGraph() {
                       );
                     })}
                     <span className="cg-badge">{STATUS_LABEL[selected.status]}</span>
+                    {doneIds.has(selected.id) && <span className="cg-badge">✓ 학습 완료</span>}
                   </div>
                   <p>{selected.summary}</p>
                   <h3>선수 개념</h3>
@@ -791,6 +848,17 @@ function Legend({ tracks: loaded }: { tracks?: { id: string; title: string }[] }
         <span className="it">
           <span className="cg-dot" style={{ width: 16, height: 16, borderStyle: 'dotted', opacity: 0.8 }} aria-hidden="true" />
           준비 중 (점선·옅은 채움)
+        </span>
+      </section>
+      <section aria-label="내 진도">
+        <h3>내 진도 (켰을 때)</h3>
+        <span className="it">
+          <span className="cg-dot" style={{ width: 16, height: 16, borderWidth: 4, borderColor: 'var(--text)', borderStyle: 'solid' }} aria-hidden="true" />
+          ✓ 완료: 굵은 테두리와 체크 표시
+        </span>
+        <span className="it">
+          <span className="cg-dot" style={{ width: 12, height: 12, outline: '3px solid var(--accent)', outlineOffset: 2 }} aria-hidden="true" />
+          ▶ 지금 배울 수 있음: 바깥 고리와 삼각형 표시
         </span>
       </section>
       <section aria-label="간선">

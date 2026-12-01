@@ -1,6 +1,7 @@
 ---
 import type { ConceptNode } from '../../lib/graph';
 import { withBase } from '../../lib/paths';
+import { getSiteGraph } from '../../lib/site-graph';
 import LevelBadge from './LevelBadge.astro';
 import TrackTag from './TrackTag.astro';
 import StatusBadge from './StatusBadge.astro';
@@ -9,15 +10,20 @@ interface Props {
   concept: ConceptNode;
   /** Show the summary line (default true). */
   summary?: boolean;
+  /** Mark the card as belonging to another field ("다른 분야 · track name"). */
+  bridge?: boolean;
 }
 
-const { concept, summary = true } = Astro.props;
+const { concept, summary = true, bridge = false } = Astro.props;
+const { curriculum } = bridge ? await getSiteGraph() : { curriculum: undefined };
+const bridgeTrack = curriculum?.tracks.find((t) => t.id === concept.tracks[0])?.title ?? '';
 ---
 
-<a class="ccard" href={withBase(`/concepts/${concept.id}/`)} data-status={concept.status}>
+<a class="ccard" href={withBase(`/concepts/${concept.id}/`)} data-status={concept.status} data-concept={concept.id}>
   <span class="ccard-badges">
     <LevelBadge level={concept.level} />
     <StatusBadge status={concept.status} compact />
+    {bridge && <span class="bridge-flag">다른 분야{bridgeTrack && ` · ${bridgeTrack}`}</span>}
   </span>
   <span class="ccard-title">{concept.title}</span>
   <span class="ccard-en">{concept.titleEn}</span>

@@ -304,3 +304,15 @@ main:has(> .concept-layout) { max-width: 64rem; }
 .legend-list { padding-left: 1.2rem; }
 .not-found { text-align: center; padding: 3rem 0; }
 .not-found h1 { font-size: 2.5rem; }
+
+/* ---------- WP-204: wide display equations scroll inside their own block ---------- */
+.prose { max-width: 100%; }
+.prose .katex-display,
+.deeper__body .katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.katex-display > .katex { max-width: none; }
