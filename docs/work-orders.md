@@ -419,3 +419,5 @@ toClientJson(g): { nodes: ConceptNode[]; edges: Edge[] }
 - **WP-108 승인 후**: Pyodide 워커의 `error` 메시지에 `phase: 'load' | 'run'` 필드 추가(로드 실패와 파이썬 예외 구분). `python/*.py`의 주석은 한국어(교재 역할). 수렴 과정을 보여 주는 예제는 `run_scf_heh()`(HeH⁺, Szabo–Ostlund −2.860662 Ha).
 - **WP-104a·b 승인 후**: 커리큘럼 220개 확정. 표기: 퍼텐셜(포텐셜 ✕), basis set = 기저 집합 / basis function = 기저 함수, normal mode = 정상 모드. 본문은 `src/data/terms.yaml`을 따른다.
 - **빌드 시 그래프 접근**: 페이지·엔드포인트는 `src/lib/site-graph.ts`의 `getSiteGraph()`(→ `{ graph, curriculum }`)만 사용한다(총괄 소유). 클라이언트 컴포넌트는 이를 import하지 않고 props/JSON으로 받는다.
+- **2026-12-01 · 게이트 G1 통과(사용자 승인), M2 시작**: 본문 지침은 `docs/content-guide.md`가 유일한 기준. 분량은 공백 제외 1,800–3,500자. Playwright는 `/opt/node-tools/node_modules/playwright`(레포에서 해석 안 되면 `createRequire`로). island 조작 전 `astro-island[ssr]` 속성이 사라질 때까지 대기(수화 완료). 순회 점검은 `npm run build && node tests/e2e/crawl.mjs --no-shots`.
+- 새 위젯은 `src/pages/dev/viz-<wp>.astro` 데모 페이지를 함께 만들고, 보고서에 "컴포넌트 카탈로그 항목"(import 경로, props와 기본값, 사용 예 1개)을 적는다. 총괄이 content-guide (f)에 반영한다.
