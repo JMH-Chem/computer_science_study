@@ -1,0 +1,20 @@
+N=3  x: +2.000  -1.000  -1.000
+      closed shell for n_pi = [2, 6]
+N=4  x: +2.000  +0.000  +0.000  -2.000
+      closed shell for n_pi = [2, 6, 8]
+N=5  x: +2.000  +0.618  +0.618  -1.618  -1.618
+      closed shell for n_pi = [2, 6, 10]
+N=6  x: +2.000  +1.000  +1.000  -1.000  -1.000  -2.000
+      closed shell for n_pi = [2, 6, 10, 12]
+N=7  x: +2.000  +1.247  +1.247  -0.445  -0.445  -1.802  -1.802
+      closed shell for n_pi = [2, 6, 10, 14]
+N=8  x: +2.000  +1.414  +1.414  +0.000  +0.000  -1.414  -1.414  -2.000
+      closed shell for n_pi = [2, 6, 10, 14, 16]
+
+species  N  n_pi  E_pi(b coef)  closed  4n+2
+C3H3+    3     2        4.0000    True   True
+C4H4     4     4        4.0000   False  False
+C5H5-    5     6        6.4721    True   True
+C6H6     6     6        8.0000    True   True
+C7H7+    7     6        8.9879    True   True
+C8H8     8     8        9.6569   False  False

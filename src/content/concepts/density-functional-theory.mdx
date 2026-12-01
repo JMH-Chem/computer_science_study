@@ -1,0 +1,245 @@
+---
+title: 밀도범함수 이론
+titleEn: Density functional theory
+aliases: [DFT, KS-DFT, 콘–샴 DFT, Kohn–Sham DFT, density functional theory, 밀도범함수 방법, 콘–샴 방정식, Kohn-Sham equations]
+level: 2
+tracks: [electronic-structure]
+summary: 전자 밀도를 기본 변수로 삼고 교환–상관 효과를 범함수로 다루는 전자구조 이론.
+prerequisites: [hartree-fock, numerical-integration]
+related: [scf-procedure, electron-correlation, time-dependent-dft]
+applications: [geometry-optimization, vibrational-analysis, reaction-mechanism-calculation]
+contrasts: [post-hf-methods]
+estimatedMinutes: 45
+references:
+  - text: "Koch & Holthausen, A Chemist's Guide to Density Functional Theory (호헨베르크–콘 정리, 콘–샴 방법, 교환–상관 범함수, 자기상호작용 오차)"
+  - text: "Jensen, Introduction to Computational Chemistry (밀도범함수 이론과 HF와의 비교)"
+  - text: "Cramer, Essentials of Computational Chemistry (밀도범함수 이론의 기초와 실무상 한계)"
+  - text: "PySCF로 계산한 H₂O의 HF·LDA·PBE·B3LYP 비교: 이 사이트의 scripts/examples/dft_vs_hf_h2o.py, 출력 python/expected/dft_vs_hf_h2o.txt"
+status: published
+reviewed: false
+---
+
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+
+## 왜 중요한가
+
+밀도범함수 이론(density functional theory, DFT)은 다전자 파동함수 대신 전자 밀도(electron density)를 기본 변수로 삼아 바닥 상태 에너지를 구하는 이론입니다. 실제로 쓰는 콘–샴 DFT는 [[hartree-fock|하트리–폭]]과 같은 SCF 틀에서 비슷한 비용으로 풀리면서 전자 상관의 상당 부분을 근사적으로 담습니다. 그래서 분자의 구조 최적화, 진동수, 반응 경로 계산에서 표준 도구가 되었습니다.
+
+## 직관으로 이해하기
+
+도시의 모든 시민이 지금 어디에 있는지 한 명씩 기록한 명부와, 동네마다 사람이 몇 명 있는지만 칠한 인구 밀도 지도를 비교해 보세요. 명부는 사람이 늘수록 기하급수적으로 커지지만, 밀도 지도는 사람이 몇 명이든 지도 한 장입니다. 파동함수는 명부(전자가 N개면 좌표 3N개의 함수)이고, 전자 밀도는 지도(좌표 3개의 함수)입니다.
+
+그런데 바닥 상태에서는 이 지도 한 장이 분자의 모든 성질을 원리적으로 결정합니다. 문제는 "지도에서 에너지를 읽는 정확한 공식"을 아무도 모른다는 것입니다. 비유가 틀리는 곳도 여기입니다. 실제 인구 지도로는 사람들이 서로 어떻게 피해 다니는지 알 수 없는데, 그 정보가 정확히 공식의 모르는 부분에 해당합니다.
+
+콘(Kohn)과 샴(Sham)은 우회로를 택했습니다.
+
+- 서로 반발하지 않는 가상의 전자들이 실제 분자와 **같은 밀도**를 갖도록 만듭니다. 이 가상의 계는 오비탈로 정확히 풀립니다.
+- 운동 에너지의 대부분, 핵 인력, 평균 정전기 반발은 정확히 계산합니다.
+- 남는 모든 어려운 효과(교환, 상관, 운동 에너지의 나머지)를 교환–상관 에너지라는 한 항에 몰아넣고 이것만 근사합니다.
+
+## 수식으로 보기
+
+### 호헨베르크–콘 정리
+
+호헨베르크–콘 정리(Hohenberg–Kohn theorem)는 두 가지입니다.
+
+1. 바닥 상태 밀도 $\rho(\mathbf{r})$은 외부 퍼텐셜(핵이 만드는 퍼텐셜) $v(\mathbf{r})$을 상수 차이 안에서 유일하게 정합니다. 해밀토니안이 정해지므로 바닥 상태의 모든 성질이 밀도의 범함수입니다.
+2. 에너지 범함수 $E_v[\rho] = F[\rho] + \int v(\mathbf{r})\rho(\mathbf{r})\,d\mathbf{r}$은 올바른 바닥 상태 밀도에서 최솟값 $E_0$을 갖습니다. 밀도에 대한 [[variational-principle]]입니다.
+
+$F[\rho]$는 모든 분자에 공통인 보편 범함수이지만, 정확한 꼴은 알려져 있지 않습니다.
+
+### 콘–샴 방정식
+
+콘–샴 방법은 에너지를 다음과 같이 나눕니다.
+
+$$
+E[\rho] = T_s[\rho] + \int v_{\text{ext}}\,\rho\,d\mathbf{r} + J[\rho] + E_{\text{xc}}[\rho]
+$$
+
+- $T_s$: 상호작용 없는 가상 전자들의 운동 에너지(오비탈로 정확히 계산)
+- $J$: 밀도가 자기 자신과 반발하는 고전적 쿨롱 에너지
+- $E_{\text{xc}}$: 교환–상관 범함수(exchange–correlation functional). 나머지 모든 것
+
+이를 최소화하면 1전자 방정식인 콘–샴 방정식(Kohn–Sham equations)이 나옵니다.
+
+$$
+\begin{gathered}
+\Big[-\tfrac12\nabla^2 + v_{\text{ext}} + v_{\text{H}} + v_{\text{xc}}\Big]\phi_i = \varepsilon_i\,\phi_i \\
+\rho(\mathbf{r}) = \sum_{i}^{\text{occ}} \lvert\phi_i(\mathbf{r})\rvert^2, \qquad v_{\text{xc}} = \frac{\delta E_{\text{xc}}}{\delta\rho}
+\end{gathered}
+$$
+
+연산자가 밀도에, 밀도가 오비탈에 의존하므로 HF와 똑같이 [[scf-procedure]]로 풉니다. 기저 집합으로 전개하면 폭 행렬의 교환 자리에 $v_{\text{xc}}$ 행렬이 들어가는데, 이 적분은 닫힌 식이 없어 분자 주위의 격자에서 [[numerical-integration]]으로 계산합니다. 혼성 범함수는 HF 교환을 일정 비율 섞습니다. 범함수 근사의 종류(LDA, GGA, 혼성 등)는 [[xc-functionals]]에서 다룹니다.
+
+### HF와 비교
+
+| | HF | 근사 범함수를 쓴 KS-DFT |
+|---|---|---|
+| 기본 대상 | 슬레이터 행렬식 | 전자 밀도(콘–샴 오비탈로 표현) |
+| 교환 | 정확(행렬식 안에서) | 근사(혼성은 일부 정확) |
+| 상관 | 없음 | 근사로 포함 |
+| 자기 반발 | 정확히 상쇄 | 남을 수 있음(자기상호작용 오차) |
+| 에너지의 변분 상한 | 정확한 값보다 낮아지지 않음 | 보장 없음 |
+
+<Deeper level={3} title="첫 번째 정리의 귀류법 증명과 자기상호작용 오차">
+
+1. 상수 이상 다른 두 퍼텐셜 $v$, $v'$이 같은 바닥 상태 밀도 $\rho$를 준다고 가정합니다. 각각의 바닥 상태를 $\Psi$, $\Psi'$, 에너지를 $E_0$, $E_0'$이라 합니다.
+2. $\Psi'$을 $\hat H$의 시도함수로 쓰면 변분 원리에서 $E_0 < \langle\Psi'\vert\hat H\vert\Psi'\rangle = E_0' + \int (v - v')\rho\,d\mathbf{r}$입니다.
+3. 역할을 바꾸면 $E_0' < E_0 + \int (v' - v)\rho\,d\mathbf{r}$입니다.
+4. 두 식을 더하면 $E_0 + E_0' < E_0' + E_0$이라는 모순이 나옵니다. 따라서 밀도가 퍼텐셜을 정합니다.
+
+**자기상호작용 오차**(self-interaction error): 전자가 하나뿐인 계에서는 전자 반발이 없어야 하므로 $J[\rho] + E_{\text{xc}}[\rho] = 0$이어야 합니다. HF에서는 같은 오비탈의 쿨롱 항과 교환 항이 정확히 상쇄되지만, 근사 범함수는 이 상쇄를 완전히 해내지 못해 전자가 자기 자신과 조금 반발합니다. 그 결과 밀도가 지나치게 퍼지고, 점유 오비탈 에너지가 위로 올라갑니다. 정확한 범함수라면 $-\varepsilon_{\text{HOMO}}$가 이온화 에너지와 같아야 하지만(이온화 에너지 정리), 근사 범함수에서는 이 관계가 크게 어긋납니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 표는 물 분자 하나를 같은 구조, 같은 기저 집합(6-31G(d))에 놓고 네 방법으로 계산한 결과입니다. 실험값이 아니라 방법 사이의 차이만 보는 표입니다.
+
+| 방법 | 총에너지 (Ha) | 쌍극자 모멘트 (D) | $-\varepsilon_{\text{HOMO}}$ (eV) | 이온과의 에너지 차 (eV) |
+|---|---|---|---|---|
+| HF | −76.00909978 | 2.2195 | 13.539 | 10.846 |
+| LDA (SVWN) | −75.84096772 | 2.1212 | 6.263 | 12.686 |
+| PBE | −76.31982170 | 2.0344 | 6.181 | 12.350 |
+| B3LYP | −76.40681686 | 2.0736 | 7.913 | 12.394 |
+
+{/* src: python/expected/dft_vs_hf_h2o.txt (scripts/examples/dft_vs_hf_h2o.py, PySCF 2.15.1, O–H 0.958 Å, H–O–H 104.5°) */}
+
+다음 순서로 읽어 보세요.
+
+1. **총에너지**: LDA는 상관을 포함하는데도 HF보다 0.168 Ha 높습니다{/* src: 유도 — −75.84096772 − (−76.00909978) = 0.16813206 */}. 서로 다른 방법의 총에너지는 같은 기준에서 잰 값이 아니므로 크기로 우열을 가릴 수 없습니다.
+2. **쌍극자 모멘트**: 세 DFT 값(2.03–2.12 D)은 HF(2.22 D)보다 작습니다. 같은 성질도 방법에 따라 이만큼 달라집니다.
+3. **마지막 두 열**: 이온과의 에너지 차(양이온을 따로 계산한 값)는 네 방법 모두 10.8–12.7 eV인데, $-\varepsilon_{\text{HOMO}}$는 HF만 그보다 크고 LDA·PBE는 절반 정도입니다. 이것이 자기상호작용 오차가 오비탈 에너지에 남긴 흔적입니다.
+
+사고 실험도 하나 해 보세요. 전자가 하나뿐인 [[hydrogen-atom|수소 원자]]의 정확한 에너지는 −0.5 Ha입니다{/* src: tests/hydrogen.test.ts (E_n = −1/2n², n = 1) */}. 이 계에서 전자 밀도가 자기 자신과 반발하는 $J$ 항은 0이 아닙니다. 정확한 $E_{\text{xc}}$는 이 항을 얼마만큼 지워야 할까요?
+
+## 코드로 확인하기
+
+위 표를 만든 PySCF 스크립트입니다. PySCF는 브라우저에서 실행되지 않으므로, 이 컨테이너에서 실행한 출력을 그대로 옮겼습니다{/* src: scripts/examples/dft_vs_hf_h2o.py */}. `xc`에 범함수 이름만 바꿔 넣으면 같은 코드가 HF 대신 DFT를 푼다는 점이 콘–샴 방법이 HF와 같은 틀이라는 증거입니다. 양이온은 스핀 다중도 2라서 비제한 계산(UHF, UKS)으로 풉니다.
+
+```python
+import numpy as np
+from pyscf import dft, gto, scf
+
+GEOM = """
+O   0.000000  0.000000  0.000000
+H   0.757481  0.586504  0.000000
+H  -0.757481  0.586504  0.000000
+"""
+BASIS = "6-31G(d)"
+HA_TO_EV = 27.211386245988  # src/lib/units.ts (CODATA 2018)
+METHODS = [("HF", None), ("LDA (SVWN)", "lda,vwn"), ("PBE", "pbe"), ("B3LYP", "b3lyp")]
+
+
+def make(mol, xc, open_shell):
+    if xc is None:
+        mf = scf.UHF(mol) if open_shell else scf.RHF(mol)
+    else:
+        mf = dft.UKS(mol) if open_shell else dft.RKS(mol)
+        mf.xc = xc
+        mf.grids.level = 3
+    mf.conv_tol = 1e-10
+    mf.kernel()
+    if not mf.converged:
+        raise RuntimeError(f"SCF did not converge ({xc}, open_shell={open_shell})")
+    return mf
+
+
+neutral = gto.M(atom=GEOM, unit="Angstrom", basis=BASIS, charge=0, spin=0, verbose=0)
+cation = gto.M(atom=GEOM, unit="Angstrom", basis=BASIS, charge=1, spin=1, verbose=0)
+print(f"H2O, fixed geometry (O-H 0.958 A, H-O-H 104.5 deg), basis {BASIS}, PySCF")
+print(f"{'method':<11} {'E_total / Ha':>15} {'dipole / D':>11} {'-e_HOMO / eV':>13} {'IP_dSCF / eV':>13}")
+for name, xc in METHODS:
+    mf = make(neutral, xc, open_shell=False)
+    dip = float(np.linalg.norm(mf.dip_moment(unit="Debye", verbose=0)))
+    homo = float(mf.mo_energy[mf.mo_occ > 0].max())
+    mfc = make(cation, xc, open_shell=True)
+    ip = (mfc.e_tot - mf.e_tot) * HA_TO_EV
+    print(f"{name:<11} {mf.e_tot:15.8f} {dip:11.4f} {-homo * HA_TO_EV:13.3f} {ip:13.3f}")
+```
+
+```text
+H2O, fixed geometry (O-H 0.958 A, H-O-H 104.5 deg), basis 6-31G(d), PySCF
+method         E_total / Ha  dipole / D  -e_HOMO / eV  IP_dSCF / eV
+HF             -76.00909978      2.2195        13.539        10.846
+LDA (SVWN)     -75.84096772      2.1212         6.263        12.686
+PBE            -76.31982170      2.0344         6.181        12.350
+B3LYP          -76.40681686      2.0736         7.913        12.394
+```
+
+{/* src: python/expected/dft_vs_hf_h2o.txt */}
+
+`IP_dSCF`는 같은 구조의 양이온과 중성 분자의 총에너지 차입니다. `mf.grids.level`은 교환–상관 적분에 쓰는 격자의 촘촘함이고, 이 값을 바꾸면 DFT 에너지의 끝자리가 달라질 수 있습니다.
+
+## 계산화학 실무에서는
+
+분자 계산에서는 혼성 범함수와 GGA 범함수가 구조 최적화, 진동수, 반응 에너지 계산에 널리 쓰입니다. 어떤 범함수가 좋은지는 성질과 계에 따라 다르므로, 비슷한 계에 대한 벤치마크를 보고 고르는 것이 원칙입니다([[xc-functionals]]). 고체와 표면은 [[periodic-dft]]로 같은 이론을 주기 경계에서 풉니다.
+
+다음 경우에는 표준 범함수가 체계적으로 틀립니다.
+
+- **자기상호작용 오차**: 전하가 여러 조각에 나뉘는 상태(늘어난 라디칼 양이온, 전하 이동)를 지나치게 안정하게 보고, 오비탈 에너지로 이온화 에너지를 읽을 수 없습니다.
+- **분산 상호작용 누락**: LDA·GGA·일반 혼성 범함수는 먼 거리의 분산 인력을 거의 담지 못합니다. [[noncovalent-interaction|비공유 상호작용]]이 중요하면 [[dispersion-correction]]을 더합니다.
+- **강한 상관**: 결합이 끊어지는 구조, 다이라디칼, 가까운 스핀 상태가 여럿인 전이 금속에서는 단일 행렬식 기반의 콘–샴 방법이 맞지 않을 수 있어 [[casscf]] 같은 다참조 방법이 필요합니다.
+- **범함수 의존성**: 위 표처럼 같은 분자에서도 범함수마다 값이 다르고, 파동함수 방법처럼 단계적으로 개선하는 정해진 길이 없습니다.
+- **적분 격자**: 교환–상관 적분은 수치 적분이라 격자가 성기면 에너지와 진동수에 잡음이 생깁니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="DFT는 파동함수를 쓰지 않으므로 오비탈이 없다">
+콘–샴 DFT는 가상의 비상호작용 계의 오비탈로 밀도를 만듭니다. 이 오비탈로 HOMO·LUMO 모양을 그릴 수 있지만, 위 표처럼 오비탈 에너지가 이온화 에너지와 직접 같지는 않습니다. 오비탈은 밀도를 만드는 도구라는 점을 기억하세요.
+</Callout>
+
+<Callout type="misconception" title="에너지가 더 낮게 나온 방법이 더 정확하다">
+변분 원리로 "낮을수록 좋다"고 말할 수 있는 것은 같은 해밀토니안을 정확히 다루는 근사끼리입니다. 근사 범함수의 에너지는 정확한 값의 상한이라는 보장이 없고, 위 표에서도 LDA가 HF보다 높습니다. 방법을 비교할 때는 총에너지가 아니라 반응 에너지 같은 차이 값을 같은 기준과 비교합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="전자가 10개인 물 분자에서 파동함수와 전자 밀도는 각각 몇 개의 공간 좌표의 함수인가요? (스핀 제외)"
+  options={['30개와 3개', '10개와 3개', '30개와 30개', '3개와 10개']}
+  answer={0}
+  explanation="파동함수는 전자마다 x, y, z 세 좌표를 가지므로 3 × 10 = 30개, 전자 밀도는 공간의 한 점(x, y, z)의 함수라 전자 수와 관계없이 3개입니다. 호헨베르크–콘 정리 덕분에 바닥 상태는 이 3변수 함수로 정해집니다."
+/>
+
+<Quiz
+  client:visible
+  question="물 분자 비교 표에서 LDA 총에너지(−75.841 Ha)가 HF(−76.009 Ha)보다 높습니다. 옳은 해석은?"
+  options={[
+    'LDA에는 전자 상관이 전혀 들어 있지 않다',
+    'SCF가 수렴하지 않아 LDA 에너지가 틀렸다',
+    '근사 범함수의 에너지는 변분 상한이 아니므로 방법 사이 총에너지 비교로 정확도를 판단할 수 없다',
+    'LDA가 HF보다 항상 덜 정확하다',
+  ]}
+  answer={2}
+  explanation="LDA에도 상관이 근사로 들어 있고, 스크립트는 수렴하지 않으면 멈추도록 되어 있습니다. 서로 다른 근사의 총에너지는 같은 기준이 아니므로 크기 비교로 정확도를 말할 수 없습니다. 정확도는 반응 에너지 같은 차이 값을 신뢰할 수 있는 기준값과 비교해 판단합니다."
+/>
+
+<Quiz
+  client:visible
+  question="전자가 1개인 계에서 정확한 교환–상관 에너지 E_xc는 어떤 조건을 만족해야 하나요?"
+  options={[
+    'E_xc = 0',
+    'E_xc = −J, 곧 전자가 자기 자신과 반발하는 쿨롱 에너지를 정확히 지운다',
+    'E_xc = J',
+    'E_xc = −T_s',
+  ]}
+  answer={1}
+  explanation="전자 하나는 반발할 상대가 없으므로 J + E_xc = 0이어야 합니다. 근사 범함수는 이 상쇄를 완전히 하지 못하는데, 이것이 자기상호작용 오차입니다. HF는 같은 오비탈의 쿨롱 항과 교환 항이 정확히 상쇄되어 이 오차가 없습니다."
+/>
+
+<Quiz
+  client:visible
+  question="콘–샴 DFT의 계산 비용이 HF와 비슷한 까닭으로 가장 알맞은 것은?"
+  options={[
+    '전자 밀도가 3변수 함수라서 기저 함수가 필요 없기 때문',
+    '같은 SCF 틀에서 폭 행렬의 교환 자리를 교환–상관 퍼텐셜 행렬로 바꿔 풀기 때문',
+    '교환–상관 범함수의 정확한 꼴을 알기 때문',
+    '전자 상관을 섭동으로 더하기 때문',
+  ]}
+  answer={1}
+  explanation="콘–샴 방정식은 HF와 같은 꼴의 1전자 방정식이고, 같은 기저 집합과 SCF 반복으로 풉니다. 차이는 교환 항 대신 수치 적분으로 계산하는 교환–상관 퍼텐셜이 들어간다는 점입니다. 기저 함수는 똑같이 필요하고, 정확한 범함수는 모릅니다."
+/>

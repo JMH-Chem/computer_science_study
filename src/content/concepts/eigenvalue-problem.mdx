@@ -1,0 +1,205 @@
+---
+title: 고유값 문제와 행렬 대각화
+titleEn: Eigenvalue problems and matrix diagonalization
+aliases: [고유값 분해, 행렬 대각화, 대각화, eigendecomposition, diagonalization, eigenproblem]
+level: 1
+tracks: [math]
+summary: 행렬을 대각화해 고유값과 고유벡터를 얻는 문제로, 양자화학 계산의 핵심 연산이다.
+prerequisites: [vector-and-matrix]
+related: [particle-in-a-box, huckel-theory, numpy-scientific-computing]
+applications: [hartree-fock, scf-procedure, vibrational-analysis]
+contrasts: []
+estimatedMinutes: 25
+references:
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 1장 (1.1절 선형대수: 기저 변환과 고유값 문제)"
+  - text: "Golub & Van Loan, Matrix Computations (대칭 고유값 문제와 계산 비용)"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import eighExpected from '../../../python/expected/eigenvalue_problem_eigh.txt?raw';
+import diagExpected from '../../../python/expected/eigenvalue_problem_diagonalize.txt?raw';
+
+export const eighCode = `import numpy as np
+
+# 2x2 실대칭 행렬: 손으로도 풀 수 있는 가장 작은 예
+B = np.array([[2.0, 1.0],
+              [1.0, 2.0]])
+lam, V = np.linalg.eigh(B)    # eigh: 에르미트(실대칭) 전용, 고유값 오름차순
+print("2x2 고유값:", np.round(lam, 6))
+
+# 1,3-부타디엔의 휘켈 연결 행렬(탄소 4개 사슬)
+A = np.array([[0, 1, 0, 0],
+              [1, 0, 1, 0],
+              [0, 1, 0, 1],
+              [0, 0, 1, 0]], dtype=float)
+lam, V = np.linalg.eigh(A)
+print("부타디엔 고유값:", np.round(lam, 6))
+for k in range(4):
+    resid = np.max(np.abs(A @ V[:, k] - lam[k] * V[:, k]))
+    print(f"  k={k}  lambda={lam[k]:9.6f}  A·v = lambda·v 성립: {resid < 1e-12}")
+print("고유벡터가 서로 직교 (V^T V = 1):", np.allclose(V.T @ V, np.eye(4)))
+
+# 바꿔 보기
+#   B = [[2, 0], [0, 5]]      → 대각 행렬의 고유값은 무엇인가요?
+#   A[0, 3] = A[3, 0] = 1     → 고리(사이클로부타디엔)가 되면 고유값은?
+#   A[0, 1] = A[1, 0] = 2     → 대칭을 유지하면 고유값이 계속 실수인가요?
+`;
+
+export const diagCode = `import numpy as np
+
+A = np.array([[0, 1, 0, 0],
+              [1, 0, 1, 0],
+              [0, 1, 0, 1],
+              [0, 0, 1, 0]], dtype=float)
+lam, V = np.linalg.eigh(A)
+
+# 대각화: A = V · diag(lambda) · V^T  (V의 열이 새 좌표축)
+print("A = V Λ V^T:", np.allclose(V @ np.diag(lam) @ V.T, A))
+
+# 새 좌표에서는 행렬의 거듭제곱이 고유값의 거듭제곱일 뿐입니다.
+direct = np.linalg.matrix_power(A, 10)      # A를 10번 곱하기
+via_eig = V @ np.diag(lam**10) @ V.T        # 고유값만 10제곱
+print("A^10 두 방법 일치:", np.allclose(direct, via_eig))
+print(f"가장 큰 고유값의 10제곱: {lam[-1]**10:.3f}")
+
+# 바꿔 보기
+#   lam**2, lam**3 → 가장 큰 고유값이 거듭제곱을 지배하나요?
+#   np.exp(lam)    → V @ np.diag(np.exp(lam)) @ V.T 는 어떤 행렬의 지수 함수일까요?
+`;
+
+## 왜 중요한가
+
+고유값 문제(eigenvalue problem)는 행렬을 곱해도 방향이 바뀌지 않는 벡터를 찾는 문제이고, 그 답을 구하는 계산이 대각화(diagonalization)입니다. 양자화학에서는 [[vector-and-matrix|행렬]]로 쓴 해밀토니안(Hamiltonian)을 대각화하면 고유값이 에너지, 고유벡터가 파동함수의 계수가 됩니다. [[huckel-theory|휘켈 이론]]의 π 오비탈 에너지, [[scf-procedure|SCF]] 반복 안의 오비탈 에너지, [[vibrational-analysis|진동수 계산]]의 진동수가 모두 이 한 가지 연산에서 나옵니다.
+
+## 직관으로 이해하기
+
+네모난 고무판에 격자 무늬를 그리고 한쪽 방향으로 잡아당긴다고 해 보세요. 대부분의 선은 당겨지면서 기울어지지만, 당기는 축과 그에 수직인 축 위의 선은 기울지 않고 길이만 달라집니다. 행렬은 이런 "잡아당김"을 숫자로 적은 것입니다. 방향이 그대로 남는 선의 방향이 고유벡터(eigenvector)이고, 그 방향으로 늘어난 배율이 고유값(eigenvalue)입니다.
+
+이 방향들을 새 좌표축으로 삼으면 복잡해 보이던 변환이 "축마다 따로 배율만 곱하기"로 단순해집니다. 이것이 대각화의 직관입니다. 문제를 푸는 일이 아니라 문제를 **보는 좌표를 바꾸는** 일이라고 생각하면 됩니다.
+
+여기서 중요한 경우가 대칭 행렬입니다. 대칭 행렬(양자역학에서는 복소수까지 포함하는 에르미트 행렬(Hermitian matrix))은 두 가지 좋은 성질을 갖습니다.
+
+- 배율, 곧 고유값이 항상 실수입니다. 에너지처럼 측정되는 양이 실수여야 하므로 양자역학의 연산자는 이 성질을 갖는 것만 씁니다.
+- 서로 다른 고유값에 속한 고유벡터는 서로 수직입니다. 그래서 새 좌표축이 비뚤어지지 않은 직교 좌표축이 됩니다.
+
+## 수식으로 보기
+
+정사각 행렬 $\mathbf{A}$에 대해 영벡터가 아닌 $\mathbf{v}$와 숫자 $\lambda$가 다음을 만족하면 $\lambda$는 고유값, $\mathbf{v}$는 고유벡터입니다.
+
+$$
+\mathbf{A}\mathbf{v} = \lambda\,\mathbf{v}
+$$
+
+고유값은 $\det(\mathbf{A} - \lambda\mathbf{1}) = 0$의 근입니다. 예를 들어 $\mathbf{A} = \begin{pmatrix}2 & 1\\ 1 & 2\end{pmatrix}$이면 $(2-\lambda)^2 - 1 = 0$에서 $\lambda = 1, 3$이고{/* src: 유도 — 2×2 영년 방정식 (2−λ)² − 1 = 0, python/expected/eigenvalue_problem_eigh.txt 와 일치 */}, 고유벡터는 각각 $(1,-1)/\sqrt{2}$, $(1,1)/\sqrt{2}$로 서로 수직입니다.
+
+실대칭 행렬이라면 고유벡터를 열로 모은 직교 행렬 $\mathbf{V}$가 있어서 다음이 성립합니다.
+
+$$
+\mathbf{A} = \mathbf{V}\boldsymbol{\Lambda}\mathbf{V}^{\mathsf T}, \qquad \mathbf{V}^{\mathsf T}\mathbf{V} = \mathbf{1}
+$$
+
+- $\boldsymbol{\Lambda}$: 고유값을 대각선에 늘어놓은 대각 행렬
+- $\mathbf{V}$의 열: 서로 직교하고 길이가 1인 고유벡터
+
+이 식에서 곧바로 $\mathbf{A}^k = \mathbf{V}\boldsymbol{\Lambda}^k\mathbf{V}^{\mathsf T}$가 나옵니다. 행렬을 $k$번 곱하는 일이 대각 원소 $k$제곱으로 바뀝니다.
+
+양자화학에서는 기저 함수로 전개한 해밀토니안 행렬 $\mathbf{H}$에 대해 $\mathbf{H}\mathbf{c} = E\,\mathbf{c}$를 풉니다. 고유값 $E$가 에너지 준위이고, 고유벡터 $\mathbf{c}$는 각 기저 함수가 얼마나 섞였는지를 알려 줍니다. 기저 함수끼리 겹쳐서 겹침 행렬 $\mathbf{S}$가 단위 행렬이 아니면 $\mathbf{H}\mathbf{c} = E\,\mathbf{S}\mathbf{c}$ 꼴이 되는데, 이는 [[generalized-eigenvalue-problem]]으로 이어집니다.
+
+크기 $N \times N$인 조밀한 행렬을 완전히 대각화하는 비용은 $N^3$에 비례합니다(표준 알고리즘의 스케일링). 그래서 $N$이 두 배가 되면 연산량은 $2^3 = 8$배가 됩니다{/* src: 유도 — O(N³)에서 2³ = 8; N³ 스케일링은 Golub & Van Loan 등 수치선형대수 교재의 표준 결과 */}.
+
+<Deeper level={2} title="대칭 행렬의 고유값이 실수이고 고유벡터가 직교하는 이유">
+
+실대칭 행렬 $\mathbf{A}$에서 $\mathbf{A}\mathbf{v}_1 = \lambda_1\mathbf{v}_1$, $\mathbf{A}\mathbf{v}_2 = \lambda_2\mathbf{v}_2$이고 두 고유값 $\lambda_1$, $\lambda_2$가 서로 다르다고 하겠습니다.
+
+1. $\mathbf{v}_2^{\mathsf T}\mathbf{A}\mathbf{v}_1 = \lambda_1\,\mathbf{v}_2^{\mathsf T}\mathbf{v}_1$입니다.
+2. $\mathbf{A}$가 대칭이므로 같은 양을 $(\mathbf{A}\mathbf{v}_2)^{\mathsf T}\mathbf{v}_1 = \lambda_2\,\mathbf{v}_2^{\mathsf T}\mathbf{v}_1$로도 쓸 수 있습니다.
+3. 두 식을 빼면 $(\lambda_1 - \lambda_2)\,\mathbf{v}_2^{\mathsf T}\mathbf{v}_1 = 0$이고, $\lambda_1 - \lambda_2$가 0이 아니므로 $\mathbf{v}_2^{\mathsf T}\mathbf{v}_1 = 0$, 곧 두 고유벡터가 직교합니다.
+4. 고유값이 실수인 것도 같은 방법으로 보입니다. 복소수 고유벡터에서 켤레 전치를 쓰면 $\lambda\,\mathbf{v}^\dagger\mathbf{v} = \lambda^{*}\,\mathbf{v}^\dagger\mathbf{v}$가 되어 $\lambda = \lambda^{*}$입니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 코드는 두 행렬을 NumPy의 `eigh`로 대각화하고 정의대로 $\mathbf{A}\mathbf{v} = \lambda\mathbf{v}$가 성립하는지 확인합니다. **실행**을 누르고 먼저 2×2 행렬의 고유값이 손으로 구한 1과 3인지 보세요. 이어서 부타디엔 연결 행렬의 고유값이 −1.618, −0.618, 0.618, 1.618로 나오는지 확인합니다{/* src: tests/huckel.test.ts (butadiene ±1.618034, ±0.618034), python/expected/eigenvalue_problem_eigh.txt */}. 네 줄의 "성립" 검사가 모두 `True`이고 마지막 줄의 직교성 검사도 `True`여야 합니다. 그다음 코드 주석의 순서대로 행렬을 바꿔 고유값이 어떻게 달라지는지 예측하고 실행해 보세요.
+
+<PyRunner client:visible code={eighCode} expected={eighExpected} title="실대칭 행렬의 고유값 — eigh" />
+
+## 코드로 확인하기
+
+대각화가 "좌표를 바꿔 문제를 쉽게 만드는 일"임을 거듭제곱으로 확인합니다. 행렬 $\mathbf{A}$를 열 번 곱한 결과와, 고유값만 10제곱해서 $\mathbf{V}\boldsymbol{\Lambda}^{10}\mathbf{V}^{\mathsf T}$로 되돌린 결과가 일치하는지 비교합니다. 출력의 두 `True`가 그 증거이고, 가장 큰 고유값 1.618의 10제곱은 122.992입니다{/* src: python/expected/eigenvalue_problem_diagonalize.txt */}. 가장 큰 고유값이 거듭제곱을 지배하는 모습은 `lam**2`, `lam**3`으로 바꿔 보면 더 잘 보입니다.
+
+<PyRunner client:visible code={diagCode} expected={diagExpected} title="대각화와 행렬의 거듭제곱" />
+
+## 계산화학 실무에서는
+
+양자화학 프로그램은 거의 모든 단계에서 대각화를 호출합니다. 파이썬에서는 `numpy.linalg.eigh`가 대칭(에르미트) 행렬용 표준 도구이고, 이는 LAPACK 라이브러리의 대칭 고유값 루틴을 부릅니다. SCF 반복마다 폭 행렬을 대각화해 오비탈을 얻고, 진동수 계산에서는 질량으로 가중한 헤시안을 대각화합니다.
+
+다음 경우에는 조심해야 합니다.
+
+- **큰 행렬**: 비용이 $N^3$이라 기저 함수가 수만 개가 되면 완전 대각화는 부담스럽습니다. 낮은 고유값 몇 개만 필요하면 [[iterative-diagonalization]]이 쓰이고, 행렬을 쪼개는 방법은 [[matrix-decomposition]]에서 다룹니다.
+- **대칭이 아닌 행렬에 `eigh`를 쓸 때**: `eigh`는 행렬의 한쪽 삼각형만 읽고 대칭이라고 믿습니다. 대칭이 아닌 행렬을 넣어도 오류 없이 엉뚱한 답이 나옵니다.
+- **축퇴된 고유값**: 같은 고유값을 갖는 고유벡터는 그 부분공간 안에서 마음대로 섞일 수 있습니다. 프로그램마다 오비탈의 부호와 섞임이 다르게 나오므로 고유벡터를 직접 비교하지 말고 고유값과 관측 가능량을 비교합니다.
+- **겹침이 있는 기저**: 기저 함수가 직교하지 않으면 보통 고유값 문제가 아니라 일반화 고유값 문제를 풀어야 합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="고유벡터는 하나로 정해진다">
+고유벡터가 정해 주는 것은 방향뿐입니다. $\mathbf{v}$가 고유벡터이면 $-\mathbf{v}$도, $2\mathbf{v}$도 같은 고유값의 고유벡터입니다. 그래서 프로그램은 길이를 1로 맞추지만 부호까지는 정해 주지 않습니다. 고유값이 겹치면 그 안의 모든 조합이 고유벡터가 됩니다.
+</Callout>
+
+<Callout type="misconception" title="대각화하면 고유값만 남고 나머지 정보는 사라진다">
+대각 행렬 $\boldsymbol{\Lambda}$만 보면 그렇게 보이지만 $\mathbf{V}$가 좌표 변환 정보를 모두 갖고 있습니다. $\mathbf{A} = \mathbf{V}\boldsymbol{\Lambda}\mathbf{V}^{\mathsf T}$로 원래 행렬이 그대로 복원되고, 코드로 확인하기의 첫 줄이 이를 검사합니다.
+</Callout>
+
+<Callout type="misconception" title="모든 행렬의 고유값은 실수이고 고유벡터는 직교한다">
+그것은 대칭(에르미트) 행렬의 성질입니다. 대칭이 아닌 행렬은 복소수 고유값을 가질 수 있고 고유벡터가 직교하지 않을 수 있습니다. 양자역학의 에너지 연산자가 에르미트여야 하는 이유가 여기에 있습니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="대각 원소가 2, 비대각 원소가 1인 2×2 대칭 행렬의 고유값은?"
+  options={['2와 2', '1과 3', '0과 4', '1과 2']}
+  answer={1}
+  explanation="(2 − λ)² − 1 = 0에서 2 − λ = ±1이므로 λ = 1, 3입니다. 대각합 2 + 2 = 4는 고유값의 합 1 + 3과, 행렬식 4 − 1 = 3은 고유값의 곱 1 × 3과 같습니다."
+/>
+
+<Quiz
+  client:visible
+  question="실대칭 행렬의 고유벡터에 대해 옳은 설명은?"
+  options={[
+    '서로 다른 고유값에 속한 고유벡터는 직교한다',
+    '고유값이 서로 다르면 고유벡터의 부호까지 하나로 정해진다',
+    '고유값이 복소수일 수도 있다',
+    '고유벡터의 길이는 고유값과 같다',
+  ]}
+  answer={0}
+  explanation="대칭성 덕분에 (λ₁ − λ₂)v₂ᵀv₁ = 0이 되어 λ₁ ≠ λ₂이면 두 벡터가 직교합니다. 방향만 정해지므로 부호는 자유이고, 대칭 행렬의 고유값은 실수이며, 고유벡터는 보통 길이 1로 규격화해 씁니다."
+/>
+
+<Quiz
+  client:visible
+  question="기저 함수가 100개인 해밀토니안 행렬의 완전 대각화에서 기저 함수를 200개로 늘리면 연산량은 몇 배가 되나요? (비용이 N³에 비례한다고 가정)"
+  options={['2배', '4배', '16배', '8배']}
+  answer={3}
+  explanation="N이 두 배가 되면 N³은 2³ = 8배가 됩니다. 4배는 N²에 비례하는 경우의 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드로 확인하기에서 직접 곱한 A¹⁰과 V Λ¹⁰ Vᵀ가 일치한다고 나왔습니다. 이 결과가 보여 주는 것은?"
+  options={[
+    '고유값은 항상 1보다 크다',
+    '고유벡터는 거듭제곱해도 변하지 않는다',
+    '대각화한 좌표에서는 행렬의 거듭제곱이 고유값의 거듭제곱으로 바뀐다',
+    'NumPy는 행렬 곱셈을 하지 않고도 거듭제곱을 구한다',
+  ]}
+  answer={2}
+  explanation="A = VΛVᵀ에서 Vᵀ V = 1이므로 중간의 VᵀV가 사라져 Aᵏ = VΛᵏVᵀ가 됩니다. 부타디엔 행렬에는 1보다 작은 고유값(±0.618)도 있습니다."
+/>

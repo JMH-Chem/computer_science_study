@@ -1,0 +1,6 @@
+H2O, fixed geometry (O-H 0.958 A, H-O-H 104.5 deg), basis 6-31G(d), PySCF
+method         E_total / Ha  dipole / D  -e_HOMO / eV  IP_dSCF / eV
+HF             -76.00909978      2.2195        13.539        10.846
+LDA (SVWN)     -75.84096772      2.1212         6.263        12.686
+PBE            -76.31982170      2.0344         6.181        12.350
+B3LYP          -76.40681686      2.0736         7.913        12.394

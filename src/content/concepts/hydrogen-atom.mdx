@@ -1,0 +1,197 @@
+---
+title: 수소 원자와 원자 오비탈
+titleEn: Hydrogen atom and atomic orbitals
+aliases: [수소 원자, 수소꼴 원자, 원자 오비탈, 수소 오비탈, 1s 2s 2p, hydrogen atom, atomic orbital, hydrogen-like atom, AO]
+level: 1
+tracks: [quantum-basics]
+summary: 수소 원자의 정확한 해에서 양자수와 원자 오비탈의 모양이 나오는 과정.
+prerequisites: [rigid-rotor]
+related: [particle-in-a-box, harmonic-oscillator, angular-momentum]
+applications: [basis-sets, lcao-molecular-orbitals, periodic-trend]
+contrasts: [many-electron-atom]
+estimatedMinutes: 35
+references:
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach, 6장 (수소 원자: 에너지, 양자수, 원자 오비탈과 방사 분포)"
+  - text: "Atkins & Friedman, Molecular Quantum Mechanics (수소꼴 원자와 원자 오비탈)"
+status: published
+reviewed: false
+---
+
+import OrbitalViewer from '../../components/viz/OrbitalViewer';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import hydExpected from '../../../python/expected/hydrogen_atom_radial.txt?raw';
+
+export const hydCode = `import numpy as np
+
+# 수소 원자의 방사 함수 R(r) (원자 단위, r은 bohr)
+r = np.linspace(0.0, 100.0, 100001)
+dr = r[1] - r[0]
+R = {
+    "1s": 2.0 * np.exp(-r),
+    "2s": (2.0 - r) * np.exp(-r / 2.0) / (2.0 * np.sqrt(2.0)),
+    "2p": r * np.exp(-r / 2.0) / (2.0 * np.sqrt(6.0)),
+}
+
+print("오비탈  ∫P dr   가장 있을 법한 r   <r>")
+for name, f in R.items():
+    P = r**2 * f**2                       # 방사 분포 함수 P(r) = r² R(r)²
+    norm = np.sum(P) * dr                 # 규격화: 1이어야 합니다
+    r_peak = r[np.argmax(P)]              # P(r)이 가장 큰 거리
+    r_mean = np.sum(r * P) * dr           # <r> = ∫ r P(r) dr
+    print(f"{name}     {norm:6.4f}   {r_peak:10.3f} bohr   {r_mean:6.3f} bohr")
+
+# 2s의 방사상 마디: R이 0이 되는 곳
+f = R["2s"]
+node = r[np.argmin(np.abs(f[:10001]))]   # r < 10 에서 |R|이 가장 작은 곳
+print(f"2s 마디: r = {node:.3f} bohr")
+
+# 바꿔 보기
+#   "3s" 추가: (27 - 18*r + 2*r**2) * np.exp(-r/3) * 2/(81*np.sqrt(3))  → <r>이 13.5 bohr가 되나요?
+#   r 의 끝을 100 에서 30 으로 줄이면  → 2s의 <r>이 달라지나요? 왜 그럴까요?
+`;
+
+## 왜 중요한가
+
+수소 원자(hydrogen atom)는 [[schrodinger-equation|슈뢰딩거 방정식]]을 정확히 풀 수 있는 유일한 실제 원자 계입니다. 그 해에서 나오는 1s, 2p, 3d 같은 원자 오비탈(atomic orbital)의 이름과 모양은 모든 원자와 분자의 전자 구조를 설명하는 어휘가 됩니다. [[basis-sets|기저 집합]]의 함수 모양, [[lcao-molecular-orbitals|분자 오비탈]]을 원자 오비탈의 조합으로 쓰는 방식, [[periodic-trend|주기율표의 전자 배치와 경향]]이 모두 여기서 출발합니다.
+
+## 직관으로 이해하기
+
+둥근 북의 가죽을 두드리면 가죽은 몇 가지 정해진 모양으로만 떨립니다. 어떤 떨림은 원 모양의 선을 따라 가만히 있고, 어떤 떨림은 지름을 따라 가만히 있습니다. 가만히 있는 선이 많을수록 소리가 높습니다. 수소 원자의 전자는 이 북을 3차원으로 옮긴 것과 같습니다. 핵의 인력이 전자를 구 모양의 영역에 가두고, 그 안에서 허용되는 떨림 모양이 오비탈입니다.
+
+핵이 전자를 어느 방향에서나 똑같이 당기므로(중심력) 문제를 반지름 방향과 각도 방향으로 나눠 풀 수 있습니다. 각도 부분은 [[rigid-rotor|강체 회전자]]에서 본 구면 위의 정상파와 같은 모양이고, 반지름 부분은 핵에서 얼마나 멀리 퍼지는지를 정합니다. 오비탈은 전자 하나의 상태를 나타내는 함수이고, 그 제곱이 전자를 발견할 확률 밀도입니다. 이렇게 풀면 다음 사실이 나옵니다.
+
+- **세 개의 양자수**: 크기와 에너지를 정하는 주 양자수 n, 모양을 정하는 각운동량 양자수 l, 방향을 정하는 m이 있습니다.
+- **마디가 많을수록 에너지가 높습니다.** 파동함수가 0이 되는 곳이 둥근 껍질 모양이면 방사상 마디, 평면이나 원뿔 모양이면 각 마디입니다.
+- **모양에는 이름이 있습니다.** l = 0은 공 모양의 s, l = 1은 아령 모양 p 세 개, l = 2는 d 다섯 개입니다. 로브의 +와 −는 전하의 부호가 아니라 파동함수의 위상입니다.
+- **수소에서는 에너지가 n만으로 정해집니다.** 같은 n이면 l이 달라도 에너지가 같습니다.
+- **오비탈은 궤도가 아닙니다.** 전자가 핵 주위를 도는 길이 아니라 어디서 발견될지를 알려 주는 확률 구름입니다.
+
+## 수식으로 보기
+
+원자 단위에서 핵 전하 1인 수소 원자의 에너지 [[operators-observables|연산자]]인 해밀토니안은 운동 에너지와 쿨롱 인력으로 이루어집니다.
+
+$$
+\hat{H} = -\frac{1}{2}\nabla^2 - \frac{1}{r}, \qquad \psi_{nlm}(r,\theta,\varphi) = R_{nl}(r)\,Y_l^m(\theta,\varphi)
+$$
+
+$Y_l^m$은 각도 부분(구면 조화 함수), $R_{nl}$은 반지름 부분입니다. 허용 에너지는 다음과 같습니다.
+
+$$
+E_n = -\frac{1}{2n^2}\ \text{Ha}, \qquad n = 1, 2, 3, \dots
+$$
+
+바닥 상태는 $E_1 = -0.5$ Ha이고 $E_2 = -0.125$ Ha입니다{/* src: tests/hydrogen.test.ts ("E_n = −1/(2n^2) Ha": energy(1) = −0.5, energy(2) = −0.125) */}. 1 Ha = 27.2114 eV이므로 $E_1 = -13.6$ eV이고, 일반적으로 $E_n = -13.6\,\text{eV}/n^2$입니다{/* src: 13.6 = 27.2114/2, tests/units.test.ts (HARTREE_IN_EV = 27.211386…) */}. 핵 전하가 $Z$인 수소꼴 이온은 $E_n = -Z^2/(2n^2)$이어서 He⁺의 바닥 상태는 −2 Ha입니다{/* src: tests/hydrogen.test.ts (energy(1, 2) = −2) */}.
+
+양자수가 가질 수 있는 값은 다음과 같습니다.
+
+- $n = 1, 2, 3, \dots$
+- $l = 0, 1, \dots, n-1$ (s, p, d, f 순서)
+- $m = -l, \dots, +l$ (오비탈 $2l+1$개)
+
+$n$이 정해지면 오비탈은 모두 $\sum_{l=0}^{n-1}(2l+1) = n^2$개이고 에너지가 같습니다{/* src: 유도 — 등차수열의 합 */}. 마디는 방사상 $n-l-1$개, 각 $l$개로 총 $n-1$개입니다{/* src: tests/hydrogen.test.ts ("n-l-1 sign changes", angularNodes) */}.
+
+| 오비탈 | n | l | 오비탈 수 | 방사상 마디 | 각 마디 | 평균 반지름 ⟨r⟩ (bohr) |
+|---|---|---|---|---|---|---|
+| 1s | 1 | 0 | 1 | 0 | 0 | 1.5 |
+| 2s | 2 | 0 | 1 | 1 | 0 | 6 |
+| 2p | 2 | 1 | 3 | 0 | 1 | 5 |
+| 3s | 3 | 0 | 1 | 2 | 0 | 13.5 |
+| 3p | 3 | 1 | 3 | 1 | 1 | 12.5 |
+| 3d | 3 | 2 | 5 | 0 | 2 | 10.5 |
+
+{/* src: tests/hydrogen.test.ts (radialNodes = n−l−1, angularNodes = l, meanRadius = (3n² − l(l+1))/2) — 표의 값은 이 식에 대입한 값 */}
+
+핵에서 거리 $r$인 얇은 껍질에서 전자를 찾을 확률은 방사 분포 함수(radial distribution function) $P(r) = r^2R_{nl}(r)^2$로 주어집니다. 확률 밀도 $\lvert\psi\rvert^2$ 자체는 1s에서 핵($r = 0$)에서 최대이지만, 껍질의 부피가 $r^2$에 비례해 커지기 때문에 $P(r)$은 핵에서 떨어진 곳에서 최대가 됩니다. 1s에서 그 거리는 1 bohr이고, 일반적으로 $l = n-1$인 오비탈에서는 $n^2$ bohr입니다{/* src: tests/hydrogen.test.ts ("most probable radius is n^2 for l = n-1 (1 bohr for 1s)") */}. 이 거리가 보어 반지름(Bohr radius)이고 0.529 Å입니다{/* src: tests/units.test.ts (BOHR_IN_ANGSTROM = 0.529177…) */}.
+
+화학에서는 복소수 오비탈 대신 실수 오비탈(real orbital)을 씁니다. $m$과 $-m$의 오비탈을 더하고 빼서 만들며, p는 $p_x, p_y, p_z$, d는 $d_{z^2}, d_{xz}, d_{yz}, d_{xy}, d_{x^2-y^2}$ 다섯 개입니다{/* src: tests/hydrogen.test.ts ("labels follow the chemistry convention"), src/lib/physics/hydrogen.ts (라벨 표) */}. $p_z$는 z축 방향으로 두 로브가 뻗은 아령이고, 이웃한 로브는 위상이 반대입니다.
+
+<Deeper level={2} title="1s 오비탈이 정말 해임을 확인하기">
+
+$\psi_{1s} = \dfrac{1}{\sqrt{\pi}}e^{-r}$이 $E = -\tfrac{1}{2}$ Ha인 해임을 직접 대입해 봅니다. 구대칭 함수에서 $\nabla^2\psi = \psi'' + \dfrac{2}{r}\psi'$입니다.
+
+1. $\psi' = -\psi$, $\psi'' = \psi$이므로 $\nabla^2\psi = \left(1 - \dfrac{2}{r}\right)\psi$입니다.
+2. $\hat{H}\psi = -\dfrac{1}{2}\left(1 - \dfrac{2}{r}\right)\psi - \dfrac{1}{r}\psi = -\dfrac{1}{2}\psi + \dfrac{1}{r}\psi - \dfrac{1}{r}\psi = -\dfrac{1}{2}\psi$입니다.
+3. 반지름 부분은 $R_{10} = 2e^{-r}$이고 $\int_0^\infty r^2R_{10}^2\,dr = 4\int_0^\infty r^2e^{-2r}\,dr = 1$이므로 규격화되어 있습니다.
+
+$1/r$ 항이 운동 에너지 항에서 나온 $1/r$ 항과 정확히 상쇄되는 것이 핵심입니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 3D 뷰어에서 **주 양자수 n**과 **각운동량 양자수 l**을 1s → 2s → 2p → 3d 순서로 바꿔 보세요. 아래 판독 줄에서 에너지가 −0.5, −0.125, −0.125, −0.0556 Ha로 바뀌는 것을 확인합니다{/* src: tests/hydrogen.test.ts (energy(1) = −0.5, energy(2) = −0.125, energy(3) = −1/18) */}. 2s와 2p의 에너지가 같은지 눈으로 비교해 보세요. 2s에서는 **속 보기: 앞쪽 1/8 잘라내기**를 켜서 안쪽 껍질을 보고, 방사 그래프에서 마디 위치가 r = 2 bohr인지 확인하세요{/* src: tests/hydrogen.test.ts (radialNodePositions(2, 0)[0] ≈ 2) */}. 2p에서는 **오비탈 (m)** 목록으로 $2p_x, 2p_y, 2p_z$를 오가며 모양은 같고 방향만 다른지 보고, 두 로브의 색(위상)이 반대인 것도 확인합니다.
+
+<OrbitalViewer client:visible n={2} l={1} m={0} />
+
+## 코드로 확인하기
+
+방사 분포 함수를 숫자로 확인합니다. 아래 코드는 1s, 2s, 2p의 방사 함수에서 $P(r) = r^2R^2$를 만들고, 합으로 근사한 적분으로 규격화와 평균 반지름 $\langle r\rangle = \int rP\,dr$, 그리고 $P$의 최댓값 위치를 구합니다. 출력에서 세 오비탈의 적분이 모두 1.0000이고, 가장 있을 법한 거리는 1s 1.000, 2s 5.236, 2p 4.000 bohr, 평균 반지름은 1.500, 6.000, 5.000 bohr입니다{/* src: python/expected/hydrogen_atom_radial.txt; ⟨r⟩는 tests/hydrogen.test.ts 의 (3n² − l(l+1))/2 와 일치 */}. 1s에서 가장 있을 법한 거리(1.000)와 평균(1.500)이 다른 것은 분포가 먼 쪽으로 긴 꼬리를 갖기 때문입니다. 2s의 마디는 2.000 bohr로 나옵니다{/* src: python/expected/hydrogen_atom_radial.txt */}. 주석의 제안대로 3s를 추가하면 평균이 표의 13.5 bohr가 되는지 확인해 보세요.
+
+<PyRunner client:visible code={hydCode} expected={hydExpected} title="수소 원자 방사 분포 — 1s, 2s, 2p" />
+
+## 계산화학 실무에서는
+
+수소꼴 오비탈을 그대로 계산에 쓰는 일은 드물지만 이 해가 모든 원자 기저 함수의 모양을 정합니다. 1s는 $e^{-r}$ 꼴로 핵에서 지수적으로 줄어들고, 이 모양을 흉내 낸 것이 슬레이터형·가우스형 오비탈입니다. 분자 계산의 결과 오비탈을 읽을 때도 "σ는 s 두 개가 정면으로 겹친 것, π는 p 두 개가 옆으로 겹친 것"처럼 원자 오비탈의 모양과 마디로 해석합니다.
+
+다음과 같은 경우에는 수소 원자의 해를 그대로 쓸 수 없습니다.
+
+- **전자가 둘 이상인 원자**: 전자 사이의 반발 때문에 정확한 해가 없고 오비탈은 평균장 근사의 개념이 됩니다. 이때 같은 n에서도 l에 따라 에너지가 갈립니다([[many-electron-atom]]).
+- **스핀과 상대론 효과**: 위 해는 스핀과 상대론 효과를 넣지 않았습니다. 무거운 원소에서는 이 효과가 오비탈의 크기와 에너지를 바꿉니다([[electron-spin]]).
+- **등가면은 선택의 산물입니다**: 3D 그림의 크기는 확률 몇 퍼센트를 담는 면을 그릴지(위젯의 50–95%)에 따라 달라집니다. 오비탈의 "크기"는 정해진 값이 아닙니다.
+- **분자 안의 오비탈**: 분자에서는 이웃 원자의 영향으로 원자 오비탈이 변형되고 섞입니다. 원자 오비탈 모양은 출발점일 뿐입니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="전자는 핵 주위의 궤도를 따라 돈다">
+보어의 궤도 그림은 직관적이지만 틀립니다. 1s 오비탈은 각운동량이 0(l = 0)이어서 도는 운동이 없고, 확률 구름이 공 모양으로 퍼져 있습니다. 오비탈은 전자가 지나가는 길이 아니라 발견될 확률의 분포를 알려 주는 함수입니다.
+</Callout>
+
+<Callout type="misconception" title="2s와 2p의 에너지가 같은 것은 모든 원자에서 마찬가지다">
+이 축퇴는 전자가 하나이고 퍼텐셜이 정확히 1/r인 수소꼴 원자의 성질입니다. 전자가 둘 이상이면 안쪽 전자가 핵의 전하를 가리는 정도가 오비탈마다 달라져서 같은 n에서도 l에 따라 에너지가 갈립니다. 2s는 방사 분포에 핵 가까운 곳의 봉우리도 있어 덜 가려집니다. 자세한 내용은 다전자 원자에서 다룹니다.
+</Callout>
+
+<Callout type="misconception" title="가장 있을 법한 거리와 평균 거리는 같다">
+1s에서 $P(r)$이 최대인 거리는 1 bohr이지만 평균 거리 $\langle r\rangle$은 1.5 bohr입니다. 분포가 먼 쪽으로 길게 늘어져 있어 평균이 최빈값보다 커집니다. 어떤 값을 쓸지는 질문에 따라 달라집니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="주 양자수 n = 3인 껍질에는 공간 오비탈(스핀 제외)이 모두 몇 개 있나요?"
+  options={['3개', '9개', '18개', '6개']}
+  answer={1}
+  explanation="l = 0, 1, 2에 해당하는 오비탈이 각각 1개, 3개, 5개이므로 합이 9 = n²입니다. 18개는 스핀까지 센 전자 수용량이고, 3개는 3p만의 수입니다."
+/>
+
+<Quiz
+  client:visible
+  question="E_n = −13.6 eV / n²일 때 수소 원자의 n = 2 준위의 에너지는?"
+  options={['−6.8 eV', '−13.6 eV', '−1.7 eV', '−3.4 eV']}
+  answer={3}
+  explanation="n² = 4이므로 −13.6/4 = −3.4 eV입니다. −6.8 eV는 n이 아니라 2로 나눈 값이고, 그 에너지는 n = √2에 해당해 존재하지 않습니다."
+/>
+
+<Quiz
+  client:visible
+  question="3p 오비탈에는 방사상 마디와 각 마디가 각각 몇 개 있나요?"
+  options={['방사상 2개, 각 0개', '방사상 0개, 각 1개', '방사상 1개, 각 1개', '방사상 1개, 각 2개']}
+  answer={2}
+  explanation="방사상 마디는 n − l − 1 = 3 − 1 − 1 = 1개이고 각 마디는 l = 1개입니다. 합 n − 1 = 2개와도 맞습니다. 방사상 2개와 각 0개는 3s의 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력에서 1s의 가장 있을 법한 거리는 1.000 bohr이고 평균 거리는 1.500 bohr입니다. 두 값이 다른 까닭은?"
+  options={[
+    '수치 적분의 오차 때문이다',
+    '2s 오비탈이 섞였기 때문이다',
+    'r²R²이 핵에서 먼 쪽으로 긴 꼬리를 가져 평균이 최빈값보다 크기 때문이다',
+    '평균 거리는 규격화하지 않은 값이기 때문이다',
+  ]}
+  answer={2}
+  explanation="P(r)은 1 bohr에서 최대이지만 먼 쪽으로 천천히 줄어드는 꼬리가 있어 평균을 끌어올립니다. 같은 값이 해석식 (3n² − l(l+1))/2 = 1.5에서도 나오므로 수치 오차가 아니고, 출력의 적분은 1.0000으로 규격화되어 있습니다."
+/>

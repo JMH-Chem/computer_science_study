@@ -1,0 +1,214 @@
+---
+title: 하트리–폭 방법
+titleEn: Hartree–Fock method
+aliases: [HF, Hartree–Fock, Hartree-Fock, Hartree Fock method, 하트리–폭, HF 방법, 하트리–폭 근사, RHF, UHF, ROHF]
+level: 2
+tracks: [electronic-structure]
+summary: 각 전자가 다른 전자들의 평균장 속에서 움직인다고 보고 최적의 단일 행렬식을 구한다.
+prerequisites: [slater-determinant, basis-sets]
+related: [variational-principle, electron-correlation, density-matrix]
+applications: [geometry-optimization, molecular-property, post-hf-methods]
+contrasts: []
+estimatedMinutes: 45
+references:
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 3장 (하트리–폭 방정식, 쿨롱·교환 연산자, 쿠프만스 정리, 제한·비제한 하트리–폭)"
+  - text: "Jensen, Introduction to Computational Chemistry (하트리–폭 이론, 전자 상관과 상관 에너지)"
+  - text: "Cramer, Essentials of Computational Chemistry (하트리–폭 이론과 그 한계)"
+  - text: "이 사이트의 계산 출력: python/expected/hf_h2_sto3g.txt, python/expected/hf_h2_dissociation.txt, python/expected/dft_vs_hf_h2o.txt(scripts/examples/dft_vs_hf_h2o.py), public/data/mo_index.json"
+status: published
+reviewed: false
+---
+
+import MOViewer from '../../components/viz/MOViewer';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import dissExpected from '../../../python/expected/hf_h2_dissociation.txt?raw';
+
+export const dissCode = `import numpy as np
+import hf_h2_sto3g as m
+
+# (1) H₂의 결합을 늘리며 RHF/STO-3G 총에너지를 계산합니다(R 단위 bohr).
+m.scan([1.4, 2.0, 3.0, 4.0, 6.0, 10.0])
+
+# (2) 같은 기저 함수(ζ = 1.24)로 수소 원자 하나의 에너지를 구합니다.
+#     전자가 1개이면 전자 사이 반발이 없어 E = <φ|h|φ> / <φ|φ> 입니다.
+S, T, V = m.one_electron_integrals([np.zeros(3)], [1.0], [m.contracted_1s(1.24)])
+E_H = (T[0, 0] + V[0, 0]) / S[0, 0]
+print(f"H atom (same basis)  E = {E_H:.8f} Ha")
+print(f"2 x E(H)                 = {2 * E_H:.8f} Ha")
+
+# 바꿔 보기
+#   m.scan([20.0, 50.0])          → R이 더 커지면 에너지는 2 x E(H)에 다가가나요?
+#   m.run_scf(R=1.4)              → 오비탈 에너지(쿠프만스 정리)를 확인해 보세요.
+`;
+
+## 왜 중요한가
+
+하트리–폭 방법(Hartree–Fock method, HF)은 다전자 파동함수를 [[slater-determinant|슬레이터 행렬식]] 하나로 근사하고, 그 안의 오비탈을 에너지가 가장 낮아지도록 고르는 방법입니다. 분자 오비탈, 오비탈 에너지, HOMO·LUMO라는 말이 모두 여기서 정의됩니다. 전자 상관을 더하는 고급 방법들의 출발점이고, 밀도범함수 이론의 계산 틀도 HF와 같습니다.
+
+## 직관으로 이해하기
+
+붐비는 광장을 걷는 사람을 떠올려 보세요. 주변 사람 하나하나의 움직임에 반응하는 대신, "이쪽은 대체로 붐비고 저쪽은 한산하다"는 평균적인 밀도만 보고 길을 고른다고 해 봅시다. 모두가 이렇게 움직이면 각자의 문제는 훨씬 단순해집니다. 다만 바로 옆 사람과 부딪힐 뻔할 때 순간적으로 비켜서는 행동은 빠집니다.
+
+HF가 바로 이 근사입니다. 전자가 N개인 문제를 "각 전자가 나머지 전자들이 만든 평균 전기장 속에서 움직이는" 1전자 문제 N개로 바꿉니다. 평균장은 오비탈에서 나오고 오비탈은 평균장에서 나오므로, 답은 반복해서 맞춥니다.
+
+- **평균 반발은 들어 있습니다**: 전자는 다른 전자들의 평균 분포가 만드는 반발을 느낍니다.
+- **교환은 정확히 들어 있습니다**: 같은 스핀의 전자는 파동함수의 반대칭성 때문에 서로 피하고, 행렬식 하나가 이 효과를 그대로 담습니다.
+- **순간적인 회피는 빠집니다**: 특히 반대 스핀 전자들이 서로를 실시간으로 피하는 효과, 곧 전자 상관이 없습니다.
+
+## 수식으로 보기
+
+[[variational-principle]]에 따라 행렬식 $\Psi_0 = \lvert\chi_1\chi_2\cdots\chi_N\rangle$의 에너지 $\langle\Psi_0\vert\hat H\vert\Psi_0\rangle$는 정확한 바닥 상태 에너지보다 낮아질 수 없고, HF는 이를 최소로 하는 스핀 오비탈 $\chi_a$를 찾습니다. 그 조건이 1전자 고유값 방정식인 하트리–폭 방정식입니다.
+
+$$
+\hat f\,\chi_a = \varepsilon_a\,\chi_a, \qquad
+\hat f(1) = \hat h(1) + \sum_{b=1}^{N}\big[\hat J_b(1) - \hat K_b(1)\big]
+$$
+
+- $\hat f$: 폭 연산자(Fock operator), $\varepsilon_a$: 오비탈 에너지
+- $\hat h$: 운동 에너지와 핵 인력만 담은 1전자 연산자
+- $\hat J_b$: 쿨롱 연산자(Coulomb operator). 오비탈 $b$의 전자 구름이 만드는 평균 정전기 반발
+- $\hat K_b$: 교환 연산자(exchange operator). 반대칭성에서 나오며 같은 스핀끼리만 작용
+
+$$
+\hat J_b(1)\,\chi_a(1) = \left[\int \frac{\lvert\chi_b(2)\rvert^2}{r_{12}}\,d\mathbf{x}_2\right]\chi_a(1)
+$$
+
+$$
+\hat K_b(1)\,\chi_a(1) = \left[\int \frac{\chi_b^*(2)\,\chi_a(2)}{r_{12}}\,d\mathbf{x}_2\right]\chi_b(1)
+$$
+
+$\hat f$가 풀고자 하는 오비탈로 만들어지므로 방정식은 반복해서 풉니다. [[basis-sets|기저 집합]]으로 전개하면 행렬 식(로타안 방정식)이 되고, 그 반복 절차는 [[scf-procedure]]에서 다룹니다. $b = a$인 항에서는 $\hat J_a$와 $\hat K_a$가 정확히 상쇄되어, 전자가 자기 자신과 반발하는 오차가 HF에는 없습니다.
+
+<Deeper level={2} title="폭 연산자가 나오는 과정">
+
+1. 행렬식의 에너지는 $E_0 = \sum_a \langle a\vert\hat h\vert a\rangle + \tfrac12\sum_{a,b}\big(J_{ab} - K_{ab}\big)$입니다. $J_{ab}$, $K_{ab}$는 쿨롱·교환 적분입니다.
+2. 오비탈이 서로 규격 직교라는 조건 $\langle a\vert b\rangle = \delta_{ab}$를 라그랑주 승수 $\varepsilon_{ba}$로 붙여 $\mathcal{L} = E_0 - \sum_{a,b}\varepsilon_{ba}(\langle a\vert b\rangle - \delta_{ab})$를 만듭니다.
+3. $\mathcal{L}$을 오비탈에 대해 변분하면 $\hat f\chi_a = \sum_b \varepsilon_{ba}\chi_b$가 됩니다.
+4. 점유 오비탈끼리 유니터리 변환해도 행렬식과 에너지는 그대로이므로, $\varepsilon_{ba}$를 대각화하는 오비탈(정준 오비탈, canonical orbital)을 고르면 위의 고유값 방정식이 됩니다.
+
+</Deeper>
+
+### 오비탈 에너지와 쿠프만스 정리
+
+점유 오비탈을 그대로 둔 채 전자 하나를 떼어 내면 에너지 변화가 정확히 $-\varepsilon_a$입니다. 그래서 이온화 에너지는 $\mathrm{IP} \approx -\varepsilon_{\text{HOMO}}$로 어림하는데, 이것이 쿠프만스 정리(Koopmans theorem)입니다. 근사가 두 가지 들어 있습니다. 실제 이온에서는 남은 오비탈이 다시 이완해 이온의 에너지를 낮추고(그래서 $-\varepsilon_{\text{HOMO}}$가 너무 큼), 전자 상관도 빠져 있습니다. 물 분자를 같은 구조·같은 기저(6-31G(d))로 계산하면 $-\varepsilon_{\text{HOMO}}$는 13.539 eV, 양이온과 중성 분자를 따로 계산한 에너지 차는 10.846 eV입니다{/* src: python/expected/dft_vs_hf_h2o.txt (HF 행) */}. 둘의 차이가 이완 효과의 크기입니다.
+
+<Deeper level={3} title="쿠프만스 정리의 한 줄 증명">
+
+$N$전자 행렬식에서 스핀 오비탈 $c$를 뺀 $(N-1)$전자 행렬식의 에너지를 위 1단계의 식으로 쓰고 빼면, $c$가 들어간 항만 남습니다.
+
+$$
+\begin{aligned}
+E_N - E_{N-1}^{c} &= \langle c\vert\hat h\vert c\rangle + \sum_b \big(J_{cb} - K_{cb}\big) \\
+&= \langle c\vert\hat f\vert c\rangle = \varepsilon_c
+\end{aligned}
+$$
+
+"다른 오비탈은 그대로"라는 가정(얼어붙은 오비탈)이 바로 이 증명의 한계입니다.
+
+</Deeper>
+
+### RHF, UHF, ROHF와 스핀 오염
+
+- **제한 하트리–폭**(restricted Hartree–Fock, RHF): α 스핀과 β 스핀 전자가 같은 공간 오비탈을 짝지어 씁니다. 닫힌 껍질 분자의 기본입니다.
+- **비제한 하트리–폭**(unrestricted Hartree–Fock, UHF): α와 β에 서로 다른 공간 오비탈을 허용합니다. 라디칼에 쓰이고 에너지는 더 낮아질 수 있지만, 파동함수가 순수한 스핀 상태가 아니게 되는 스핀 오염(spin contamination)이 생깁니다. $\langle \hat S^2\rangle$이 $S(S+1)$에서 벗어난 정도로 확인합니다.
+- **제한 열린 껍질 하트리–폭**(restricted open-shell Hartree–Fock, ROHF): 짝지은 전자는 같은 오비탈, 홀전자만 따로 둡니다. 스핀 오염이 없습니다.
+
+자세한 비교는 [[unrestricted-hartree-fock]]에서 다룹니다.
+
+### 놓치는 것: 상관 에너지와 비용
+
+HF가 빠뜨린 에너지를 상관 에너지(correlation energy)라고 정의합니다.
+
+$$
+E_{\text{corr}} = E_{\text{exact}} - E_{\text{HF}}
+$$
+
+$E_{\text{HF}}$는 완전 기저 극한의 HF 에너지이고, 변분 원리 때문에 $E_{\text{corr}}$는 0 이하입니다. 비용은 2전자 적분 $(\mu\nu\vert\lambda\sigma)$의 수가 기저 함수 수 $K$의 네제곱에 비례하므로 형식적으로 $K^4$입니다. 물의 cc-pVTZ($K = 58$)에서 서로 다른 적분만 세어도 $58^4/8 \approx 1.4\times10^{6}$개이고{/* src: 유도 — K = 58 은 python/expected/basis_convergence_h2o.txt, 순열 대칭 8 겹으로 나눔 */}, $K$를 두 배로 하면 16배가 됩니다.
+
+## 직접 해 보기
+
+아래 뷰어는 물 분자의 RHF/STO-3G 정준 오비탈입니다. 목록에서 **HOMO**를 고르면 오비탈 에너지가 −0.391 Ha로 나옵니다{/* src: public/data/mo_index.json (h2o HOMO −0.39120633 Ha) */}. 쿠프만스 정리로 읽으면 이온화 에너지 어림값은 0.391 Ha, 곧 10.645 eV입니다{/* src: python/expected/first_calc_1_sp_hf.txt (HOMO −10.645 eV, 같은 계산) */}. 이어서 **HOMO-4**를 골라 보세요. −20.242 Ha로 다른 오비탈보다 훨씬 낮고, 산소 원자 하나에 작게 모여 있습니다{/* src: public/data/mo_index.json (h2o HOMO-4 −20.24186136 Ha) */}. 산소 1s 내껍질 전자의 오비탈입니다.
+
+<MOViewer
+  client:visible
+  molecule="h2o"
+  orbital="HOMO"
+  molecules={['h2o', 'h2']}
+  title="물 분자의 정준 분자 오비탈 (RHF/STO-3G)"
+  hint="오비탈 목록에서 HOMO-4부터 LUMO+1까지 차례로 고르고, 표시된 오비탈 에너지와 모양을 함께 봅니다."
+  question="HOMO는 분자 면에 대해 어떤 방향으로 놓여 있나요? 이 오비탈에서 전자를 떼어 내는 데 드는 에너지를 쿠프만스 정리로 어림하면 얼마인가요?"
+/>
+
+## 코드로 확인하기
+
+이 코드는 H₂의 결합을 늘리며 RHF 에너지를 계산하고, 같은 기저 함수로 수소 원자 하나의 에너지도 구합니다. R = 1.4 bohr에서 −1.11671427 Ha이던 에너지는 R = 10 bohr에서 −0.59597055 Ha가 됩니다. 수소 원자 두 개의 에너지 −0.93316372 Ha보다 0.3 Ha 이상 높습니다{/* src: python/expected/hf_h2_dissociation.txt */}. RHF는 두 전자를 같은 공간 오비탈에 묶어 두므로, 원자가 멀어져도 두 전자가 한 원자에 함께 있는 이온 배치(H⁺와 H⁻)가 절반 섞여 남기 때문입니다. 주석의 제안대로 R을 더 키워 보세요.
+
+<PyRunner client:visible module="hf_h2_sto3g" code={dissCode} expected={dissExpected} title="H₂ 결합 해리 — RHF/STO-3G" />
+
+## 계산화학 실무에서는
+
+오늘날 HF 결과를 최종 답으로 쓰는 일은 드뭅니다. 대신 HF 오비탈은 전자 상관을 더하는 [[post-hf-methods]]의 기준 파동함수가 되고, HF 교환은 혼성 범함수 안에 섞여 [[density-functional-theory|밀도범함수 이론]]에 들어갑니다. 닫힌 껍질 유기 분자의 평형 구조와 오비탈 모양은 정성적으로 잘 줍니다.
+
+다음 경우에는 HF가 체계적으로 틀립니다.
+
+- **결합 해리**: 위 실습처럼 RHF는 잘못된 해리 극한으로 갑니다. 다참조 성격이 강하면 [[casscf]]가 필요합니다.
+- **분산 상호작용**: 분산은 순간적인 전자 상관에서 나오므로 HF에는 없습니다. 쌓인 방향족 고리 같은 [[noncovalent-interaction|비공유 상호작용]]을 거의 잡지 못합니다.
+- **반응 에너지와 장벽**: 상관 에너지가 반응 전후로 크게 달라지는 경우가 많아, 장벽은 대체로 높게 나오고 결합 에너지는 정량적으로 맞지 않습니다.
+- **열린 껍질과 전이 금속**: UHF는 스핀 오염이 심해질 수 있고, 가까운 전자 상태가 여럿이면 단일 행렬식이 맞지 않습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="오비탈 에너지를 모두 더하면 HF 총에너지가 된다">
+오비탈 에너지 $\varepsilon_a$마다 다른 전자와의 반발이 들어 있어, 더하면 전자 쌍 반발을 두 번 셉니다. H₂/STO-3G에서 $2\varepsilon_1$은 −1.156406 Ha인데 전자 에너지는 −1.8309999891 Ha입니다{/* src: python/expected/hf_h2_sto3g.txt (orbital energy −0.578203, E_elec); 2 × (−0.578203) = −1.156406 유도 */}. 오비탈 에너지의 합에서 반발 항의 절반을 빼야 전자 쌍 반발을 한 번만 셉니다.
+</Callout>
+
+<Callout type="misconception" title="하트리–폭 방법은 전자 사이 상호작용을 무시한다">
+전자 반발을 통째로 무시하는 것은 [[huckel-theory|휘켈 이론]] 같은 단순 모형입니다. HF는 평균 쿨롱 반발과 교환을 모두 넣고, 빠지는 것은 전자들이 순간순간 서로를 피하는 상관 효과뿐입니다. 물 분자에서는 그 상관 에너지가 총에너지의 작은 비율이지만, 화학 반응에서 오가는 에너지와 비슷한 크기라 무시할 수 없습니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="물 분자 RHF/STO-3G의 HOMO 에너지는 −0.391 Ha입니다. 쿠프만스 정리로 어림한 첫 이온화 에너지는?"
+  options={['−0.391 Ha', '0.391 Ha', '0.605 Ha', '20.24 Ha']}
+  answer={1}
+  explanation="IP ≈ −ε_HOMO이므로 0.391 Ha(10.6 eV)입니다. 이온화 에너지는 전자를 떼어 내는 데 드는 양의 에너지입니다. 0.605 Ha는 LUMO 에너지, 20.24 Ha는 산소 1s 내껍질 오비탈 에너지의 크기입니다."
+/>
+
+<Quiz
+  client:visible
+  question="HF 계산 비용이 형식적으로 기저 함수 수의 네제곱에 비례한다면, 기저 함수를 2배로 늘릴 때 비용은 몇 배가 되나요?"
+  options={['2배', '4배', '8배', '16배']}
+  answer={3}
+  explanation="2전자 적분의 수가 K⁴에 비례하므로 (2K)⁴ = 16K⁴, 곧 16배입니다. 실제 프로그램은 작은 적분을 건너뛰는 기법으로 이보다 덜 늘어나기도 하지만, 형식적인 스케일링은 K⁴입니다."
+/>
+
+<Quiz
+  client:visible
+  question="실습에서 R = 10 bohr의 RHF 에너지(−0.596 Ha)가 수소 원자 두 개(−0.933 Ha)보다 훨씬 높은 가장 중요한 이유는?"
+  options={[
+    'STO-3G 기저 집합이 너무 작기 때문',
+    'RHF가 두 전자를 같은 공간 오비탈에 묶어 이온 배치를 섞어 두기 때문',
+    'SCF가 수렴하지 않았기 때문',
+    '핵 사이 반발 에너지가 R = 10 bohr에서도 크기 때문',
+  ]}
+  answer={1}
+  explanation="비교한 수소 원자 에너지도 같은 기저로 구했으므로 기저 크기는 원인이 아닙니다. R = 10 bohr에서 핵 반발은 0.1 Ha뿐입니다. RHF 행렬식은 두 전자가 한 원자에 함께 있는 H⁺H⁻ 배치를 절반 포함하므로 올바른 해리 극한으로 가지 못합니다."
+/>
+
+<Quiz
+  client:visible
+  question="다음 중 하트리–폭 방법에 들어 있지 않은 것은?"
+  options={[
+    '다른 전자들의 평균 쿨롱 반발',
+    '같은 스핀 전자 사이의 교환 효과',
+    '반대 스핀 전자들이 순간적으로 서로를 피하는 효과',
+    '파동함수의 반대칭성',
+  ]}
+  answer={2}
+  explanation="평균 반발(J), 교환(K), 반대칭성은 슬레이터 행렬식과 폭 연산자에 모두 들어 있습니다. 빠진 것은 순간적인 상관이며, 그 에너지를 상관 에너지 E_corr = E_exact − E_HF로 정의합니다."
+/>

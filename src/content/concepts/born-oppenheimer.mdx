@@ -1,0 +1,215 @@
+---
+title: 보른–오펜하이머 근사
+titleEn: Born–Oppenheimer approximation
+aliases: [BO 근사, 본–오펜하이머 근사, 핵 고정 근사, Born-Oppenheimer approximation, clamped-nuclei approximation]
+level: 2
+tracks: [electronic-structure]
+summary: 무거운 핵을 고정하고 전자 문제를 먼저 풀어 분자 문제를 분리하는 근사.
+prerequisites: [many-electron-atom]
+related: [hartree-fock, harmonic-oscillator, kinetic-isotope-effect]
+applications: [geometry-optimization, vibrational-analysis, ab-initio-molecular-dynamics]
+contrasts: [nonadiabatic-dynamics]
+estimatedMinutes: 35
+references:
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 2장 (2.1절 전자 문제와 보른–오펜하이머 근사)"
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach, 9장 (이원자 분자의 화학 결합, 보른–오펜하이머 근사)"
+  - text: "CODATA 권장값(NIST 기본 물리 상수 데이터베이스): 양성자–전자 질량비 mₚ/mₑ = 1836.15…"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import scanExpected from '../../../python/expected/born_oppenheimer_scan.txt?raw';
+import fineExpected from '../../../python/expected/born_oppenheimer_fine.txt?raw';
+
+export const scanCode = `import hf_h2_sto3g as m
+
+# 핵 사이 거리 R을 하나 정해 고정하고, 그 자리에서 전자 문제(RHF/STO-3G)를 풉니다.
+# R을 바꿔 가며 이 일을 되풀이하면 에너지 곡선 E(R)이 한 점씩 그려집니다.
+R_values = [0.8, 1.0, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 2.0, 2.5, 3.0, 4.0]
+curve = m.scan(R_values)
+
+R_min, E_min = min(curve, key=lambda p: p[1])
+print()
+print(f"이 격자에서 에너지가 가장 낮은 점: R = {R_min:.2f} bohr, E = {E_min:.8f} Ha")
+
+# 바꿔 보기
+#   R_values에 0.6, 6.0 을 넣어 보기   → 아주 짧은 R과 아주 긴 R에서 E는 어떻게 되나요?
+#   m.run_scf(R=1.4)                    → 한 점에서 SCF가 실제로 무엇을 하는지 보기
+`;
+
+export const fineCode = `import numpy as np
+import hf_h2_sto3g as m
+
+# 바닥 근처를 0.01 bohr 간격으로 다시 훑습니다.
+R_values = np.arange(1.30, 1.405, 0.01)
+curve = m.scan(R_values)
+R_min, E_min = min(curve, key=lambda p: p[1])
+
+# 가장 낮은 점에서 에너지를 두 부분으로 나눠 봅니다.
+r = m.run_scf(R=R_min, verbose=False)
+print()
+print(f"가장 낮은 점: R = {R_min:.2f} bohr = {R_min * 0.529177:.3f} Å")
+print(f"  전자 에너지 E_elec = {r['E_elec']:.8f} Ha")
+print(f"  핵 반발     E_nuc  = {r['E_nuc']:.8f} Ha  (= 1/R)")
+print(f"  합          E      = {r['E_total']:.8f} Ha")
+
+# 바꿔 보기
+#   간격 0.01 → 0.001 (np.arange(1.34, 1.355, 0.001))   → 바닥이 어디까지 좁혀지나요?
+#   R_min 대신 R=3.0 에서 E_elec 와 E_nuc 를 비교해 보기
+`;
+
+## 왜 중요한가
+
+보른–오펜하이머 근사(Born–Oppenheimer approximation, BO)는 핵이 전자보다 훨씬 무겁다는 사실을 이용해, 핵을 제자리에 고정한 채 전자 문제만 먼저 푸는 근사입니다. 거의 모든 양자화학 계산이 이 근사 위에서 이루어집니다. "분자 구조", "결합 길이", "진동", "반응 경로" 같은 화학의 기본 언어도 이 근사가 있어야 뜻이 분명해집니다. [[many-electron-atom|다전자 원자]]에서 전자만 다루던 문제를 여러 핵이 있는 분자로 넓히는 첫 단계입니다.
+
+## 직관으로 이해하기
+
+천천히 산책하는 사람 주위를 강아지 몇 마리가 뛰어다닌다고 생각해 보세요. 사람이 한 걸음 옮길 때마다 강아지들은 순식간에 새 위치에 맞춰 자리를 잡습니다. 그래서 강아지들이 어떻게 퍼져 있는지는 "사람이 지금 어디에 서 있는가"만으로 정해지고, 사람이 얼마나 빨리 걷는지는 거의 상관이 없습니다.
+
+분자에서 사람은 핵, 강아지는 전자입니다. 가장 가벼운 핵인 양성자도 전자보다 1836배 넘게 무겁습니다{/* src: CODATA 권장값 mₚ/mₑ = 1836.15… (references) */}. 같은 크기의 힘을 받으면 전자가 훨씬 빨리 움직이므로, 핵이 조금 움직이는 동안 전자는 이미 새 핵 배치에 맞는 상태로 바뀌어 있습니다.
+
+이 그림에서 세 가지 결론이 나옵니다.
+
+- **핵을 고정하고 전자를 푼다**: 핵 위치를 정해 놓고 전자의 상태와 에너지를 계산할 수 있습니다.
+- **에너지가 핵 위치의 함수가 된다**: 핵 배치를 바꿀 때마다 전자 에너지가 하나씩 나오므로, 핵 좌표 위에 에너지 지형이 생깁니다. 이것이 [[potential-energy-surface|퍼텐셜 에너지 곡면]]입니다.
+- **핵은 그 지형 위를 움직인다**: 지형의 바닥이 분자 구조, 바닥 주위의 흔들림이 진동, 골짜기 사이를 넘어가는 길이 반응입니다.
+
+비유가 틀어지는 곳도 있습니다. 강아지가 두 자리 중 어디로 갈지 망설일 만큼 두 자리가 비슷하면, 즉 두 전자 상태의 에너지가 가까워지면, 전자는 핵을 즉시 따라가지 못합니다. 이것이 근사가 깨지는 대표적인 경우입니다.
+
+## 수식으로 보기
+
+[[hydrogen-atom|수소 원자]]에서는 핵 하나를 원점에 두고 전자만 풀었습니다. 핵이 여러 개인 분자에서 핵 좌표를 $\mathbf{R}$, 전자 좌표를 $\mathbf{r}$이라 하면 분자 해밀토니안(molecular Hamiltonian)은 다섯 항으로 이루어집니다([[schrodinger-equation]]).
+
+$$
+\hat H = \hat T_{\text{n}} + \hat T_{\text{e}} + \hat V_{\text{ne}} + \hat V_{\text{ee}} + \hat V_{\text{nn}}
+$$
+
+- $\hat T_{\text{n}}$, $\hat T_{\text{e}}$: 핵과 전자의 운동 에너지
+- $\hat V_{\text{ne}}$: 핵–전자 인력, $\hat V_{\text{ee}}$: 전자–전자 반발, $\hat V_{\text{nn}}$: 핵–핵 반발
+
+핵의 운동 에너지 $\hat T_{\text{n}}$은 $1/M$(핵 질량의 역수)에 비례하므로, 이 항을 빼고 $\mathbf{R}$을 고정한 숫자로 취급한 전자 문제를 풉니다.
+
+$$
+\begin{gathered}
+\big(\hat T_{\text{e}} + \hat V_{\text{ne}} + \hat V_{\text{ee}}\big)\,\psi_{\text{el}}(\mathbf{r};\mathbf{R}) = E_{\text{el}}(\mathbf{R})\,\psi_{\text{el}}(\mathbf{r};\mathbf{R}) \\
+U(\mathbf{R}) = E_{\text{el}}(\mathbf{R}) + V_{\text{nn}}(\mathbf{R})
+\end{gathered}
+$$
+
+$\psi_{\text{el}}$은 $\mathbf{R}$을 변수가 아닌 매개변수로 갖습니다. 고정된 핵 사이의 반발 $V_{\text{nn}}$은 그 배치에서 상수이므로 마지막에 더합니다. 이렇게 얻은 $U(\mathbf{R})$이 퍼텐셜 에너지 곡면이고, 핵은 그 위에서 움직입니다.
+
+$$
+\big[\hat T_{\text{n}} + U(\mathbf{R})\big]\,\chi(\mathbf{R}) = E\,\chi(\mathbf{R})
+$$
+
+전체 파동함수는 $\Psi \approx \psi_{\text{el}}(\mathbf{r};\mathbf{R})\,\chi(\mathbf{R})$로 전자 부분과 핵 부분의 곱이 됩니다. 핵의 식을 바닥 근처에서 풀면 분자 진동이 나오며, 이때 [[harmonic-oscillator|조화 진동자]] 모형이 쓰입니다.
+
+<Deeper level={2} title="어떤 항을 버렸는가">
+
+1. $\Psi = \psi_{\text{el}}(\mathbf{r};\mathbf{R})\,\chi(\mathbf{R})$를 전체 해밀토니안에 넣습니다. 전자 부분은 위의 전자 방정식으로 처리되어 $U(\mathbf{R})\,\psi_{\text{el}}\chi$가 남습니다.
+2. 남은 것은 $\hat T_{\text{n}} = -\sum_A \frac{1}{2M_A}\nabla_A^2$(원자 단위)가 곱 $\psi_{\text{el}}\chi$에 작용하는 부분입니다. 곱의 미분 법칙으로 세 종류의 항이 나옵니다.
+
+$$
+\nabla_A^2(\psi_{\text{el}}\chi) = \psi_{\text{el}}\nabla_A^2\chi + 2\,\nabla_A\psi_{\text{el}}\cdot\nabla_A\chi + \chi\,\nabla_A^2\psi_{\text{el}}
+$$
+
+3. 첫 항만 남기고, 전자 파동함수가 핵 좌표에 따라 변하는 정도를 나타내는 나머지 두 항을 버리는 것이 BO 근사입니다. 버린 항은 모두 $1/M_A$가 곱해져 있어 전자 상태가 핵 위치에 따라 천천히 변할 때 작습니다.
+
+</Deeper>
+
+<Deeper level={3} title="버린 항이 커지는 곳: 비단열 결합">
+
+버린 두 번째 항에서 다른 전자 상태 $\psi_j$로 옮겨 가게 만드는 부분은 비단열 결합 $\langle\psi_i\vert\nabla_A\psi_j\rangle$입니다. 전자 해밀토니안을 핵 좌표로 미분하면 이 결합을 에너지 차이로 쓸 수 있습니다($i \ne j$).
+
+$$
+\langle\psi_i\vert\nabla_A\psi_j\rangle = \frac{\langle\psi_i\vert\nabla_A\hat H_{\text{el}}\vert\psi_j\rangle}{E_j - E_i}
+$$
+
+분모가 두 전자 상태의 에너지 차이이므로, 두 곡면이 가까워지면 결합이 커지고 두 곡면이 만나는 곳에서는 발산합니다. 이런 교차점이 [[conical-intersection|원뿔 교차점]]이고, 그 근처에서는 핵이 한 곡면 위에만 머문다는 가정이 성립하지 않습니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+"핵을 고정하고 전자 문제를 푼다"를 그대로 반복해 봅니다. 아래 코드는 H₂의 결합 길이 R을 12개 값에 하나씩 고정하고, 각각에서 하트리–폭 계산(RHF/STO-3G)을 새로 합니다. **실행**을 누르고 표의 두 열을 보세요.
+
+- R = 0.8 bohr에서 −0.94730786 Ha였던 에너지가 R이 늘면서 내려가, R = 1.3 bohr에서 −1.11687109 Ha, R = 1.4 bohr에서 −1.11671427 Ha가 되고, 그 뒤로는 다시 올라가 R = 4.0 bohr에서 −0.76108202 Ha입니다{/* src: python/expected/born_oppenheimer_scan.txt */}. 표의 숫자들이 바로 곡선 $U(R)$ 위의 점입니다.
+- 짧은 쪽에서는 에너지가 가파르게, 긴 쪽에서는 완만하게 변합니다. 핵 반발이 짧은 거리에서 급격히 커지기 때문입니다.
+- 1.3 bohr와 1.4 bohr의 에너지 차이는 0.00015682 Ha에 불과합니다{/* src: 유도 — python/expected/born_oppenheimer_scan.txt 의 −1.11687109 − (−1.11671427) = −0.00015682 */}. 진짜 바닥은 이 둘 사이 어딘가에 있을 것입니다.
+
+<PyRunner client:visible module="hf_h2_sto3g" code={scanCode} expected={scanExpected} title="H₂ 에너지 곡선 — 핵을 고정하고 전자 문제 풀기" />
+
+## 코드로 확인하기
+
+같은 계산을 바닥 근처에서 0.01 bohr 간격으로 다시 합니다. 출력에서 가장 낮은 점은 R = 1.35 bohr(0.714 Å), E = −1.11750109 Ha입니다{/* src: python/expected/born_oppenheimer_fine.txt */}. 이 값은 RHF/STO-3G라는 근사 방법의 평형 거리이지 실험값이 아닙니다. 마지막 세 줄은 에너지를 전자 에너지 −1.85824183 Ha와 핵 반발 0.74074074 Ha(= 1/1.35)로 나눕니다{/* src: python/expected/born_oppenheimer_fine.txt */}. 핵이 고정되어 있으니 핵 반발은 계산할 필요도 없는 상수이고, 실제로 풀어야 하는 것은 전자 에너지뿐입니다.
+
+<PyRunner client:visible module="hf_h2_sto3g" code={fineCode} expected={fineExpected} title="H₂ 에너지 곡선의 바닥 — 0.01 bohr 간격" />
+
+## 계산화학 실무에서는
+
+양자화학 프로그램이 "에너지 계산"이라고 부르는 단일점 계산은 곡면 위 한 점의 $U(\mathbf{R})$을 구하는 일입니다. [[geometry-optimization]]은 이 곡면의 바닥을, 진동수 계산은 바닥의 곡률을, 반응 경로 계산은 골짜기 사이의 고개를 찾습니다. 모두 BO 근사를 전제로 합니다.
+
+근사가 깨지거나 보완이 필요한 경우는 다음과 같습니다.
+
+- **전자 상태가 가까워질 때**: 들뜬 상태가 관여하는 광화학 반응처럼 두 곡면이 만나거나 가까워지면, 분자가 한 곡면에서 다른 곡면으로 옮겨 갑니다. 이를 다루는 것이 [[nonadiabatic-dynamics|비단열 동역학]]입니다.
+- **가벼운 핵의 양자 효과**: 수소처럼 가벼운 핵은 곡면 위에서도 고전 입자처럼 움직이지 않습니다. 영점 에너지와 [[quantum-tunneling|터널링]]이 커서 [[kinetic-isotope-effect|동위원소 효과]]가 나타납니다. 이는 BO 근사 자체보다 핵의 운동을 다루는 단계의 문제입니다.
+- **핵을 고전 입자로 다루는 시뮬레이션**: [[molecular-dynamics|분자동역학]]처럼 핵을 뉴턴 방정식으로 움직이는 것은 BO 근사에 더해 또 하나의 근사를 얹은 것입니다.
+- **곡면 자체의 정확도**: BO 근사가 완벽해도 곡면의 질은 전자 문제를 푼 방법과 기저 집합이 정합니다. 위 예제의 RHF 곡선은 R이 커질 때 올바른 해리 극한으로 가지 않는데, 이것은 [[electron-correlation|전자 상관]]의 문제입니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="보른–오펜하이머 근사는 핵이 움직이지 않는다고 가정한다">
+핵을 고정하는 것은 전자 문제를 푸는 동안뿐입니다. 그렇게 얻은 곡면 위에서 핵은 진동하고 회전하며 반응합니다. 근사의 핵심은 "핵이 멈춰 있다"가 아니라 "전자가 핵의 현재 위치에 즉시 적응한다"입니다.
+</Callout>
+
+<Callout type="misconception" title="H₂를 D₂로 바꾸면 퍼텐셜 에너지 곡선도 바뀐다">
+BO 근사에서 전자 문제에는 핵의 질량이 들어가지 않으므로, 동위원소가 달라도 퍼텐셜 에너지 곡선은 같습니다. 달라지는 것은 그 곡선 위에서 움직이는 핵의 운동, 즉 진동 준위와 영점 에너지입니다. 동위원소 효과는 같은 곡면 위의 다른 핵 운동에서 나옵니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="양성자와 전자가 같은 운동 에너지를 가질 때, 전자의 속력은 양성자의 약 몇 배인가요? (mₚ/mₑ ≈ 1836)"
+  options={['1836배', '약 43배', '약 12배', '같다']}
+  answer={1}
+  explanation="운동 에너지 ½mv²가 같으면 v ∝ 1/√m이므로 속력의 비는 √1836 ≈ 43입니다. 1836배는 질량의 비이지 속력의 비가 아닙니다. 속력이 이만큼 차이 나므로 핵이 조금 움직이는 동안 전자는 새 배치에 적응할 수 있습니다."
+/>
+
+<Quiz
+  client:visible
+  question="BO 근사에서 핵을 고정하고 푸는 전자 해밀토니안에 들어가지 않는 항은?"
+  options={['전자의 운동 에너지', '핵–전자 인력', '핵의 운동 에너지', '전자–전자 반발']}
+  answer={2}
+  explanation="핵의 운동 에너지는 핵 질량에 반비례해 작으므로 전자 문제에서 뺍니다. 핵–핵 반발은 고정된 배치에서 상수라 나중에 더합니다. 나머지 세 항이 전자 해밀토니안을 이룹니다."
+/>
+
+<Quiz
+  client:visible
+  question="H₂ 스캔 출력에서 R = 1.3 bohr의 에너지가 −1.11687109 Ha, 1.4 bohr가 −1.11671427 Ha로 가장 낮은 두 점입니다. 가장 알맞은 결론은?"
+  options={[
+    '평형 거리는 정확히 1.3 bohr이다',
+    '이 두 점만으로는 평형 거리가 1.2–1.5 bohr 사이 어딘가라는 것까지만 말할 수 있다',
+    '1.3 bohr과 1.4 bohr 사이에는 에너지 극대가 있다',
+    '격자를 촘촘하게 해도 가장 낮은 점은 바뀌지 않는다',
+  ]}
+  answer={1}
+  explanation="격자의 가장 낮은 점은 실제 최솟값의 위치를 격자 간격 안에서만 알려 줍니다. 1.2와 1.5 bohr에서 에너지가 더 높으므로 바닥은 그 사이에 있고, 0.01 bohr 간격으로 다시 훑으면 1.35 bohr가 가장 낮게 나옵니다."
+/>
+
+<Quiz
+  client:visible
+  question="다음 중 보른–오펜하이머 근사가 가장 크게 어긋나는 상황은?"
+  options={[
+    '바닥 상태 분자의 평형 구조 계산',
+    '두 전자 상태의 에너지가 거의 같아지는 원뿔 교차점 근처의 광화학 반응',
+    '무거운 원자로 이루어진 분자의 진동',
+    '핵 사이 거리가 긴 H₂의 바닥 상태 에너지 계산',
+  ]}
+  answer={1}
+  explanation="버린 결합 항은 두 전자 상태의 에너지 차이에 반비례해 커지므로, 상태가 가까워지는 원뿔 교차점 근처에서 근사가 깨집니다. 긴 H₂에서 RHF가 틀리는 것은 전자 상관 문제이지 BO 근사의 문제가 아닙니다."
+/>

@@ -1,0 +1,6 @@
+B3LYP/6-31G(d) single point, H2O (same geometry as step 1)
+electrons        = 10  (charge 0, multiplicity 1)
+basis functions  = 18
+SCF converged    = True
+E_total          = -76.40681686 Ha
+HOMO / LUMO      = -0.29079 / 0.06836 Ha  (-7.913 / 1.860 eV)

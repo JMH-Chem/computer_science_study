@@ -1,0 +1,244 @@
+---
+title: 퍼텐셜 에너지 곡면
+titleEn: Potential energy surface
+aliases: [PES, 퍼텐셜 에너지 초곡면, 퍼텐셜 에너지 곡선, potential energy hypersurface, potential energy curve]
+level: 2
+tracks: [electronic-structure, physical-chemistry]
+summary: 핵 배치의 함수로 나타낸 에너지 곡면으로, 극소와 안장점이 구조와 반응을 결정한다.
+prerequisites: [born-oppenheimer]
+related: [multivariable-calculus, harmonic-oscillator, vibrational-analysis, chemical-kinetics]
+applications: [transition-state, reaction-mechanism-calculation, molecular-dynamics]
+contrasts: [statistical-thermochemistry]
+estimatedMinutes: 40
+references:
+  - text: "Cramer, Essentials of Computational Chemistry (퍼텐셜 에너지 곡면, 정류점과 그 분류)"
+  - text: "Jensen, Introduction to Computational Chemistry (퍼텐셜 에너지 곡면 위의 정류점, 기울기와 헤시안)"
+  - text: "K. Müller, L. D. Brown, Theoretica Chimica Acta 53, 75 (1979) (Müller–Brown 모형 곡면)"
+status: published
+reviewed: false
+---
+
+import PES3D from '../../components/viz/PES3D';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import pesExpected from '../../../python/expected/pes_mullerbrown.txt?raw';
+
+export const pesCode = `import numpy as np
+
+# Müller–Brown 모형 곡면 V(x, y) = Σ_k A_k exp[a_k dx² + b_k dx dy + c_k dy²] (무차원 단위)
+A  = np.array([-200.0, -100.0, -170.0, 15.0])
+a  = np.array([-1.0, -1.0, -6.5, 0.7])
+b  = np.array([0.0, 0.0, 11.0, 0.6])
+c  = np.array([-10.0, -10.0, -6.5, 0.7])
+x0 = np.array([1.0, 0.0, -0.5, -1.0])
+y0 = np.array([0.0, 0.5, 1.5, 1.0])
+
+def parts(x, y):
+    dx, dy = x - x0, y - y0
+    f = A * np.exp(a * dx * dx + b * dx * dy + c * dy * dy)
+    return f, 2 * a * dx + b * dy, b * dx + 2 * c * dy
+
+def V(x, y):
+    f, gx, gy = parts(x, y)
+    return float(np.sum(f))
+
+def grad(x, y):          # 기울기 (해석적 미분). 힘은 -grad 입니다.
+    f, gx, gy = parts(x, y)
+    return np.array([np.sum(f * gx), np.sum(f * gy)])
+
+def hess(x, y):          # 헤시안 (2계 도함수 행렬)
+    f, gx, gy = parts(x, y)
+    hxy = np.sum(f * (gx * gy + b))
+    return np.array([[np.sum(f * (gx * gx + 2 * a)), hxy],
+                     [hxy, np.sum(f * (gy * gy + 2 * c))]])
+
+def find_stationary(p):  # 기울기 = 0 인 점을 뉴턴 반복으로 찾기
+    p = np.array(p, dtype=float)
+    for _ in range(50):
+        g = grad(*p)
+        if np.linalg.norm(g) < 1e-10:
+            break
+        p = p - np.linalg.solve(hess(*p), g)
+    return p
+
+guesses = [(-0.55, 1.45), (0.60, 0.05), (-0.05, 0.45), (-0.80, 0.60), (0.20, 0.30)]
+print("      x       y         V   헤시안 고유값          분류")
+for s in guesses:
+    x, y = find_stationary(s)
+    lam = np.linalg.eigvalsh(hess(x, y))
+    if lam[0] > 0:
+        kind = "극소"
+    elif lam[1] > 0:
+        kind = "1차 안장점"
+    else:
+        kind = "극대"
+    print(f"{x:7.3f} {y:7.3f} {V(x, y):9.2f}   {lam[0]:9.1f} {lam[1]:8.1f}   {kind}")
+
+g = grad(0.0, 1.0)
+print()
+print(f"정류점이 아닌 (0.0, 1.0): 기울기 = ({g[0]:.1f}, {g[1]:.1f}), 힘 = ({-g[0]:.1f}, {-g[1]:.1f})")
+
+# 바꿔 보기
+#   guesses에 (0.0, 1.0) 을 넣기     → 뉴턴 반복은 어느 정류점에 도착하나요?
+#   안장점에서 음수 고유값의 고유벡터(np.linalg.eigh)를 출력 → 어느 두 극소를 잇는 방향인가요?
+`;
+
+## 왜 중요한가
+
+퍼텐셜 에너지 곡면(potential energy surface, PES)은 핵 배치마다 [[born-oppenheimer|보른–오펜하이머 근사]]로 구한 에너지를 핵 좌표의 함수로 나타낸 것입니다. 곡면의 골짜기 바닥은 안정한 분자 구조이고, 두 골짜기를 잇는 고개는 반응의 전이상태입니다. [[geometry-optimization|구조 최적화]], 진동수 계산, 반응 장벽 계산은 모두 이 곡면의 특정한 점을 찾거나 그 모양을 재는 일입니다.
+
+## 직관으로 이해하기
+
+등산 지도를 떠올려 보세요. 지도의 각 지점마다 높이가 있고, 높이가 같은 점을 이은 등고선이 지형을 보여 줍니다. 퍼텐셜 에너지 곡면에서는 지도의 위치가 "원자들의 배치", 높이가 "그 배치의 에너지"입니다.
+
+- **골짜기 바닥(극소)**: 어느 방향으로 움직여도 에너지가 올라가는 점입니다. 분자는 여기에 머물며, 이것이 우리가 아는 안정한 구조입니다. 골짜기가 여러 개면 형태 이성질체나 서로 다른 생성물이 됩니다.
+- **고개(안장점)**: 두 골짜기를 잇는 길 위에서 가장 높은 곳이지만, 길을 가로지르는 방향으로는 가장 낮은 곳입니다. 말안장처럼 한 방향으로는 꼭대기, 다른 방향으로는 바닥입니다. 반응은 대개 이 고개를 넘어 일어나므로 고개가 전이상태입니다.
+- **경사**: 공을 놓으면 가장 가파르게 내려가는 쪽으로 구릅니다. 원자에 작용하는 힘도 에너지가 가장 빨리 내려가는 방향을 가리킵니다.
+
+비유가 어긋나는 곳은 차원입니다. 등산 지도는 2차원이지만, 원자가 N개인 분자의 곡면은 수십, 수백 차원입니다. 그래서 실제 계산에서는 곡면 전체를 그리지 못하고, 필요한 점에서만 에너지와 경사를 계산합니다.
+
+## 수식으로 보기
+
+곡면 위 한 점의 에너지는 핵을 고정한 [[schrodinger-equation|전자의 슈뢰딩거 방정식]]을 풀어 얻습니다. [[many-electron-atom|다전자 원자]]처럼 전자가 둘 이상이면 이 방정식을 정확히 풀 수 없으므로, 실제로는 [[hartree-fock|하트리–폭]]이나 DFT 같은 근사로 계산한 에너지를 씁니다.
+
+### 자유도: 곡면은 몇 차원인가
+
+원자 $N$개의 위치는 $3N$개의 좌표로 정해집니다. 분자 전체를 옮기거나(병진 3개) 돌려도(회전 3개) 에너지는 변하지 않으므로, 에너지를 바꾸는 독립 좌표의 수, 곧 곡면의 차원은 다음과 같습니다.
+
+$$
+3N - 6 \quad (\text{nonlinear}), \qquad 3N - 5 \quad (\text{linear})
+$$
+
+직선 분자는 축 둘레 회전이 의미가 없어 하나를 덜 뺍니다. H₂는 $3 \cdot 2 - 5 = 1$차원이라 결합 길이 하나의 곡선이 되고, H₂O는 $3 \cdot 3 - 6 = 3$차원, 벤젠(원자 12개)은 30차원입니다{/* src: 유도 — 3N − 6, 3N − 5 */}. 이 자유도(degrees of freedom)를 결합 길이, 결합각, 이면각 같은 내부 좌표로 고르는 경우가 많습니다.
+
+### 기울기, 힘, 정류점
+
+곡면의 좌표를 $\mathbf{q} = (q_1, \dots, q_n)$이라 할 때 기울기(gradient)와 힘은 다음과 같습니다([[multivariable-calculus]]).
+
+$$
+\mathbf{g} = \nabla E = \left(\frac{\partial E}{\partial q_1}, \dots, \frac{\partial E}{\partial q_n}\right), \qquad \mathbf{F} = -\mathbf{g}
+$$
+
+기울기가 0인 점, 곧 모든 원자에 걸리는 힘이 0인 점을 정류점(stationary point)이라 합니다. 극소와 안장점은 모두 정류점입니다.
+
+### 헤시안과 정류점의 분류
+
+정류점이 어떤 종류인지는 2계 도함수를 모은 헤시안(Hessian) 행렬의 고유값이 정합니다.
+
+$$
+H_{ij} = \frac{\partial^2 E}{\partial q_i\,\partial q_j}
+$$
+
+| 헤시안 고유값 | 정류점 | 화학적 의미 |
+|---|---|---|
+| 모두 양수 | 극소점(local minimum) | 안정한 구조(반응물, 생성물, 중간체) |
+| 음수 정확히 1개 | 1차 안장점(first-order saddle point) | 전이상태(transition state) |
+| 음수 2개 이상 | 고차 안장점 | 화학적 의미가 약함 |
+
+고유값은 그 방향의 곡률입니다. 양수면 그릇처럼 위로 휘고, 음수면 언덕처럼 아래로 휩니다. 극소 근처에서는 곡면이 이차식(그릇)으로 근사되어, 곡률이 진동의 [[harmonic-oscillator|조화 진동자]] 용수철 상수 역할을 합니다.
+
+<Deeper level={2} title="고유값의 부호가 정류점의 종류를 정하는 이유">
+
+1. 정류점 $\mathbf{q}_0$ 근처에서 에너지를 테일러 전개합니다. 기울기가 0이므로 1차 항이 사라집니다.
+
+$$
+E(\mathbf{q}_0 + \Delta\mathbf{q}) \approx E(\mathbf{q}_0) + \tfrac{1}{2}\,\Delta\mathbf{q}^{\mathsf T}\mathbf{H}\,\Delta\mathbf{q}
+$$
+
+2. 대칭 행렬 $\mathbf{H}$를 대각화해 고유벡터 방향의 좌표 $y_k$로 바꾸면 교차항이 없어집니다.
+
+$$
+E \approx E(\mathbf{q}_0) + \tfrac{1}{2}\sum_k \lambda_k\, y_k^2
+$$
+
+3. 모든 $\lambda_k > 0$이면 어느 방향으로 움직여도 에너지가 올라가므로 극소입니다. $\lambda_1 < 0$ 하나만 있으면 그 방향으로는 내려가고 나머지로는 올라가므로 1차 안장점입니다. 그 음의 곡률 방향이 정류점에서 본 반응 좌표의 방향입니다.
+
+</Deeper>
+
+### 반응 좌표와 반응 경로
+
+두 극소를 잇는 길 중 에너지가 가장 낮은 길을 반응 경로라 하고, 그 길을 따라 잰 거리를 반응 좌표(reaction coordinate)라 합니다. 반응 경로의 가장 높은 점이 1차 안장점이며, 반응물 극소와 안장점의 에너지 차이가 전자 에너지 기준의 장벽입니다. 안장점에서 음의 곡률 방향으로 양쪽으로 내려가 두 골짜기에 닿는지 확인하는 일은 [[transition-state]]에서 다룹니다.
+
+<Deeper level={3} title="직교 좌표의 헤시안에 0인 고유값이 생기는 이유">
+
+원자의 직교 좌표 $3N$개로 헤시안을 만들면 $3N \times 3N$ 행렬이 됩니다. 분자 전체의 병진과 회전은 에너지를 바꾸지 않으므로 이 방향의 곡률은 0이고, 정확한 정류점에서 헤시안은 0인 고유값을 6개(직선 분자는 5개) 가집니다. 남은 $3N-6$개의 고유값이 곡면의 실제 곡률입니다. 진동수를 얻으려면 각 좌표를 원자 질량의 제곱근으로 나눈 질량 가중 헤시안을 대각화하는데, 이것이 [[vibrational-analysis]]의 출발점입니다. 정류점이 아닌 곳에서는 기울기 때문에 회전 방향의 고유값이 정확히 0이 되지 않으므로, 진동수는 반드시 정류점에서 계산해야 합니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 위젯은 화학 반응을 흉내 낸 2차원 모형 곡면(Müller–Brown 곡면)입니다. 에너지는 모형의 무차원 단위입니다.
+
+1. 처음에 보이는 3차원 곡면을 끌어 돌려 골짜기 세 개를 찾으세요. 표시된 숫자가 극소 −146.7, −108.2, −80.8입니다{/* src: tests/mullerbrown.test.ts (극소 −146.70, −108.17, −80.77; 위젯은 소수 한 자리로 표시) */}.
+2. **보기**에서 **등고선 (2D)** 단추를 고르고 × 표시 두 곳(안장점 −40.7, −72.2)을 찾으세요{/* src: tests/mullerbrown.test.ts (안장점 −40.66, −72.25) */}. 각 ×가 어느 두 골짜기 사이의 고개인지, 고개를 가로지르는 방향으로는 등고선이 어떻게 휘는지 보세요.
+3. 가장 깊은 골짜기(−146.70)에서 가운데 얕은 골짜기(−80.77)로 넘어가려면 −40.66의 고개를, 가운데에서 오른쪽 아래 골짜기(−108.17)로 가려면 −72.25의 고개를 넘습니다. 두 장벽의 높이를 계산해 비교해 보세요.
+
+<PES3D client:visible mode="surface" showOptimizer={false} />
+
+## 코드로 확인하기
+
+위젯과 같은 식을 NumPy로 쓰고, 해석적 기울기와 헤시안으로 정류점을 찾아 분류합니다. 출력의 다섯 줄에서 에너지가 −146.70, −108.17, −80.77인 세 점은 헤시안 고유값이 모두 양수라 극소, −40.66과 −72.25인 두 점은 고유값 하나가 음수(−750.9, −735.2)라 1차 안장점으로 분류됩니다{/* src: python/expected/pes_mullerbrown.txt; 에너지는 tests/mullerbrown.test.ts 의 값과 일치 */}. 마지막 줄은 정류점이 아닌 점에서 힘이 기울기의 정반대라는 것을 보여 줍니다. 주석의 제안대로 안장점의 음수 고유값 방향을 출력해 어느 두 골짜기를 잇는지 확인해 보세요.
+
+<PyRunner client:visible code={pesCode} expected={pesExpected} title="Müller–Brown 곡면 — 정류점 찾기와 분류" />
+
+## 계산화학 실무에서는
+
+실제 분자의 곡면은 수십 차원 이상이라 전체를 그리는 일은 불가능합니다. 30차원 곡면을 축마다 10점씩 격자로 계산하면 $10^{30}$점이 필요합니다{/* src: 유도 — 10^30 */}. 그래서 실무에서는 필요한 점에서만 에너지(단일점 계산), 기울기, 헤시안을 계산하고, 그 정보로 극소나 안장점을 찾아갑니다. 한두 개의 좌표만 바꿔 가며 나머지를 최적화하는 이완 스캔으로 곡면의 단면을 보는 것도 흔한 방법입니다.
+
+곡면을 다룰 때 주의할 점은 다음과 같습니다.
+
+- **곡면은 계산 방법에 따라 다릅니다**: 같은 분자라도 HF, DFT, 기저 집합에 따라 곡면의 모양이 달라지고, 정류점이 생기거나 사라지기도 합니다.
+- **국소 정보만 얻습니다**: 기울기를 따라가면 가장 가까운 정류점에 닿을 뿐입니다. 여러 형태를 가진 분자는 [[conformational-analysis|형태 분석]]처럼 여러 출발점을 체계적으로 시도해야 합니다.
+- **전자 상태마다 곡면이 따로 있습니다**: 들뜬 상태의 곡면이 바닥 상태 곡면과 가까워지는 곳에서는 BO 근사 자체가 흔들립니다.
+- **에너지가 곧 자유 에너지는 아닙니다**: 곡면의 에너지에는 영점 에너지와 온도의 효과(엔트로피)가 없습니다. 반응의 평형과 속도를 비교하려면 [[statistical-thermochemistry|통계 열화학]]으로 자유 에너지를 구해야 합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="전이상태는 곡면의 꼭대기(극대점)이다">
+전이상태는 반응 경로를 따라서만 가장 높은 점이고, 그와 수직인 모든 방향으로는 가장 낮은 점입니다. 헤시안 고유값 중 음수가 정확히 하나인 1차 안장점입니다. 모든 방향으로 꼭대기인 극대점은 반응이 지나가는 길이 아닙니다.
+</Callout>
+
+<Callout type="misconception" title="두 극소의 에너지 차이로 어느 쪽이 더 많이 존재하는지 바로 알 수 있다">
+곡면의 에너지는 핵이 정지한 상태의 전자 에너지입니다. 실제 분자는 영점 진동을 하고, 유한한 온도에서는 엔트로피도 존재 비율에 영향을 줍니다. 에너지 차이가 작으면 자유 에너지로 따질 때 순서가 뒤바뀔 수도 있습니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="직선 분자인 CO₂의 퍼텐셜 에너지 곡면은 몇 차원인가요?"
+  options={['3차원', '4차원', '9차원', '6차원']}
+  answer={1}
+  explanation="원자 3개의 좌표는 9개이고, 직선 분자에서는 병진 3개와 회전 2개를 빼므로 3N − 5 = 4입니다. 굽은 분자처럼 3N − 6 = 3으로 세면 직선 분자의 회전 하나를 더 빼는 실수입니다."
+/>
+
+<Quiz
+  client:visible
+  question="어떤 정류점에서 헤시안 고유값이 (+, +, −, +, +, +)로 나왔습니다. 이 점은?"
+  options={['극소점(안정한 구조)', '1차 안장점(전이상태 후보)', '극대점', '정류점이 아니다']}
+  answer={1}
+  explanation="음수 고유값이 정확히 하나이므로 한 방향으로만 아래로 휜 1차 안장점입니다. 극소점이라면 모든 고유값이 양수여야 하고, 극대점이라면 모두 음수여야 합니다."
+/>
+
+<Quiz
+  client:visible
+  question="Müller–Brown 곡면에서 가운데 극소(−80.77)에서 오른쪽 아래 극소(−108.17)로 가려면 −72.25의 안장점을 넘습니다. 이 방향의 장벽 높이는?"
+  options={['8.52', '27.40', '35.92', '72.25']}
+  answer={0}
+  explanation="장벽은 안장점 에너지에서 출발 극소의 에너지를 뺀 값입니다. −72.25 − (−80.77) = 8.52입니다. 27.40은 두 극소의 에너지 차이이고, 35.92는 반대 방향(−108.17에서 출발)의 장벽입니다."
+/>
+
+<Quiz
+  client:visible
+  question="실습 출력에서 (−0.822, 0.624)의 헤시안 고유값이 −750.9와 490.2입니다. 이 점에 대한 설명으로 옳은 것은?"
+  options={[
+    '두 방향 모두 위로 휘므로 안정한 구조이다',
+    '한 방향으로는 아래로 휘므로 두 골짜기를 잇는 고개, 곧 1차 안장점이다',
+    '기울기가 0이 아니므로 정류점이 아니다',
+    '음수 고유값이 있으므로 계산이 잘못되었다',
+  ]}
+  answer={1}
+  explanation="이 점은 뉴턴 반복으로 기울기를 0으로 만든 정류점이고, 고유값 하나가 음수이므로 1차 안장점입니다. 음수 고유값의 고유벡터 방향으로 양쪽으로 내려가면 이 고개가 잇는 두 골짜기에 닿습니다."
+/>

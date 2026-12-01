@@ -1,0 +1,7 @@
+2x2 고유값: [1. 3.]
+부타디엔 고유값: [-1.618034 -0.618034  0.618034  1.618034]
+  k=0  lambda=-1.618034  A·v = lambda·v 성립: True
+  k=1  lambda=-0.618034  A·v = lambda·v 성립: True
+  k=2  lambda= 0.618034  A·v = lambda·v 성립: True
+  k=3  lambda= 1.618034  A·v = lambda·v 성립: True
+고유벡터가 서로 직교 (V^T V = 1): True

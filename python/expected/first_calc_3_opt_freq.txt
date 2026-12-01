@@ -1,0 +1,11 @@
+B3LYP/6-31G(d), H2O
+[start geometry = step 1 geometry]
+  O-H = 0.9580 / 0.9580 A   H-O-H = 104.50 deg
+  E_total = -76.40681686 Ha   max |gradient| = 1.31e-02 Ha/bohr
+[geometry optimization (geomeTRIC)] converged = True
+  O-H = 0.9687 / 0.9687 A   H-O-H = 103.87 deg
+  E_total = -76.40702405 Ha   max |gradient| = 2.57e-06 Ha/bohr
+  E_opt - E_start = -0.00020719 Ha = -0.130 kcal/mol
+[harmonic frequencies / cm-1]
+  at optimized geometry : 1710.7  3720.8  3844.6
+  at start geometry     : 1679.9  3861.4  3991.0   (not a stationary point: do not use)

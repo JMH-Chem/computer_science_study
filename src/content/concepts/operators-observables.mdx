@@ -1,0 +1,195 @@
+---
+title: 연산자와 관측가능량
+titleEn: Operators and observables
+aliases: [양자역학 연산자, 관측 가능량, 에르미트 연산자, 기댓값, 불확정성 원리, observable, Hermitian operator, expectation value, uncertainty principle]
+level: 1
+tracks: [quantum-basics]
+summary: 물리량을 에르미트 연산자로 나타내고 고유값과 기댓값으로 측정 결과를 해석하는 틀.
+prerequisites: [schrodinger-equation, eigenvalue-problem]
+related: [particle-in-a-box, angular-momentum, second-quantization]
+applications: [molecular-property, hartree-fock]
+contrasts: [classical-mechanics]
+estimatedMinutes: 30
+references:
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach, 4장 (양자역학의 가설과 원리: 연산자, 고유값, 기댓값, 불확정성 원리)"
+  - text: "Atkins & Friedman, Molecular Quantum Mechanics (연산자와 관측가능량, 교환자)"
+status: published
+reviewed: false
+---
+
+import ParticleInBox from '../../components/viz/ParticleInBox';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import opsExpected from '../../../python/expected/operators_observables_matrix.txt?raw';
+
+export const opsCode = `import numpy as np
+
+# 격자 위의 연산자 (ħ = 1). 격자점 N개, 간격 h.
+N, h = 200, 0.1
+x = h * np.arange(N)
+
+X = np.diag(x)                                   # 위치 연산자: x를 곱하기
+# 운동량 연산자 p = -i d/dx, 도함수는 이웃 두 점의 차이로 근사(중심차분)
+D = (np.diag(np.ones(N - 1), 1) - np.diag(np.ones(N - 1), -1)) / (2 * h)
+P = -1j * D
+
+# 1) 에르미트성: 켤레 전치가 자기 자신인가?
+print("X 에르미트:", np.allclose(X, X.conj().T))
+print("P 에르미트:", np.allclose(P, P.conj().T))
+
+# 2) 에르미트 행렬의 고유값은 모두 실수
+w = np.linalg.eigvalsh(P)
+print("P 고유값의 최대 허수 부분:", float(np.max(np.abs(np.imag(w)))))
+
+# 3) 교환자 [X, P] = XP - PX 를 매끈한 함수 psi(가우스 봉우리)에 작용시켜 봅니다.
+#    기대: [X, P] psi = i psi (ħ = 1)
+psi = np.exp(-((x - 10.0) ** 2))
+C = X @ P - P @ X
+ratio = (C @ psi)[N // 2] / (1j * psi[N // 2])
+print(f"([X,P] psi) / (i psi), 봉우리 중심: {ratio.real:.4f}")
+
+# 4) 그런데 행렬 자체는 i·1이 될 수 없습니다. 교환자의 대각합은 0이기 때문입니다.
+print(f"|trace(XP - PX)| = {abs(np.trace(C)):.1f}")
+
+# 바꿔 보기
+#   N, h = 400, 0.05       → ratio가 1에 더 가까워지나요? (중심차분의 정확도)
+#   psi = np.exp(-((x - 10.0) ** 2) * 4)  → 더 뾰족한 함수에서도 1에 가까운가요?
+#   psi 의 중심을 x = 0.5 로 옮기기      → 격자 가장자리에서는 어떻게 되나요?
+`;
+
+## 왜 중요한가
+
+양자역학에서 에너지, 위치, 운동량, 쌍극자 모멘트 같은 모든 물리량은 파동함수에 작용하는 연산자(operator)로 표현됩니다. 이 연산자의 고유값은 측정에서 나올 수 있는 값이고, 기댓값(expectation value)은 같은 상태를 여러 번 측정한 평균입니다. 앞에서 본 [[schrodinger-equation|슈뢰딩거 방정식]]은 에너지 연산자의 [[eigenvalue-problem|고유값 문제]]이므로, 이 틀을 이해하면 계산 결과에서 쌍극자나 전자 밀도 같은 [[molecular-property|분자의 성질]]을 읽어 내는 방법도 같은 규칙으로 정리됩니다.
+
+## 직관으로 이해하기
+
+오케스트라가 화음을 연주한다고 해 보세요. 화음은 여러 음이 섞인 소리입니다. 이 화음을 "한 음씩만 듣는 장치"에 넣으면 장치는 항상 구성 음 가운데 하나만 알려 줍니다. 어떤 음이 나올지는 섞인 비율에 따른 확률로 정해지고, 오래 반복해 평균을 내면 화음의 평균 음높이가 됩니다. 장치를 통과해도 한 음만으로 이루어진 소리는 늘 같은 음을 알려 줍니다.
+
+양자역학의 연산자가 바로 이 측정 장치에 해당합니다. 연산자는 함수 하나를 받아 다른 함수를 내놓는 규칙입니다. 어떤 함수에 연산자를 작용시켰을 때 모양은 그대로이고 크기만 몇 배가 되면, 그 함수가 고유함수(eigenfunction)이고 배수가 고유값입니다. 고유함수 상태에서 측정하면 결과가 항상 같은 고유값입니다. 일반적인 상태는 여러 고유함수가 섞인 것이라 측정할 때마다 고유값 중 하나가 나오고, 그 평균이 기댓값입니다. 이 비유는 측정이 상태를 바꾼다는 점을 담지 못합니다. 실제로는 측정 뒤 상태가 측정된 고유함수로 바뀝니다.
+
+이 틀에서 세 가지가 따라옵니다.
+
+- **측정값은 실수여야 합니다.** 그래서 물리량에 대응하는 연산자는 고유값이 항상 실수인 종류, 곧 에르미트 연산자(Hermitian operator)만 씁니다.
+- **연산자의 순서가 중요합니다.** 위치를 재고 운동량을 재는 것과 그 반대 순서의 결과가 다를 수 있습니다. 그 차이를 재는 양이 교환자(commutator)입니다.
+- **교환하지 않는 두 양은 동시에 정확히 정할 수 없습니다.** 위치의 고유함수와 운동량의 고유함수가 서로 다르기 때문이고, 이 사실을 정량화한 것이 불확정성 원리(uncertainty principle)입니다.
+
+## 수식으로 보기
+
+일차원에서 위치, 운동량, 에너지의 연산자는 다음과 같습니다.
+
+$$
+\hat{x} = x, \qquad \hat{p} = -i\hbar\,\frac{d}{dx}, \qquad \hat{H} = \frac{\hat{p}^2}{2m} + V(x)
+$$
+
+위치 연산자는 함수에 $x$를 곱하고, 운동량 연산자는 [[differential-equation|미분]]하고 $-i\hbar$를 곱합니다. 고유값 방정식은 $\hat{A}\psi = a\,\psi$입니다. 규격화된 $\psi$에 대해 연산자 $\hat{A}$의 기댓값은 다음과 같습니다.
+
+$$
+\langle A\rangle = \int \psi^{*}\,\hat{A}\,\psi\,dx
+$$
+
+$\psi = \sum_n c_n\psi_n$이고 $\psi_n$이 $\hat{A}$의 고유함수(고유값 $a_n$)이면 $\langle A\rangle = \sum_n \lvert c_n\rvert^2 a_n$입니다. 곧 고유값을 확률 $\lvert c_n\rvert^2$로 가중해 평균한 값입니다. 에르미트 연산자의 정의는 모든 $\phi,\psi$에 대해 $\int\phi^{*}\hat{A}\psi\,dx = \int(\hat{A}\phi)^{*}\psi\,dx$가 성립하는 것이고, 이로부터 고유값이 실수이고 서로 다른 고유값의 고유함수가 직교한다는 사실이 나옵니다. [[vector-and-matrix|행렬]]의 대칭 성질을 함수로 옮긴 것입니다.
+
+두 연산자의 교환자와 위치·운동량의 값은 다음과 같습니다.
+
+$$
+[\hat{A},\hat{B}] = \hat{A}\hat{B} - \hat{B}\hat{A}, \qquad [\hat{x},\hat{p}] = i\hbar
+$$
+
+위치와 운동량의 표준편차는 불확정성 원리 $\sigma_x\,\sigma_p \ge \hbar/2$를 따릅니다{/* src: McQuarrie & Simon 4장 (하이젠베르크 불확정성 원리) */}. 교환자가 0이 아닌 쌍에서만 이런 제한이 생기고, 교환자가 0이면 두 양이 같은 고유함수를 가질 수 있어 동시에 정확히 정해집니다.
+
+<Deeper level={2} title="[x, p] = iħ 유도하기">
+
+아무 함수 $f(x)$에 $[\hat{x},\hat{p}]$를 작용시켜 봅니다.
+
+1. $\hat{x}\hat{p}f = x\cdot(-i\hbar f') = -i\hbar\,x f'$입니다.
+2. $\hat{p}\hat{x}f = -i\hbar\,(xf)' = -i\hbar\,(f + x f')$입니다.
+3. 두 식을 빼면 $[\hat{x},\hat{p}]f = i\hbar\,f$입니다.
+
+$f$가 임의이므로 연산자 식 $[\hat{x},\hat{p}] = i\hbar$가 성립합니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+먼저 손으로 해 보세요. 운동량 연산자를 평면파 $e^{ikx}$에 작용시키면 $-i\hbar\,\dfrac{d}{dx}e^{ikx} = \hbar k\,e^{ikx}$이므로 고유값 $\hbar k$의 고유함수입니다. 같은 연산자를 $\sin kx$에 작용시키면 $-i\hbar k\cos kx$가 되어 고유함수가 아닙니다. $\sin kx$는 $e^{ikx}$와 $e^{-ikx}$를 같은 비율로 섞은 것이라 운동량을 재면 $+\hbar k$와 $-\hbar k$가 반반의 확률로 나오고 평균은 0입니다.
+
+이 사실을 상자 속 입자에서 봅니다. 아래 위젯에서 **n 슬라이더**를 2로 놓고 오른쪽 에너지 표시를 보세요. 에너지는 정확히 하나의 값으로 정해져 있습니다. 그런데 **그래프 종류**를 |ψ|²로 바꾸면 입자의 위치는 한 점이 아니라 분포로만 나타납니다. 이 상태는 에너지의 고유함수이지만 위치와 운동량의 고유함수는 아닙니다.
+
+<ParticleInBox client:visible initialN={2} initialL={10} />
+
+## 코드로 확인하기
+
+연산자를 격자에서 행렬로 만들면 위의 성질을 눈으로 확인할 수 있습니다. 아래 코드는 위치 행렬 `X`와 중심차분으로 만든 운동량 행렬 `P`가 에르미트인지 검사하고, `P`의 고유값에 허수 부분이 남는지 봅니다. 출력의 두 에르미트 검사는 모두 `True`이고 고유값의 허수 부분은 0.0입니다{/* src: python/expected/operators_observables_matrix.txt */}. 이어서 교환자를 가우스 봉우리에 작용시키면 $i\psi$의 0.9900배가 나옵니다{/* src: python/expected/operators_observables_matrix.txt */}. 도함수를 격자로 근사했기 때문에 정확히 1이 아니고, 격자 간격을 줄이면 1에 가까워집니다. 마지막 줄은 더 중요한 사실을 보여 줍니다. 어떤 유한 행렬이든 $\operatorname{tr}(\mathbf{XP}) = \operatorname{tr}(\mathbf{PX})$이므로 교환자의 대각합은 0이지만 $i\mathbf{1}$의 대각합은 0이 아닙니다. 그래서 유한한 행렬로는 $[\hat{x},\hat{p}] = i\hbar$를 정확히 만족시킬 수 없고, 매끈한 함수에 대해서만 근사적으로 성립합니다.
+
+<PyRunner client:visible code={opsCode} expected={opsExpected} title="격자 위의 위치·운동량 연산자와 교환자" />
+
+## 계산화학 실무에서는
+
+양자화학 프로그램은 연산자를 기저 함수 위의 행렬로 다룹니다. 해밀토니안 행렬을 대각화해 에너지를 얻고, 쌍극자 모멘트나 전자 밀도 같은 성질은 밀도 행렬로 쓴 기댓값으로 얻습니다([[density-matrix]]). [[hartree-fock|하트리–폭]]이나 DFT에서도 오비탈 에너지와 총에너지는 연산자의 고유값과 기댓값으로 정의됩니다.
+
+다음과 같은 한계가 있습니다.
+
+- **유한한 기저는 교환 관계를 깨뜨립니다.** 위 코드의 마지막 줄처럼 유한 행렬은 $[\hat{x},\hat{p}] = i\hbar$를 정확히 만족시키지 못합니다. 기저 집합이 작을수록 연산자 곱의 근사가 거칠어집니다.
+- **기댓값은 근사 파동함수의 값입니다.** 하트리–폭 파동함수로 구한 쌍극자는 정확한 파동함수의 기댓값이 아니라 근사입니다. 에너지가 맞아도 다른 성질은 더 틀릴 수 있습니다.
+- **모든 방법이 에르미트 행렬을 풀지는 않습니다.** [[coupled-cluster-theory|커플드 클러스터]]는 변환된 비에르미트 행렬을 풉니다. 이 경우 고유값이 실수임이 보장되지 않고, 기댓값도 별도의 정의가 필요합니다.
+- **기댓값은 한 번의 측정값이 아닙니다.** 상태가 고유 상태가 아니면 기댓값은 어떤 측정에서도 나오지 않는 값일 수 있습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="기댓값은 측정하면 가장 자주 나오는 값이다">
+기댓값은 같은 상태를 여러 번 측정해 평균 낸 값입니다. 한 번의 측정에서 나오는 값은 항상 고유값 중 하나입니다. 예를 들어 에너지 $E_1$과 $4E_1$이 반반 섞인 상태의 기댓값은 $2.5E_1$이지만 실제로 재면 $E_1$ 또는 $4E_1$만 나옵니다.
+</Callout>
+
+<Callout type="misconception" title="불확정성 원리는 측정 장치가 거칠어서 생긴다">
+장치를 아무리 정밀하게 만들어도 사라지지 않습니다. 위치와 운동량의 연산자가 교환하지 않기 때문에 상태 자체가 두 양을 동시에 정확히 갖지 못하는 것입니다. 같은 상태를 많이 준비해 위치만 재고, 다른 쪽에서 운동량만 재도 두 분포의 폭에는 하한이 있습니다.
+</Callout>
+
+<Callout type="misconception" title="연산자는 곱하는 순서와 상관없다">
+숫자와 달리 연산자는 $\hat{A}\hat{B}$와 $\hat{B}\hat{A}$가 서로 다를 수 있습니다. 위치 곱하기와 미분이 대표적이며 차이가 $[\hat{x},\hat{p}] = i\hbar$입니다. 이 차이가 양자역학이 고전역학과 달라지는 출발점입니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="운동량 연산자 −iħ d/dx를 ψ(x) = exp(3ix)에 작용시키면 고유값은?"
+  options={['3ħ', '−3ħ', 'iħ', '9ħ²']}
+  answer={0}
+  explanation="−iħ · d/dx e^(3ix) = −iħ · 3i · e^(3ix) = 3ħ · e^(3ix)입니다. 모양이 그대로이고 3ħ배가 되었으므로 고유값은 3ħ입니다. 9ħ²는 연산자를 두 번 작용시킨 p²의 고유값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="상자 속 입자가 ψ = (ψ₁ + ψ₂)/√2 상태에 있습니다. E₂ = 4E₁이라면 에너지의 기댓값은?"
+  options={['2E₁', '4E₁', '2.5E₁', '5E₁']}
+  answer={2}
+  explanation="ψ₁과 ψ₂가 각각 1/2의 확률로 섞여 있으므로 ⟨E⟩ = ½E₁ + ½·4E₁ = 2.5E₁입니다. 이 상태에서 에너지를 재면 E₁ 또는 4E₁만 나오고 2.5E₁은 나오지 않습니다."
+/>
+
+<Quiz
+  client:visible
+  question="두 연산자 A와 B가 교환한다([A, B] = 0)는 사실이 뜻하는 것은?"
+  options={[
+    '두 물리량을 동시에 정확히 정할 수 있는 상태가 있다',
+    '두 물리량의 측정값이 항상 같다',
+    '두 연산자의 고유값이 복소수이다',
+    '두 물리량 사이에 불확정성이 반드시 생긴다',
+  ]}
+  answer={0}
+  explanation="교환하는 에르미트 연산자는 같은 고유함수 집합을 가질 수 있어서 두 값이 동시에 정해진 상태가 존재합니다. 불확정성 관계가 생기는 쪽은 교환자가 0이 아닌 경우(예: 위치와 운동량)입니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력에서 ([X,P] psi) / (i psi)가 정확히 1이 아니라 0.9900으로 나온 가장 알맞은 이유는?"
+  options={[
+    '불확정성 원리 때문에 값이 1보다 작아진다',
+    '운동량 연산자가 에르미트가 아니기 때문이다',
+    '파동함수를 규격화하지 않았기 때문이다',
+    '도함수를 격자에서 이웃 점의 차이로 근사했기 때문이다',
+  ]}
+  answer={3}
+  explanation="이 값은 중심차분 근사의 오차입니다. 격자 간격을 줄이면 1에 가까워집니다. 출력에서 P는 에르미트로 확인되었고, 규격화는 이 비율에 영향을 주지 않으며, 불확정성 원리는 표준편차에 대한 부등식이라 이 값과 무관합니다."
+/>

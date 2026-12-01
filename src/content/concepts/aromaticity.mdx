@@ -1,0 +1,200 @@
+---
+title: 방향족성
+titleEn: Aromaticity
+aliases: [aromaticity, 방향족, 휘켈 규칙, 4n+2 규칙, Hückel's rule, Huckel rule, 반방향족성, antiaromaticity]
+level: 2
+tracks: [organic]
+summary: 고리형 공액계의 특별한 안정성과 그 오비탈적 근거, 방향족성의 계산 지표.
+prerequisites: [huckel-theory, resonance-and-hybridization]
+related: [frontier-molecular-orbital-theory, molecular-symmetry, substituent-effect]
+applications: [pericyclic-reaction, nmr-chemical-shift-prediction]
+contrasts: []
+estimatedMinutes: 40
+references:
+  - text: "Anslyn & Dougherty, Modern Physical Organic Chemistry (방향족성과 반방향족성, 휘켈 규칙, 방향족성의 에너지·자기적 기준)"
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach, 10장 (휘켈 분자 오비탈 이론, 벤젠의 비편재화 에너지)"
+  - text: "PySCF로 계산한 벤젠 π 분자 오비탈(RHF/STO-3G): 이 사이트의 public/data/mo_index.json, 생성 스크립트 scripts/gen_mo_cubes.py"
+status: published
+reviewed: false
+---
+
+import HuckelSolver from '../../components/viz/HuckelSolver';
+import MOViewer from '../../components/viz/MOViewer';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import ringsExpected from '../../../python/expected/aromaticity_rings.txt?raw';
+
+export const ringsCode = `import huckel as h
+
+# (1) 고리 크기 N = 3–8: 휘켈 준위 x(E = α + xβ)와 껍질이 꽉 차는 π 전자 수
+for N in range(3, 9):
+    x = h.huckel(h.ring(N), 0)["x"]
+    levels = "  ".join(f"{round(v, 3) + 0.0:+.3f}" for v in x)
+    closed = [n for n in range(2, 2 * N + 1, 2)
+              if all(o in (0.0, 2.0) for o in h.occupations(x, n))]
+    print(f"N={N}  x: {levels}")
+    print(f"      closed shell for n_pi = {closed}")
+
+# (2) 실제 화학종: 고리 크기와 π 전자 수
+species = [("C3H3+", 3, 2), ("C4H4", 4, 4), ("C5H5-", 5, 6),
+           ("C6H6", 6, 6), ("C7H7+", 7, 6), ("C8H8", 8, 8)]
+print()
+print("species  N  n_pi  E_pi(b coef)  closed  4n+2")
+for name, N, ne in species:
+    r = h.huckel(h.ring(N), ne)
+    closed = all(o in (0.0, 2.0) for o in r["occupations"])
+    print(f"{name:<7} {N:2d}  {ne:4d}  {r['E_pi_x']:12.4f}  {str(closed):>6}  {str((ne - 2) % 4 == 0):>5}")
+
+# 바꿔 보기
+#   species에 ("C5H5+", 5, 4) 를 넣어 보세요  → 닫힌 껍질인가요?
+#   range(3, 9) 를 range(3, 13) 으로         → 4n+2 패턴이 계속되나요?
+`;
+
+## 왜 중요한가
+
+방향족성(aromaticity)은 평면 고리 모양으로 공액된 π 전자계가 같은 수의 이중 결합을 늘어놓은 구조보다 특별히 안정한 성질입니다. 벤젠이 첨가 반응 대신 치환 반응을 하는 까닭, 특정 고리 이온이 유난히 쉽게 생기는 까닭이 모두 여기서 설명됩니다. [[huckel-theory]]의 고리 준위 패턴이 그 오비탈적 근거이고, 계산화학은 에너지·구조·자기적 성질로 방향족성을 정량화합니다.
+
+## 직관으로 이해하기
+
+벤젠을 단일 결합과 이중 결합이 번갈아 있는 고리로 그리면, 결합 길이도 짧은 것과 긴 것이 번갈아 있어야 합니다. 그러나 이 사이트의 계산에 쓴 벤젠 구조는 여섯 C–C 결합이 모두 1.397 Å로 같은 정육각형이고{/* src: scripts/gen_mo_cubes.py (geom_benzene, rc = 1.397 Å) */}, 실제 벤젠도 결합 길이가 모두 같습니다. 두 케쿨레 구조의 [[resonance-and-hybridization|공명]]으로 그리는 이유입니다.
+
+오비탈로 보면 더 분명합니다. 원형 경주로를 도는 파동을 떠올려 보세요. 줄의 양 끝이 묶인 [[particle-in-a-box|상자 속 입자]]와 달리 고리에는 끝이 없어서, 한 바퀴를 돌았을 때 제자리로 맞물리는 파동만 허용됩니다. 시계 방향으로 도는 파동과 반시계 방향으로 도는 파동은 에너지가 같아서, 가장 낮은 준위 하나를 빼면 준위가 둘씩 짝지어 나타납니다. 비유가 틀리는 점은 실제 오비탈이 도는 파동이 아니라 그 둘을 섞은 정지한 모양이라는 것뿐입니다.
+
+전자는 준위마다 2개씩 들어가므로 다음 결론이 나옵니다.
+
+- 맨 아래 준위에 2개, 그 위 짝 준위마다 4개가 차므로 π 전자가 2, 6, 10, … 곧 4n + 2개일 때 껍질이 꽉 찹니다. 이 고리가 방향족입니다.
+- 4n개이면 마지막 짝 준위가 반만 차 불안정합니다. 이를 반방향족성(antiaromaticity)이라고 합니다.
+- 고리의 모든 원자가 p 오비탈을 내놓고 고리가 평면이어야 이 이야기가 성립합니다.
+
+## 수식으로 보기
+
+탄소 $N$개 고리의 휘켈 준위는 $E_k = \alpha + 2\beta\cos(2\pi k/N)$, $k = 0, \dots, N-1$입니다(유도는 [[huckel-theory]]). $\cos$가 짝수 함수라 $k$와 $N - k$의 준위가 같아 축퇴가 생깁니다. 휘켈 결과를 비교하면 차이가 분명합니다.
+
+| 분자 | π 전자 | 준위 ($E = \alpha + x\beta$의 $x$) | 총 π 에너지 | 비편재화 에너지 |
+|---|---|---|---|---|
+| 벤젠 | 6 | 2, 1, 1, −1, −1, −2 | $6\alpha + 8\beta$ | $2\lvert\beta\rvert$ |
+| 사이클로부타디엔 | 4 | 2, 0, 0, −2 | $4\alpha + 4\beta$ | 0 |
+
+{/* src: tests/huckel.test.ts (benzene x, cyclobutadiene x, delocalization 2 and 0, cyclobutadiene occupations 2·1·1·0) */}
+
+벤젠은 고립된 이중 결합 세 개($6\alpha + 6\beta$)보다 $2\lvert\beta\rvert$만큼 안정합니다. 사이클로부타디엔은 전자 2개가 축퇴된 비결합 준위($x = 0$) 두 개에 하나씩 들어가 비편재화 이득이 0이고, 홀전자 두 개를 가진 열린 껍질이 됩니다. 실제 사이클로부타디엔은 직사각형으로 찌그러져 이 축퇴를 피하고, 매우 반응성이 큽니다.
+
+### 전자 수 세기: 이온과 헤테로고리
+
+규칙을 쓰려면 고리 안의 p 오비탈에 든 전자만 셉니다.
+
+- **사이클로프로페닐 양이온**($\mathrm{C_3H_3^+}$): 탄소 3개, π 전자 2개($n = 0$). 방향족입니다.
+- **사이클로펜타다이엔일 음이온**($\mathrm{C_5H_5^-}$): 탄소 5개가 모두 p 오비탈을 내고 음전하가 하나 더해져 6개입니다. 중성 사이클로펜타다이엔은 CH₂ 탄소가 공액을 끊어 방향족이 아닙니다.
+- **트로필륨 양이온**($\mathrm{C_7H_7^+}$): 탄소 7개, 양전하로 전자 하나가 빠져 6개입니다.
+- **피리딘**: N이 p 오비탈에 전자 1개를 내고, N의 비공유 전자쌍은 고리 면 안에 있어 세지 않습니다. 6개입니다.
+- **피롤, 퓨란, 싸이오펜**: N–H의 비공유 전자쌍, 또는 O·S의 비공유 전자쌍 하나가 p 오비탈에 들어가 6개입니다.
+
+### 방향족성은 하나의 수가 아니다
+
+방향족성은 직접 측정하는 양이 아니어서 여러 기준으로 판단합니다. **에너지** 기준은 비슷한 비고리·비공액 기준 분자에 비해 얼마나 안정한가, **구조** 기준은 결합 길이가 얼마나 고르게 같은가, **자기적** 기준은 자기장 속에서 고리를 도는 π 전자의 고리 전류(ring current)가 얼마나 강한가입니다. 벤젠 수소의 ¹H NMR 신호가 낮은 장 쪽으로 이동하는 것이 고리 전류의 흔적입니다. 대부분의 분자에서 세 기준은 같은 방향을 가리키지만, 늘 일치하지는 않습니다.
+
+<Deeper level={3} title="계산으로 방향족성을 평가하는 방법">
+
+1. **등결합 반응 에너지**: 반응물과 생성물의 결합 종류와 수가 같게 짠 가상 반응(isodesmic, 더 엄밀하게 맞춘 homodesmotic 반응)의 에너지를 계산합니다. 결합 종류가 같아 방법의 오차가 상쇄되고, 남는 차이를 고리의 추가 안정화로 읽습니다. 기준 분자를 어떻게 고르느냐에 따라 값이 달라집니다.
+2. **핵 독립 화학적 이동**(nucleus-independent chemical shift, NICS): 고리 중심(NICS(0))이나 그 위 1 Å 지점(NICS(1))에 원자 없는 점을 두고 자기 차폐를 계산해 부호를 바꾼 값입니다. 음수이면 반자기성 고리 전류(방향족), 양수이면 상자기성 고리 전류(반방향족)를 뜻합니다. 계산은 [[nmr-parameter-calculation]]과 같은 자기 차폐 계산입니다.
+3. **결합 길이 교대**(bond length alternation): [[geometry-optimization|최적화]]한 구조에서 이웃 결합 길이의 차이를 봅니다. 차이가 0에 가까울수록 비편재화가 큽니다.
+
+세 지표는 서로 다른 물리량을 재므로, 한 지표만으로 결론을 내리지 않고 함께 보고합니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 풀이기에서 **분자**를 벤젠으로 두고 준위가 1개, 2개, 2개, 1개로 묶이는지, "비편재화 에너지"가 2.000인지 보세요. 다음으로 사이클로부타디엔을 고르면 비편재화 에너지가 0이 되고, 가운데 두 준위에 전자가 하나씩 들어간 것이 보입니다{/* src: tests/huckel.test.ts */}. **MO 선택**으로 두 분자의 가장 높은 점유 오비탈을 차례로 골라 원의 위상을 비교해 보세요.
+
+<HuckelSolver client:visible initialMolecule="benzene" />
+
+뷰어는 휘켈 근사 없이 RHF/STO-3G로 계산한 벤젠의 π 오비탈입니다. 에너지는 −0.455 Ha 1개, −0.279 Ha 2개, +0.268 Ha 2개, +0.502 Ha 1개로 1:2:2:1 패턴입니다{/* src: public/data/mo_index.json (benzene π1 −0.45488056, π2·π3 −0.27913562, π4·π5 0.26810723, π6 0.50210081 Ha) */}. π1부터 π6까지 고르며 고리 면에 수직인 마디면이 0, 1, 1, 2, 2, 3개로 늘어나는지 세어 보세요. 점유된 π1–π3과 빈 π4–π5 사이의 간격 0.547 Ha가{/* src: public/data/mo_index.json 에서 계산 — 0.26810723 − (−0.27913562) = 0.54724285 */} 닫힌 껍질 벤젠이 쉽게 반응하지 않는 오비탈적 근거입니다.
+
+<MOViewer
+  client:visible
+  molecule="benzene"
+  orbital="π1"
+  molecules={['benzene']}
+  title="벤젠의 π 분자 오비탈 (RHF/STO-3G)"
+  hint="π1부터 π6까지 차례로 고르고, 드래그로 분자를 돌려 고리 면에 수직인 마디면을 셉니다."
+  question="축퇴된 짝(π2·π3, π4·π5)은 마디면 수가 같나요? 전자 6개가 π1–π3을 채우면 왜 닫힌 껍질이 되나요?"
+/>
+
+## 코드로 확인하기
+
+이 코드는 `huckel` 모듈로 고리 크기 3–8의 준위를 구하고, 어떤 π 전자 수에서 모든 오비탈이 비거나 꽉 차는지 찾습니다. 출력의 "closed shell" 목록은 모든 고리에서 2, 6, 10, …으로 시작하고, 마지막 수는 모든 준위가 꽉 찬 2N입니다{/* src: python/expected/aromaticity_rings.txt */}. 아래 표에서는 $\mathrm{C_5H_5^-}$, 벤젠, $\mathrm{C_7H_7^+}$가 모두 π 전자 6개의 닫힌 껍질이고, 사이클로부타디엔과 평면 사이클로옥타테트라엔($\mathrm{C_8H_8}$, 8개)은 열린 껍질입니다{/* src: python/expected/aromaticity_rings.txt */}. 실제 사이클로옥타테트라엔은 평면이 아닌 욕조 모양으로 휘어 공액을 끊으므로 반방향족성을 피합니다.
+
+<PyRunner client:visible module="huckel" code={ringsCode} expected={ringsExpected} title="고리 크기와 4n+2 규칙 — 휘켈 준위" />
+
+## 계산화학 실무에서는
+
+방향족성 판단은 대개 DFT로 구조를 최적화해 결합 길이를 보고, 같은 구조에서 NICS나 등결합 반응 에너지를 계산하는 순서로 합니다([[density-functional-theory]]). 새 헤테로고리, 금속을 포함한 고리, 들뜬 상태의 방향족성을 논할 때 특히 이런 계산이 쓰이고, π 전자 수 세기는 반응성을 예측하는 첫 어림으로 쓰입니다([[frontier-molecular-orbital-theory]]).
+
+다음 경우에는 4n+2 규칙이나 단일 지표가 틀릴 수 있습니다.
+
+- **다고리 분자**: 휘켈 규칙은 단일 고리에서 유도되었습니다. 융합된 고리에서는 전체 π 전자 수만으로 판단할 수 없습니다. 파이렌은 π 전자가 16개(4n)이지만 방향족으로 분류됩니다.
+- **비평면 구조**: 고리가 휘면 p 오비탈의 겹침이 끊어집니다. 사이클로옥타테트라엔처럼 구조가 바뀌면 "반방향족"이 아니라 "비방향족"이 됩니다.
+- **들뜬 상태**: 가장 낮은 삼중항 들뜬 상태에서는 4n과 4n+2의 역할이 뒤바뀐다는 베어드 규칙(Baird's rule)이 있어, 바닥 상태의 규칙을 그대로 쓰면 틀립니다.
+- **지표끼리의 불일치**: NICS는 계산 지점과 σ 전자의 기여에 민감하고, 등결합 반응 에너지는 기준 분자 선택에 따라 달라집니다. 한 숫자로 "방향족성 몇 %"를 말할 수 없습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="벤젠의 단일 결합과 이중 결합은 빠르게 자리를 바꾼다">
+두 케쿨레 구조는 실제로 오가는 두 상태가 아니라, 하나의 구조를 선 그림으로 나타내려고 쓰는 두 극단입니다. 벤젠은 처음부터 여섯 결합이 같은 하나의 구조이고, π 전자는 여섯 탄소 전체에 퍼진 오비탈에 들어 있습니다.
+</Callout>
+
+<Callout type="misconception" title="π 전자가 6개면 방향족이다">
+전자 수는 조건 하나일 뿐입니다. 헥사트라이엔도 π 전자가 6개이지만 고리가 아니어서 축퇴 짝 준위가 없고, 사이클로펜타다이엔은 CH₂ 탄소가 공액을 끊습니다. 고리, 평면, 모든 고리 원자의 p 오비탈 참여, 4n+2개 π 전자가 함께 맞아야 합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="트로필륨 양이온(C₇H₇⁺)의 π 전자 수와 휘켈 규칙에 따른 판정은?"
+  options={['7개, 비방향족', '8개, 반방향족', '6개, 방향족', '6개, 반방향족']}
+  answer={2}
+  explanation="탄소 7개가 p 오비탈을 하나씩 내면 중성일 때 7개인데, 양전하로 전자 하나가 빠져 6개입니다. 6 = 4n + 2(n = 1)이므로 방향족입니다. 코드 출력에서도 C7H7+는 닫힌 껍질(closed = True)입니다."
+/>
+
+<Quiz
+  client:visible
+  question="피리딘과 피롤은 둘 다 π 전자 6개의 방향족입니다. 질소의 비공유 전자쌍에 대해 옳은 것은?"
+  options={[
+    '두 분자 모두 비공유 전자쌍이 π 전자에 포함된다',
+    '피리딘의 비공유 전자쌍은 고리 면 안에 있어 세지 않고, 피롤의 비공유 전자쌍은 p 오비탈에 있어 센다',
+    '피리딘의 비공유 전자쌍만 π 전자에 포함된다',
+    '두 분자 모두 비공유 전자쌍은 세지 않는다',
+  ]}
+  answer={1}
+  explanation="피리딘의 N은 이중 결합에 참여하며 p 오비탈에 전자 1개를 내고, 비공유 전자쌍은 고리 면 안의 오비탈에 있습니다. 피롤의 N–H 질소는 비공유 전자쌍을 p 오비탈에 넣어야 6개가 됩니다."
+/>
+
+<Quiz
+  client:visible
+  question="휘켈 계산에서 평면 사이클로옥타테트라엔(π 전자 8개)이 열린 껍질(closed = False)로 나오는 까닭은?"
+  options={[
+    '8개는 4n개라서 마지막 축퇴 짝 준위(x = 0 두 개)가 반만 차기 때문',
+    '고리가 커서 휘켈 근사를 쓸 수 없기 때문',
+    '탄소가 짝수 개라서 항상 열린 껍질이기 때문',
+    '모든 준위가 꽉 차서 더 들어갈 자리가 없기 때문',
+  ]}
+  answer={0}
+  explanation="N = 8 고리의 준위는 2, 1.414(2개), 0(2개), −1.414(2개), −2입니다. 전자 8개 중 6개가 아래 세 준위를 채우고, 남은 2개가 x = 0 짝 준위에 하나씩 들어갑니다. 벤젠도 탄소가 짝수이지만 6개(4n + 2)라 닫힌 껍질입니다."
+/>
+
+<Quiz
+  client:visible
+  question="벤젠의 휘켈 비편재화 에너지 2|β|는 어떤 두 값의 차이인가요?"
+  options={[
+    'π1과 π6 오비탈 에너지의 차이',
+    '실제 π 에너지 6α + 8β와 고립된 이중 결합 세 개의 6α + 6β',
+    'HOMO와 LUMO의 에너지 차이',
+    '벤젠과 사이클로부타디엔의 총 π 에너지 차이',
+  ]}
+  answer={1}
+  explanation="비편재화 에너지는 같은 수의 π 전자를 고립된 에틸렌형 이중 결합에 나눠 담은 기준(6α + 6β)과 실제 π 에너지(6α + 8β)의 차이 2β, 곧 β < 0이므로 2|β|의 안정화입니다. π1과 π6의 차이는 4|β|입니다."
+/>

@@ -1,0 +1,248 @@
+---
+title: 파울리 원리와 슬레이터 행렬식
+titleEn: Pauli principle and Slater determinants
+aliases: [슬레이터 행렬식, 파울리 배타 원리, 반대칭성, Slater determinant, Pauli exclusion principle, antisymmetry principle]
+level: 2
+tracks: [electronic-structure]
+summary: 전자 파동함수의 반대칭성을 행렬식으로 보장하고 배타 원리를 이끌어 낸다.
+prerequisites: [many-electron-atom, dirac-notation]
+related: [electron-spin, term-symbol, electron-correlation, second-quantization]
+applications: [configuration-interaction, unrestricted-hartree-fock]
+estimatedMinutes: 40
+references:
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 2장 (2.2절 스핀 오비탈, 하트리 곱, 슬레이터 행렬식)"
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach, 8장 (다전자 원자: 파울리 원리와 슬레이터 행렬식)"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import slaterExpected from '../../../python/expected/slater_det.txt?raw';
+
+export const slaterCode = `import numpy as np
+from math import factorial, sqrt
+
+# 1차원 상자(L = 1) 속 공간 오비탈 두 개
+def phi1(x):
+    return sqrt(2) * np.sin(np.pi * x)
+
+def phi2(x):
+    return sqrt(2) * np.sin(2 * np.pi * x)
+
+# 스핀 오비탈 = 공간 오비탈 × 스핀 함수. 전자 좌표는 (위치 x, 스핀 "a" 또는 "b").
+def spin_orbital(phi, spin):
+    return lambda x, s: phi(x) * (1.0 if s == spin else 0.0)
+
+def slater(orbitals, electrons):
+    """행 = 전자, 열 = 스핀 오비탈인 행렬의 행렬식을 sqrt(N!)로 나눈 값"""
+    M = np.array([[chi(x, s) for chi in orbitals] for (x, s) in electrons])
+    return np.linalg.det(M) / sqrt(factorial(len(orbitals)))
+
+def show(v):
+    return f"{round(float(v), 10) + 0.0:+.6f}"
+
+c1a, c1b = spin_orbital(phi1, "a"), spin_orbital(phi1, "b")
+c2a, c2b = spin_orbital(phi2, "a"), spin_orbital(phi2, "b")
+
+print("1) 두 전자 맞바꾸기 (오비탈 1α, 1β)")
+print("   Ψ(1, 2) =", show(slater([c1a, c1b], [(0.3, "a"), (0.6, "b")])))
+print("   Ψ(2, 1) =", show(slater([c1a, c1b], [(0.6, "b"), (0.3, "a")])))
+print("2) 같은 스핀 오비탈 1α를 두 번 쓰기")
+print("   Ψ       =", show(slater([c1a, c1a], [(0.3, "a"), (0.6, "a")])))
+print("3) 전자 1을 x1 = 0.40에 두고 전자 2를 옮기기")
+print("    x2    같은 스핀(1α,2α)   반대 스핀(1α,2β)")
+for x2 in [0.10, 0.25, 0.35, 0.40, 0.45]:
+    same = slater([c1a, c2a], [(0.40, "a"), (x2, "a")])
+    diff = slater([c1a, c2b], [(0.40, "a"), (x2, "b")])
+    print(f"   {x2:.2f}      {show(same)}          {show(diff)}")
+print("4) 전자 3개 (1α, 1β, 2α): 전자 1과 3을 맞바꾸기")
+orbs = [c1a, c1b, c2a]
+print("   Ψ(1, 2, 3) =", show(slater(orbs, [(0.2, "a"), (0.5, "b"), (0.7, "a")])))
+print("   Ψ(3, 2, 1) =", show(slater(orbs, [(0.7, "a"), (0.5, "b"), (0.2, "a")])))
+
+# 바꿔 보기
+#   2)에서 [c1a, c1b] 로 바꾸기 (같은 공간 오비탈, 반대 스핀) → 0이 아닌가요?
+#   4)에서 orbs = [c1a, c1b, c1a] 로 바꾸기                      → 결과는?
+`;
+
+## 왜 중요한가
+
+전자는 서로 구별할 수 없는 페르미온(fermion)이어서, 두 전자의 좌표를 맞바꾸면 파동함수의 부호가 바뀌어야 합니다. 이 반대칭성(antisymmetry)을 자동으로 만족시키는 가장 간단한 파동함수가 슬레이터 행렬식(Slater determinant)이고, "한 오비탈에 같은 스핀의 전자는 하나뿐"이라는 파울리 배타 원리(Pauli exclusion principle)는 여기서 저절로 나옵니다. [[hartree-fock|하트리–폭]] 방법은 슬레이터 행렬식 하나에서 출발하고, 더 정확한 방법들은 행렬식 여러 개를 섞습니다.
+
+## 직관으로 이해하기
+
+똑같이 생긴 동전 두 개를 탁자 위에 놓고, 눈을 감은 사이 누군가 둘의 자리를 바꿨다고 해 봅시다. 눈을 떠도 바뀌었는지 알 길이 없습니다. 전자는 이보다 더 철저하게 똑같아서, 원리적으로도 "1번 전자", "2번 전자"라는 이름표를 붙일 수 없습니다. 동전은 그래도 각자의 경로를 따라 움직였다고 말할 수 있지만, 전자에게는 그런 경로조차 없다는 점에서 비유가 어긋납니다.
+
+이름표가 의미 없으니, 두 전자를 맞바꿔도 관측할 수 있는 확률은 달라질 수 없습니다. 확률은 파동함수의 제곱이므로 맞바꾼 파동함수는 원래 것과 같거나 부호만 반대여야 합니다. 전자는 자연이 정한 대로 "부호가 반대"인 쪽입니다.
+
+이 요구 하나에서 중요한 결론이 나옵니다.
+
+- **배타 원리**: 두 전자가 위치와 스핀까지 완전히 같은 상태에 있으면, 맞바꿔도 똑같은 파동함수가 자기 자신의 반대 부호와 같아야 하므로 0이 됩니다. 그런 배치는 존재할 수 없습니다.
+- **같은 스핀끼리는 서로 피한다**: 같은 스핀의 두 전자가 같은 자리에 올 확률은 0이고, 가까운 자리에 올 확률도 작습니다. 이 빈자리를 교환 구멍(exchange hole)이라 합니다.
+- **행렬식이라는 도구**: 행렬식은 두 줄을 바꾸면 부호가 바뀌고 같은 줄이 두 번 있으면 0이 됩니다. 전자가 따라야 할 규칙을 이미 갖춘 수학 도구입니다.
+
+## 수식으로 보기
+
+### 스핀 오비탈과 하트리 곱
+
+전자 하나의 상태는 공간 부분과 [[electron-spin|스핀]] 부분의 곱인 스핀 오비탈(spin orbital)로 나타냅니다. 전자 좌표 $\mathbf{x} = (\mathbf{r}, \omega)$는 위치와 스핀 좌표를 함께 뜻합니다.
+
+$$
+\chi(\mathbf{x}) = \phi(\mathbf{r})\,\alpha(\omega) \quad \text{or} \quad \phi(\mathbf{r})\,\beta(\omega)
+$$
+
+전자 1은 $\chi_i$에, 전자 2는 $\chi_j$에 넣은 하트리 곱(Hartree product) $\chi_i(\mathbf{x}_1)\chi_j(\mathbf{x}_2)$가 가장 먼저 떠오르는 2전자 파동함수입니다. 그러나 두 전자를 맞바꾸면 $\chi_i(\mathbf{x}_2)\chi_j(\mathbf{x}_1)$이 되어 원래 함수의 $-1$배가 아닙니다. 하트리 곱은 "전자 1은 이 오비탈에 있다"고 이름표를 붙이므로 반대칭 요구를 어깁니다.
+
+### 2전자 슬레이터 행렬식
+
+두 배치를 빼서 묶으면 반대칭 함수가 됩니다. 이것을 행렬식으로 쓴 것이 슬레이터 행렬식입니다(행은 전자, 열은 스핀 오비탈).
+
+$$
+\begin{aligned}
+\Psi(\mathbf{x}_1,\mathbf{x}_2)
+&= \frac{1}{\sqrt{2}}
+\begin{vmatrix}
+\chi_i(\mathbf{x}_1) & \chi_j(\mathbf{x}_1)\\
+\chi_i(\mathbf{x}_2) & \chi_j(\mathbf{x}_2)
+\end{vmatrix} \\
+&= \frac{1}{\sqrt{2}}\Big[\chi_i(\mathbf{x}_1)\chi_j(\mathbf{x}_2) - \chi_j(\mathbf{x}_1)\chi_i(\mathbf{x}_2)\Big]
+\end{aligned}
+$$
+
+전개한 식에서 두 가지를 바로 읽을 수 있습니다.
+
+- **반대칭**: $\mathbf{x}_1$과 $\mathbf{x}_2$를 바꾸면 두 항의 자리가 바뀌어 부호가 반대가 됩니다. 행렬식에서는 두 행을 바꾼 것입니다.
+- **배타 원리**: $\chi_i = \chi_j$이면 두 항이 같아 $\Psi = 0$입니다. 행렬식의 두 열이 같으면 0이기 때문입니다. 같은 스핀 오비탈에는 전자가 둘 들어갈 수 없고, 한 공간 오비탈에는 스핀이 반대인 전자 둘까지만 들어갑니다. [[many-electron-atom|다전자 원자]]의 전자 배치 규칙이 이것입니다.
+
+### N전자 일반형
+
+$N$개 전자에 대해서는 $N \times N$ 행렬식을 씁니다. 행렬식을 전개하면 $N!$개의 항이 생기므로 규격화 인자는 $1/\sqrt{N!}$입니다.
+
+$$
+\Psi = \frac{1}{\sqrt{N!}}
+\begin{vmatrix}
+\chi_1(\mathbf{x}_1) & \cdots & \chi_N(\mathbf{x}_1)\\
+\vdots & \ddots & \vdots\\
+\chi_1(\mathbf{x}_N) & \cdots & \chi_N(\mathbf{x}_N)
+\end{vmatrix}
+$$
+
+줄여서 $\lvert\chi_1\chi_2\cdots\chi_N\rangle$으로 씁니다([[dirac-notation]]). 같은 스핀의 두 전자가 같은 위치에 오면 두 행이 같아져 $\Psi = 0$이 됩니다. 이것이 교환 구멍입니다. 반면 스핀이 반대인 두 전자는 행렬식 하나 안에서 서로의 위치와 무관하게 움직입니다. 전자 사이의 쿨롱 반발 때문에 서로 피하는 효과, 곧 전자 상관은 단일 행렬식에 들어 있지 않으며 이는 [[electron-correlation]]에서 다룹니다.
+
+<Deeper level={2} title="규격화 인자 1/√2와 1/√N!">
+
+스핀 오비탈이 정규 직교한다고 하면($\langle\chi_i\vert\chi_j\rangle = \delta_{ij}$) 2전자 행렬식의 크기는 다음과 같습니다.
+
+$$
+\langle\Psi\vert\Psi\rangle = \tfrac{1}{2}\big(1 + 1 - 0 - 0\big) = 1
+$$
+
+1. 같은 항끼리의 적분: $\langle\chi_i\chi_j\vert\chi_i\chi_j\rangle = 1$이 두 번 나옵니다.
+2. 엇갈린 항의 적분: $\langle\chi_i\vert\chi_j\rangle\langle\chi_j\vert\chi_i\rangle = 0$이 두 번 나옵니다.
+3. $N$전자에서는 $N!$개의 항이 각각 1을 주고 엇갈린 항은 모두 0이므로, 크기가 $N!$이 되어 $1/\sqrt{N!}$을 곱합니다.
+
+</Deeper>
+
+<Deeper level={3} title="교환 구멍은 같은 스핀 쌍에만 생긴다">
+
+공간 오비탈 $\phi_a$, $\phi_b$에 전자 두 개를 넣고, 두 전자를 위치 $\mathbf{r}_1$, $\mathbf{r}_2$에서 발견할 확률 밀도를 스핀에 대해 적분해 봅니다. 같은 스핀($\phi_a\alpha$, $\phi_b\alpha$)이면 다음과 같습니다.
+
+$$
+P_{\uparrow\uparrow} = \tfrac{1}{2}\big\lvert \phi_a(\mathbf{r}_1)\phi_b(\mathbf{r}_2) - \phi_b(\mathbf{r}_1)\phi_a(\mathbf{r}_2)\big\rvert^2
+$$
+
+$\mathbf{r}_1 = \mathbf{r}_2$에서 0이 됩니다. 반대 스핀($\phi_a\alpha$, $\phi_b\beta$)이면 두 항의 엇갈린 곱에 스핀 적분 $\langle\alpha\vert\beta\rangle = 0$이 곱해져 사라집니다.
+
+$$
+P_{\uparrow\downarrow} = \tfrac{1}{2}\Big(\lvert\phi_a(\mathbf{r}_1)\phi_b(\mathbf{r}_2)\rvert^2 + \lvert\phi_b(\mathbf{r}_1)\phi_a(\mathbf{r}_2)\rvert^2\Big)
+$$
+
+이 식에는 두 위치를 엮는 항이 없어 $\mathbf{r}_1 = \mathbf{r}_2$에서도 0이 아닙니다. 같은 스핀 쌍에서 나타난 엇갈린 항은 하트리–폭 에너지의 교환 적분으로 이어집니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+이 개념에는 위젯 대신 손 계산을 해 봅니다. 종이에 2×2 행렬식을 쓰고 순서대로 전개해 보세요.
+
+1. 헬륨 바닥 상태처럼 $\chi_1 = 1s\,\alpha$, $\chi_2 = 1s\,\beta$를 넣고 전개한 뒤, 공통인 공간 부분을 묶어 보세요. 결과는 $1s(\mathbf{r}_1)\,1s(\mathbf{r}_2)$에 스핀 부분 $\tfrac{1}{\sqrt2}[\alpha(1)\beta(2) - \beta(1)\alpha(2)]$를 곱한 꼴입니다. 공간 부분은 대칭이고 반대칭성은 모두 스핀 부분이 맡습니다.
+2. 두 열을 모두 $1s\,\alpha$로 바꿔 전개하면 두 항이 같아 0이 되는지 확인하세요.
+3. 리튬의 세 번째 전자를 $1s\,\alpha$에 넣은 3×3 행렬식은 첫째 열과 셋째 열이 같습니다. 이 행렬식이 0이라는 것이 세 번째 전자가 2s로 가야 하는 이유입니다.
+
+## 코드로 확인하기
+
+손 계산을 숫자로 확인합니다. 아래 코드는 [[particle-in-a-box|상자 속 입자]]의 두 오비탈에 스핀을 붙여 스핀 오비탈을 만들고, 오비탈 값의 행렬을 `numpy.linalg.det`로 계산합니다. 출력에서 볼 것은 네 가지입니다{/* src: python/expected/slater_det.txt */}.
+
+- 두 전자를 맞바꾸면 +1.088125가 −1.088125로 부호만 바뀝니다.
+- 같은 스핀 오비탈을 두 번 쓰면 +0.000000입니다.
+- 전자 1을 x = 0.40에 고정하고 전자 2를 옮기면, 같은 스핀일 때는 x2 = 0.40에서 0이 되고 그 근처에서 작아지지만, 반대 스핀일 때는 +0.790569로 0이 아닙니다.
+- 전자 3개의 3×3 행렬식에서도 전자 1과 3을 바꾸면 −1.533948이 +1.533948이 됩니다.
+
+<PyRunner client:visible code={slaterCode} expected={slaterExpected} title="슬레이터 행렬식 — 부호 바뀜과 배타 원리" />
+
+## 계산화학 실무에서는
+
+하트리–폭과 콘–샴 [[density-functional-theory|DFT]]는 모두 오비탈로 만든 행렬식 하나로 전자를 기술합니다. 더 정확한 [[configuration-interaction|배치 상호작용]]이나 결합 클러스터 방법은 전자를 빈 오비탈로 옮긴 행렬식들을 기저로 삼습니다. 프로그램은 $N!$개의 항을 실제로 전개하지 않고, 행렬식 사이의 해밀토니안 행렬 원소를 오비탈 적분으로 바로 계산하는 규칙을 씁니다.
+
+단일 슬레이터 행렬식의 한계는 다음과 같습니다.
+
+- **전자 상관이 없습니다**: 반대 스핀 전자는 서로의 위치를 모른 채 움직입니다. 이 때문에 생기는 에너지 오차가 상관 에너지입니다.
+- **결합이 끊어지는 경우**: H₂를 해리시키면 행렬식 하나로는 올바른 극한을 줄 수 없고, 행렬식 두 개 이상이 필요합니다. 이런 경우가 [[casscf]]의 대상입니다.
+- **일부 스핀 상태**: 열린 껍질 일중항처럼 행렬식 하나로 쓸 수 없는 스핀 상태가 있습니다. α와 β 오비탈을 따로 두는 [[unrestricted-hartree-fock|UHF]] 행렬식은 스핀 고유함수가 아닐 수 있어 스핀 오염이 생깁니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="파울리 원리는 한 오비탈에 전자가 두 개까지 들어간다는 별도의 규칙이다">
+이 규칙은 반대칭성의 결과입니다. 같은 스핀 오비탈에 두 전자를 넣으면 행렬식의 두 열이 같아져 파동함수가 0이 됩니다. 한 공간 오비탈에 두 개까지 들어가는 것은 α와 β라는 서로 다른 스핀 오비탈이 둘 있기 때문입니다.
+</Callout>
+
+<Callout type="misconception" title="교환 구멍은 전자끼리 전기적으로 밀어내서 생긴다">
+교환 구멍은 전자 사이의 반발을 전혀 넣지 않아도 반대칭성만으로 생기며, 같은 스핀 쌍에만 나타납니다. 쿨롱 반발 때문에 전자가 서로 피하는 효과는 쿨롱 구멍(Coulomb hole)이라 부르는 전자 상관이고, 단일 행렬식에는 들어 있지 않습니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="리튬 원자의 전자 3개를 1sα, 1sβ, 1sα 스핀 오비탈에 넣은 3×3 슬레이터 행렬식의 값은?"
+  options={['스핀 오비탈 값의 곱', '0', '1/√6', '전자 순서에 따라 +1 또는 −1']}
+  answer={1}
+  explanation="첫째 열과 셋째 열이 같은 스핀 오비탈 1sα이므로 행렬식은 0입니다. 이런 배치는 존재할 수 없으므로 세 번째 전자는 2s 오비탈로 가야 합니다. 1/√6은 규격화 인자일 뿐 행렬식의 값이 아닙니다."
+/>
+
+<Quiz
+  client:visible
+  question="전자 4개를 서로 다른 정규 직교 스핀 오비탈 4개에 넣은 슬레이터 행렬식의 규격화 인자는?"
+  options={['1/4', '1/√4 = 1/2', '1/√24', '1/24']}
+  answer={2}
+  explanation="4×4 행렬식은 4! = 24개의 항으로 전개되고, 각 항의 크기가 1이며 엇갈린 항은 직교성으로 0이 되어 전체 크기가 24입니다. 따라서 1/√24를 곱합니다."
+/>
+
+<Quiz
+  client:visible
+  question="실습 출력의 3)에서 x2 = 0.40일 때 같은 스핀 쌍은 0, 반대 스핀 쌍은 +0.790569입니다. 이 결과가 보여 주는 것은?"
+  options={[
+    '두 전자는 스핀과 무관하게 같은 위치에 올 수 없다',
+    '같은 스핀 전자 사이에만 교환 구멍이 있고, 반대 스핀 전자는 단일 행렬식에서 서로를 피하지 않는다',
+    '반대 스핀 전자 사이의 쿨롱 반발이 단일 행렬식에 이미 들어 있다',
+    '행렬식 계산의 반올림 오차이다',
+  ]}
+  answer={1}
+  explanation="같은 스핀이면 두 전자의 좌표가 같아질 때 행렬식의 두 행이 같아져 0이 됩니다. 반대 스핀 쌍은 스핀 좌표가 달라 행이 같아지지 않으므로 같은 위치에서도 0이 아닙니다. 반대 스핀 전자가 서로 피하는 효과는 전자 상관으로, 단일 행렬식에는 없습니다."
+/>
+
+<Quiz
+  client:visible
+  question="하트리 곱 χ₁(x₁)χ₂(x₂)가 전자의 파동함수로 부족한 가장 중요한 이유는?"
+  options={[
+    '규격화할 수 없기 때문',
+    '두 전자를 맞바꾸면 부호가 바뀌지 않아 반대칭성을 만족하지 않기 때문',
+    '스핀을 포함할 수 없기 때문',
+    '에너지를 계산할 수 없기 때문',
+  ]}
+  answer={1}
+  explanation="하트리 곱은 전자에 이름표를 붙여 전자 1은 χ₁, 전자 2는 χ₂에 있다고 정합니다. 맞바꾸면 χ₁(x₂)χ₂(x₁)이 되어 원래 함수의 −1배가 아닙니다. 하트리 곱도 규격화할 수 있고 스핀 오비탈로 만들 수 있으며 에너지도 계산할 수 있습니다."
+/>

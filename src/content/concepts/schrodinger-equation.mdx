@@ -1,0 +1,193 @@
+---
+title: 슈뢰딩거 방정식
+titleEn: Schrödinger equation
+aliases: [파동 방정식, 시간 의존 슈뢰딩거 방정식, 시간 비의존 슈뢰딩거 방정식, Schrodinger equation, TDSE, TISE]
+level: 1
+tracks: [quantum-basics]
+summary: 해밀토니안으로 계의 파동함수와 에너지를 결정하는 양자역학의 기본 방정식.
+prerequisites: [wave-particle-duality, differential-equation]
+related: [quantum-tunneling, harmonic-oscillator, hydrogen-atom]
+applications: [born-oppenheimer, hartree-fock, density-functional-theory]
+contrasts: [classical-mechanics]
+estimatedMinutes: 30
+references:
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach, 3장 (슈뢰딩거 방정식과 상자 속 입자)"
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 2장 (2.1절 전자 문제: 분자 해밀토니안)"
+status: published
+reviewed: false
+---
+
+import ParticleInBox from '../../components/viz/ParticleInBox';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import schExpected from '../../../python/expected/schrodinger_equation_ho_levels.txt?raw';
+
+export const schCode = `import numpy as np
+
+# 원자 단위(ħ = m = 1)에서 H = -½ d²/dx² + V(x), V(x) = x²/2 (조화 퍼텐셜).
+# 구간 [-8, 8]을 격자 400개로 나누고 양 끝에서 ψ = 0으로 둡니다.
+n = 400
+x = np.linspace(-8.0, 8.0, n + 2)[1:-1]   # 양 끝 점(벽)을 뺀 내부 격자점
+h = x[1] - x[0]
+
+# 운동 에너지: -½ ψ'' ≈ -½ (ψ[i-1] - 2ψ[i] + ψ[i+1]) / h²  → 삼중대각 행렬
+T = (np.diag(np.full(n, 1.0 / h**2))
+     + np.diag(np.full(n - 1, -0.5 / h**2), 1)
+     + np.diag(np.full(n - 1, -0.5 / h**2), -1))
+V = np.diag(0.5 * x**2)                    # 퍼텐셜 에너지는 대각 행렬
+E = np.linalg.eigvalsh(T + V)[:6]          # 해밀토니안 행렬의 낮은 고유값 6개
+
+print("준위 E:  ", np.round(E, 4))
+print("간격 ΔE: ", np.round(np.diff(E), 4))
+
+# 바꿔 보기
+#   V = np.diag(0.5 * x**2) 를 np.diag(np.where(abs(x) < 2, 0.0, 50.0)) 로
+#     → 퍼텐셜이 바뀌면 준위 간격도 위로 갈수록 벌어지나요? (유한 우물)
+#   n = 200  → 오차가 커지나요?
+`;
+
+## 왜 중요한가
+
+슈뢰딩거 방정식(Schrödinger equation)은 계의 [[wave-particle-duality|파동처럼 행동하는 입자]]를 기술하는 양자역학의 기본 방정식입니다. 해밀토니안(Hamiltonian)이라는 에너지 연산자를 정하면, 이 방정식이 허용되는 에너지와 파동함수를 줍니다. 계산화학이 하는 일은 사실상 분자에 대한 이 방정식을 근사해서 푸는 것이고, [[hartree-fock|하트리–폭]]이나 [[density-functional-theory|DFT]] 같은 방법은 모두 그 근사의 이름입니다.
+
+## 직관으로 이해하기
+
+욕조에 물을 받아 한쪽 끝을 살짝 흔들어 보세요. 아무렇게나 일렁이는 것이 아니라 욕조 길이에 맞는 몇 가지 일렁임만 오래 남습니다. 물의 운동 법칙은 하나뿐이지만 욕조의 벽이 어떤 일렁임을 허용할지 골라 줍니다.
+
+슈뢰딩거 방정식도 같은 구조입니다. 방정식은 "파동함수가 에너지와 어떤 관계를 가져야 하는가"라는 법칙이고, 벽이나 무한히 먼 곳에서 파동함수가 0이어야 한다는 경계 조건(boundary condition)이 허용되는 해를 거릅니다. 걸러진 해에만 띄엄띄엄한 에너지가 대응하는데, 이것이 양자화입니다. 그래서 [[particle-in-a-box|상자 속 입자]]처럼 가두면 에너지가 띄엄띄엄해지고, 가두지 않은 자유 입자는 어떤 에너지든 가질 수 있습니다.
+
+방정식의 재료는 두 가지입니다.
+
+- **해밀토니안**: 운동 에너지와 퍼텐셜 에너지(potential energy)를 합친 총 에너지의 "작성법"입니다. 고전 역학에서 총 에너지를 운동 + 위치 에너지로 적는 것과 같은 구조입니다.
+- **파동함수**: 상태를 담은 함수입니다. 그 자체는 관측되지 않지만 크기의 제곱이 입자를 발견할 확률 밀도를 줍니다.
+
+방정식에는 두 가지 꼴이 있습니다. 시간 의존 식은 상태가 시간이 흐르면서 어떻게 변하는지를 말하고, 시간 비의존 식은 에너지가 딱 정해진 상태가 무엇인지를 묻습니다. 에너지가 정해진 상태의 확률 분포는 시간이 지나도 변하지 않으므로 정상 상태(stationary state)라고 부릅니다. 분자 계산이 대부분 시간 비의존 식을 푸는 것은 우리가 안정한 분자의 정상 상태에 관심이 있기 때문입니다.
+
+## 수식으로 보기
+
+1차원에서 질량 $m$인 입자의 시간 의존 슈뢰딩거 방정식은 시간과 위치에 대한 편미분이 들어 있는 [[differential-equation|미분 방정식]]이고, 해밀토니안과 함께 다음과 같이 씁니다.
+
+$$
+i\hbar\,\frac{\partial \Psi(x,t)}{\partial t} = \hat{H}\,\Psi(x,t), \qquad \hat{H} = -\frac{\hbar^2}{2m}\frac{d^2}{dx^2} + V(x)
+$$
+
+$\hat{H}$의 첫 항이 운동 에너지 연산자, $V(x)$가 퍼텐셜 에너지입니다. 퍼텐셜이 시간에 의존하지 않으면 $\Psi(x,t) = \psi(x)\,e^{-iEt/\hbar}$ 꼴의 해가 있고, 공간 부분은 시간 비의존 방정식을 만족합니다.
+
+$$
+\hat{H}\,\psi(x) = E\,\psi(x)
+$$
+
+이는 [[eigenvalue-problem|고유값 문제]]입니다. $E$가 고유값, $\psi$가 고유함수이고, 경계 조건을 만족하는 $(E, \psi)$ 쌍만 해입니다. 위상 인자 $e^{-iEt/\hbar}$의 절댓값은 1이므로 $\lvert\Psi\rvert^2 = \lvert\psi\rvert^2$이 시간에 따라 변하지 않는 것이 정상 상태입니다.
+
+<Deeper level={2} title="시간 비의존 방정식이 나오는 과정(변수 분리)">
+
+퍼텐셜이 시간에 의존하지 않을 때 $\Psi(x,t) = \psi(x)\,T(t)$로 놓습니다.
+
+1. 시간 의존 방정식에 대입하면 $i\hbar\,\psi\,\dfrac{dT}{dt} = T\,\hat{H}\psi$입니다.
+2. 양변을 $\psi\,T$로 나누면 $i\hbar\,\dfrac{1}{T}\dfrac{dT}{dt} = \dfrac{1}{\psi}\hat{H}\psi$입니다.
+3. 왼쪽은 $t$만, 오른쪽은 $x$만의 함수이므로 둘 다 같은 상수여야 하고, 그 상수를 $E$로 씁니다.
+4. 오른쪽에서 $\hat{H}\psi = E\psi$가, 왼쪽에서 $T(t) = e^{-iEt/\hbar}$가 나옵니다.
+
+</Deeper>
+
+### 분자 해밀토니안의 다섯 항
+
+핵 $A$(전하 $Z_A$, 질량 $M_A$)와 전자 $i$로 이루어진 분자의 해밀토니안은 원자 단위로 다음과 같습니다. $\nabla^2$는 세 좌표에 대한 2계 편미분의 합([[multivariable-calculus|다변수 미적분]]의 라플라시안)입니다.
+
+$$
+\begin{aligned}
+\hat{H} ={}& -\sum_A \frac{1}{2M_A}\nabla_A^2 \;-\; \sum_i \frac{1}{2}\nabla_i^2 \;-\; \sum_{A,i}\frac{Z_A}{r_{Ai}} \\
+& +\sum_{i<j}\frac{1}{r_{ij}} \;+\; \sum_{A<B}\frac{Z_A Z_B}{R_{AB}}
+\end{aligned}
+$$
+
+1. **핵의 운동 에너지**
+2. **전자의 운동 에너지**
+3. **핵–전자 인력**: 거리 $r_{Ai}$에 반비례하는 끌어당김
+4. **전자–전자 반발**: 거리 $r_{ij}$에 반비례하는 밀어냄
+5. **핵–핵 반발**
+
+수소 원자(전자 하나)나 핵을 고정한 H₂⁺처럼 전자가 하나인 계는 정확히 풀 수 있습니다. 그러나 전자가 둘 이상이면 4번 항이 전자 두 개의 좌표를 한 항에 묶어 버려 전자를 하나씩 따로 다루는 변수 분리가 불가능해지고, 정확한 풀이가 없습니다. 그래서 핵과 전자의 운동을 나누는 [[born-oppenheimer|보른–오펜하이머 근사]]로 1번 항을 따로 처리하고, 4번 항은 평균장으로 바꾸는 하트리–폭 같은 근사로 다룹니다.
+
+## 직접 해 보기
+
+경계 조건이 양자화를 만드는 모습을 상자 속 입자로 봅니다. 아래 위젯에서 **n 슬라이더**를 1에서 4까지 올리며 파동함수가 양쪽 벽에서 항상 0으로 끝나는지, 마디가 하나씩 늘어나는지 보세요. 이어서 **L 슬라이더**를 10 Å에서 5 Å으로 줄이면 모든 에너지가 4배가 되는데{/* src: tests/pib.test.ts ("scales as 1/L^2 and 1/m") */}, 가둔 공간이 좁아질수록 허용되는 파장이 짧아지기 때문입니다. 벽 사이를 벗어난 파동함수는 선택지에 없다는 점이 양자화의 출처입니다.
+
+<ParticleInBox client:visible initialN={1} initialL={10} />
+
+## 코드로 확인하기
+
+방정식을 손으로 풀 수 없는 퍼텐셜에서는 격자로 풀어야 합니다. 아래 코드는 [[finite-difference-method|유한차분법]]으로 $\hat{H}$를 행렬로 만든 뒤 대각화합니다. 이번에는 퍼텐셜을 $V = x^2/2$(조화 퍼텐셜)로 바꿨습니다. 출력의 낮은 준위가 0.5, 1.4998, 2.4994, …로 거의 1씩 일정하게 벌어집니다{/* src: python/expected/schrodinger_equation_ho_levels.txt */}. 상자 속 입자와 달리 간격이 일정한 것은 퍼텐셜 모양이 준위 구조를 정하기 때문이며, 정확한 간격은 [[harmonic-oscillator]]에서 유도합니다. 간격이 1에서 조금씩 벗어나는 것은 격자 근사의 오차입니다. 주석의 제안대로 `V`를 바꿔 준위 간격이 어떻게 달라지는지 확인해 보세요.
+
+<PyRunner client:visible code={schCode} expected={schExpected} title="유한차분으로 푸는 슈뢰딩거 방정식 — 조화 퍼텐셜" />
+
+## 계산화학 실무에서는
+
+실무에서 푸는 방정식은 거의 항상 핵을 고정한 전자 문제의 시간 비의존 식입니다. 구조 최적화와 에너지 계산은 이 식의 근사해를, 분광과 광화학은 시간 의존 식이나 그 선형 반응([[time-dependent-dft]])을 씁니다. 방정식 자체는 같고 어떤 근사로 푸느냐가 방법의 이름입니다.
+
+다음 경우에는 이 틀을 그대로 쓸 수 없습니다.
+
+- **정확한 해가 없다**: 전자가 둘 이상이면 해석해가 없어서 항상 근사입니다. 근사의 종류와 오차를 알아야 결과를 믿을 수 있습니다.
+- **비상대론적 방정식이다**: 슈뢰딩거 방정식은 빛의 속도를 무시합니다. 무거운 원소에서는 상대론 효과가 커서 [[scalar-relativistic-method]] 같은 보정이 필요합니다.
+- **핵을 고정한 근사가 깨진다**: 서로 다른 전자 상태의 에너지가 가까워지는 곳에서는 핵과 전자의 운동을 나눌 수 없습니다([[conical-intersection]]).
+- **격자로 풀기는 차원에 약하다**: 위의 격자 방법은 좌표가 하나일 때는 쉽지만, 좌표가 늘면 격자점 수가 거듭제곱으로 불어납니다. 분자 계산이 격자 대신 기저 함수를 쓰는 까닭입니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="파동함수는 입자가 실제로 번져 있는 모습이다">
+파동함수 $\Psi$는 일반적으로 복소수이고 그 자체로는 측정되지 않습니다. 물리적 의미는 $\lvert\Psi\rvert^2$이 위치에 대한 확률 밀도라는 것입니다. 입자가 쪼개져 퍼진 것이 아니라 어디서 발견될지의 확률이 퍼져 있습니다.
+</Callout>
+
+<Callout type="misconception" title="슈뢰딩거 방정식은 시간 비의존 식 하나뿐이다">
+기본 방정식은 시간 의존 식입니다. 시간 비의존 식은 퍼텐셜이 시간에 의존하지 않을 때 에너지가 정해진 상태(정상 상태)를 찾기 위해 변수 분리로 얻은 특수한 꼴입니다. 빛을 쬐거나 분자가 충돌하는 문제처럼 시간이 흐르며 변하는 계는 시간 의존 식이 필요합니다.
+</Callout>
+
+<Callout type="misconception" title="방정식 자체가 에너지를 띄엄띄엄하게 만든다">
+방정식은 연속적인 에너지에서도 풀립니다. 띄엄띄엄해지는 것은 파동함수가 벽에서 0이어야 하고 무한히 먼 곳에서 사라져야 한다는 경계 조건과 규격화(normalization) 조건을 함께 요구할 때입니다. 그래서 가두지 않은 자유 입자의 에너지는 연속입니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="분자 해밀토니안의 다섯 항 중 분자 전체에 대한 슈뢰딩거 방정식을 정확히 풀 수 없게 만드는 가장 직접적인 항은?"
+  options={['핵의 운동 에너지', '핵–전자 인력', '전자–전자 반발', '핵–핵 반발']}
+  answer={2}
+  explanation="전자–전자 반발 1/r_ij는 두 전자의 좌표를 한 항에 묶어서 전자 하나씩 변수를 분리할 수 없게 만듭니다. 핵–전자 인력은 전자가 하나뿐인 수소 원자에도 있고 그 경우는 정확히 풀립니다. 핵–핵 반발은 핵을 고정하면 상수입니다."
+/>
+
+<Quiz
+  client:visible
+  question="에너지가 정해진 정상 상태 Ψ(x, t) = ψ(x)·exp(−iEt/ħ)에서 확률 밀도 |Ψ|²은 시간에 따라 어떻게 되나요?"
+  options={[
+    '시간에 따라 진동한다',
+    '시간에 따라 지수적으로 감소한다',
+    '시간에 따라 변하지 않는다',
+    'E가 클수록 빨리 변한다',
+  ]}
+  answer={2}
+  explanation="위상 인자 exp(−iEt/ħ)의 절댓값은 1이므로 |Ψ|² = |ψ|²이고, 시간이 지나도 같습니다. 그래서 이런 상태를 정상 상태라고 부릅니다."
+/>
+
+<Quiz
+  client:visible
+  question="상자 속 입자에서 n = 3 상태의 에너지는 바닥 상태(n = 1)의 몇 배인가요?"
+  options={['3배', '6배', '4배', '9배']}
+  answer={3}
+  explanation="경계 조건에서 Eₙ = n²h²/8mL²이 나오므로 E₃/E₁ = 3² = 9입니다. 3배는 에너지가 n에 비례한다고 잘못 생각한 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="조화 퍼텐셜의 격자 계산에서 인접 준위 간격이 0.9998, 0.9996, …으로 정확히 1이 아닙니다. 이 차이의 원인으로 가장 알맞은 것은?"
+  options={[
+    '조화 퍼텐셜의 준위는 원래 간격이 점점 줄어든다',
+    '2계 도함수를 격자로 근사하고 구간을 유한하게 잘랐기 때문',
+    '해밀토니안이 에르미트가 아니기 때문',
+    '고유값을 오름차순으로 정렬했기 때문',
+  ]}
+  answer={1}
+  explanation="이 계산은 유한차분으로 도함수를 근사하므로 오차가 있고, 위로 갈수록 파동함수가 더 급하게 휘어 오차가 커집니다. 조화 진동자의 정확한 준위 간격은 일정합니다. 해밀토니안 행렬은 실대칭이고, 정렬은 값에 영향을 주지 않습니다."
+/>

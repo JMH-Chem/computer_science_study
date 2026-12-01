@@ -1,0 +1,308 @@
+---
+title: 기저 집합
+titleEn: Basis sets
+aliases: [basis set, basis sets, 기저함수, 기저 함수, basis function, Gaussian basis set, 가우스 기저 집합, STO-3G, 6-31G(d), cc-pVDZ, def2-SVP]
+level: 2
+tracks: [electronic-structure]
+summary: 분자 오비탈을 전개하는 원자 중심 함수 집합의 구성과 계열, 선택 기준.
+prerequisites: [lcao-molecular-orbitals]
+related: [variational-principle, generalized-eigenvalue-problem, scf-procedure]
+applications: [method-basis-selection, basis-set-superposition-error, post-hf-methods]
+contrasts: [finite-difference-method]
+estimatedMinutes: 40
+references:
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 3장 (3.5절 STO-3G 축약 가우스 함수, 3.6절 다원자 분자의 기저 집합)"
+  - text: "Jensen, Introduction to Computational Chemistry (기저 집합: 슬레이터형과 가우스형, 축약, 분극·확산 함수, 기저 집합 중첩 오차와 외삽)"
+  - text: "Helgaker, Jørgensen & Olsen, Molecular Electronic-Structure Theory (원자 기저 함수와 상관 일치 기저 집합)"
+  - text: "PySCF로 계산한 H₂O RHF 에너지의 기저 의존성: 이 사이트의 scripts/examples/basis_convergence_h2o.py, 출력 python/expected/basis_convergence_h2o.txt"
+status: published
+reviewed: false
+---
+
+import BasisSetFit from '../../components/viz/BasisSetFit';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import stoExpected from '../../../python/expected/basis_sto_ng_overlap.txt?raw';
+
+export const stoCode = `import numpy as np
+
+# 슬레이터 1s(ζ = 1)를 가우스 1·2·3개의 합(STO-1G, 2G, 3G)으로 흉내 냅니다.
+# 원자 단위(bohr). α·d 값은 이 사이트 위젯(src/lib/physics/sto.ts)과 같습니다.
+STO = {
+    1: ([0.27095], [1.0]),
+    2: ([0.151623, 0.851819], [0.678914, 0.430129]),
+    3: ([0.109818, 0.405771, 2.22766], [0.444635, 0.535328, 0.154329]),
+}
+
+r = np.linspace(0.0, 40.0, 400001)   # 핵에서의 거리 격자 (bohr)
+dr = r[1] - r[0]
+slater = np.exp(-r) / np.sqrt(np.pi)  # 규격화된 슬레이터 1s
+
+
+def gto_sum(n):
+    """규격화된 원시 가우스들을 계수 d로 더한 축약 함수."""
+    alphas, ds = STO[n]
+    return sum(d * (2 * a / np.pi) ** 0.75 * np.exp(-a * r**2) for a, d in zip(alphas, ds))
+
+
+def overlap(f, g):
+    """구대칭 함수의 겹침 적분 S = ∫ 4πr² f g dr (사다리꼴 공식)."""
+    y = 4 * np.pi * r**2 * f * g
+    return (y.sum() - 0.5 * (y[0] + y[-1])) * dr
+
+
+i6 = 60000  # r = 6 bohr 의 격자 번호 (간격 0.0001 bohr)
+print(" n   S(Slater, STO-nG)   psi(0)/Slater   psi(6)/Slater")
+for n in (1, 2, 3):
+    g = gto_sum(n)
+    print(f"{n:2d}   {overlap(slater, g):17.6f}   {g[0] / slater[0]:13.4f}   {g[i6] / slater[i6]:13.4f}")
+
+# 바꿔 보기
+#   i6 = 80000               → r = 8 bohr 에서는 꼬리가 얼마나 남나요?
+#   STO[1] = ([0.5], [1.0])  → 지수를 잘못 고르면 겹침이 얼마나 떨어지나요?
+`;
+
+## 왜 중요한가
+
+기저 집합(basis set)은 분자 오비탈을 전개하는 데 쓰는, 원자에 중심을 둔 함수들의 묶음입니다. [[lcao-molecular-orbitals|LCAO]]의 생각을 컴퓨터가 다룰 수 있게 일반화한 것입니다. 모든 분자 계산의 입력에는 "방법/기저 집합"이 함께 적히고, 기저 집합은 정확도와 계산 시간을 방법만큼 크게 좌우합니다.
+
+## 직관으로 이해하기
+
+정해진 모양의 블록 몇 종류로 조각상을 흉내 내는 일을 떠올려 보세요. 블록이 다양할수록 원래 모양에 가까워지지만 작업량이 늘어납니다. 기저 집합은 이 블록 상자입니다. 다만 기저 함수는 원하는 비율로 키우고 줄여 겹쳐 더할 수 있습니다.
+
+분자 오비탈은 공간 전체에 걸친 함수라 그대로는 찾기 어렵습니다. 정해진 함수들의 합으로 쓰면 "함수를 찾는 문제"가 "계수 몇 개를 찾는 행렬 문제"로 바뀝니다.
+
+블록의 모양은 두 가지가 쓰입니다.
+
+- **슬레이터형 오비탈**(Slater-type orbital, STO): [[hydrogen-atom|수소 원자]]의 오비탈처럼 핵에서 뾰족하고 멀리서 천천히 줄어듭니다. 모양이 실제 원자 오비탈에 가깝지만 여러 원자에 걸친 적분이 어렵습니다.
+- **가우스형 오비탈**(Gaussian-type orbital, GTO): 핵에서 둥글고 멀리서 너무 빨리 줄어듭니다. 모양은 덜 맞지만 적분이 쉬워서 여러 개를 묶어 슬레이터형을 흉내 냅니다.
+
+계산 결과는 언제나 "그 기저 집합 안에서의 최선"입니다.
+
+## 수식으로 보기
+
+분자 오비탈 $\psi_i$를 기저 함수 $\phi_\mu$ $K$개로 전개합니다.
+
+$$
+\psi_i(\mathbf{r}) = \sum_{\mu=1}^{K} C_{\mu i}\,\phi_\mu(\mathbf{r})
+$$
+
+- $C_{\mu i}$: 풀어서 구할 계수, $K$: 기저 함수의 수
+
+이렇게 하면 미분방정식이 $K \times K$ 행렬의 [[generalized-eigenvalue-problem]]이 되고, 그 풀이 절차는 [[scf-procedure]]에서 다룹니다. 두 기본 모양은 다음과 같습니다.
+
+$$
+\phi^{\text{STO}} \propto e^{-\zeta r}, \qquad \phi^{\text{GTO}} \propto e^{-\alpha r^2}
+$$
+
+슬레이터형은 핵($r = 0$)에서 정확한 파동함수의 첨점 조건(cusp condition)처럼 뾰족하고, 가우스형은 $r = 0$에서 기울기가 0이며 꼬리가 너무 빨리 사라집니다. 그래서 실제 기저 함수는 원시 가우스(primitive Gaussian) 여러 개를 고정 계수 $d_p$로 묶은 축약(contraction) 함수입니다.
+
+$$
+\phi_\mu(\mathbf{r}) = \sum_{p} d_{p\mu}\, g_p(\alpha_p, \mathbf{r})
+$$
+
+STO-3G는 원시 가우스 3개로 슬레이터 함수 하나를 흉내 낸 최소 기저 집합입니다.
+
+<Deeper level={2} title="가우스 함수의 적분이 쉬운 이유: 가우스 곱 정리">
+
+서로 다른 중심 $\mathbf{A}$, $\mathbf{B}$에 놓인 두 가우스의 곱은 그 사이의 새 중심 $\mathbf{P}$에 놓인 가우스 하나가 됩니다.
+
+$$
+\begin{gathered}
+e^{-a\lvert\mathbf{r}-\mathbf{A}\rvert^2}\, e^{-b\lvert\mathbf{r}-\mathbf{B}\rvert^2}
+= K_{AB}\, e^{-p\lvert\mathbf{r}-\mathbf{P}\rvert^2} \\
+p = a + b, \quad \mathbf{P} = \frac{a\mathbf{A} + b\mathbf{B}}{a+b}, \quad K_{AB} = e^{-\frac{ab}{a+b}\lvert\mathbf{A}-\mathbf{B}\rvert^2}
+\end{gathered}
+$$
+
+그래서 네 중심에 걸친 2전자 적분 $(\mu\nu\vert\lambda\sigma)$이 두 중심 사이의 적분으로 줄고, 보이스 함수(Boys function)로 닫힌 식이 됩니다. 슬레이터 함수의 곱은 이렇게 줄지 않습니다. `hf_h2_sto3g` 모듈의 `gaussian_center`, `eri_prim` 함수가 이 계산을 구현합니다.
+
+</Deeper>
+
+### 최소 기저에서 확산 함수까지
+
+- **최소 기저 집합**(minimal basis set): 점유 오비탈마다 함수 하나. H는 1s, O는 1s·2s·2p로 5개입니다.
+- **분할 원자가 기저 집합**(split-valence basis set): 원자가 오비탈을 크기가 다른 함수 2개(double-ζ)나 3개(triple-ζ)로 나눠, 결합할 때 오비탈이 부풀거나 줄어드는 것을 계수로 조절합니다.
+- **분극 함수**(polarization function): 각운동량이 하나 높은 함수(H에 p, O에 d)로, 오비탈이 한쪽으로 쏠리고 휘는 것을 표현합니다.
+- **확산 함수**(diffuse function): 지수가 아주 작아 멀리 퍼진 함수입니다. 음이온, 약한 상호작용, 리드베리형 들뜬 상태에 필요합니다.
+
+### 계열 이름 읽기
+
+| 이름 | 읽는 법 |
+|---|---|
+| `6-31G` | 내껍질은 원시 6개를 묶은 함수 1개, 원자가는 원시 3개짜리와 1개짜리 2개(double-ζ) |
+| `6-31G(d)` = `6-31G*` | 수소 외 원자에 d 분극 함수. `6-31G(d,p)` = `6-31G**`는 수소에도 p |
+| `6-31+G(d)` | 확산 함수(++는 수소에도) |
+| `cc-pVXZ` | 더닝(Dunning)의 상관 일치 기저 집합(correlation-consistent basis set). X = D, T, Q, 5가 ζ의 수. 앞의 aug-는 확산 함수 |
+| `def2-SVP`, `def2-TZVP` | 카를스루에(Karlsruhe) 계열. SVP는 분할 원자가 + 분극, TZVP는 triple-ζ + 분극 |
+
+### 기저를 키우면 에너지는 어디로 가는가
+
+[[variational-principle]]에 따라 함수 공간이 넓어지면 같은 방법의 에너지는 내려가거나 그대로입니다. 기저를 체계적으로 키우면 에너지는 완전 기저 집합(complete basis set, CBS) 극한에 수렴합니다. 같은 구조의 물 분자를 RHF로 계산한 결과입니다.
+
+| 기저 집합 | 기저 함수 수 | $E_{\text{RHF}}$ (Ha) | cc-pVTZ와의 차 (kcal/mol) |
+|---|---|---|---|
+| STO-3G | 7 | −74.96304855 | 686.54 |
+| 6-31G | 13 | −75.98397885 | 45.89 |
+| 6-31G(d) | 18 | −76.00909978 | 30.13 |
+| cc-pVDZ | 24 | −76.02676072 | 19.05 |
+| cc-pVTZ | 58 | −76.05711272 | 0.00 |
+
+{/* src: python/expected/basis_convergence_h2o.txt (scripts/examples/basis_convergence_h2o.py, PySCF 2.15.1, O–H 0.958 Å, H–O–H 104.5°, 구면 d·f 함수) */}
+
+STO-3G는 cc-pVTZ보다 686.54 kcal/mol 높습니다{/* src: python/expected/basis_convergence_h2o.txt */}. 함수 수는 구면 d 함수(5개) 기준이며, d 함수를 6개로 넣는 프로그램에서는 6-31G(d)가 하나 더 많습니다. cc-pVTZ도 CBS 극한은 아니므로 마지막 열은 "cc-pVTZ보다 얼마나 높은가"일 뿐입니다.
+
+<Deeper level={3} title="기저 집합 중첩 오차와 CBS 외삽">
+
+**기저 집합 중첩 오차**(basis set superposition error, BSSE): 상호작용 에너지 $E_{AB} - E_A - E_B$에서 복합체 안의 A는 B의 기저 함수까지 빌려 써서 혼자일 때보다 에너지가 더 내려가고, 결합이 실제보다 강하게 나옵니다. 카운터포이즈(counterpoise) 보정은 단량체도 복합체 전체의 기저 함수(상대 원자 자리에 함수만 둔 유령 원자)로 계산해 불균형을 맞춥니다.
+
+$$
+\Delta E^{\text{CP}} = E_{AB}^{AB} - E_{A}^{AB} - E_{B}^{AB}
+$$
+
+위첨자는 쓴 기저, 아래첨자는 계산한 계입니다([[basis-set-superposition-error]]).
+
+**CBS 외삽**(complete basis set extrapolation): cc-pVXZ 계열은 X에 따라 에너지가 규칙적으로 수렴하도록 설계되어, X가 다른 두세 계산으로 극한값을 추정합니다. 상관 에너지에는 다음 꼴이 흔히 쓰이고, 두 X의 결과로 $E_{\text{CBS}}$와 $A$를 풉니다.
+
+$$
+E_X = E_{\text{CBS}} + A\,X^{-3}
+$$
+
+HF 에너지는 더 빨리 수렴해 다른 꼴을 쓰거나 가장 큰 기저의 값을 씁니다. 외삽값은 추정값이므로 쓴 식과 X를 함께 보고합니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+위젯은 슬레이터 1s(ζ = 1.0)를 가우스로 근사합니다.
+
+1. **가우스 개수 n**을 1 → 2 → 3으로 바꾸며 겹침 S가 0.97840, 0.99842, 0.99984로 1에 다가가는지 보세요{/* src: python/expected/basis_sto_ng_overlap.txt (0.978404, 0.998420, 0.999835; 위젯의 sto.ts 와 같은 값, tests/sto.test.ts 가 1G 미만 2G 미만 3G 미만 1 을 검증) */}.
+2. **왼쪽 그래프를 핵 근처로 확대**를 켜면 STO-3G도 r = 0에서 슬레이터 값의 81 %에 그칩니다{/* src: python/expected/basis_sto_ng_overlap.txt (psi(0)/Slater = 0.8064) */}.
+3. **B. 직접 맞추기**에서 **지수 α**로 겹침이 가장 큰 값을 찾고, 버튼의 값이 STO-1G의 0.27095와 같은지 보세요{/* src: tests/sto.test.ts (maximum-overlap exponent within 1e-3 of STO_NG[1].alpha) */}.
+
+<BasisSetFit client:visible initialMode="sto" initialN={1} />
+
+## 코드로 확인하기
+
+아래 코드는 위젯과 같은 STO-nG 상수로 겹침 적분을 NumPy로 계산합니다. 셋째·넷째 열은 r = 0과 r = 6 bohr에서 근사 함수가 슬레이터 함수의 몇 배인지입니다. r = 6 bohr에서 STO-1G는 0.0111배, STO-3G도 0.8295배로{/* src: python/expected/basis_sto_ng_overlap.txt */} 가우스의 꼬리가 빨리 줄어드는 것이 보입니다. 주석대로 더 먼 거리나 다른 지수를 넣어 보세요.
+
+<PyRunner client:visible code={stoCode} expected={stoExpected} title="슬레이터 1s와 STO-nG의 겹침 (NumPy)" />
+
+### 실제 프로그램으로: 물 분자의 기저 수렴
+
+PySCF는 브라우저에서 실행되지 않으므로 앞의 표를 만든 스크립트와 출력을 옮깁니다{/* src: scripts/examples/basis_convergence_h2o.py */}.
+
+```python
+from pyscf import gto, scf
+
+GEOM = """
+O   0.000000  0.000000  0.000000
+H   0.757481  0.586504  0.000000
+H  -0.757481  0.586504  0.000000
+"""
+BASES = ["STO-3G", "6-31G", "6-31G(d)", "cc-pVDZ", "cc-pVTZ"]
+HA_TO_KCAL = 627.5094740631  # src/lib/units.ts (CODATA 2018)
+
+
+def run(basis):
+    mol = gto.M(atom=GEOM, unit="Angstrom", basis=basis, charge=0, spin=0, verbose=0)
+    mf = scf.RHF(mol)
+    mf.conv_tol = 1e-11
+    e = mf.kernel()
+    if not mf.converged:
+        raise RuntimeError(f"SCF did not converge for {basis}")
+    return mol.nao, e
+
+
+rows = [(b, *run(b)) for b in BASES]
+e_ref = rows[-1][2]
+print("H2O RHF, fixed geometry (O-H 0.958 A, H-O-H 104.5 deg), PySCF")
+print(f"{'basis':<10} {'n_basis':>7} {'E_RHF / Ha':>16} {'E - E(cc-pVTZ) / kcal/mol':>27}")
+for b, nao, e in rows:
+    print(f"{b:<10} {nao:>7d} {e:16.8f} {(e - e_ref) * HA_TO_KCAL:27.2f}")
+```
+
+```text
+H2O RHF, fixed geometry (O-H 0.958 A, H-O-H 104.5 deg), PySCF
+basis      n_basis       E_RHF / Ha   E - E(cc-pVTZ) / kcal/mol
+STO-3G           7     -74.96304855                      686.54
+6-31G           13     -75.98397885                       45.89
+6-31G(d)        18     -76.00909978                       30.13
+cc-pVDZ         24     -76.02676072                       19.05
+cc-pVTZ         58     -76.05711272                        0.00
+```
+
+{/* src: python/expected/basis_convergence_h2o.txt */}
+
+## 계산화학 실무에서는
+
+흔한 흐름은 구조 최적화와 진동수 계산을 double-ζ + 분극 기저로 하고, 최종 에너지를 triple-ζ 이상으로 다시 계산하는 것입니다. 전자 상관을 다루는 [[post-hf-methods]]는 HF·DFT보다 기저 수렴이 느려 더 큰 기저가 필요합니다. 기저를 한 단계 키워 결과가 얼마나 바뀌는지 확인하는 것이 기본 점검입니다([[method-basis-selection]]).
+
+다음 경우에는 기저 집합 때문에 결과가 틀어집니다.
+
+- **최소 기저 집합으로 정량 비교**: STO-3G는 오비탈 모양을 보는 용도로만 씁니다.
+- **음이온·약한 상호작용에 확산 함수 누락**: 멀리 퍼진 전자를 담을 함수가 없어 전자 친화도와 [[noncovalent-interaction|비공유 상호작용]] 에너지가 크게 틀립니다.
+- **확산 함수 과다**: 선형 의존에 가까워져 SCF 수렴이 어려워집니다.
+- **다른 기저의 에너지를 섞어 비교**: 반응물과 생성물은 같은 방법·같은 기저로 계산합니다.
+- **무거운 원소와 고체**: 무거운 원소는 [[effective-core-potential]]을 함께 쓰고, 주기적 고체에는 원자 중심 함수 대신 [[plane-wave-basis]]를 많이 씁니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="STO-3G의 3은 기저 함수가 3개라는 뜻이다">
+3은 기저 함수 하나를 만드는 원시 가우스의 개수입니다. 물 분자의 STO-3G 기저 함수는 O에 5개, H에 1개씩 모두 7개이고, 각각이 원시 가우스 3개의 합입니다{/* src: python/expected/basis_convergence_h2o.txt (STO-3G n_basis = 7) */}.
+</Callout>
+
+<Callout type="misconception" title="가우스 함수는 원자 오비탈 모양을 틀리게 그리므로 슬레이터 함수보다 나쁜 선택이다">
+한 개만 놓고 보면 맞습니다. 하지만 가우스는 적분이 빨라 같은 시간에 훨씬 많은 함수를 쓸 수 있고, 축약과 분할 원자가로 개수를 늘리면 첨점과 꼬리의 결함이 에너지에 점점 작게 남습니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="6-31G 기저에서 물 분자(H₂O)의 기저 함수는 몇 개인가요? (O: 내껍질 1s, 원자가 2s·2p / H: 원자가 1s)"
+  options={['7개', '13개', '9개', '18개']}
+  answer={1}
+  explanation="O는 내껍질 1s 1개, 원자가 2s와 2p(3개)를 두 벌로 나눠 2 × 4 = 8개, 합해서 9개입니다. H는 원자가 1s가 2개씩이라 4개입니다. 9 + 4 = 13개로 PySCF 출력과 같습니다. 7개는 STO-3G, 18개는 d 분극 함수를 더한 6-31G(d)입니다."
+/>
+
+<Quiz
+  client:visible
+  question="다음 중 확산 함수를 더하는 것이 가장 중요한 계산은?"
+  options={[
+    '메탄의 C–H 결합 길이',
+    '플루오린화 이온(F⁻)이 생기는 전자 친화도',
+    '물 분자의 STO-3G 오비탈 그림',
+    '벤젠의 탄소 내껍질 오비탈 에너지',
+  ]}
+  answer={1}
+  explanation="음이온의 여분 전자는 핵에서 멀리 퍼지므로 지수가 작은 확산 함수가 없으면 담을 곳이 없습니다. 결합 길이는 분극 함수가 더 중요하고, 내껍질 오비탈은 핵 가까이에 모여 있습니다."
+/>
+
+<Quiz
+  client:visible
+  question="물 분자 표에서 RHF 에너지가 STO-3G → cc-pVTZ로 갈수록 내려갑니다. 가장 옳은 해석은?"
+  options={[
+    'cc-pVTZ 값은 물의 실험 에너지와 같다',
+    '기저가 커질수록 전자 상관이 더 많이 들어간다',
+    '변분 원리에 따라 같은 RHF 방법이 자신의 CBS 극한에 다가간다',
+    '기저 함수가 많을수록 핵 사이 반발 에너지가 줄어든다',
+  ]}
+  answer={2}
+  explanation="모든 행은 같은 RHF 방법이므로 전자 상관은 어디에도 없습니다. 함수 공간이 넓어져 에너지가 내려가며 RHF의 CBS 극한(하트리–폭 극한)에 다가갈 뿐이고, 실험값과 비교한 것이 아닙니다. 핵 반발은 구조가 같으니 모두 같습니다."
+/>
+
+<Quiz
+  client:visible
+  question="핵 위치(r = 0)에서 가우스형 함수 exp(−αr²)에 대해 옳은 것은?"
+  options={[
+    '기울기가 0이어서 슬레이터 함수의 첨점을 나타내지 못한다',
+    '함수값이 0이 된다',
+    '슬레이터 함수보다 항상 값이 크다',
+    '기울기가 −α로 첨점 조건을 만족한다',
+  ]}
+  answer={0}
+  explanation="exp(−αr²)를 r로 미분하면 −2αr·exp(−αr²)이므로 r = 0에서 0입니다. 그래서 핵에서 평평하고, STO-3G도 r = 0에서 슬레이터 값의 81 %에 그칩니다. 첨점 조건을 만족하는 것은 기울기가 −ζψ(0)인 슬레이터 함수입니다."
+/>

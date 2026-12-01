@@ -1,0 +1,7 @@
+H2O RHF, fixed geometry (O-H 0.958 A, H-O-H 104.5 deg), PySCF
+basis      n_basis       E_RHF / Ha   E - E(cc-pVTZ) / kcal/mol
+STO-3G           7     -74.96304855                      686.54
+6-31G           13     -75.98397885                       45.89
+6-31G(d)        18     -76.00909978                       30.13
+cc-pVDZ         24     -76.02676072                       19.05
+cc-pVTZ         58     -76.05711272                        0.00

@@ -1,0 +1,7 @@
+RHF/STO-3G single point, H2O
+electrons        = 10  (charge 0, multiplicity 1)
+basis functions  = 7
+SCF converged    = True
+E_nuc            = 9.18733144 Ha
+E_total          = -74.96304855 Ha
+HOMO / LUMO      = -0.39121 / 0.60491 Ha  (-10.645 / 16.460 eV)
