@@ -87,13 +87,13 @@ $\hat f$가 풀고자 하는 오비탈로 만들어지므로 방정식은 반복
 1. 행렬식의 에너지는 $E_0 = \sum_a \langle a\vert\hat h\vert a\rangle + \tfrac12\sum_{a,b}\big(J_{ab} - K_{ab}\big)$입니다. $J_{ab}$, $K_{ab}$는 쿨롱·교환 적분입니다.
 2. 오비탈이 서로 규격 직교라는 조건 $\langle a\vert b\rangle = \delta_{ab}$를 라그랑주 승수 $\varepsilon_{ba}$로 붙여 $\mathcal{L} = E_0 - \sum_{a,b}\varepsilon_{ba}(\langle a\vert b\rangle - \delta_{ab})$를 만듭니다.
 3. $\mathcal{L}$을 오비탈에 대해 변분하면 $\hat f\chi_a = \sum_b \varepsilon_{ba}\chi_b$가 됩니다.
-4. 점유 오비탈끼리 유니터리 변환해도 행렬식과 에너지는 그대로이므로, $\varepsilon_{ba}$를 대각화하는 오비탈(정준 오비탈, canonical orbital)을 고르면 위의 고유값 방정식이 됩니다.
+4. 점유 오비탈끼리 유니터리 변환해도 행렬식과 에너지는 그대로이므로, $\varepsilon_{ba}$를 대각화하는 정준 오비탈(canonical orbital)을 고르면 위의 고유값 방정식이 됩니다.
 
 </Deeper>
 
 ### 오비탈 에너지와 쿠프만스 정리
 
-점유 오비탈을 그대로 둔 채 전자 하나를 떼어 내면 에너지 변화가 정확히 $-\varepsilon_a$입니다. 그래서 이온화 에너지는 $\mathrm{IP} \approx -\varepsilon_{\text{HOMO}}$로 어림하는데, 이것이 쿠프만스 정리(Koopmans theorem)입니다. 근사가 두 가지 들어 있습니다. 실제 이온에서는 남은 오비탈이 다시 이완해 이온의 에너지를 낮추고(그래서 $-\varepsilon_{\text{HOMO}}$가 너무 큼), 전자 상관도 빠져 있습니다. 물 분자를 같은 구조·같은 기저(6-31G(d))로 계산하면 $-\varepsilon_{\text{HOMO}}$는 13.539 eV, 양이온과 중성 분자를 따로 계산한 에너지 차는 10.846 eV입니다{/* src: python/expected/dft_vs_hf_h2o.txt (HF 행) */}. 둘의 차이가 이완 효과의 크기입니다.
+점유 오비탈을 그대로 둔 채 전자 하나를 떼어 내면 에너지 변화가 정확히 $-\varepsilon_a$입니다. 그래서 이온화 에너지는 $\mathrm{IP} \approx -\varepsilon_{\text{HOMO}}$로 어림하는데, 이것이 쿠프만스 정리(Koopmans theorem)입니다. 근사가 두 가지 들어 있습니다. 실제 이온에서는 남은 오비탈이 다시 이완해 이온의 에너지를 낮추고(그래서 $-\varepsilon_{\text{HOMO}}$가 너무 큼), 전자 상관도 빠져 있습니다. 상관은 전자가 많은 중성 분자를 더 안정하게 하므로 두 오차는 이온화 에너지에서 방향이 반대이고, 부분적으로 상쇄됩니다. 물 분자를 같은 구조·같은 기저(6-31G(d))로 계산하면 $-\varepsilon_{\text{HOMO}}$는 13.539 eV, 양이온과 중성 분자를 따로 계산한 에너지 차는 10.846 eV입니다{/* src: python/expected/dft_vs_hf_h2o.txt (HF 행) */}. 둘의 차이가 이완 효과의 크기입니다.
 
 <Deeper level={3} title="쿠프만스 정리의 한 줄 증명">
 
@@ -166,7 +166,7 @@ $E_{\text{HF}}$는 완전 기저 극한의 HF 에너지이고, 변분 원리 때
 </Callout>
 
 <Callout type="misconception" title="하트리–폭 방법은 전자 사이 상호작용을 무시한다">
-전자 반발을 통째로 무시하는 것은 [[huckel-theory|휘켈 이론]] 같은 단순 모형입니다. HF는 평균 쿨롱 반발과 교환을 모두 넣고, 빠지는 것은 전자들이 순간순간 서로를 피하는 상관 효과뿐입니다. 물 분자에서는 그 상관 에너지가 총에너지의 작은 비율이지만, 화학 반응에서 오가는 에너지와 비슷한 크기라 무시할 수 없습니다.
+전자 반발을 통째로 무시하는 것은 [[huckel-theory|휘켈 이론]] 같은 단순 모형입니다. HF는 평균 쿨롱 반발과 교환을 모두 넣고, 빠지는 것은 전자들이 순간순간 서로를 피하는 상관 효과뿐입니다. 상관 에너지 자체는 총에너지의 작은 비율이면서도 전형적인 반응 에너지보다 훨씬 큽니다. 반응 전후나 결합이 끊어질 때 상관 에너지가 달라지는 양이 반응 에너지와 비슷한 크기라서 무시할 수 없습니다.
 </Callout>
 
 ## 확인 문제
