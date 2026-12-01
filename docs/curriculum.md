@@ -532,7 +532,7 @@ _이 레벨에 개념이 없습니다._
 
 | 개념 | 영어 | 선수 개념 | 요약 |
 |---|---|---|---|
-| 첫 계산: 입력부터 해석까지 | Your first calculation: from input to interpretation | 분자 파일 형식 | 좌표, 전하, 다중도, 방법, 기저를 지정해 첫 양자화학 계산을 실행하고 출력을 읽는다. |
+| 첫 계산: 입력부터 해석까지 | Your first calculation: from input to interpretation | 분자 파일 형식 | 좌표, 전하, 스핀 다중도, 방법, 기저를 지정해 첫 양자화학 계산을 실행하고 출력을 읽는다. |
 | 리눅스 명령줄 | Linux command line | — | 파일 조작, 텍스트 처리, 원격 접속 등 계산 서버 작업의 기본 명령어. |
 | 분자 파일 형식 | Molecular file formats | 리눅스 명령줄, 화학 결합과 루이스 구조 | XYZ, PDB, SDF, CIF 등 분자 구조를 저장·교환하는 파일 형식의 구조와 변환. |
 | NumPy와 과학 계산 | NumPy and scientific computing | 파이썬 기초, 벡터와 행렬 | 배열 연산과 선형대수 함수로 수치 계산을 빠르고 간결하게 작성한다. |

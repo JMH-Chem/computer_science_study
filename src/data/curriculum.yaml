@@ -1556,7 +1556,7 @@ concepts:
     level: 1
     tracks: [practice]
     prerequisites: [molecular-file-format]
-    summary: "좌표, 전하, 다중도, 방법, 기저를 지정해 첫 양자화학 계산을 실행하고 출력을 읽는다."
+    summary: "좌표, 전하, 스핀 다중도, 방법, 기저를 지정해 첫 양자화학 계산을 실행하고 출력을 읽는다."
   - id: quantum-chemistry-software
     title: "양자화학 프로그램 사용"
     titleEn: "Using quantum chemistry programs"
