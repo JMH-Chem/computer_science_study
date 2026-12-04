@@ -273,8 +273,8 @@ export default function ButaneTorsion({ src = 'butane_torsion.json', initialDihe
             {metaGap !== null && <div><dt>anti–gauche 차 (계산 데이터)</dt><dd>{metaGap.toFixed(3)} kcal/mol</dd></div>}
             {analysis?.scanGap != null && <div><dt>anti–gauche 차 (스캔 점에서 읽음)</dt><dd>{analysis.scanGap.toFixed(3)} kcal/mol</dd></div>}
             {analysis?.eclipsed && <div><dt>가장 높은 극대 (φ = {analysis.eclipsed.coord.toFixed(0)}°)</dt><dd>{analysis.eclipsed.rel.toFixed(2)} kcal/mol</dd></div>}
-            {barrierMeta.map((b) => (
-              <div key={b.key}><dt>meta.{b.key}</dt><dd>{b.value.toFixed(3)} kcal/mol</dd></div>
+            {barrierMeta.map((b, k) => (
+              <div key={b.key}><dt>장벽{barrierMeta.length > 1 ? ` ${k + 1}` : ''} (계산 데이터)</dt><dd>{b.value.toFixed(3)} kcal/mol</dd></div>
             ))}
           </dl>
           {analysis && (analysis.mins.length > 0 || analysis.maxs.length > 0) && (
@@ -293,7 +293,7 @@ export default function ButaneTorsion({ src = 'butane_torsion.json', initialDihe
                 <div><dt>anti</dt><dd>{((1 - gFrac) * 100).toFixed(1)} %</dd></div>
               </dl>
               <p className="viz-caption">
-                ΔE = {dE.toFixed(3)} kcal/mol{metaGap !== null ? ' (meta)' : ' (스캔에서 읽은 값)'}. gauche 형태가 ±60° 두 개이므로 전체 분율은 2x/(1 + 2x), x = exp(−ΔE/RT)입니다. 전자 에너지 차만 쓴 값이며 진동·엔트로피 기여는 없습니다.
+                ΔE = {dE.toFixed(3)} kcal/mol{metaGap !== null ? ' (계산 데이터의 값)' : ' (스캔에서 읽은 값)'}. gauche 형태가 ±60° 두 개이므로 전체 분율은 2x/(1 + 2x), x = exp(−ΔE/RT)입니다. 전자 에너지 차만 쓴 값이며 진동·엔트로피 기여는 없습니다.
               </p>
             </div>
           )}
