@@ -20,15 +20,15 @@ import { SYM_MOLECULES, getSymMolecule, type SymMolecule } from '../../lib/physi
 
 // ---------------------------------------------------------------- shared ball-and-stick drawing (also used by NormalModeViewer)
 
-/** Element colours passed to 3Dmol (same approach as the other 3D widgets: fixed hex values). */
+/** Element colours passed to 3Dmol (fixed hex values). Chosen to keep at least 3:1 contrast against both the light and the dark viewer background. */
 export const ATOM_COLORS: Record<string, string> = {
-  H: '#c9ced6',
-  B: '#f0a3a3',
-  C: '#5c636e',
+  H: '#8c929e',
+  B: '#d27575',
+  C: '#6b7380',
   N: '#3a5bd9',
   O: '#e0301e',
-  F: '#4fb34f',
-  S: '#d8b400',
+  F: '#3f9f3f',
+  S: '#b09000',
   Cl: '#21a043',
 };
 export const ATOM_RADIUS: Record<string, number> = { H: 0.22, B: 0.34, C: 0.34, N: 0.34, O: 0.34, F: 0.32, S: 0.42, Cl: 0.4 };
