@@ -280,3 +280,17 @@ def test_butane_profile(butane):
     assert butane["meta"]["antiGaucheGap"] == pytest.approx(gap, abs=1e-3)
     assert gap > 0
     assert butane["meta"]["barriers"]["syn"] == pytest.approx(rel[0], abs=1e-3)
+
+
+def test_butane_gauche_minimum(butane):
+    meta = butane["meta"]
+    gm = meta["gaucheMinimum"]
+    assert {"dihedral", "energy", "relEnergy"} <= set(gm)
+    assert 60.0 <= gm["dihedral"] <= 70.0
+    assert 0.8 <= gm["relEnergy"] <= 1.0
+    assert gm["relEnergy"] <= meta["antiGaucheGap"]  # optimized minimum at or below the grid value
+    assert gm["relEnergy"] == pytest.approx((gm["energy"] - meta["antiEnergy"]) * HA_TO_KCAL, abs=1e-3)
+    barrier_at = meta["barriers"]["antiToGaucheDihedral"]  # gauche basin: 0 < phi < anti-gauche barrier
+    grid_min = min(p["energy"] for p in butane["points"] if 0 < p["dihedral"] < barrier_at)
+    assert gm["energy"] <= grid_min + 1e-8
+    assert isinstance(meta["antiGaucheGapNote"], str) and meta["antiGaucheGapNote"]

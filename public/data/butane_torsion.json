@@ -28,7 +28,15 @@
    "syn": 6.1961,
    "synFromGauche": 5.1991,
    "note": "antiToGauche and syn are relative to anti; gaucheToAnti and synFromGauche relative to the gauche minimum (kcal/mol)"
-  }
+  },
+  "gaucheMinimum": {
+   "dihedral": 65.4,
+   "energy": -157.29604306,
+   "relEnergy": 0.9529,
+   "lowestFrequency": 117.9,
+   "note": "unconstrained HF/6-31G(d) optimization started from the 70-deg scan structure; harmonic frequencies all real (no imaginary frequency); relEnergy relative to anti (kcal/mol). The 180-deg scan point equals the unconstrained anti minimum (energy difference below 1e-6 Ha)."
+  },
+  "antiGaucheGapNote": "10-degree grid value; see gaucheMinimum for the fully optimized minimum"
  },
  "points": [
   {

@@ -690,15 +690,15 @@ async function cornerLuma(page, locator) {
 
 async function sectionDark3d(browser) {
   const S = 'dark3d';
-  // [concept, widget title, kind]. 3D viewers draw on a WebGL canvas; PES3D uses Plotly (SVG axes over a WebGL scene).
+  // [concept, element selector, widget]. 3D viewers draw on a WebGL canvas (3Dmol); PES3D is a Plotly plot.
   const cases = [
-    ['huckel-theory', '분자 오비탈', '.mol3d-canvas', 'MOViewer'],
-    ['hydrogen-atom', '오비탈', '.mol3d-canvas', 'OrbitalViewer'],
-    ['molecular-symmetry', '대칭', '.mol3d-canvas', 'SymmetryViewer'],
-    ['vibrational-analysis', '정상 모드', '.mol3d-canvas', 'NormalModeViewer'],
-    ['potential-energy-surface', '', '.pes3d-plot', 'PES3D (Plotly)'],
+    ['huckel-theory', '.mol3d-canvas', 'MOViewer'],
+    ['hydrogen-atom', '.mol3d-canvas', 'OrbitalViewer'],
+    ['molecular-symmetry', '.mol3d-canvas', 'SymmetryViewer'],
+    ['vibrational-analysis', '.mol3d-canvas', 'NormalModeViewer'],
+    ['potential-energy-surface', '.pes3d-plot', 'PES3D (Plotly)'],
   ].filter(([id]) => published.includes(id));
-  await pool(cases, Math.min(WORKERS, 3), async ([id, , sel, name]) => {
+  await pool(cases, Math.min(WORKERS, 3), async ([id, sel, name]) => {
     const tag = `[${id}] ${name}`;
     const { ctx, page, log } = await newPage(browser);
     try {
@@ -708,18 +708,31 @@ async function sectionDark3d(browser) {
       await el.locator(sel === '.pes3d-plot' ? '.main-svg, canvas' : 'canvas').first().waitFor({ state: 'attached', timeout: 60_000 });
       await sleep(2500);
       const light = await cornerLuma(page, el);
-      const lightText = sel === '.pes3d-plot' ? await page.evaluate(() => { const t = document.querySelector('.pes3d-plot .xtick text, .pes3d-plot .gtitle, .pes3d-plot text'); return t ? getComputedStyle(t).fill : ''; }) : '';
+      const plotlyText = () =>
+        page.evaluate(() => {
+          // Plotly draws the 3D axis labels in WebGL, so read the colour it was configured with (layout), not the DOM.
+          const gd = document.querySelector('.js-plotly-plot');
+          const l = gd && gd._fullLayout;
+          const c = (l && ((l.scene && l.scene.xaxis && l.scene.xaxis.tickfont && l.scene.xaxis.tickfont.color) || (l.font && l.font.color))) || '';
+          const probe = document.createElement('span');
+          probe.style.color = c;
+          document.body.appendChild(probe);
+          const m = (getComputedStyle(probe).color.match(/\d+/g) || [0, 0, 0]).map(Number);
+          probe.remove();
+          return { c, luma: (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255 };
+        });
+      const lightText = sel === '.pes3d-plot' ? await plotlyText() : null;
       await page.locator('#theme-toggle').click(); // live switch: the viewer must follow without a reload
       await sleep(2500);
       await el.scrollIntoViewIfNeeded();
       const dark = await cornerLuma(page, el);
-      const darkText = sel === '.pes3d-plot' ? await page.evaluate(() => { const t = document.querySelector('.pes3d-plot .xtick text, .pes3d-plot .gtitle, .pes3d-plot text'); return t ? getComputedStyle(t).fill : ''; }) : '';
+      const darkText = sel === '.pes3d-plot' ? await plotlyText() : null;
       const ok = light > 0.8 && dark < 0.3;
       let detail = `corner luminance light=${light.toFixed(2)} dark=${dark.toFixed(2)}`;
       let textOk = true;
       if (sel === '.pes3d-plot') {
-        textOk = !!lightText && !!darkText && lightText !== darkText;
-        detail += `; axis text fill light=${lightText} dark=${darkText}`;
+        textOk = !!lightText && !!darkText && lightText.luma < 0.5 && darkText.luma > 0.5;
+        detail += `; axis text colour light=${lightText?.c} dark=${darkText?.c}`;
       }
       check(S, `${tag} background${sel === '.pes3d-plot' ? ' and text' : ''} follow the theme (live toggle)`, ok && textOk, detail);
       const noise = [...log.console, ...log.pageerrors];
