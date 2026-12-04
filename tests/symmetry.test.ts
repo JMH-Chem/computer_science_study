@@ -21,6 +21,7 @@ import {
   opReflection,
   opRotation,
   rotationMatrix,
+  siteOccupancy,
   triatomicInternal,
   type Atom,
   type Vec3,
@@ -175,6 +176,13 @@ describe('permutations and animation', () => {
     // σ_v′(yz) contains the molecule: every atom stays
     const syz = elementOperations(m.elements[2])[0];
     expect(atomPermutation(syz, m.atoms)).toEqual([0, 1, 2]);
+  });
+  it('siteOccupancy after an operation: same sites, numbers permuted; applying it again (C2) restores them', () => {
+    const m = mol('h2o');
+    const c2 = elementOperations(m.elements[0])[0];
+    const once = applyOp(c2, m.atoms);
+    expect(siteOccupancy(once, m.atoms)).toEqual([0, 2, 1]);
+    expect(siteOccupancy(applyOp(c2, once), m.atoms)).toEqual([0, 1, 2]);
   });
   it('benzene C6 sends each carbon to its neighbour', () => {
     const m = mol('benzene');

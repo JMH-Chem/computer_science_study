@@ -70,7 +70,7 @@ function Newman({ phi }: { phi: number }) {
   const front = [0, 120, 240];
   const back = [phi, phi + 120, phi + 240];
   return (
-    <svg className="viz-svg viz-newman" viewBox="0 0 180 180" role="img" aria-label={`뉴먼 투영: 앞쪽 탄소의 메틸과 뒤쪽 탄소의 메틸 사이의 이면각 ${phi.toFixed(0)}도`}>
+    <svg className="viz-svg viz-newman" viewBox="-8 -8 196 196" role="img" aria-label={`뉴먼 투영: 앞쪽 탄소의 메틸과 뒤쪽 탄소의 메틸 사이의 이면각 ${phi.toFixed(0)}도`}>
       <circle cx={c} cy={c} r={R} fill="none" stroke="var(--text)" strokeWidth={2} />
       {back.map((a, i) => {
         const [x1, y1] = pt(a, R);
@@ -200,36 +200,39 @@ export default function ButaneTorsion({ src = 'butane_torsion.json', initialDihe
       {!error && loading && <div className="viz-state" role="status">데이터를 불러오는 중…</div>}
 
       {data && !loadError && chart && cur && (
-        <>
-          <div className="viz-controls">
-            <div className="viz-control">
-              <label htmlFor={`${uid}-phi`}>
-                이면각 φ = <span className="viz-value">{cur.dihedral.toFixed(0)}°</span>
-              </label>
-              <input
-                id={`${uid}-phi`}
-                type="range"
-                min={0}
-                max={n - 1}
-                step={1}
-                value={idx}
-                aria-valuetext={`${cur.dihedral.toFixed(0)}도, 상대 에너지 ${cur.relEnergy.toFixed(2)} kcal/mol`}
-                onChange={(e) => {
-                  setPlaying(false);
-                  setIdx(Number(e.target.value));
-                }}
-              />
-            </div>
-            <div className="viz-control">
-              <span className="viz-label">회전 애니메이션</span>
-              <button type="button" className="viz-button" onClick={() => setPlaying((p) => !p)}>
-                {playing ? '정지' : '재생'}
-              </button>
-            </div>
+        <div className="viz-controls">
+          <div className="viz-control">
+            <label htmlFor={`${uid}-phi`}>
+              이면각 φ = <span className="viz-value">{cur.dihedral.toFixed(0)}°</span>
+            </label>
+            <input
+              id={`${uid}-phi`}
+              type="range"
+              min={0}
+              max={n - 1}
+              step={1}
+              value={idx}
+              aria-valuetext={`${cur.dihedral.toFixed(0)}도, 상대 에너지 ${cur.relEnergy.toFixed(2)} kcal/mol`}
+              onChange={(e) => {
+                setPlaying(false);
+                setIdx(Number(e.target.value));
+              }}
+            />
           </div>
+          <div className="viz-control">
+            <span className="viz-label">회전 애니메이션</span>
+            <button type="button" className="viz-button" onClick={() => setPlaying((p) => !p)}>
+              {playing ? '정지' : '재생'}
+            </button>
+          </div>
+        </div>
+      )}
 
-          <div className="viz-grid-2">
-            <div>
+      {/* The 3D stage stays mounted while data loads: the viewer hook needs its container at mount time. */}
+      <div className="viz-grid-2" style={loadError ? { display: 'none' } : undefined}>
+        <div>
+          {chart && cur && !loadError && (
+            <>
               <Chart
                 data={chart.data}
                 series={chart.series}
@@ -241,19 +244,27 @@ export default function ButaneTorsion({ src = 'butane_torsion.json', initialDihe
                 ariaLabel={`부탄 이면각 스캔의 상대 에너지. 현재 φ=${cur.dihedral.toFixed(0)}도에서 ${cur.relEnergy.toFixed(2)} kcal/mol`}
               />
               <p className="viz-caption">
-                회색 세로선: {chart.refs.map((r) => `${r}°`).join(', ')} (0° 겹침(syn), ±60° gauche, ±180° anti 근처의 기준 각도). 붉은 점이 현재 구조입니다.
+                회색 세로선은 기준 각도({chart.refs.map((r) => `${r}°`).join(', ')})입니다. 0°는 메틸이 겹친 syn, ±60° 근처는 gauche, ±180°는 anti입니다. 붉은 점이 현재 구조입니다.
               </p>
-            </div>
-            <div>
-              <div className="mol3d-stage" style={{ height: 300 }}>
-                <div ref={containerRef} className="mol3d-canvas" role="img" aria-label={`부탄의 3차원 구조, 이면각 ${cur.dihedral.toFixed(0)}도`} />
-                {!ready && !viewerError && <div className="mol3d-overlay" role="status">불러오는 중…</div>}
-              </div>
+            </>
+          )}
+        </div>
+        <div>
+          <div className="mol3d-stage" style={{ height: 300 }}>
+            <div ref={containerRef} className="mol3d-canvas" role="img" aria-label={cur ? `부탄의 3차원 구조, 이면각 ${cur.dihedral.toFixed(0)}도` : '부탄의 3차원 구조'} />
+            {!ready && !error && <div className="mol3d-overlay" role="status">불러오는 중…</div>}
+          </div>
+          {cur && !loadError && (
+            <>
               <Newman phi={cur.dihedral} />
               <p className="viz-caption">뉴먼 투영: 강조색 선이 앞쪽 탄소, 회색 선이 뒤쪽 탄소의 결합입니다. 뒤쪽이 시계 방향으로 돌면 φ가 커지도록 그렸습니다.</p>
-            </div>
-          </div>
+            </>
+          )}
+        </div>
+      </div>
 
+      {data && !loadError && chart && cur && (
+        <>
           <dl className="viz-readout">
             <div><dt>현재 이면각</dt><dd>{cur.dihedral.toFixed(1)}°</dd></div>
             <div><dt>상대 에너지</dt><dd>{cur.relEnergy.toFixed(3)} kcal/mol</dd></div>

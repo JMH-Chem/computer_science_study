@@ -286,3 +286,42 @@
 .viz-newman { max-width: 11rem; margin: 0.6rem auto 0; }
 .viz-subtitle { margin: 0.9rem 0 0; font-size: 0.95rem; }
 .viz-table-mono { font-family: var(--font-mono); }
+
+/* WP-303: SymmetryViewer, NormalModeViewer, LJMolecularDynamics */
+.sym-top { margin: 0 0 0.75rem; }
+.sym-elements { margin-top: 0.75rem; }
+.sym-elements .viz-button { border-radius: 999px; padding: 0.2rem 0.7rem; }
+.sym-readout > div + div { margin-top: 0.2rem; }
+.sym-pg { font-size: 1.05rem; }
+.sym-flow { margin-top: 0.75rem; font-size: 0.92rem; }
+.sym-flow summary { cursor: pointer; font-weight: 600; }
+.sym-flow summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sym-flow ol { margin: 0.4rem 0 0.4rem 1.2rem; padding: 0; }
+.sym-flow li { margin: 0.15rem 0; padding: 0.05rem 0.4rem; border-left: 3px solid var(--border); }
+.sym-flow li.sym-yes { border-left-color: var(--accent); }
+.sym-flow li.sym-result { border-left-color: var(--accent); background: var(--surface-2); }
+.nm-kind { font-weight: 600; }
+.nm-table-wrap { max-width: 100%; overflow-x: auto; margin-top: 0.6rem; }
+.nm-table { font-size: 0.88rem; margin: 0; width: 100%; border-collapse: collapse; }
+.nm-table th, .nm-table td { padding: 0.25rem 0.5rem; text-align: left; border-bottom: 1px solid var(--border); }
+.nm-table .mono { font-family: var(--font-mono); }
+.nm-table tr.is-current { background: var(--surface-2); }
+.ljmd-canvas {
+  display: block;
+  width: 100%;
+  max-width: 26rem;
+  aspect-ratio: 1 / 1;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.ljmd-buttons { justify-content: flex-end; gap: 0.4rem; }
+.ljmd-btnrow { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.ljmd-charts { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.ljmd-alert {
+  margin: 0.5rem 0 0;
+  padding: 0.4rem 0.6rem;
+  border-left: 4px solid var(--track-math);
+  background: var(--surface-2);
+  font-size: 0.92rem;
+}

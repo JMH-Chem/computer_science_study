@@ -492,7 +492,7 @@ concepts:
     prerequisites: [post-hf-methods, noncovalent-interaction]
     summary: "유한 기저 때문에 생기는 상호작용 에너지 오차의 보정과 완전 기저 극한으로의 외삽."
   - id: effective-core-potential
-    title: "유효 핵심 퍼텐셜"
+    title: "유효 코어 퍼텐셜"
     titleEn: "Effective core potentials"
     level: 3
     tracks: [electronic-structure, inorganic]

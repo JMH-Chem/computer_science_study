@@ -161,7 +161,7 @@ _이 레벨에 개념이 없습니다._
 | 밀도 맞춤과 RI 근사 | Density fitting (resolution of the identity) | 하트리–폭 방법, 행렬 분해 | 보조 기저로 전자 반발 적분을 분해해 계산 비용을 크게 줄이는 근사. |
 | DIIS 수렴 가속 | Direct inversion in the iterative subspace (DIIS) | SCF 반복과 수렴, 수치 최적화 | 이전 반복들의 오차 벡터를 외삽해 SCF 수렴을 빠르고 안정적으로 만드는 기법. |
 | 분산 보정 | Dispersion corrections | 교환–상관 범함수와 야곱의 사다리, 비공유 상호작용 | 범함수가 놓치는 장거리 분산 인력을 경험적 항이나 비국소 항으로 보완하는 방법. |
-| 유효 핵심 퍼텐셜 | Effective core potentials | 기저 집합, 주기적 경향성 | 무거운 원자의 핵심 전자를 퍼텐셜로 대체해 비용을 줄이고 상대론 효과를 일부 반영한다. |
+| 유효 코어 퍼텐셜 | Effective core potentials | 기저 집합, 주기적 경향성 | 무거운 원자의 핵심 전자를 퍼텐셜로 대체해 비용을 줄이고 상대론 효과를 일부 반영한다. |
 | 전자 상관 | Electron correlation | 비제한·제한 열린 껍질 하트리–폭 | 평균장 근사가 놓친 전자 간 상관을 동적 상관과 정적 상관으로 나누어 이해한다. |
 | 분자 성질: 쌍극자와 분극률 | Molecular properties: dipole moments and polarizabilities | SCF 반복과 수렴, 섭동 이론 | 쌍극자 모멘트, 분극률처럼 외부장에 대한 에너지 미분으로 정의되는 분자 성질. |
 | 묄러–플레셋 섭동 이론 | Møller–Plesset perturbation theory | MP2·CI·CC 개요, 섭동 이론 | 평균장 연산자를 기준 해밀토니안으로 삼은 섭동 전개로 상관 에너지를 구하는 방법. |
@@ -328,7 +328,7 @@ _이 레벨에 개념이 없습니다._
 | 개념 | 영어 | 선수 개념 | 요약 |
 |---|---|---|---|
 | 에너지 분해 분석(EDA) | Energy decomposition analysis | 결합 분석(NBO·QTAIM), 결정장·리간드장 이론 | 금속–리간드 결합 등의 에너지를 정전기, 교환 반발, 오비탈 상호작용 항으로 분해해 해석한다. |
-| f-원소 계산화학 | Computational chemistry of f-elements | 스핀–궤도 결합, 유효 핵심 퍼텐셜 | 란타넘족·악티늄족의 강한 상대론 효과와 다참조성을 다루는 계산 전략. |
+| f-원소 계산화학 | Computational chemistry of f-elements | 스핀–궤도 결합, 유효 코어 퍼텐셜 | 란타넘족·악티늄족의 강한 상대론 효과와 다참조성을 다루는 계산 전략. |
 | 자기 교환 결합과 깨진 대칭 방법 | Magnetic exchange coupling and the broken-symmetry approach | 스핀 상태 에너지학, 비제한·제한 열린 껍질 하트리–폭 | 다핵 착물에서 스핀 사이의 교환 상호작용을 깨진 대칭 계산으로 추정하는 방법. |
 | 스핀 교차 | Spin crossover | 스핀 상태 에너지학, 분배함수와 열화학 | 온도나 압력에 따라 스핀 상태가 바뀌는 착물의 열역학과 계산적 예측. |
 
@@ -415,7 +415,7 @@ _이 레벨에 개념이 없습니다._
 | k점 샘플링 | k-point sampling | 블로흐 정리, 수치 적분 | 역공간 기본 영역에 대한 적분을 유한한 k점 격자로 근사하는 방법과 수렴 점검. |
 | 주기계 DFT 계산 | Periodic DFT calculations | 의사퍼텐셜과 PAW, k점 샘플링, 밀도범함수 이론 | 평면파와 의사퍼텐셜로 결정과 표면의 전자구조를 계산하는 표준 절차. |
 | 평면파 기저 | Plane-wave basis sets | 블로흐 정리, 기저 집합 | 차단 에너지로 크기가 정해지는 평면파 기저의 원리와 원자 중심 기저와의 비교. |
-| 의사퍼텐셜과 PAW | Pseudopotentials and the projector augmented-wave method | 평면파 기저, 유효 핵심 퍼텐셜 | 핵 근처에서 급변하는 파동함수를 매끄럽게 대체해 평면파 계산을 가능하게 한다. |
+| 의사퍼텐셜과 PAW | Pseudopotentials and the projector augmented-wave method | 평면파 기저, 유효 코어 퍼텐셜 | 핵 근처에서 급변하는 파동함수를 매끄럽게 대체해 평면파 계산을 가능하게 한다. |
 | 표면 슬랩 모형 | Surface slab models | 주기계 DFT 계산 | 진공층을 둔 유한 두께의 판으로 표면을 모형화하는 방법과 수렴 점검. |
 
 #### L4 전문가

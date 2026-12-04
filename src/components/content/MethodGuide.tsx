@@ -181,6 +181,7 @@ export default function MethodGuide({ guide, concepts }: MethodGuideProps) {
             <div className="mg-q__options">
               {q.options.map((o, oi) => {
                 const checked = answers[q.id] === o.id;
+                const labelId = `${uid}-${q.id}-${o.id}-label`;
                 const hintId = o.hint ? `${uid}-${q.id}-${o.id}-hint` : undefined;
                 return (
                   <label key={o.id} className="mg-opt" data-checked={checked || undefined}>
@@ -191,10 +192,13 @@ export default function MethodGuide({ guide, concepts }: MethodGuideProps) {
                       value={o.id}
                       checked={checked}
                       onChange={() => choose(q.id, o.id)}
+                      aria-labelledby={labelId}
                       aria-describedby={hintId}
                     />
                     <span className="mg-opt__text">
-                      <span className="mg-opt__label">{o.label}</span>
+                      <span id={labelId} className="mg-opt__label">
+                        {o.label}
+                      </span>
                       {o.hint && (
                         <span id={hintId} className="mg-opt__hint">
                           {o.hint}

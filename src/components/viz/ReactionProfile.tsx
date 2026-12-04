@@ -127,36 +127,39 @@ export default function ReactionProfile({
       {!error && loading && <div className="viz-state" role="status">데이터를 불러오는 중…</div>}
 
       {data && !loadError && chart && cur && stats && (
-        <>
-          <div className="viz-controls">
-            <div className="viz-control">
-              <label htmlFor={`${uid}-x`}>
-                {data.coordinate.name} = <span className="viz-value">{fmt(cur.angle)}</span>
-              </label>
-              <input
-                id={`${uid}-x`}
-                type="range"
-                min={0}
-                max={n - 1}
-                step={1}
-                value={idx}
-                aria-valuetext={`${fmt(cur.angle)}, 반응물 기준 ${stats.rel[idx].toFixed(1)} kcal/mol`}
-                onChange={(e) => {
-                  setPlaying(false);
-                  setIdx(Number(e.target.value));
-                }}
-              />
-            </div>
-            <div className="viz-control">
-              <span className="viz-label">애니메이션</span>
-              <button type="button" className="viz-button" onClick={() => setPlaying((p) => !p)}>
-                {playing ? '정지' : '재생'}
-              </button>
-            </div>
+        <div className="viz-controls">
+          <div className="viz-control">
+            <label htmlFor={`${uid}-x`}>
+              {data.coordinate.name} = <span className="viz-value">{fmt(cur.angle)}</span>
+            </label>
+            <input
+              id={`${uid}-x`}
+              type="range"
+              min={0}
+              max={n - 1}
+              step={1}
+              value={idx}
+              aria-valuetext={`${fmt(cur.angle)}, ${stats.reactantName} 기준 ${stats.rel[idx].toFixed(1)} kcal/mol`}
+              onChange={(e) => {
+                setPlaying(false);
+                setIdx(Number(e.target.value));
+              }}
+            />
           </div>
+          <div className="viz-control">
+            <span className="viz-label">애니메이션</span>
+            <button type="button" className="viz-button" onClick={() => setPlaying((p) => !p)}>
+              {playing ? '정지' : '재생'}
+            </button>
+          </div>
+        </div>
+      )}
 
-          <div className="viz-grid-2">
-            <div>
+      {/* The 3D stage stays mounted while data loads: the viewer hook needs its container at mount time. */}
+      <div className="viz-grid-2" style={loadError ? { display: 'none' } : undefined}>
+        <div>
+          {chart && cur && stats && !loadError && data && (
+            <>
               <Chart
                 data={chart.data}
                 series={chart.series}
@@ -172,15 +175,19 @@ export default function ReactionProfile({
                 <li><span className="viz-swatch" style={{ background: 'var(--track-quantum-basics)' }} />{stats.productName} ({fmt(coord[stats.iProd])})</li>
                 <li><span className="viz-swatch" style={{ background: 'var(--track-simulation)' }} />스캔 최대점 ({fmt(coord[stats.iMax])})</li>
               </ul>
-            </div>
-            <div>
-              <div className="mol3d-stage" style={{ height: 300 }}>
-                <div ref={containerRef} className="mol3d-canvas" role="img" aria-label={`반응 좌표 ${fmt(cur.angle)}에서의 3차원 구조`} />
-                {!ready && !viewerError && <div className="mol3d-overlay" role="status">불러오는 중…</div>}
-              </div>
-            </div>
+            </>
+          )}
+        </div>
+        <div>
+          <div className="mol3d-stage" style={{ height: 300 }}>
+            <div ref={containerRef} className="mol3d-canvas" role="img" aria-label={cur ? `반응 좌표 ${fmt(cur.angle)}에서의 3차원 구조` : '반응 구조'} />
+            {!ready && !error && <div className="mol3d-overlay" role="status">불러오는 중…</div>}
           </div>
+        </div>
+      </div>
 
+      {data && !loadError && chart && cur && stats && (
+        <>
           <dl className="viz-readout">
             <div><dt>현재 위치</dt><dd>{fmt(cur.angle)}</dd></div>
             <div><dt>현재 상대 에너지</dt><dd>{stats.rel[idx].toFixed(2)} kcal/mol</dd></div>

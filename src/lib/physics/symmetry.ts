@@ -193,6 +193,16 @@ export function atomPermutation(op: SymOp | Mat3, atoms: readonly Atom[], tol = 
   return perm;
 }
 
+/**
+ * For each site of the reference structure, the index of the atom in `current` that occupies it
+ * (same element, within `tol`), or -1 if the site is empty.
+ */
+export function siteOccupancy(current: readonly Atom[], sites: readonly Atom[], tol = 1e-6): number[] {
+  return sites.map((s) =>
+    current.findIndex((p) => p.el === s.el && Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z) <= tol),
+  );
+}
+
 /** True when the operation maps the set of atoms (element by element) onto itself. */
 export function isSymmetryOp(op: SymOp | Mat3, atoms: readonly Atom[], tol = 1e-6): boolean {
   return atomPermutation(op, atoms, tol) !== null;
