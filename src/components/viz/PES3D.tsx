@@ -36,7 +36,7 @@ const HINT_OPTIMIZER =
 const QUESTION_OPTIMIZER =
   '고정 보폭을 키우면 좁은 골짜기에서 어떤 일이 생기나요? 뉴턴법을 안장점 근처에서 시작하면 어디로 가나요? 같은 시작점에서 방법마다 도착한 곳이 다른가요?';
 const HINT_TERRAIN =
-  '곡면은 끌어서 돌리고 휠이나 두 손가락으로 확대할 수 있습니다. 등고선 보기에서는 극소·안장점 표시를 켜고 끌 수 있습니다.';
+  '곡면은 끌어서 돌리고 휠이나 두 손가락으로 확대할 수 있습니다. 극소·안장점 표시는 켜고 끌 수 있습니다.';
 const QUESTION_TERRAIN =
   '극소는 몇 개이고 서로 어떻게 이어져 있나요? 두 극소 사이의 가장 낮은 고개(안장점)는 어디이고, 좁은 골짜기는 어느 방향으로 뻗어 있나요?';
 
@@ -189,7 +189,7 @@ function buildFigure(opts: {
     });
   }
 
-  const z3 = (e: number) => clipE(e) + 2;
+  const z3 = (e: number) => clipE(e) + 4;
   if (showStat) {
     for (const kind of ['minimum', 'saddle'] as const) {
       const pts = stat.filter((p) => p.kind === kind);
@@ -197,11 +197,9 @@ function buildFigure(opts: {
         mode: is3d ? 'markers+text' : 'markers',
         x: pts.map((p) => p.x),
         y: pts.map((p) => p.y),
-        text: pts.map((p) => fmt(p.energy, 1)),
-        // In 3D, spread the labels so neighbouring points do not overprint each other.
-        textposition: is3d
-          ? pts.map((_, i) => (kind === 'minimum' ? (['middle left', 'top center', 'middle right'] as const)[i % 3] : 'bottom center'))
-          : 'top center',
+        // In 3D the saddle labels would collide with the neighbouring minima; their values are in the hover text.
+        text: pts.map((p) => (is3d && kind === 'saddle' ? '' : fmt(p.energy, 1))),
+        textposition: 'top center',
         textfont: { size: 11, color: theme.text },
         hovertext: pts.map((p) => `${kind === 'minimum' ? '극소' : '안장점'} (${fmt(p.x)}, ${fmt(p.y)}) V=${fmt(p.energy, 2)}`),
         hoverinfo: 'text',
@@ -215,7 +213,8 @@ function buildFigure(opts: {
       }
       if (is3d) {
         base.type = 'scatter3d';
-        base.z = pts.map((p) => z3(p.energy));
+        // Lift the 3D markers (and their labels) clear of the surface so the surface does not hide them.
+        base.z = pts.map((p) => z3(p.energy) + 10);
       } else {
         base.type = 'scatter';
       }
@@ -315,7 +314,7 @@ function buildFigure(opts: {
       zaxis: ax('V', [-160, 120]),
       aspectmode: 'manual',
       aspectratio: { x: 1.3, y: 1.1, z: 0.7 },
-      camera: { eye: { x: -1.45, y: -1.65, z: 1.15 } },
+      camera: { eye: { x: -1.45, y: -1.65, z: 1.45 } },
       bgcolor: theme.bg,
     };
   } else {

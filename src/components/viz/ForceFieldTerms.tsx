@@ -162,7 +162,7 @@ export default function ForceFieldTerms({ initialTab = 'bond' }: ForceFieldTerms
     const c = xs.map((r) => coulomb(r, q1, q2));
     const lj = xs.map((r) => lennardJones(r, eps, sigma));
     const sum = xs.map((_r, i) => c[i] + lj[i]);
-    const yAbs = niceCeil(Math.max(2, (COULOMB_CONSTANT * Math.abs(q1 * q2)) / 5, 3 * eps));
+    const yAbs = niceCeil(Math.max(2, (COULOMB_CONSTANT * Math.abs(q1 * q2)) / 4, 3 * eps));
     const data = (withLJ ? [xs, sum, c, lj] : [xs, c]) as number[][];
     return { data, yRange: [-yAbs, yAbs] as [number, number] };
   }, [q1, q2, eps, sigma, withLJ]);
@@ -255,7 +255,7 @@ export default function ForceFieldTerms({ initialTab = 'bond' }: ForceFieldTerms
                 checked={g180[i]}
                 onChange={(e) => setG180((p) => p.map((x, j) => (j === i ? e.target.checked : x)) as [boolean, boolean, boolean])}
               />
-              γ<sub>{i + 1}</sub> = 180° (해제하면 0°)
+              <span>γ<sub>{i + 1}</sub> = 180° (해제하면 0°)</span>
             </label>
           </div>
         ))}
@@ -321,7 +321,7 @@ export default function ForceFieldTerms({ initialTab = 'bond' }: ForceFieldTerms
         <div className="viz-control">
           <label className="viz-check">
             <input type="checkbox" checked={withLJ} onChange={(e) => setWithLJ(e.target.checked)} />
-            LJ와 합친 곡선 보기 (ε = {eps.toFixed(2)} kcal/mol, σ = {sigma.toFixed(2)} Å: '반데르발스' 탭의 값)
+            <span>LJ와 합친 곡선 보기 (ε = {eps.toFixed(2)} kcal/mol, σ = {sigma.toFixed(2)} Å: '반데르발스' 탭의 값)</span>
           </label>
         </div>
       </>

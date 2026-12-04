@@ -285,7 +285,6 @@
 .viz-level { margin: 0 0 0.6rem; }
 .viz-newman { max-width: 11rem; margin: 0.6rem auto 0; }
 .viz-subtitle { margin: 0.9rem 0 0; font-size: 0.95rem; }
-.viz-table-mono { font-family: var(--font-mono); }
 
 /* WP-303: SymmetryViewer, NormalModeViewer, LJMolecularDynamics */
 .sym-top { margin: 0 0 0.75rem; }

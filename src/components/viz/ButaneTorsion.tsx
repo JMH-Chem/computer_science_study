@@ -30,10 +30,11 @@ export interface ButaneTorsionProps {
 const FRAME_MS = 130;
 
 /**
- * Shared by the scan widgets: one 3Dmol viewer showing frame `index` of `frames`.
+ * Shared by the scan widgets: one 3Dmol viewer showing frame `index` of `frames`. `rotateXDeg` turns the camera once when fitting
+ * (use 90 for a scan whose molecule lies in the xz plane, so it is seen face-on).
  * The camera is fitted once to the union of all frames, so the molecule does not jump while it animates.
  */
-export function useFrameViewer(frames: XyzAtom[][] | null, index: number) {
+export function useFrameViewer(frames: XyzAtom[][] | null, index: number, rotateXDeg = 0) {
   const { containerRef, viewer, error } = useMolViewer();
   const fittedFor = useRef<XyzAtom[][] | null>(null);
 
@@ -45,6 +46,7 @@ export function useFrameViewer(frames: XyzAtom[][] | null, index: number) {
         viewer.addModel(xyzText(frames.flat(), 'all frames'), 'xyz');
         viewer.zoomTo();
         viewer.zoom(1.05);
+        if (rotateXDeg) viewer.rotate(rotateXDeg, 'x');
         fittedFor.current = frames;
       }
       viewer.removeAllModels();
@@ -54,7 +56,7 @@ export function useFrameViewer(frames: XyzAtom[][] | null, index: number) {
     } catch {
       /* viewer disposed during unmount */
     }
-  }, [viewer, frames, index]);
+  }, [viewer, frames, index, rotateXDeg]);
 
   return { containerRef, ready: !!viewer, error };
 }

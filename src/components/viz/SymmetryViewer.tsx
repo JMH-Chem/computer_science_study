@@ -89,6 +89,25 @@ export function chemistryView(viewer: GLViewer, elevationDeg = 25): void {
   viewer.rotate(-90, 'x');
 }
 
+/**
+ * Zoom so that a sphere of radius R around the origin fills the view. 3Dmol's zoomTo() only measures
+ * models, so an invisible model with six points at ±R on the axes is used as the bounding box.
+ */
+export function fitToRadius(viewer: GLViewer, R: number): void {
+  viewer.removeAllModels();
+  const pts = [
+    [R, 0, 0],
+    [-R, 0, 0],
+    [0, R, 0],
+    [0, -R, 0],
+    [0, 0, R],
+    [0, 0, -R],
+  ];
+  viewer.addModel(`6\nbox\n${pts.map((p) => `He ${p.join(' ')}`).join('\n')}\n`, 'xyz');
+  viewer.setStyle({}, {});
+  viewer.zoomTo();
+}
+
 /** Respect the user's reduced-motion preference (browser only). */
 export function prefersReducedMotion(): boolean {
   try {
@@ -110,21 +129,19 @@ function PointGroupName({ name }: { name: string }) {
   );
 }
 
-/** Render "σ_v′(yz)" with the part after "_" as a subscript. */
+/** Render "σ_v′(yz)" with each run of letters after "_" as a subscript. */
 function SymText({ text }: { text: string }): ReactNode {
-  const m = /^(.*?)_([a-z]+)(.*)$/.exec(text);
-  if (!m) return text;
+  const parts = text.split(/_([a-z]+)/);
+  if (parts.length === 1) return text;
   return (
     <>
-      {m[1]}
-      <sub>{m[2]}</sub>
-      {m[3]}
+      {parts.map((p, i) => (i % 2 ? <sub key={i}>{p}</sub> : <Fragment key={i}>{p}</Fragment>))}
     </>
   );
 }
 
 /** Label for 3D text (no HTML): "σ_v" → "σv". */
-const plain = (s: string) => s.replace('_', '');
+const plain = (s: string) => s.replace(/_/g, '');
 
 // ---------------------------------------------------------------- element groups
 
@@ -292,7 +309,7 @@ export default function SymmetryViewer({
             end: { x: t * d[0], y: t * d[1], z: t * d[2] },
             radius: R * 0.92,
             color,
-            alpha: isSel ? 0.42 : 0.2,
+            alpha: isSel ? 0.5 : 0.28,
             fromCap: 1,
             toCap: 1,
           }),
@@ -336,8 +353,7 @@ export default function SymmetryViewer({
     if (viewSet.current !== mol.id) {
       viewer.setView([0, 0, 0, 0, 0, 0, 0, 1] as never);
       chemistryView(viewer);
-      viewer.zoomTo();
-      viewer.zoom(0.85);
+      fitToRadius(viewer, Math.max(...mol.atoms.map((a) => Math.hypot(a.x, a.y, a.z))) + 1.1);
       viewer.render();
       viewSet.current = mol.id;
     }
@@ -496,7 +512,11 @@ export default function SymmetryViewer({
             </Fragment>
           ))}
         </div>
-        {mol.note && <div className="viz-caption">{mol.note}</div>}
+        {mol.note && (
+          <div className="viz-caption">
+            <SymText text={mol.note} />
+          </div>
+        )}
         <div>
           선택한 조작 <strong>{plain(selected.op.label)}</strong>
           {selectedPerm && (

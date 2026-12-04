@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import VizFrame from './VizFrame';
 import { fetchDataText, onThemeChange, readCssVar, useMolViewer } from './mol3d';
 import './mol3d.css';
-import { chemistryView, clearHandles, drawBallStick, prefersReducedMotion, type DrawHandles } from './SymmetryViewer';
+import { chemistryView, clearHandles, fitToRadius, drawBallStick, prefersReducedMotion, type DrawHandles } from './SymmetryViewer';
 import {
   classifyTriatomicMode,
   displacedAtoms,
@@ -150,8 +150,7 @@ export default function NormalModeViewer({
     if (!viewer || !data || viewDone.current) return;
     draw(phase.current);
     chemistryView(viewer, 15);
-    viewer.zoomTo();
-    viewer.zoom(0.8);
+    fitToRadius(viewer, Math.max(...data.atoms.map((a) => Math.hypot(a.x, a.y, a.z))) + 0.9);
     viewer.render();
     viewDone.current = true;
   }, [viewer, data, draw]);

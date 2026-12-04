@@ -177,3 +177,22 @@ describe('helpers', () => {
     expect(x.every((v, i) => i === 0 || v >= x[i - 1])).toBe(true);
   });
 });
+
+// The real files are produced by another work package; check each one that exists.
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+describe('real files in public/data (only those that exist)', () => {
+  const cases: [string, (raw: unknown) => { ok: boolean; error?: string }][] = [
+    ['h2_dissociation.json', validateDissociation],
+    ['butane_torsion.json', validateTorsion],
+    ['hcn_isomerization.json', validateProfile],
+  ];
+  for (const [file, validate] of cases) {
+    const path = resolve(__dirname, '../public/data', file);
+    it.skipIf(!existsSync(path))(`${file} satisfies the contract`, () => {
+      const res = validate(JSON.parse(readFileSync(path, 'utf8')));
+      expect(res.ok, res.ok ? '' : res.error).toBe(true);
+    });
+  }
+});

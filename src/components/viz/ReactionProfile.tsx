@@ -41,7 +41,7 @@ export default function ReactionProfile({
     return () => clearInterval(t);
   }, [playing, n]);
 
-  const { containerRef, ready, error: viewerError } = useFrameViewer(frames, idx);
+  const { containerRef, ready, error: viewerError } = useFrameViewer(frames, idx, 90);
 
   const stats = useMemo(() => {
     if (!pts) return null;
@@ -193,13 +193,13 @@ export default function ReactionProfile({
             <div><dt>현재 상대 에너지</dt><dd>{stats.rel[idx].toFixed(2)} kcal/mol</dd></div>
             <div><dt>장벽 (스캔 최대점 − {stats.reactantName})</dt><dd>{stats.barrier.toFixed(2)} kcal/mol</dd></div>
             <div><dt>반응 에너지 ({stats.productName} − {stats.reactantName})</dt><dd>{stats.reaction.toFixed(2)} kcal/mol</dd></div>
-            {stats.tsBarrier !== null && <div><dt>meta.ts에서 계산한 장벽</dt><dd>{stats.tsBarrier.toFixed(2)} kcal/mol</dd></div>}
-            {stats.tsAngle !== null && <div><dt>meta.ts 위치</dt><dd>{fmt(stats.tsAngle)}</dd></div>}
-            {stats.imag !== null && <div><dt>meta.ts 허수 진동수</dt><dd>{stats.imag.toFixed(0)}i cm⁻¹</dd></div>}
+            {stats.tsBarrier !== null && <div><dt>전이상태 최적화로 구한 장벽</dt><dd>{stats.tsBarrier.toFixed(2)} kcal/mol</dd></div>}
+            {stats.tsAngle !== null && <div><dt>전이상태의 각도</dt><dd>{fmt(stats.tsAngle)}</dd></div>}
+            {stats.imag !== null && <div><dt>전이상태의 허수 진동수</dt><dd>{stats.imag.toFixed(0)}i cm⁻¹</dd></div>}
           </dl>
           <p className="viz-caption">
             주의: 스캔의 최대점은 전이상태(transition state)의 근사일 뿐입니다. 한 좌표만 고정하고 나머지를 맞춘 경로의 최대값이므로 진짜 전이상태(안장점)와 위치·에너지가 다를 수 있습니다.
-            {stats.tsBarrier !== null ? ' 위의 meta.ts 값은 안장점을 따로 찾은 결과입니다.' : ''}
+            {stats.tsBarrier !== null ? ' 위의 전이상태 값은 안장점을 따로 최적화해 찾은 결과입니다.' : ''}
           </p>
         </>
       )}

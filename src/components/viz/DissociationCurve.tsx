@@ -137,9 +137,9 @@ export default function DissociationCurve({ src = 'h2_dissociation.json', curves
               ))}
             </fieldset>
             <fieldset className="viz-toggle">
-              <legend>세로축 단위</legend>
+              <legend>세로축 단위 (kcal/mol은 FCI 평형 기준)</legend>
               <label><input type="radio" name={`${uid}-unit`} checked={unit === 'Ha'} onChange={() => setUnit('Ha')} />Ha</label>
-              <label><input type="radio" name={`${uid}-unit`} checked={unit === 'kcal'} onChange={() => setUnit('kcal')} />kcal/mol (FCI 평형 기준)</label>
+              <label><input type="radio" name={`${uid}-unit`} checked={unit === 'kcal'} onChange={() => setUnit('kcal')} />kcal/mol</label>
             </fieldset>
             <fieldset className="viz-toggle">
               <legend>R 범위</legend>
@@ -174,7 +174,7 @@ export default function DissociationCurve({ src = 'h2_dissociation.json', curves
             ariaLabel={`H₂ 해리 곡선. 선택한 방법: ${shown.join(', ') || '없음'}. 현재 R=${data.R[i].toFixed(3)} Å`}
           />
           <p className="viz-caption">
-            수평 회색선은 수소 원자 2개의 에너지 합(같은 기저 집합){chart.cf !== null ? `이고, 보라색 세로선은 UHF가 RHF에서 갈라지는 R(meta.cfPoint = ${chart.cf.toFixed(3)} Å)입니다` : ''}. 점은 선택한 R에서 각 곡선의 값입니다.
+            수평 회색선은 수소 원자 2개의 에너지 합(같은 기저 집합){chart.cf !== null ? `이고, 보라색 세로선은 UHF가 RHF에서 갈라지는 R(${chart.cf.toFixed(3)} Å)입니다` : ''}. 점은 선택한 R에서 각 곡선의 값입니다.
           </p>
 
           <div className="pes3d-table-wrap">
@@ -206,7 +206,7 @@ export default function DissociationCurve({ src = 'h2_dissociation.json', curves
           </div>
           <dl className="viz-readout">
             <div><dt>UHF ⟨S²⟩</dt><dd>{data.uhfS2[i].toFixed(4)}</dd></div>
-            <div><dt>수소 원자 2개 (atomLimit)</dt><dd>{unit === 'Ha' ? data.atomLimit.toFixed(6) : conv(data.atomLimit).toFixed(2)} {unitLabel}</dd></div>
+            <div><dt>수소 원자 2개의 에너지 합</dt><dd>{unit === 'Ha' ? data.atomLimit.toFixed(6) : conv(data.atomLimit).toFixed(2)} {unitLabel}</dd></div>
             <div><dt>FCI − 원자 2개</dt><dd>{(data.curves.FCI[i] - data.atomLimit).toFixed(6)} Ha</dd></div>
           </dl>
           <p className="viz-caption">
