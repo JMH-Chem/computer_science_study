@@ -65,7 +65,7 @@ $$
 E_{\text{xc}}^{\text{hyb}} = a_x E_{\text{x}}^{\text{HF}} + (1 - a_x)\,E_{\text{x}}^{\text{DFA}} + E_{\text{c}}^{\text{DFA}}
 $$
 
-$a_x$는 B3LYP 0.20, PBE0 0.25입니다{/* src: python/expected/xc_ladder_h2o.txt (exact exchange fraction, PySCF/libxc 정의) */}. HF 교환은 같은 오비탈의 쿨롱 반발을 정확히 지우므로 $a_x$가 클수록 자기상호작용 오차가 줄어듭니다. 범위 분리 혼성 범함수(range-separated hybrid)는 전자 사이 거리 $r_{12}$에 따라 쿨롱 상호작용을 둘로 나눠, 먼 거리에서 HF 교환을 더 많이 씁니다.
+$a_x$는 B3LYP 0.20, PBE0 0.25입니다{/* src: python/expected/xc_ladder_h2o.txt (exact exchange fraction, PySCF/libxc 정의) */}. HF 교환은 같은 오비탈의 쿨롱 반발을 정확히 지우므로 $a_x$가 클수록 자기상호작용 오차가 줄어듭니다. 범위 분리 혼성 범함수(range-separated hybrid)는 전자 사이 거리 $r_{12}$에 따라 쿨롱 상호작용을 둘로 나눕니다. 장거리 보정형(CAM-B3LYP, ωB97 계열)은 먼 거리에서 HF 교환을 더 많이 쓰고, 고체에 쓰는 HSE 같은 차폐 혼성은 반대로 짧은 거리에서만 씁니다.
 
 $$
 \frac{1}{r_{12}} = \frac{\operatorname{erfc}(\omega r_{12})}{r_{12}} + \frac{\operatorname{erf}(\omega r_{12})}{r_{12}}
@@ -118,7 +118,7 @@ $C_n^{AB}$는 분산 계수, $f_{\text{damp}}$는 가까운 거리에서 이 항
 {/* src: python/expected/xc_ladder_h2o.txt (scripts/examples/xc_ladder_h2o.py, PySCF 2.15.1, 6-31G(d), 격자 level 3; HF·SVWN·PBE·B3LYP 행은 python/expected/dft_vs_hf_h2o.txt 와 같음) */}
 
 1. **ΔSCF**: 아홉 범함수가 12.190–12.686 eV, 폭 0.496 eV 안에 있습니다{/* src: python/expected/xc_ladder_h2o.txt (spread line) */}. 사다리를 올라도 값이 한 방향으로 움직이지 않습니다.
-2. **$-\varepsilon_{\text{HOMO}}$**: $a_x$가 0인 범함수는 6.069–6.761 eV이고, HF 교환이 늘수록 커져 CAM-B3LYP에서 9.804 eV입니다. 자기상호작용 오차가 줄어드는 모습입니다.
+2. **$-\varepsilon_{\text{HOMO}}$**: $a_x$가 0인 범함수는 6.069–6.761 eV이고, HF 교환이 늘수록 커져 CAM-B3LYP 9.804 eV, B2PLYP 10.262 eV입니다. 자기상호작용 오차가 줄어드는 모습입니다.
 3. 같은 기저의 CCSD(T)는 비교용 파동함수 값일 뿐, 실험값이 아닙니다.
 
 ## 코드로 확인하기
@@ -155,19 +155,19 @@ spread of IP_dSCF over the 9 functionals: 12.190 to 12.686 eV (range 0.496 eV)
 
 {/* src: python/expected/xc_ladder_h2o.txt (발췌: 격자 점검 3줄과 마지막 줄; 전체 표는 위 표와 같음) */}
 
-격자를 level 3에서 5로 촘촘히 하면 PBE 에너지는 0.0002 mHa 바뀌지만 SCAN은 0.7332 mHa 바뀝니다. 메타 GGA가 [[numerical-integration|수치 적분]] 격자에 민감하다는 뜻입니다.
+격자를 level 3에서 5로 촘촘히 하면 PBE 에너지는 0.0002 mHa 바뀌지만 SCAN은 0.7332 mHa 바뀝니다. SCAN 같은 일부 메타 GGA가 [[numerical-integration|수치 적분]] 격자에 민감하다는 뜻입니다.
 
 ## 계산화학 실무에서는
 
-방법 선택 가이드처럼 분자 계산의 흔한 출발점은 분산 보정을 더한 혼성 또는 메타 GGA 범함수입니다. 범함수는 이렇게 고릅니다. 대상 성질과 비슷한 계의 벤치마크 결과를 확인하고, 계열이 다른 범함수 두세 개로 결론이 유지되는지 점검하고, 같은 문제를 다룬 문헌의 선택을 참고합니다. 어느 한 범함수를 최선이라고 정할 수는 없습니다.
+방법 선택 가이드처럼 분자 계산의 흔한 출발점은 분산 보정을 더한 혼성 또는 메타 GGA 범함수입니다. 범함수는 이렇게 고릅니다. 대상 성질과 비슷한 계의 벤치마크 결과(GMTKN55 같은 벤치마크 데이터 모음)를 확인하고, 계열이 다른 범함수 두세 개로 결론이 유지되는지 점검하고, 같은 문제를 다룬 문헌의 선택을 참고합니다. 어느 한 범함수를 최선이라고 정할 수는 없습니다.
 
 다음 영역은 범함수 근사가 체계적으로 틀리는 곳입니다.
 
-- **전이 금속의 스핀 상태**: 높은 스핀과 낮은 스핀의 에너지 차가 $a_x$에 따라 순서까지 바뀝니다([[spin-state-energetics]]).
+- **전이금속의 스핀 상태**: 고스핀과 저스핀의 에너지 차가 $a_x$에 따라 순서까지 바뀝니다([[spin-state-energetics]]).
 - **전하 이동**: 반국소 범함수와 $a_x$가 작은 혼성은 퍼진 전하를 지나치게 안정하게 보고, 전하 이동 들뜸을 낮게 줍니다. 범위 분리 혼성이 쓰입니다([[time-dependent-dft]]).
 - **강한 상관**: 결합 절단과 다이라디칼은 단일 행렬식 기반 콘–샴으로 담기 어려워 [[casscf]] 같은 다참조 방법이 필요합니다.
 - **밴드 갭 과소**: 반국소 범함수의 콘–샴 갭은 고체의 [[band-structure|밴드 갭]]을 작게 줍니다. 혼성 범함수나 GW 근사로 보완합니다.
-- **분산 보정 누락**: [[noncovalent-interaction|비공유 상호작용]]이 중요한 계에서 보정 없이 계산하면 결합이 거의 사라집니다.
+- **분산 보정 누락**: π 쌓임, 알케인 사슬 사이, 비활성 기체 이량체처럼 분산이 주된 인력인 [[noncovalent-interaction|비공유 상호작용]]은 보정 없이 계산하면 결합이 거의 사라집니다.
 
 ## 흔한 오해
 
@@ -176,7 +176,7 @@ spread of IP_dSCF over the 9 functionals: 12.190 to 12.686 eV (range 0.496 eV)
 </Callout>
 
 <Callout type="misconception" title="분산 보정은 상관이 빠진 낮은 단계에만 필요하다">
-혼성 범함수의 HF 교환은 상관이 아니므로 분산을 담지 못합니다. 대부분의 혼성 범함수에도 D3·D4 같은 보정을 더하고, 이중 혼성의 MP2형 상관도 분산을 일부만 담아 보정을 함께 쓰는 경우가 많습니다.
+혼성 범함수의 HF 교환은 상관이 아니므로 분산을 담지 못합니다. 혼성 범함수에도 흔히 D3·D4 같은 보정을 더하고, 이중 혼성의 MP2형 상관도 분산을 일부만 담아 보정을 함께 쓰는 경우가 많습니다.
 </Callout>
 
 ## 확인 문제

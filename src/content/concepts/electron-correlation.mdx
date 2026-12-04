@@ -11,8 +11,8 @@ applications: [noncovalent-interaction, dispersion-correction]
 contrasts: []
 estimatedMinutes: 50
 references:
-  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 3장 (제한·비제한 하트리–폭, 최소 기저 H₂의 해리 문제)"
-  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 4장 (배치 상호작용, 상관 에너지, 최소 기저 H₂의 전체 CI)"
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 3장 (제한·비제한 하트리–폭, 최소 기저 집합 H₂의 해리 문제)"
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 4장 (배치 상호작용, 상관 에너지, 최소 기저 집합 H₂의 전체 CI)"
   - text: "Koch & Holthausen, A Chemist's Guide to Density Functional Theory (짝 밀도, 페르미 구멍과 쿨롱 구멍)"
   - text: "Jensen, Introduction to Computational Chemistry (전자 상관 방법, 동적·정적 상관)"
   - text: "이 사이트의 계산 데이터: public/data/h2_dissociation.json(scripts/gen_h2_dissociation.py), 요약 python/expected/correlation_h2_summary.txt(scripts/examples/correlation_h2_summary.py), python/expected/correlation_h2_two_config.txt"
@@ -30,7 +30,7 @@ import twoConfigExpected from '../../../python/expected/correlation_h2_two_confi
 export const twoConfigCode = `import numpy as np
 import hf_h2_sto3g as m
 
-# 최소 기저(STO-3G) H₂에서 두 배치 |σg²⟩, |σu²⟩만 섞는 2×2 CI.
+# 최소 기저 집합(STO-3G) H₂에서 두 배치 |σg²⟩, |σu²⟩만 섞는 2×2 CI.
 # 이 기저에서는 대칭상 섞일 수 있는 배치가 이 둘뿐이라 결과가 곧 FCI입니다.
 def h2_two_config(R, zeta=1.24):
     centers, charges = m.h2_geometry(R)
@@ -118,7 +118,7 @@ $$
 
 동적 상관이 주인 계에서는 $c_0$가 1에 가깝고 나머지 계수가 작습니다. 정적 상관이 주인 계에서는 $c_0$와 비슷한 크기의 계수가 따로 있습니다.
 
-<Deeper level={3} title="최소 기저 H₂: RHF가 이온 배치를 50 % 섞는 이유와 UHF">
+<Deeper level={3} title="최소 기저 집합 H₂: RHF가 이온 배치를 50 % 섞는 이유와 UHF">
 
 1. 원자 A, B의 1s 함수를 $a$, $b$, 겹침을 $S$라 하면 $\sigma_g = (a+b)/\sqrt{2(1+S)}$, $\sigma_u = (a-b)/\sqrt{2(1-S)}$입니다.
 2. RHF 행렬식 $\lvert\sigma_g\bar\sigma_g\rvert$의 공간 부분을 전개합니다.
@@ -136,7 +136,7 @@ $$
 
 </Deeper>
 
-H₂/cc-pVDZ 데이터의 0.05 Å 간격 격자에서 UHF는 R = 1.25 Å부터 RHF보다 낮아지고, 그 점에서 $\langle\hat S^2\rangle$는 0.113737입니다{/* src: public/data/h2_dissociation.json (meta.cfPoint.R = 1.25, uhfS2 at 1.25 Å) */}. 이 갈림점을 쿨슨–피셔 점(Coulson–Fischer point)이라고 합니다. R = 4.0 Å에서 RHF는 원자 두 개의 에너지보다 0.21635860 Ha(135.77 kcal/mol) 높지만, UHF는 그 차이를 0.000013 Ha 안으로 줄이는 대신 $\langle\hat S^2\rangle$가 0.999765가 됩니다{/* src: python/expected/correlation_h2_summary.txt (R = 4.00 Å 행: RHF − 2E(H), UHF − 2E(H), uhfS2) */}. UHF는 에너지를 고치지만 스핀 오염(spin contamination)을 대가로 치릅니다([[unrestricted-hartree-fock]]).
+H₂/cc-pVDZ 데이터의 0.05 Å 간격 격자에서 UHF는 1.20 Å까지 RHF와 같고 1.25 Å에서 처음 낮아지며, 그 점의 $\langle\hat S^2\rangle$는 0.113737입니다{/* src: public/data/h2_dissociation.json (meta.cfPoint.R = 1.25, uhfS2 at 1.25 Å) */}. 이 갈림점, 곧 쿨슨–피셔 점(Coulson–Fischer point)은 1.20–1.25 Å 사이에 있습니다. R = 4.0 Å에서 RHF는 원자 두 개의 에너지보다 0.21635860 Ha(135.77 kcal/mol) 높지만, UHF는 그 차이를 0.000013 Ha 안으로 줄이는 대신 $\langle\hat S^2\rangle$가 0.999765가 됩니다{/* src: python/expected/correlation_h2_summary.txt (R = 4.00 Å 행: RHF − 2E(H), UHF − 2E(H), uhfS2) */}. UHF는 에너지를 고치지만 스핀 오염(spin contamination)을 대가로 치릅니다([[unrestricted-hartree-fock]]).
 
 ## 직접 해 보기
 
@@ -151,9 +151,9 @@ H₂/cc-pVDZ 데이터의 0.05 Å 간격 격자에서 UHF는 R = 1.25 Å부터 R
 
 ## 코드로 확인하기
 
-이 코드는 최소 기저 H₂에서 두 배치 $\lvert\sigma_g^2\rangle$, $\lvert\sigma_u^2\rangle$만 섞는 2×2 행렬을 풉니다. 이 기저에서는 이것이 곧 FCI입니다. R = 1.4 bohr의 상관 에너지는 −0.02056163 Ha이고, 계수는 0.993627과 −0.112716으로 동적 상관의 모양입니다. R = 10 bohr에서는 두 계수가 0.707222와 −0.706992로 크기가 같아지고, $E_{\text{CI}}$ −0.93316373 Ha가 수소 원자 두 개의 −0.93316372 Ha와 1×10⁻⁸ Ha 안에서 같습니다{/* src: python/expected/correlation_h2_two_config.txt */}. 같은 R의 RHF 값은 하트리–폭 본문의 실습 출력과 같습니다.
+이 코드는 최소 기저 집합 H₂에서 두 배치 $\lvert\sigma_g^2\rangle$, $\lvert\sigma_u^2\rangle$만 섞는 2×2 행렬을 풉니다. 이 기저에서는 이것이 곧 FCI입니다. R = 1.4 bohr의 상관 에너지는 −0.02056163 Ha이고, 계수는 0.993627과 −0.112716으로 동적 상관의 모양입니다. R = 10 bohr에서는 두 계수가 0.707222와 −0.706992로 크기가 같아지고, $E_{\text{CI}}$ −0.93316373 Ha가 수소 원자 두 개의 −0.93316372 Ha와 1×10⁻⁸ Ha 안에서 같습니다{/* src: python/expected/correlation_h2_two_config.txt */}. 같은 R의 RHF 값은 하트리–폭 본문의 실습 출력과 같습니다.
 
-<PyRunner client:visible module="hf_h2_sto3g" code={twoConfigCode} expected={twoConfigExpected} title="최소 기저 H₂의 2×2 CI — 올바른 해리" />
+<PyRunner client:visible module="hf_h2_sto3g" code={twoConfigCode} expected={twoConfigExpected} title="최소 기저 집합 H₂의 2×2 CI — 올바른 해리" />
 
 ## 계산화학 실무에서는
 
@@ -161,7 +161,7 @@ H₂/cc-pVDZ 데이터의 0.05 Å 간격 격자에서 UHF는 R = 1.25 Å부터 R
 
 다음 경우에는 상관을 다루는 방식 자체가 결과를 틀어지게 합니다.
 
-- **정적 상관이 큰 계에 단일 참조 방법**: 결합 절단, 다이라디칼, 가까운 d 배치가 여럿인 전이 금속은 기준 행렬식 하나가 틀려서, 그 위에 동적 상관을 더해도 바로잡히지 않습니다.
+- **정적 상관이 큰 계에 단일 참조 방법**: 결합 절단, 다이라디칼, 가까운 d 배치가 여럿인 전이금속은 기준 행렬식 하나가 틀려서, 그 위에 동적 상관을 더해도 바로잡히지 않습니다.
 - **스핀 오염된 UHF를 기준으로 쓰기**: 에너지는 그럴듯해도 다른 스핀 상태가 섞여 있어, 그 위의 상관 계산과 성질 계산이 오염을 물려받습니다. $\langle\hat S^2\rangle$를 항상 확인합니다.
 - **작은 기저 집합의 상관 에너지**: 전자 사이 거리가 0인 곳의 첨점을 가우스 함수로 표현하기 어려워 상관 에너지는 기저 수렴이 느립니다. 큰 기저, 외삽, [[explicitly-correlated-method]]가 필요합니다.
 - **분산 인력**: 분산은 먼 거리의 동적 상관입니다. HF와 많은 범함수에는 없어서 [[noncovalent-interaction|비공유 상호작용]] 계산에 [[dispersion-correction]]을 더합니다.

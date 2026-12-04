@@ -12,7 +12,7 @@ contrasts: [coupled-cluster-theory]
 estimatedMinutes: 60
 references:
   - text: "Helgaker, Jørgensen & Olsen, Molecular Electronic-Structure Theory, 3장 (오비탈 회전의 지수 매개변수화), 12장 (MCSCF 이론: 2차 최적화, 일반화 폭 행렬, CASSCF)"
-  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 4장 (배치 상호작용; 최소 기저 H₂의 완전 CI와 해리 극한)"
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 4장 (배치 상호작용; 최소 기저 집합 H₂의 완전 CI와 해리 극한)"
   - text: "Jensen, Introduction to Computational Chemistry (다배치 SCF, CASSCF·RASSCF, 다참조 CI와 다참조 섭동 이론)"
   - text: "이 사이트의 계산 데이터: public/data/h2_dissociation.json(scripts/gen_h2_dissociation.py), python/expected/casscf_n2_natocc.txt(scripts/examples/casscf_n2_natocc.py), python/expected/casscf_orbital_gradient.txt(scripts/examples/casscf_orbital_gradient.py), python/expected/casscf_h2_ci.txt"
 status: published
@@ -70,7 +70,7 @@ for n, mo in [(2, 2), (6, 6), (10, 10), (14, 14), (18, 18)]:
 
 ## 왜 중요한가
 
-다참조 방법(multireference method)은 전자 배치 하나가 아니라 에너지가 비슷한 여러 배치를 함께 기준으로 삼는 전자구조 방법입니다. 그 출발점인 완전 활성 공간 자기무모순장(complete active space self-consistent field, CASSCF) 방법은 고른 오비탈 몇 개 안에서 [[configuration-interaction|배치 상호작용]]을 완전히 풀고, 오비탈도 [[scf-procedure|SCF]]처럼 다시 최적화합니다. 결합 해리 곡선, 이중 라디칼(diradical), 전이금속 착물, 광화학의 들뜬 상태처럼 단일 행렬식 방법이 정성적으로 틀리는 곳에서 쓰입니다.
+다참조 방법(multireference method)은 전자 배치 하나가 아니라 에너지가 비슷한 여러 배치를 함께 기준으로 삼는 전자구조 방법입니다. 그 출발점인 완전 활성 공간 자기무모순장(complete active space self-consistent field, CASSCF) 방법은 고른 오비탈 몇 개 안에서 [[configuration-interaction|배치 상호작용]]을 완전히 풀고, 오비탈도 [[scf-procedure|SCF]]처럼 다시 최적화합니다. 결합 해리 곡선, 다이라디칼(diradical), 전이금속 착물, 광화학의 들뜬 상태처럼 단일 행렬식 방법이 정성적으로 틀리는 곳에서 쓰입니다.
 
 ## 직관으로 이해하기
 
@@ -95,13 +95,13 @@ $$
 평형에서는 $c_1 \approx 1$이지만, 원자가 멀어지면 두 배치의 에너지가 같아져 $c_1 = -c_2 = 1/\sqrt2$가 됩니다. 이 조합에서 두 전자가 한 원자에 함께 있는 이온 배치가 상쇄되어 중성 원자 두 개가 남습니다. RHF는 $c_2 = 0$으로 고정되어 있어 이 상쇄를 할 수 없습니다. 같은 일이 다음 경우에 일어납니다.
 
 - 결합 절단: 끊어지는 결합마다 결합·반결합 오비탈 한 쌍이 준축퇴합니다.
-- 이중 라디칼: 두 홀전자가 약하게 짝지은 일중항은 행렬식 하나로 쓸 수 없습니다.
+- 다이라디칼: 두 홀전자가 약하게 짝지은 일중항은 행렬식 하나로 쓸 수 없습니다.
 - 전이금속: 부분적으로 찬 d 오비탈에 전자를 넣는 방법이 여럿이고 에너지가 가깝습니다.
 - 들뜬 상태와 [[conical-intersection|원뿔 교차점]] 근처: 두 전자 상태가 만나는 곳에서는 정의상 두 상태가 축퇴합니다.
 
 <Deeper level={4} title="두 배치의 혼합 각과 해리 극한의 공유 결합 꼴">
 
-1. 최소 기저에서 $\sigma_g \propto A + B$, $\sigma_u \propto A - B$입니다($A$, $B$는 두 원자의 1s). 공간 부분만 전개합니다.
+1. 최소 기저 집합에서 $\sigma_g \propto A + B$, $\sigma_u \propto A - B$입니다($A$, $B$는 두 원자의 1s). 공간 부분만 전개합니다.
 
 $$
 \begin{aligned}
@@ -117,7 +117,7 @@ $$
 \tan 2\theta = \frac{2K_{12}}{\Delta}
 $$
 
-4. $\Delta \to 0$이면 $2\theta \to 90^\circ$, 곧 $\lvert c_1\rvert = \lvert c_2\rvert = 1/\sqrt2$입니다. 최소 기저에서는 $\sigma_g\sigma_u$ 배치가 대칭이 달라 섞이지 않으므로 이 2×2 CI가 곧 완전 CI이고, 오비탈이 대칭으로 정해지므로 CASSCF(2,2)와도 같습니다.
+4. $\Delta \to 0$이면 $2\theta \to 90^\circ$, 곧 $\lvert c_1\rvert = \lvert c_2\rvert = 1/\sqrt2$입니다. 최소 기저 집합에서는 $\sigma_g\sigma_u$ 배치가 대칭이 달라 섞이지 않으므로 이 2×2 CI가 곧 완전 CI이고, 오비탈이 대칭으로 정해지므로 CASSCF(2,2)와도 같습니다.
 
 </Deeper>
 
@@ -144,9 +144,9 @@ $$
 N_{\text{det}} = \binom{m}{n_\alpha}\binom{m}{n_\beta}
 $$
 
-활성 공간이 커지면 이 수는 조합적으로 늘어납니다. (6,6)에서 400개인 행렬식이 (18,18)에서는 2,363,904,400개입니다{/* src: python/expected/casscf_h2_ci.txt (determinants 열) */}. 그래서 통상적인 CASSCF의 실용 한계를 대략 (18,18) 근방으로 말합니다. CI 단계는 큰 행렬의 바닥 고유값 몇 개만 구하는 [[iterative-diagonalization|반복 대각화]]로 풉니다.
+활성 공간이 커지면 이 수는 조합적으로 늘어납니다. (6,6)에서 400개인 행렬식이 (18,18)에서는 2,363,904,400개입니다{/* src: python/expected/casscf_h2_ci.txt (determinants 열) */}. 그래서 통상적인 CASSCF의 실용 한계를 흔히 (18,18) 근방이라고 말합니다. CI 단계는 큰 행렬의 바닥 고유값 몇 개만 구하는 [[iterative-diagonalization|반복 대각화]]로 풉니다.
 
-<Deeper level={4} title="CSF 수와 바이스 공식">
+<Deeper level={4} title="CSF 수와 바일 공식">
 
 1. 행렬식은 $\hat S_z$의 고유함수이지만 $\hat S^2$의 고유함수가 아닐 수 있습니다. 같은 공간 배치의 행렬식을 묶어 $\hat S^2$의 고유함수로 만든 것이 CSF입니다.
 2. $M_S = S$인 행렬식 공간에는 $S' \ge S$인 스핀 다중항이 하나씩 성분을 남기고, $M_S = S + 1$인 공간에는 $S' \ge S + 1$인 다중항이 하나씩 남깁니다. 차를 구하면 스핀이 정확히 $S$인 독립 상태의 수가 됩니다.
@@ -155,13 +155,13 @@ $$
 N_{\text{CSF}}(S) = N_{\text{det}}(M_S = S) - N_{\text{det}}(M_S = S+1)
 $$
 
-3. 이 차를 닫힌 식으로 쓴 것이 바이스 공식(Weyl formula)입니다.
+3. 이 차를 닫힌 식으로 쓴 것이 바일 공식(Weyl formula, 바일–팔더스 공식)입니다.
 
 $$
 N_{\text{CSF}}(n, m, S) = \frac{2S+1}{m+1}\binom{m+1}{\tfrac n2 - S}\binom{m+1}{\tfrac n2 + S + 1}
 $$
 
-4. 예: (2,2) 일중항은 $\tfrac13\binom32\binom32 = 3$개($\sigma_g^2$, $\sigma_u^2$, 열린 껍질 일중항 $\sigma_g\sigma_u$)이고, (6,6) 일중항은 175개입니다{/* src: python/expected/casscf_h2_ci.txt (singlet CSFs 열); 바이스 공식과 2번 식이 m ≤ 19의 모든 경우에 같음을 스크래치 스크립트로 확인 */}. CSF는 행렬식보다 적지만 증가 속도는 같은 조합적 꼴입니다.
+4. 예: (2,2) 일중항은 $n = 2$, $m = 2$, $S = 0$을 대입한 $\tfrac{1}{3}\binom{3}{1}\binom{3}{2} = \tfrac13\cdot3\cdot3 = 3$개($\sigma_g^2$, $\sigma_u^2$, 열린 껍질 일중항 $\sigma_g\sigma_u$)이고, (6,6) 일중항은 175개입니다{/* src: python/expected/casscf_h2_ci.txt (singlet CSFs 열); 바일 공식과 2번 식이 m ≤ 19의 모든 경우에 같음을 스크래치 스크립트로 확인 */}. CSF는 행렬식보다 적지만 증가 속도는 같은 조합적 꼴입니다.
 
 </Deeper>
 
@@ -209,7 +209,7 @@ $$
 CASSCF 에너지는 동적 상관을 거의 담지 못하므로 그 위에 보완 방법을 얹습니다.
 
 - **CASPT2·NEVPT2**: CASSCF를 0차로 한 2차 섭동 이론입니다([[multireference-perturbation-theory]]). CASPT2는 0차 에너지 분모가 0에 가까워지는 침입자 상태(intruder state) 문제가 생길 수 있어 수준 이동(level shift)을 씁니다. NEVPT2는 이 문제를 대체로 덜 겪습니다.
-- **MRCI(+Q)**: 기준 배치 모두에서 단일·이중 들뜸을 더한 CI입니다. 크기 일관성이 없어 데이비드슨 보정(+Q)을 더합니다.
+- **MRCI(+Q)**: 기준 배치 모두에서 단일·이중 들뜸을 더한 CI입니다. 크기 일관성이 없으므로 +Q(데이비드슨 보정)로 근사적으로 보정합니다.
 - **큰 활성 공간**: [[density-matrix-renormalization-group|DMRG]]와 선택 CI(selected CI)는 완전 CI를 근사해 수십 개 오비탈의 활성 공간을 다룹니다.
 
 <Deeper level={5} title="침입자 상태와 데이비드슨 보정의 식">
@@ -242,7 +242,7 @@ $$
 
 ## 코드로 확인하기
 
-먼저 최소 기저 H₂에서 두 배치 CI를 직접 풉니다. 적분은 교육 모듈 `hf_h2_sto3g`의 STO-3G 적분입니다. R = 1.4 bohr에서 CI 에너지는 −1.137276 Ha로 RHF보다 0.020562 Ha 낮습니다{/* src: python/expected/casscf_h2_ci.txt; 차는 유도 */}. 이 차이는 Szabo–Ostlund 4장이 같은 모형으로 구한 상관 에너지 −0.0206 Ha와 일치합니다{/* src: Szabo & Ostlund 4장 (최소 기저 H₂, R = 1.4 bohr의 완전 CI 상관 에너지) */}. 출력에서 R이 커지며 $H_{22} - H_{11}$이 1.57729에서 0.00022로 줄고, $\lvert c_1\rvert$, $\lvert c_2\rvert$가 0.70711에 다가가는 것을 확인하세요. R = 10 bohr에서 두 오비탈의 점유수는 모두 1.000입니다{/* src: python/expected/casscf_h2_ci.txt */}.
+먼저 최소 기저 집합의 H₂에서 두 배치 CI를 직접 풉니다. 적분은 교육 모듈 `hf_h2_sto3g`의 STO-3G 적분입니다. R = 1.4 bohr에서 CI 에너지는 −1.137276 Ha로 RHF보다 0.020562 Ha 낮습니다{/* src: python/expected/casscf_h2_ci.txt; 차는 유도 */}. 이 차이는 Szabo–Ostlund 4장이 같은 모형으로 구한 상관 에너지 −0.0206 Ha와 일치합니다{/* src: Szabo & Ostlund 4장 (최소 기저 집합 H₂, R = 1.4 bohr의 완전 CI 상관 에너지) */}. 출력에서 R이 커지며 $H_{22} - H_{11}$이 1.57729에서 0.00022로 줄고, $\lvert c_1\rvert$, $\lvert c_2\rvert$가 0.70711에 다가가는 것을 확인하세요. R = 10 bohr에서 두 오비탈의 점유수는 모두 1.000입니다{/* src: python/expected/casscf_h2_ci.txt */}.
 
 <PyRunner client:visible module="hf_h2_sto3g" code={ciCode} expected={ciExpected} title="H₂ 두 배치 CI와 활성 공간의 크기" />
 
@@ -293,11 +293,11 @@ dynamic correlation added on top of CASSCF(6,6): strongly contracted NEVPT2
 
 {/* src: python/expected/casscf_n2_natocc.txt */}
 
-1.1 Å에서 자연 오비탈 점유수(natural orbital occupation number, NOON)는 1.98, 1.94, 0.06, 0.02처럼 2와 0에 가깝고, 가장 큰 행렬식의 가중치 $c_0^2$은 0.935입니다. 2.5 Å에서는 점유수가 0.72–1.28로 1에 모이고 $c_0^2$은 0.118로 떨어집니다{/* src: python/expected/casscf_n2_natocc.txt */}. NEVPT2가 더한 동적 상관은 네 구조 모두 −0.153 Ha에서 −0.167 Ha 사이로, 결합 길이에 따라 크게 변하지 않습니다{/* src: python/expected/casscf_n2_natocc.txt (E_corr(NEVPT2) 열) */}.
+1.1 Å에서 자연 오비탈 점유수(natural orbital occupation number, NOON)는 1.98, 1.94, 0.06, 0.02처럼 2와 0에 가깝고, 가장 큰 행렬식의 가중치 $c_0^2$은 0.935입니다. 2.5 Å에서는 점유수가 0.72–1.28로 1에 모이고 $c_0^2$은 0.118로 떨어집니다{/* src: python/expected/casscf_n2_natocc.txt */}. NEVPT2가 더한 동적 상관은 −0.153 Ha(2.5 Å)에서 −0.167 Ha(1.5 Å) 사이로, 구조에 따라 13 mHa(8.34 kcal/mol)만큼 변합니다{/* src: python/expected/casscf_n2_natocc.txt (E_corr(NEVPT2) 열: −0.153291 ~ −0.166580 Ha); 차 0.013289 Ha × 627.5094740631 = 8.34 kcal/mol 유도 */}. 총 상관 에너지에 비하면 작은 비율이지만 반응 에너지 규모에서는 작지 않으므로, 곡선의 모양을 정량적으로 맞추려면 이 보정이 필요합니다.
 
 ## 계산화학 실무에서는
 
-다참조가 의심되면 비제한 계산의 자연 오비탈 점유수 같은 진단으로 먼저 확인하고, 활성 공간을 골라 CASSCF로 오비탈을 얻은 뒤, 더 큰 기저에서 NEVPT2나 CASPT2로 에너지를 계산하는 2단계 구성이 표준적인 출발점입니다. 진단에는 CASSCF의 자연 오비탈 점유수와 CI 벡터에서 가장 큰 배치의 가중치를 봅니다. 활성 공간 선택의 지침은 다음과 같습니다.
+다참조가 의심되면 비제한 계산의 자연 오비탈 점유수 같은 진단으로 먼저 확인하고, 활성 공간을 골라 CASSCF로 오비탈을 얻은 뒤, 필요하면 더 큰 기저에서 NEVPT2나 CASPT2로 에너지를 계산하는 2단계 구성이 표준적인 출발점입니다. 진단에는 CASSCF의 자연 오비탈 점유수와 CI 벡터에서 가장 큰 배치의 가중치를 봅니다. 활성 공간 선택의 지침은 다음과 같습니다.
 
 - 끊어지거나 만들어지는 결합의 σ·σ* 오비탈, 반응에 참여하는 공액 π 계 전체
 - 전이금속의 원자가 d 오비탈, 3d 금속에서는 필요하면 두 번째 d 껍질("이중 껍질")과 금속–리간드 결합 오비탈([[spin-state-energetics]]처럼 상태 사이 에너지가 중요할 때)

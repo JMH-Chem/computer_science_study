@@ -61,7 +61,7 @@ print(f"V_m(1 atm, {T} K) = {V_m:.3f} L;  RT ln(V_m / 1 L) = {RT * np.log(V_m):.
 
 ## 왜 중요한가
 
-용매화 모델(solvation model)은 용매가 분자의 에너지와 구조에 미치는 영향을 계산에 넣는 방법입니다. [[hartree-fock|HF]]·[[density-functional-theory|DFT]] 계산은 기본적으로 진공 속 분자 하나를 다루지만, 실제 반응은 대부분 용액에서 일어납니다. 이온, 전하가 분리된 중간체, 극성이 큰 전이상태는 용매 속에서 크게 안정해지므로 기체상 에너지만으로는 반응 에너지와 장벽의 순서까지 바뀔 수 있습니다.
+용매화 모형(solvation model)은 용매가 분자의 에너지와 구조에 미치는 영향을 계산에 넣는 방법입니다. [[hartree-fock|HF]]·[[density-functional-theory|DFT]] 계산은 기본적으로 진공 속 분자 하나를 다루지만, 실제 반응은 대부분 용액에서 일어납니다. 이온, 전하가 분리된 중간체, 극성이 큰 전이상태는 용매 속에서 크게 안정해지므로 기체상 에너지만으로는 반응 에너지와 장벽의 순서까지 바뀔 수 있습니다.
 
 ## 직관으로 이해하기
 
@@ -167,6 +167,7 @@ Na+     -162.08122986  -162.17712592              -60.18              -72.22    
 H2O dipole moment / D: gas 2.0736, IEF-PCM 2.3321, SMD 2.4478
 PCM cavity radius of Na+ = 1.2 x vdW = 2.7240 A = 5.1476 bohr
 SMD cavity radius of Na+ (water) = 2.2700 A
+SMD electrostatic part = dE(SMD) - CDS / kcal/mol: H2O -9.63, NH4+ -84.97, Na+ -72.22
 ```
 
 {/* src: python/expected/solvation_pcm_h2o.txt */}
@@ -181,13 +182,13 @@ SMD cavity radius of Na+ (water) = 2.2700 A
 
 - **특이적 상호작용**: 용질과 용매 사이의 강한 수소 결합, 금속 이온의 배위, 용매가 직접 참여하는 양성자 이동을 담지 못합니다. 가까운 용매 분자 몇 개를 명시적으로 넣고 바깥은 연속 매질로 두는 클러스터–연속체 접근(cluster–continuum approach)을 씁니다.
 - **매개변수 의존**: 위 Na⁺처럼 공동 반지름만 바꿔도 이온의 값이 크게 달라집니다. 서로 다른 모형의 값을 섞어 비교하지 않습니다.
-- **전하가 크거나 작은 이온**: 정전기 항이 $q^2/a$로 커서 작은 매개변수 오차도 큰 에너지 오차가 됩니다.
+- **전하가 크거나 크기가 작은 이온**: 정전기 항이 $q^2/a$로 커서 작은 매개변수 오차도 큰 에너지 오차가 됩니다.
 - **엔트로피와 형태 변화**: 연속 매질은 용매 구조의 엔트로피를 매개변수로만 담고, 용액에서 바뀌는 용질의 형태 분포는 따로 탐색해야 합니다.
 
 ## 흔한 오해
 
 <Callout type="misconception" title="PCM 에너지와 기체상 에너지의 차가 곧 실험 용매화 자유 에너지다">
-기본 PCM 차이는 정전기 항뿐이고 공동 형성과 분산 항이 빠져 있습니다. 위 물의 PCM과 SMD 값이 다른 것도 이 때문입니다. 실험과 비교하려면 비정전기 항, 구조 이완, 표준 상태를 함께 맞춰야 합니다.
+기본 PCM 차이는 정전기 항뿐이고 공동 형성과 분산 항이 빠져 있습니다. 위 물의 SMD 값에는 CDS 항(+1.44 kcal/mol)이 들어 있지만, CDS를 뺀 SMD 정전기 부분이 −9.63 kcal/mol이라{/* src: python/expected/solvation_pcm_h2o.txt (SMD electrostatic part, CDS part) */} PCM(−6.41)과의 차이는 대부분 SMD의 더 작은 공동 반지름에서 나옵니다. 모형마다 비정전기 항과 공동 정의가 함께 다릅니다. 실험과 비교하려면 비정전기 항, 구조 이완, 표준 상태를 함께 맞춰야 합니다.
 </Callout>
 
 <Callout type="misconception" title="암시적 용매에서는 수소 결합까지 자동으로 계산된다">

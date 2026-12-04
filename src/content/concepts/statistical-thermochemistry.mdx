@@ -110,8 +110,8 @@ $$
 
 - $m$: 분자 질량, $V$: 부피(이상 기체 1 mol이면 $V = RT/p$).
 - $A, B, C$: 회전 상수(cm⁻¹). 회전 준위 간격이 $k_BT$보다 훨씬 작을 때의 고온 극한식입니다.
-- $\sigma$: 대칭수(symmetry number). 분자를 돌려서 같은 원자끼리만 자리를 바꾸는 방향의 수로, 물은 2입니다{/* src: python/expected/thermo_h2o.txt (rotational symmetry number = 2) */}.
-- $q_\text{vib}$는 바닥 준위를 에너지 0으로 잡은 식이고, 영점 에너지 $\tfrac12\sum_k h\nu_k$는 따로 더합니다. $g_0$은 전자 바닥 상태의 축퇴도입니다.
+- $\sigma$: 대칭수(symmetry number). 분자를 자기 자신과 겹치게 하는 서로 다른 고유 회전 조작(항등 포함)의 수로, 물은 2입니다{/* src: python/expected/thermo_h2o.txt (rotational symmetry number = 2) */}.
+- $q_\text{vib}$는 바닥 준위를 에너지 0으로 잡은 식이고, 영점 에너지 $\tfrac12\sum_k h\nu_k$는 따로 더합니다. 선형 분자는 곱의 상한이 $3N-5$입니다. $g_0$은 전자 바닥 상태의 축퇴도입니다.
 
 ### 분배함수에서 H, S, G로
 
@@ -202,7 +202,7 @@ print(res["ZPE"], res["H_tot"], res["S_trans"], res["G_tot"])
 
 ## 계산화학 실무에서는
 
-흔한 방식은 구조 최적화와 진동수 계산을 한 수준에서 하고, 그 수준의 열 보정 $G - E_\text{elec}$을 더 높은 수준의 단일점 전자 에너지에 더하는 것입니다. 물에서는 이 보정이 2.1746 kcal/mol입니다{/* src: python/expected/thermo_h2o.txt (thermal correction to G) */}. 같은 값을 [[transition-state|전이상태]]에도 적용해 활성화 자유 에너지를 얻습니다.
+흔한 방식은 구조 최적화와 진동수 계산을 한 수준에서 하고, 그 수준의 열 보정 $G - E_\text{elec}$을 더 높은 수준의 단일점 전자 에너지에 더하는 것입니다. 물에서는 이 보정이 2.1746 kcal/mol입니다{/* src: python/expected/thermo_h2o.txt (thermal correction to G) */}. [[transition-state|전이상태]]도 같은 방법으로 자기 진동수에서 열 보정을 따로 구해(허수 모드는 빼고) 더하면 활성화 자유 에너지를 얻습니다.
 
 RRHO 열화학이 틀어지는 경우는 다음과 같습니다.
 

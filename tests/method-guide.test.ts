@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { parse as parseYaml } from 'yaml';
 import { parseCurriculum } from '../src/lib/curriculum';
 import {
   allCombinations,
@@ -102,11 +103,26 @@ describe('method-guide.yaml', () => {
     }
   });
 
-  it('uses terms.yaml spellings (no avoided variants)', () => {
+  it('uses terms.yaml spellings: no "avoid" variant of any term (all of terms.yaml, not a hand-picked list)', () => {
+    const terms = (parseYaml(readFileSync('src/data/terms.yaml', 'utf8')) as { terms: { ko: string; avoid?: string[] }[] }).terms;
     const all = JSON.stringify(guide);
-    for (const bad of ['분산 함수', '편극 함수', '하이브리드 범함수', '포텐셜', '주파수 계산', '다중 참조', '역장', '허진동수']) {
-      expect(all.includes(bad), bad).toBe(false);
-    }
+    // An avoided form may be a substring of a preferred form (e.g. "다중도" in "스핀 다중도", "최소 기저" in
+    // "최소 기저 집합"), so blank out every preferred form first, longest first.
+    const preferred = [...new Set(terms.map((t) => t.ko))].sort((a, b) => b.length - a.length);
+    let stripped = all;
+    for (const ko of preferred) stripped = stripped.split(ko).join('\u0000');
+    const found = terms.flatMap((t) => (t.avoid ?? []).filter((bad) => stripped.includes(bad)).map((bad) => `${bad} → ${t.ko}`));
+    expect(found).toEqual([]);
+    // Extra spellings fixed by the coordinator (not all are avoid entries in terms.yaml).
+    for (const bad of ['띠 간격', '개방 껍질', '전이 금속', '디라디칼 ', '포텐셜', '최소 기저 수준']) expect(all.includes(bad), bad).toBe(false);
+  });
+
+  it('does not use HOMO sign as the bound-anion rule and keeps double hybrids out of reference methods', () => {
+    const anion = guide.recommendations.find((r) => r.id === 'diffuse-anion')!;
+    expect(anion.checks.join(' ')).toMatch(/ΔSCF/);
+    expect(anion.checks.join(' ')).not.toMatch(/HOMO/);
+    const bench = guide.recommendations.find((r) => r.id === 'benchmark-wavefunction')!;
+    expect([bench.method, ...bench.examples].join(' ')).not.toMatch(/이중 혼성|B2PLYP/);
   });
 });
 

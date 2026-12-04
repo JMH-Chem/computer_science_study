@@ -6,3 +6,4 @@ Na+     -162.08122986  -162.17712592              -60.18              -72.22    
 H2O dipole moment / D: gas 2.0736, IEF-PCM 2.3321, SMD 2.4478
 PCM cavity radius of Na+ = 1.2 x vdW = 2.7240 A = 5.1476 bohr
 SMD cavity radius of Na+ (water) = 2.2700 A
+SMD electrostatic part = dE(SMD) - CDS / kcal/mol: H2O -9.63, NH4+ -84.97, Na+ -72.22
