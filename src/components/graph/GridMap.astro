@@ -85,7 +85,7 @@ const href = (id: string) => withBase(`/concepts/${id}/`);
               .filter((l) => l.items.length > 0)
               .map((l) => (
                 <>
-                  <h4>레벨 {l.level}{l.name && ` · ${l.name}`}</h4>
+                  <h3>레벨 {l.level}{l.name && ` · ${l.name}`}</h3>
                   <ul>
                     {l.items.map((n) => (
                       <li>

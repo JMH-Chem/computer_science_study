@@ -45,7 +45,7 @@ tracks:
     title: "분자 시뮬레이션"
     titleEn: "Molecular Simulation"
     color: "var(--track-simulation)"
-    description: "힘장, 분자동역학, 몬테카를로, 자유에너지와 강화 샘플링으로 많은 입자의 거동을 모사한다."
+    description: "힘장, 분자동역학, 몬테카를로, 자유 에너지와 강화 샘플링으로 많은 입자의 거동을 모사한다."
   - id: solid-state
     code: H
     title: "고체·재료·표면"
@@ -57,7 +57,7 @@ tracks:
     title: "생체분자·의약"
     titleEn: "Biomolecular Modeling & Drug Design"
     color: "var(--track-biomolecular)"
-    description: "단백질 구조와 동역학, 도킹, QM/MM, 결합 자유에너지, 약물 설계에 계산을 적용한다."
+    description: "단백질 구조와 동역학, 도킹, QM/MM, 결합 자유 에너지, 약물 설계에 계산을 적용한다."
   - id: data-ml
     code: J
     title: "데이터·머신러닝"
@@ -87,7 +87,7 @@ levels:
   - level: 4
     name: "전문가"
     audience: "박사·연구원"
-    outcome: "다참조, 여기상태, 자유에너지, QM/MM, 주기계 DFT, ML 퍼텐셜, 오차 분석·연구 설계"
+    outcome: "다참조, 여기상태, 자유 에너지, QM/MM, 주기계 DFT, ML 퍼텐셜, 오차 분석·연구 설계"
   - level: 5
     name: "교수·방법론 개발자"
     audience: "방법 개발"
@@ -436,7 +436,7 @@ concepts:
     prerequisites: [electron-correlation]
     summary: "평균장 해 위에 상관을 더하는 섭동, 배치 상호작용, 결합 클러스터 방법의 비교."
   - id: moller-plesset-perturbation-theory
-    title: "묄러–플레셋 섭동 이론"
+    title: "묄러–플레세트 섭동 이론"
     titleEn: "Møller–Plesset perturbation theory"
     level: 3
     tracks: [electronic-structure]
@@ -527,12 +527,12 @@ concepts:
     prerequisites: [vibrational-analysis, chemical-kinetics]
     summary: "허수 진동수가 하나인 안장점을 찾고 고유 반응 좌표로 반응물·생성물과 잇는다."
   - id: solvation-models
-    title: "용매화 모델"
+    title: "용매화 모형"
     titleEn: "Solvation models"
     level: 3
     tracks: [electronic-structure, simulation]
     prerequisites: [density-functional-theory, noncovalent-interaction]
-    summary: "연속체 모델과 명시적 용매로 용매 효과와 용매화 자유에너지를 계산하는 방법."
+    summary: "암시적 용매 모형과 명시적 용매로 용매 효과와 용매화 자유 에너지를 계산하는 방법."
   - id: casscf
     title: "다참조 방법과 CASSCF"
     titleEn: "Multireference methods and CASSCF"
@@ -662,12 +662,12 @@ concepts:
     prerequisites: []
     summary: "에너지 보존, 엔트로피 증가 등 계의 거시적 변화를 지배하는 기본 법칙."
   - id: chemical-equilibrium
-    title: "화학 평형과 깁스 자유에너지"
+    title: "화학 평형과 깁스 자유 에너지"
     titleEn: "Chemical equilibrium and Gibbs free energy"
     level: 1
     tracks: [physical-chemistry]
     prerequisites: [law-of-thermodynamics]
-    summary: "자유에너지 변화와 평형 상수의 관계로 반응의 자발성과 평형 위치를 판단한다."
+    summary: "자유 에너지 변화와 평형 상수의 관계로 반응의 자발성과 평형 위치를 판단한다."
   - id: chemical-kinetics
     title: "반응 속도론 기초"
     titleEn: "Introduction to chemical kinetics"
@@ -709,7 +709,7 @@ concepts:
     level: 3
     tracks: [physical-chemistry]
     prerequisites: [statistical-ensemble, vibrational-analysis]
-    summary: "병진·회전·진동·전자 분배함수로 계산 결과에서 엔탈피, 엔트로피, 자유에너지를 얻는다."
+    summary: "병진·회전·진동·전자 분배함수로 계산 결과에서 엔탈피, 엔트로피, 자유 에너지를 얻는다."
   - id: transition-state-theory
     title: "전이상태 이론"
     titleEn: "Transition state theory"
@@ -758,7 +758,7 @@ concepts:
     level: 4
     tracks: [physical-chemistry]
     prerequisites: [transition-state-theory, solvation-models]
-    summary: "재배열 에너지와 반응 자유에너지로 전자 전달 속도를 기술하는 이론."
+    summary: "재배열 에너지와 반응 자유 에너지로 전자 전달 속도를 기술하는 이론."
   - id: nonadiabatic-dynamics
     title: "비단열 동역학"
     titleEn: "Nonadiabatic dynamics"
@@ -851,7 +851,7 @@ concepts:
     level: 2
     tracks: [organic]
     prerequisites: [acid-base-chemistry, resonance-and-hybridization]
-    summary: "치환기의 유발·공명 효과가 반응성과 산도에 주는 영향을 선형 자유에너지 관계로 정량화한다."
+    summary: "치환기의 유발·공명 효과가 반응성과 산도에 주는 영향을 선형 자유 에너지 관계로 정량화한다."
   - id: frontier-molecular-orbital-theory
     title: "프런티어 분자 오비탈 이론"
     titleEn: "Frontier molecular orbital theory"
@@ -872,21 +872,21 @@ concepts:
     level: 3
     tracks: [organic]
     prerequisites: [transition-state, solvation-models, reaction-mechanism-basics]
-    summary: "치환·제거 반응 등의 전이상태와 자유에너지 프로필을 계산해 메커니즘을 판별한다."
+    summary: "치환·제거 반응 등의 전이상태와 자유 에너지 프로필을 계산해 메커니즘을 판별한다."
   - id: selectivity-prediction
     title: "위치·입체 선택성 예측"
     titleEn: "Prediction of regio- and stereoselectivity"
     level: 3
     tracks: [organic]
     prerequisites: [reaction-mechanism-calculation, conformational-analysis]
-    summary: "경쟁하는 전이상태들의 자유에너지 차이로 생성물 선택성을 예측하는 방법."
+    summary: "경쟁하는 전이상태들의 자유 에너지 차이로 생성물 선택성을 예측하는 방법."
   - id: pka-calculation
     title: "pKa 계산"
     titleEn: "pKa calculation"
     level: 3
     tracks: [organic, physical-chemistry]
     prerequisites: [solvation-models, acid-base-chemistry, statistical-thermochemistry]
-    summary: "열역학 순환과 용매화 자유에너지로 산 해리 상수를 예측하는 방법과 오차 요인."
+    summary: "열역학 순환과 용매화 자유 에너지로 산 해리 상수를 예측하는 방법과 오차 요인."
   - id: nmr-chemical-shift-prediction
     title: "NMR 화학적 이동 예측"
     titleEn: "NMR chemical shift prediction"
@@ -986,7 +986,7 @@ concepts:
     level: 3
     tracks: [inorganic, physical-chemistry]
     prerequisites: [organometallic-reaction, transition-state-theory]
-    summary: "계산한 촉매 사이클의 자유에너지 프로필에서 전환 빈도를 결정하는 상태들을 찾는다."
+    summary: "계산한 촉매 사이클의 자유 에너지 프로필에서 전환 빈도를 결정하는 상태들을 찾는다."
   - id: spin-crossover
     title: "스핀 교차"
     titleEn: "Spin crossover"
@@ -1095,40 +1095,40 @@ concepts:
     prerequisites: [molecular-dynamics, scf-procedure]
     summary: "양자화학 계산과 실험 자료로 부분 전하, 비틀림 항 등 힘장 매개변수를 결정한다."
   - id: free-energy-perturbation
-    title: "자유에너지 섭동"
+    title: "자유 에너지 섭동"
     titleEn: "Free energy perturbation"
     level: 4
     tracks: [simulation]
     prerequisites: [thermostat-barostat, statistical-thermochemistry]
-    summary: "두 상태의 에너지 차이를 앙상블 평균해 자유에너지 차이를 구하는 알케미컬 방법."
+    summary: "두 상태의 에너지 차이를 앙상블 평균해 자유 에너지 차이를 구하는 알케미컬 방법."
   - id: thermodynamic-integration
     title: "열역학 적분"
     titleEn: "Thermodynamic integration"
     level: 4
     tracks: [simulation]
     prerequisites: [free-energy-perturbation]
-    summary: "결합 매개변수를 따라 에너지 미분의 평균을 적분해 자유에너지 차이를 구한다."
+    summary: "결합 매개변수를 따라 에너지 미분의 평균을 적분해 자유 에너지 차이를 구한다."
   - id: collective-variable
-    title: "집단 변수와 자유에너지 곡면"
+    title: "집단 변수와 자유 에너지 곡면"
     titleEn: "Collective variables and free energy surfaces"
     level: 4
     tracks: [simulation]
     prerequisites: [thermostat-barostat]
-    summary: "느린 운동을 나타내는 집단 변수를 정의하고 그 위의 자유에너지 곡면을 해석한다."
+    summary: "느린 운동을 나타내는 집단 변수를 정의하고 그 위의 자유 에너지 곡면을 해석한다."
   - id: umbrella-sampling
     title: "우산 샘플링과 WHAM"
     titleEn: "Umbrella sampling and WHAM"
     level: 4
     tracks: [simulation]
     prerequisites: [collective-variable, free-energy-perturbation]
-    summary: "편향 퍼텐셜로 드문 영역을 표본 추출하고 가중 히스토그램으로 자유에너지를 재구성한다."
+    summary: "편향 퍼텐셜로 드문 영역을 표본 추출하고 가중 히스토그램으로 자유 에너지를 재구성한다."
   - id: metadynamics
     title: "메타다이내믹스"
     titleEn: "Metadynamics"
     level: 4
     tracks: [simulation]
     prerequisites: [collective-variable]
-    summary: "방문한 집단 변수 영역에 편향을 쌓아 장벽을 넘고 자유에너지 곡면을 추정한다."
+    summary: "방문한 집단 변수 영역에 편향을 쌓아 장벽을 넘고 자유 에너지 곡면을 추정한다."
   - id: replica-exchange
     title: "레플리카 교환"
     titleEn: "Replica exchange"
@@ -1365,12 +1365,12 @@ concepts:
     prerequisites: [protein-md-simulation, density-functional-theory]
     summary: "반응 중심은 양자역학으로, 주변 환경은 힘장으로 다루어 큰 계의 화학 반응을 계산한다."
   - id: binding-free-energy
-    title: "결합 자유에너지 계산"
+    title: "결합 자유 에너지 계산"
     titleEn: "Binding free energy calculations"
     level: 4
     tracks: [biomolecular, simulation]
     prerequisites: [scoring-function, free-energy-perturbation, protein-md-simulation]
-    summary: "말단점 방법과 알케미컬 자유에너지 방법으로 리간드 결합 친화도를 예측한다."
+    summary: "말단점 방법과 알케미컬 자유 에너지 방법으로 리간드 결합 친화도를 예측한다."
   - id: enzyme-mechanism
     title: "효소 반응 메커니즘 계산"
     titleEn: "Computational enzyme mechanisms"

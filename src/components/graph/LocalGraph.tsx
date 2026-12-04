@@ -173,7 +173,7 @@ export default function LocalGraph({ centerId, nodes, edges, base }: Props) {
           </div>
           <details className="lg-list">
             <summary>목록으로 보기</summary>
-            <h4>선수 개념</h4>
+            <h3>선수 개념</h3>
             {prereqs.length ? (
               <ul>
                 {prereqs.map((n) => (
@@ -185,7 +185,7 @@ export default function LocalGraph({ centerId, nodes, edges, base }: Props) {
             ) : (
               <p>없음</p>
             )}
-            <h4>다음 개념</h4>
+            <h3>다음 개념</h3>
             {nexts.length ? (
               <ul>
                 {nexts.map((n) => (

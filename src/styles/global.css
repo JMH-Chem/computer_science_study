@@ -289,3 +289,18 @@ img, svg, video, canvas { max-width: 100%; height: auto; }
 
 /* Keep inline math from breaking before sub/superscripts (body uses overflow-wrap:anywhere). */
 .katex { overflow-wrap: normal; word-break: normal; }
+
+/* Skip link: visible only when focused. */
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -4rem;
+  z-index: 100;
+  padding: 0.5rem 0.9rem;
+  background: var(--bg);
+  color: var(--text);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+}
+.skip-link:focus { top: 0.5rem; }
+main:focus { outline: none; }
