@@ -25,7 +25,20 @@ export interface PES3DProps {
   initialStart?: [number, number];
   /** Optimizers offered in the method chooser. */
   methods?: PesMethod[];
+  /** Override the one-line interaction hint of the frame. */
+  hint?: string;
+  /** Override the observation question of the frame. */
+  question?: string;
 }
+
+const HINT_OPTIMIZER =
+  "시작점은 등고선 그림을 클릭하거나 x·y 슬라이더(Tab 후 좌우 화살표 키)로 정하고, 방법을 고른 뒤 '실행' 또는 '단계별'을 누릅니다.";
+const QUESTION_OPTIMIZER =
+  '고정 보폭을 키우면 좁은 골짜기에서 어떤 일이 생기나요? 뉴턴법을 안장점 근처에서 시작하면 어디로 가나요? 같은 시작점에서 방법마다 도착한 곳이 다른가요?';
+const HINT_TERRAIN =
+  '곡면은 끌어서 돌리고 휠이나 두 손가락으로 확대할 수 있습니다. 등고선 보기에서는 극소·안장점 표시를 켜고 끌 수 있습니다.';
+const QUESTION_TERRAIN =
+  '극소는 몇 개이고 서로 어떻게 이어져 있나요? 두 극소 사이의 가장 낮은 고개(안장점)는 어디이고, 좁은 골짜기는 어느 방향으로 뻗어 있나요?';
 
 const E_CAP = 100;
 const E_MIN = -150;
@@ -185,7 +198,10 @@ function buildFigure(opts: {
         x: pts.map((p) => p.x),
         y: pts.map((p) => p.y),
         text: pts.map((p) => fmt(p.energy, 1)),
-        textposition: 'top center',
+        // In 3D, spread the labels so neighbouring points do not overprint each other.
+        textposition: is3d
+          ? pts.map((_, i) => (kind === 'minimum' ? (['middle left', 'top center', 'middle right'] as const)[i % 3] : 'bottom center'))
+          : 'top center',
         textfont: { size: 11, color: theme.text },
         hovertext: pts.map((p) => `${kind === 'minimum' ? '극소' : '안장점'} (${fmt(p.x)}, ${fmt(p.y)}) V=${fmt(p.energy, 2)}`),
         hoverinfo: 'text',
@@ -322,6 +338,8 @@ export default function PES3D({
   showStationary = true,
   initialStart = [-0.2, 1.0],
   methods = ALL_METHODS,
+  hint,
+  question,
 }: PES3DProps) {
   const uid = useId();
   const avail = methods.length > 0 ? methods : ALL_METHODS;
@@ -470,8 +488,8 @@ export default function PES3D({
   return (
     <VizFrame
       title="퍼텐셜 에너지 곡면 (Müller–Brown)"
-      hint="시작점은 등고선 그림을 클릭하거나 x·y 슬라이더(Tab 후 좌우 화살표 키)로 정하고, 방법을 고른 뒤 '실행' 또는 '단계별'을 누릅니다."
-      question="고정 보폭을 키우면 좁은 골짜기에서 어떤 일이 생기나요? 뉴턴법을 안장점 근처에서 시작하면 어디로 가나요? 같은 시작점에서 방법마다 도착한 곳이 다른가요?"
+      hint={hint ?? (showOptimizer ? HINT_OPTIMIZER : HINT_TERRAIN)}
+      question={question ?? (showOptimizer ? QUESTION_OPTIMIZER : QUESTION_TERRAIN)}
     >
       <div className="viz-controls">
         <fieldset className="viz-toggle">
@@ -527,7 +545,13 @@ export default function PES3D({
         )}
       </ul>
       <p className="viz-caption">
-        {is2d ? '등고선 위의 한 점을 클릭하면 시작점이 됩니다. ' : '곡면은 끌어서 돌릴 수 있습니다(시작점 지정은 등고선 보기에서 클릭하거나 슬라이더로). '}
+        {showOptimizer
+          ? is2d
+            ? '등고선 위의 한 점을 클릭하면 시작점이 됩니다. '
+            : '곡면은 끌어서 돌릴 수 있습니다(시작점 지정은 등고선 보기에서 클릭하거나 슬라이더로). '
+          : is2d
+            ? ''
+            : '곡면은 끌어서 돌릴 수 있습니다. '}
         V ≥ {E_CAP}인 영역은 {E_CAP}으로 잘라 그렸습니다. 에너지는 모형의 무차원 단위입니다.
       </p>
 

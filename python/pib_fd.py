@@ -47,7 +47,7 @@ def solve(L=1.0, n_grid=200, n_states=5, verbose=True):
     rel_err = (E_fd - E_exact) / E_exact
 
     x, h = grid(L, n_grid)
-    # 격자 위 정규화: Σ |ψ_i|² h = 1 이 되도록 크기를 맞춘다.
+    # 격자 위 규격화: Σ |ψ_i|² h = 1 이 되도록 크기를 맞춘다.
     psi = psi[:, :n_states] / np.sqrt(h)
 
     if verbose:

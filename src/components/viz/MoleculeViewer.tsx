@@ -13,9 +13,53 @@ export interface MoleculeViewerProps {
   title?: string;
   hint?: string;
   question?: string;
+  /** Extra magnification applied after the automatic fit (1 = molecule fills about 55% of the viewport). */
+  zoom?: number;
 }
 
 const DEFAULT_SRC = 'xyz/benzene.xyz';
+
+/** Fraction of the viewport's limiting dimension that the molecule should occupy after the automatic fit. */
+const FIT_FRACTION = 0.55;
+/** Extra margin (Å) for the atom spheres around the outermost nuclei. */
+const ATOM_PAD = 1.0;
+
+interface FitViewer {
+  getModel(): unknown;
+  selectedAtoms(sel: object): { x?: number; y?: number; z?: number }[];
+  modelToScreen(coords: unknown): { x: number; y: number }[] | { x: number; y: number };
+  zoomTo(): unknown;
+  zoom(factor: number): unknown;
+  render(): unknown;
+}
+
+/**
+ * zoomTo() keeps a minimum scene size, so a 3-atom molecule ends up tiny in a large stage.
+ * Measure the molecule's projected size and rescale it so it fills FIT_FRACTION of the viewport
+ * (limited by the smaller of width and height), times the optional extra `zoom`.
+ */
+function fitMolecule(viewer: FitViewer, el: HTMLElement | null, extra: number) {
+  viewer.zoomTo();
+  const atoms = viewer.selectedAtoms({}).filter((a) => a.x !== undefined && a.y !== undefined && a.z !== undefined);
+  const W = el?.clientWidth ?? 0;
+  const H = el?.clientHeight ?? 0;
+  if (atoms.length > 0 && W > 0 && H > 0) {
+    const pts = viewer.modelToScreen(atoms.map((a) => ({ x: a.x, y: a.y, z: a.z }))) as { x: number; y: number }[];
+    const o = atoms[0];
+    const pair = viewer.modelToScreen([
+      { x: o.x, y: o.y, z: o.z },
+      { x: (o.x as number) + 1, y: o.y, z: o.z },
+    ]) as { x: number; y: number }[];
+    const pxPerA = Math.hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y) || 0;
+    const xs = pts.map((p) => p.x);
+    const ys = pts.map((p) => p.y);
+    const w = Math.max(...xs) - Math.min(...xs) + ATOM_PAD * pxPerA;
+    const h = Math.max(...ys) - Math.min(...ys) + ATOM_PAD * pxPerA;
+    const frac = Math.max(w / W, h / H);
+    if (frac > 0 && Number.isFinite(frac)) viewer.zoom(Math.min(6, Math.max(0.4, FIT_FRACTION / frac)));
+  }
+  if (extra !== 1) viewer.zoom(extra);
+}
 
 /** 3D molecule viewer: rotate and zoom with mouse or touch, choose a drawing style, reset the view. */
 export default function MoleculeViewer({
@@ -26,6 +70,7 @@ export default function MoleculeViewer({
   title = '분자 3D 뷰어',
   hint = '드래그로 회전, 휠 또는 두 손가락 벌리기로 확대·축소합니다.',
   question = '결합 길이와 각도가 평면 위에서 어떻게 배치되어 있나요?',
+  zoom = 1,
 }: MoleculeViewerProps) {
   const styleId = useId();
   const { containerRef, viewer, error: viewerError } = useMolViewer();
@@ -79,8 +124,7 @@ export default function MoleculeViewer({
     try {
       viewer.addModel(text, 'xyz');
       applyMolStyle(viewer, molStyle);
-      viewer.zoomTo();
-      viewer.zoom(1.25);
+      fitMolecule(viewer as unknown as FitViewer, containerRef.current, zoom);
       viewer.render();
       initialView.current = viewer.getView() as number[];
       setLoadError(null);
@@ -89,7 +133,7 @@ export default function MoleculeViewer({
     }
     // molStyle is applied by the effect below; omitting it here keeps the camera when the style changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewer, text]);
+  }, [viewer, text, zoom]);
 
   useEffect(() => {
     if (!viewer || text === null) return;
@@ -100,9 +144,9 @@ export default function MoleculeViewer({
   const resetView = useCallback(() => {
     if (!viewer) return;
     if (initialView.current) viewer.setView(initialView.current);
-    else viewer.zoomTo();
+    else fitMolecule(viewer as unknown as FitViewer, containerRef.current, zoom);
     viewer.render();
-  }, [viewer]);
+  }, [viewer, containerRef, zoom]);
 
   const error = viewerError ?? loadError;
   const busy = !error && (loading || !viewer);

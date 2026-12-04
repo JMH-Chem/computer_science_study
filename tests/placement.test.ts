@@ -48,6 +48,15 @@ describe('placement-quiz.yaml', () => {
     expect(new Set(questions.map((q) => q.answer)).size).toBeGreaterThan(2);
   });
 
+  it('the correct option is the strictly longest one in at most 3 of the questions', () => {
+    const longest = questions.filter((q) => {
+      const lens = q.options.map((o) => o.length);
+      const max = Math.max(...lens);
+      return lens[q.answer] === max && lens.filter((l) => l === max).length === 1;
+    });
+    expect(longest.map((q) => q.id).length).toBeLessThanOrEqual(3);
+  });
+
   it('rejects schema violations', () => {
     const bad = quizText.replace('answer: 1', 'answer: 4');
     expect(() => parsePlacementQuiz(bad)).toThrow(/스키마/);

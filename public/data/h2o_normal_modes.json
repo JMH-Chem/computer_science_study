@@ -1,0 +1,118 @@
+{
+ "meta": {
+  "method": "B3LYP",
+  "basis": "6-31G(d)",
+  "program": "PySCF 2.15.1",
+  "script": "scripts/gen_normal_modes.py",
+  "units": {
+   "length": "Angstrom",
+   "frequency": "cm^-1",
+   "energy": "Hartree",
+   "zpe": "kcal/mol",
+   "angle": "degree",
+   "displacements": "Cartesian (not mass-weighted), scaled so the largest atomic displacement has length 1"
+  },
+  "system": "H2O",
+  "notes": "Geometry optimized with geomeTRIC, symmetrized to C2v and put in standard orientation (centre of mass at origin, C2 axis = z, molecular plane = yz); harmonic frequencies from the analytic Hessian at that geometry (pyscf.hessian.thermo.harmonic_analysis), not scaled. DFT integration grid level 3. Symmetry labels follow the C2v convention with the molecule in the yz plane (in-plane antisymmetric mode = b2).",
+  "energy": -76.40702405,
+  "geometry": {
+   "OH": 0.96866,
+   "HOH": 103.866
+  },
+  "zpe": 13.2605
+ },
+ "atoms": [
+  {
+   "el": "O",
+   "x": 0.0,
+   "y": 0.0,
+   "z": 0.06684
+  },
+  {
+   "el": "H",
+   "x": 0.0,
+   "y": 0.76262,
+   "z": -0.53042
+  },
+  {
+   "el": "H",
+   "x": 0.0,
+   "y": -0.76262,
+   "z": -0.53042
+  }
+ ],
+ "modes": [
+  {
+   "index": 1,
+   "frequency": 1710.7,
+   "label": "굽힘 (a₁)",
+   "kind": "bend",
+   "symmetry": "a1",
+   "displacements": [
+    [
+     0.0,
+     0.0,
+     0.10034
+    ],
+    [
+     0.0,
+     -0.60494,
+     -0.79627
+    ],
+    [
+     0.0,
+     0.60494,
+     -0.79627
+    ]
+   ]
+  },
+  {
+   "index": 2,
+   "frequency": 3720.7,
+   "label": "대칭 신축 (a₁)",
+   "kind": "symmetric stretch",
+   "symmetry": "a1",
+   "displacements": [
+    [
+     0.0,
+     0.0,
+     0.07048
+    ],
+    [
+     0.0,
+     0.82897,
+     -0.5593
+    ],
+    [
+     0.0,
+     -0.82897,
+     -0.5593
+    ]
+   ]
+  },
+  {
+   "index": 3,
+   "frequency": 3844.5,
+   "label": "비대칭 신축 (b₂)",
+   "kind": "antisymmetric stretch",
+   "symmetry": "b2",
+   "displacements": [
+    [
+     0.0,
+     0.0992,
+     0.0
+    ],
+    [
+     0.0,
+     -0.78729,
+     0.61658
+    ],
+    [
+     0.0,
+     -0.78729,
+     -0.61658
+    ]
+   ]
+  }
+ ]
+}

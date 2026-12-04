@@ -189,3 +189,100 @@
 .pes3d-tag-saddle { color: var(--track-simulation); }
 .pes3d-tag-fail { color: var(--track-math); }
 .pes3d-tag-run { color: var(--text-muted); }
+
+/* WP-302a: crystal field, Boltzmann, Jacob's ladder, scaling widgets */
+.viz-button[aria-pressed='true'] { border-color: var(--accent); background: var(--surface-2); font-weight: 700; }
+.viz-control input[type='number']:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.viz-control .viz-toggle { gap: 0.35rem; }
+
+.jl-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; align-items: start; }
+@media (min-width: 40rem) { .jl-layout { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); } }
+.jl-ladder { position: relative; border: 0; margin: 0; padding: 0.2rem 0; min-width: 0; }
+.jl-ladder legend { font-size: 0.9rem; font-weight: 600; padding: 0; margin-bottom: 0.3rem; }
+.jl-ladder::before, .jl-ladder::after {
+  content: '';
+  position: absolute;
+  top: 1.7rem;
+  bottom: 0;
+  width: 6px;
+  background: var(--border);
+  border-radius: 3px;
+}
+.jl-ladder::before { left: 0.4rem; }
+.jl-ladder::after { right: 0.4rem; }
+.jl-rung {
+  position: relative;
+  display: block;
+  margin: 0.45rem 1.35rem;
+  padding: 0.45rem 0.75rem;
+  background: var(--bg);
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  min-width: 0;
+}
+.jl-rung:hover { border-color: var(--accent); }
+.jl-rung:has(input:checked) { border-color: var(--accent); background: var(--surface-2); }
+.jl-rung:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.jl-rung input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.jl-rung-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.6rem; font-weight: 700; }
+.jl-rung-num { font-family: var(--font-mono); color: var(--accent); }
+.jl-rung-in { font-family: var(--font-mono); font-size: 0.85rem; color: var(--text-muted); font-weight: 400; }
+.jl-rung-ex { font-size: 0.82rem; color: var(--text-muted); }
+.jl-addon {
+  margin: 0.6rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border: 2px dashed var(--track-physical-chemistry);
+  border-radius: 8px;
+  font-size: 0.88rem;
+}
+.jl-panel { padding: 0.7rem 0.9rem; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+.jl-panel h4 { margin: 0 0 0.3rem; font-size: 1.02rem; }
+.jl-panel dl { margin: 0; }
+.jl-panel dt { margin-top: 0.55rem; font-size: 0.82rem; font-weight: 700; color: var(--accent); }
+.jl-panel dd { margin: 0.1rem 0 0; font-size: 0.93rem; }
+.jl-caution {
+  margin: 0.8rem 0 0;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--track-simulation);
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+}
+
+.sc-table-wrap { max-width: 100%; overflow-x: auto; margin-top: 0.8rem; }
+.sc-table { width: 100%; font-size: 0.88rem; margin: 0; border-collapse: collapse; }
+.sc-table caption { text-align: left; padding-bottom: 0.25rem; font-weight: 600; }
+.sc-table th, .sc-table td { padding: 0.3rem 0.5rem; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--border); }
+.sc-table th:first-child, .sc-table td:first-child { text-align: left; }
+.sc-table .viz-mono { font-family: var(--font-mono); }
+.sc-num { font: inherit; font-size: 0.95rem; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 0.3rem 0.5rem; width: 6rem; max-width: 100%; }
+.sc-num:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sc-calc { display: flex; flex-wrap: wrap; gap: 0.6rem 1.25rem; align-items: end; }
+
+/* WP-302b: force-field tabs, data-driven widget states */
+.viz-tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.7rem; }
+.viz-tab {
+  font: inherit;
+  font-size: 0.92rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.3rem 0.9rem;
+  min-height: 2.25rem;
+  cursor: pointer;
+}
+.viz-tab:hover { border-color: var(--accent); }
+.viz-tab[aria-selected='true'] { border-color: var(--accent); background: var(--surface-2); font-weight: 700; }
+.viz-tab:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.viz-tabpanel { min-width: 0; }
+.viz-eq { margin: 0.1rem 0; font-family: var(--font-mono); font-size: 0.92rem; overflow-wrap: anywhere; }
+.viz-role { margin: 0.4rem 0 0.8rem; font-size: 0.92rem; }
+.viz-control-group { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.viz-state { padding: 0.8rem 1rem; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); font-size: 0.92rem; }
+.viz-state.is-error { border-color: var(--track-math); }
+.viz-state code { display: block; margin: 0.3rem 0; word-break: break-all; }
+.viz-level { margin: 0 0 0.6rem; }
+.viz-newman { max-width: 11rem; margin: 0.6rem auto 0; }
+.viz-subtitle { margin: 0.9rem 0 0; font-size: 0.95rem; }
+.viz-table-mono { font-family: var(--font-mono); }

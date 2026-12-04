@@ -1,0 +1,655 @@
+# 방법 선택 가이드 결정 트리 (WP-304). 스키마: src/lib/method-guide.ts
+#
+# 매칭 규칙
+#   - when의 각 키(질문 id)는 허용하는 답 id 목록. 적지 않은 질문은 아무 답이나 허용(와일드카드).
+#   - when은 객체 하나 또는 객체 목록(목록이면 그중 하나만 맞으면 됨).
+#   - 특이성 점수 = Σ(조건을 건 질문의 weight × 좁은 정도) + priority.
+#     좁은 정도 = (선택지 수 − 허용 답 수) / (선택지 수 − 1). 답을 하나만 허용하면 1, 전부 허용하면 0.
+#   - 점수가 가장 높은 추천이 주 추천, 나머지(점수 > 0)는 "함께 고려".
+#
+# 내용 원칙(docs/work-orders.md §4-2)
+#   - 교재(Jensen, Cramer, Koch & Holthausen) 수준의 일반론만. 오차 수치·벤치마크 순위·연도·인명 금지.
+#   - examples는 널리 쓰이는 실재 방법만, "출발점의 예"로. 우열을 매기지 않는다.
+#   - 용어는 src/data/terms.yaml 표기를 따른다.
+
+notice: >-
+  이 가이드는 출발점을 고르는 일반 지침이며, 연구에서는 대상 계와 비슷한 문헌의 검증 사례를 확인해야 합니다.
+  내용은 AI가 작성한 초안으로 전문가 검토 전입니다.
+
+examplesNote: >-
+  "예"로 든 범함수와 기저 집합은 널리 쓰이는 출발점일 뿐 정답이 아닙니다. 대상 성질에 대한 성능은
+  GMTKN55 같은 벤치마크 데이터 모음과, 대상 계와 비슷한 계를 다룬 문헌에서 확인하세요.
+
+questions:
+  - id: system
+    title: 어떤 계를 계산하나요?
+    weight: 2
+    options:
+      - id: organic
+        label: 유기 주족 분자(닫힌 껍질)
+        hint: 짝지어진 전자만 있는 보통의 유기 분자
+      - id: open-shell
+        label: 라디칼·열린 껍질 분자
+        hint: 홀전자가 있는 분자, 삼중항 바닥 상태 등
+      - id: transition-metal
+        label: 전이금속 착물
+        hint: d 전자가 있는 금속 중심, 유기금속 촉매
+      - id: noncovalent
+        label: 약한 상호작용이 중요한 계
+        hint: 분산·수소 결합 복합체, 쌓인 방향족 고리, 호스트–게스트
+      - id: diffuse
+        label: 음이온 등 전자가 멀리 퍼진 계
+        hint: 음이온, 전자 친화도, 리드베리(Rydberg) 성격의 상태
+      - id: multireference
+        label: 결합이 끊어지거나 준축퇴한 계(다참조 의심)
+        hint: 해리 곡선, 다이라디칼, 가까운 전자 상태가 여럿인 경우
+      - id: periodic
+        label: 주기계(고체·표면)
+        hint: 결정, 표면 흡착, 2차원 물질
+      - id: biomolecular
+        label: 큰 생체분자·용액 상자
+        hint: 단백질, 핵산, 수천 원자 이상의 용매 포함 계
+  - id: goal
+    title: 무엇을 알고 싶나요?
+    weight: 1.5
+    options:
+      - id: structure
+        label: 평형 구조
+        hint: 결합 길이, 각도, 극소점 구조
+      - id: energy
+        label: 상대 에너지
+        hint: 반응 에너지, 활성화 장벽, 이성질체·형태 사이 에너지 차
+      - id: thermo
+        label: 진동수·열화학
+        hint: IR 진동수, 영점 에너지, 엔탈피·자유 에너지
+      - id: uvvis
+        label: UV-Vis 흡수·들뜬 상태
+        hint: 들뜸 에너지, 진동자 세기, 들뜬 상태의 성격
+      - id: nmr
+        label: NMR 화학적 이동
+        hint: 차폐 상수, 화학적 이동 예측과 구조 판별
+      - id: sampling
+        label: 형태 탐색·동역학
+        hint: 여러 형태의 분포, 시간에 따른 움직임
+  - id: size
+    title: 계의 크기는 대략 얼마인가요?
+    weight: 1.5
+    default: medium
+    options:
+      - id: small
+        label: 약 20원자 이하
+      - id: medium
+        label: 약 100원자
+      - id: large
+        label: 약 500원자
+      - id: huge
+        label: 그 이상(수천 원자 이상)
+  - id: accuracy
+    title: 정확도와 계산 자원은 어느 정도인가요?
+    weight: 1
+    default: standard
+    options:
+      - id: screening
+        label: 빠른 탐색
+        hint: 후보가 많아 대략적인 순서만 필요
+      - id: standard
+        label: 표준
+        hint: 논문 수준 계산의 일반적인 출발점
+      - id: benchmark
+        label: 고정밀 기준값
+        hint: 다른 방법을 평가할 기준값, 자원이 충분함
+  - id: solvent
+    title: 어떤 환경인가요?
+    weight: 0.5
+    options:
+      - id: gas
+        label: 기체(고립 분자)
+      - id: solution
+        label: 용액
+
+recommendations:
+  # ------------------------------------------------------------------ 분자, 바닥 상태
+  - id: closed-shell-dft
+    title: 유기 닫힌 껍질 분자의 구조와 상대 에너지
+    when:
+      system: [organic]
+      goal: [structure, energy]
+      size: [small, medium]
+      accuracy: [standard]
+    method: 혼성 GGA 또는 메타 GGA 범함수 + 분산 보정
+    examples: [B3LYP-D3(BJ), PBE0-D3(BJ), ωB97X-D]
+    basis: >-
+      구조 최적화와 진동수는 분극 함수를 포함한 double-ζ(def2-SVP, 6-31G(d)), 최종 에너지는 triple-ζ(def2-TZVP, cc-pVTZ)로
+      다시 계산합니다.
+    workflow:
+      - double-ζ 기저로 구조 최적화
+      - 같은 방법·같은 기저로 진동수 계산(극소점이면 허수 진동수 0개, 전이상태면 1개)
+      - triple-ζ 기저로 단일점 에너지를 다시 계산해 반응 에너지·장벽을 비교
+    rationale: >-
+      닫힌 껍질 유기 분자는 단일 행렬식이 바닥 상태를 잘 기술하므로 콘–샴 DFT가 비용 대비 정확도의 출발점으로 널리 쓰입니다.
+      구조는 기저 집합에 덜 민감하고 에너지 차는 더 민감하므로, 구조는 작은 기저로, 에너지는 큰 기저로 나누어 계산하는 것이
+      흔한 절충입니다. 일반 혼성 범함수는 분산 인력을 거의 담지 못하므로 분산 보정을 함께 씁니다.
+    limits:
+      - 범함수마다 장벽 높이가 체계적으로 다를 수 있습니다. 특히 HF 교환 비율이 장벽에 영향을 줍니다.
+      - 전하가 여러 조각에 퍼지는 구조(전하 이동, 늘어난 결합)는 자기상호작용 오차로 지나치게 안정하게 나올 수 있습니다.
+      - 기체 상태 전자 에너지는 실온의 자유 에너지나 용액 속 값과 다릅니다.
+    checks:
+      - 허수 진동수 개수(극소 0개, 전이상태 1개이며 그 모드가 반응 좌표인지)
+      - 반응물과 생성물을 같은 방법·같은 기저로 계산했는지
+      - 기저를 한 단계 키웠을 때 에너지 차가 얼마나 변하는지
+      - 다른 계열의 범함수 하나로 결론이 유지되는지
+    concepts: [density-functional-theory, xc-functionals, dispersion-correction, basis-sets, geometry-optimization, transition-state]
+
+  - id: thermochemistry
+    title: 진동수와 열화학(엔탈피·자유 에너지)
+    when:
+      system: [organic, open-shell, transition-metal, noncovalent, diffuse]
+      goal: [thermo]
+      size: [small, medium, large]
+    method: 구조 최적화와 같은 수준의 조화 진동수 + 통계역학 열 보정
+    examples: [B3LYP-D3(BJ), PBE0-D3(BJ), r²SCAN-3c]
+    basis: >-
+      진동수는 최적화와 같은 기저(분극 포함 double-ζ, 예: def2-SVP)로 계산하고, 전자 에너지는 triple-ζ(def2-TZVP) 단일점으로
+      바꿔 더하는 조합이 흔합니다.
+    workflow:
+      - 구조 최적화
+      - 같은 방법·같은 기저로 진동수 계산 → 영점 에너지와 열 보정
+      - 필요하면 더 큰 기저의 단일점 전자 에너지에 열 보정을 더함
+      - 용액 반응이면 표준 상태(기체 1 atm ↔ 용액 1 M) 변환을 확인
+    rationale: >-
+      열 보정은 이상 기체·강체 회전자·조화 진동자 근사로 분배함수를 계산해 얻습니다. 진동수는 그 구조가 정류점일 때만
+      의미가 있으므로 반드시 같은 수준에서 최적화한 구조에서 계산합니다. 열 보정은 전자 에너지보다 수준에 덜 민감해서
+      저렴한 수준의 열 보정과 높은 수준의 전자 에너지를 조합하는 방식이 널리 쓰입니다.
+    limits:
+      - 조화 근사는 비조화성이 큰 모드(무른 비틀림, 약한 복합체의 분자 사이 운동)에서 맞지 않습니다.
+      - 아주 낮은 진동수 모드는 엔트로피를 크게 부풀릴 수 있어 준조화(quasi-RRHO) 처리가 흔히 쓰입니다.
+      - 계산한 조화 진동수는 실험 진동수와 체계적으로 차이가 나므로, IR과 비교할 때는 방법·기저에 맞는 배율 인자를 씁니다.
+      - 형태가 여럿인 분자는 한 형태의 자유 에너지만으로는 부족할 수 있습니다.
+    checks:
+      - 허수 진동수가 없는지(전이상태는 정확히 1개)
+      - 낮은 진동수 모드가 몇 개인지, 그 처리 방식에 따라 자유 에너지가 얼마나 변하는지
+      - 사용한 진동수 배율 인자가 그 방법·기저용인지
+      - 비교하는 모든 화학종에 같은 표준 상태와 온도를 썼는지
+    concepts: [vibrational-analysis, statistical-thermochemistry, boltzmann-distribution, anharmonic-vibrational-method, geometry-optimization]
+
+  - id: benchmark-wavefunction
+    title: 고정밀 기준 에너지(작은·중간 크기의 단일 참조 계)
+    when:
+      system: [organic, open-shell, noncovalent, diffuse]
+      goal: [structure, energy, thermo]
+      size: [small, medium]
+      accuracy: [benchmark]
+    method: 결합 클러스터 단일점(작은 계는 CCSD(T), 큰 계는 국소 상관 근사) 또는 이중 혼성 범함수
+    examples: [CCSD(T), DLPNO-CCSD(T), B2PLYP-D3(BJ)]
+    basis: >-
+      상관 방법은 기저 수렴이 느립니다. 상관 일치 기저 집합(cc-pVTZ → cc-pVQZ)으로 완전 기저 집합 외삽(CBS)을 하거나 최소한
+      triple-ζ 이상을 씁니다. 음이온·약한 상호작용은 확산 함수가 붙은 aug-cc-pVXZ를 씁니다.
+    workflow:
+      - DFT(분산 보정 포함)로 구조 최적화와 진동수 계산
+      - 다참조 진단(T1 진단, 자연 오비탈 점유수)으로 단일 참조가 맞는지 확인
+      - 결합 클러스터 단일점 + 기저 외삽 또는 큰 기저로 전자 에너지 계산
+      - 국소 상관 근사를 쓰면 정밀도 설정을 바꿔 결과가 안정한지 확인
+    rationale: >-
+      CCSD(T)는 단일 참조 성격이 강한 계에서 기준값으로 널리 쓰이는 파동함수 방법입니다. 비용이 계 크기에 따라 빠르게 커지므로
+      작은 계에서만 직접 쓸 수 있고, 국소 상관 근사(DLPNO 등)는 더 큰 계로 넓혀 주는 대신 근사 설정에 따른 오차가 추가됩니다.
+      이중 혼성 범함수는 MP2 형태의 상관 항을 섞어 일반 혼성 범함수보다 비용이 크고 기저 의존성도 큽니다.
+    limits:
+      - 다참조 성격이 강하면(결합 절단, 다이라디칼, 많은 전이금속 계) CCSD(T)도 기준값으로 믿기 어렵습니다.
+      - 작은 기저의 CCSD(T)는 큰 기저의 DFT보다 나쁠 수 있습니다. 기저 집합 불완전성이 오차를 지배하기 때문입니다.
+      - 구조가 DFT 수준이면 단일점 결과에도 그 구조의 오차가 남습니다.
+    checks:
+      - T1 진단 같은 다참조 진단 값
+      - 기저를 키웠을 때(또는 외삽) 에너지 차가 수렴하는지
+      - 국소 상관 근사의 정밀도 설정을 바꿔도 결과가 유지되는지
+      - 약한 상호작용 에너지라면 기저 집합 중첩 오차(BSSE) 보정 여부
+    concepts: [coupled-cluster-theory, electron-correlation, local-correlation, basis-set-superposition-error, benchmarking, post-hf-methods]
+
+  - id: fast-screening
+    title: 많은 후보를 빠르게 거르기
+    when:
+      system: [organic, transition-metal, noncovalent]
+      goal: [structure, energy, thermo]
+      size: [small, medium, large]
+      accuracy: [screening]
+    method: 반경험적 방법 또는 저비용 복합 DFT 방법으로 거른 뒤, 남은 후보만 표준 수준으로 재계산
+    examples: [GFN2-xTB, r²SCAN-3c, B97-3c]
+    basis: >-
+      복합 방법(r²SCAN-3c, B97-3c)은 전용 기저 집합과 보정이 함께 정해져 있으므로 기저를 바꾸지 않습니다. 반경험적 방법은
+      최소 기저 수준의 매개변수화된 모형입니다.
+    workflow:
+      - 반경험적 방법으로 모든 후보의 구조를 최적화하고 에너지로 1차 순위
+      - 상위 후보를 저비용 복합 DFT 방법으로 재최적화·재순위
+      - 최종 후보만 표준 수준(혼성 범함수 + triple-ζ 단일점)으로 확인
+    rationale: >-
+      후보가 많으면 모두를 혼성 범함수로 계산하기 어렵습니다. 반경험적 방법과 복합 방법은 매개변수화와 작은 기저로 비용을
+      크게 줄이면서 구조와 대략적인 에너지 순서를 주도록 만들어졌습니다. 단계마다 후보를 줄이는 깔때기 방식이면 저렴한 방법의
+      오차가 최종 결론에 직접 들어가지 않습니다.
+    limits:
+      - 반경험적 방법의 에너지 차는 정량값으로 쓰기 어렵고, 순위가 바뀔 수 있으므로 너무 일찍 후보를 버리지 않습니다.
+      - 매개변수화에 없던 결합 상황(특이한 산화 상태, 들뜬 상태, 결합 절단)에서는 결과가 정성적으로도 틀릴 수 있습니다.
+      - 전이금속은 스핀 상태 순서를 이 수준에서 판단하지 않습니다.
+    checks:
+      - 저렴한 수준과 표준 수준의 순위가 대체로 일치하는지(상위 몇 개라도)
+      - 최적화된 구조에 비정상적인 결합이나 붕괴가 없는지
+      - 버린 후보 가운데 몇 개를 표준 수준으로 다시 계산해 보기
+    concepts: [semiempirical-method, density-functional-theory, conformational-analysis, method-basis-selection, high-throughput-screening]
+
+  - id: large-molecule
+    title: 수백 원자 규모의 분자
+    when:
+      system: [organic, open-shell, transition-metal, noncovalent, diffuse]
+      goal: [structure, energy, thermo]
+      size: [large]
+    method: GGA 또는 메타 GGA 범함수 + 분산 보정 + 밀도 맞춤(RI) 근사
+    examples: [PBE-D3(BJ), TPSS-D3(BJ), r²SCAN-3c]
+    basis: >-
+      구조는 분극 포함 double-ζ(def2-SVP)와 보조 기저 집합을 함께 쓰고, 에너지는 가능한 범위에서 triple-ζ 단일점이나
+      혼성 범함수 단일점으로 확인합니다.
+    workflow:
+      - GGA·메타 GGA + 밀도 맞춤으로 구조 최적화
+      - 핵심 영역(반응 중심, 결합 자리)을 잘라 낸 작은 모형으로 혼성 범함수·큰 기저 결과와 비교
+      - 필요하면 혼성 범함수 단일점(교환 적분 근사 포함)으로 최종 에너지
+    rationale: >-
+      혼성 범함수의 정확한 교환 적분은 계가 커질수록 비용의 큰 부분을 차지합니다. GGA와 메타 GGA는 밀도 맞춤 근사와 잘 맞아
+      큰 계에서 구조를 얻는 현실적인 출발점입니다. 큰 계일수록 분자 안 분산 상호작용의 합이 커지므로 분산 보정은 사실상
+      필수입니다.
+    limits:
+      - GGA는 자기상호작용 오차가 혼성 범함수보다 커서 장벽을 낮게, 전하 비편재화를 과하게 줄 수 있습니다.
+      - 큰 분자는 형태가 많아, 한 구조의 에너지만으로 결론을 내리기 어렵습니다.
+      - 전이금속이나 열린 껍질이 포함되면 해당 항목의 주의 사항("함께 고려")이 그대로 적용됩니다.
+    checks:
+      - 작은 모형에서 GGA와 혼성 범함수의 결론이 같은지
+      - SCF 수렴과 최적화 수렴(평평한 곡면에서 느슨한 수렴) 확인
+      - 형태 탐색으로 다른 형태를 확인했는지
+    concepts: [density-fitting, dispersion-correction, xc-functionals, conformational-analysis, method-basis-selection]
+
+  # ------------------------------------------------------------------ 어려운 전자 구조
+  - id: open-shell
+    title: 라디칼·열린 껍질 분자
+    when:
+      system: [open-shell]
+      goal: [structure, energy, thermo]
+      size: [small, medium, large]
+    method: 비제한(U) 혼성 범함수 + 분산 보정, 스핀 오염 점검
+    examples: [UB3LYP-D3(BJ), UPBE0-D3(BJ), UωB97X-D]
+    basis: >-
+      닫힌 껍질과 같이 구조는 분극 포함 double-ζ(def2-SVP), 에너지는 triple-ζ(def2-TZVP). 음전하를 띤 라디칼이면 확산 함수를
+      더합니다.
+    workflow:
+      - 스핀 다중도와 전하를 확인하고 비제한 계산으로 구조 최적화
+      - SCF 안정성 분석으로 더 낮은 해가 없는지 확인
+      - 진동수 계산, 필요하면 triple-ζ 단일점
+      - 스핀 오염이 크면 제한 열린 껍질(RO) 기준이나 다참조 방법을 검토
+    rationale: >-
+      비제한 계산은 α·β 전자에 서로 다른 공간 오비탈을 허용해 홀전자의 스핀 분극을 담을 수 있습니다. 그 대가로 파동함수가
+      순수한 스핀 고유 상태가 아니게 될 수 있는데, ⟨S²⟩ 값이 S(S+1)에서 얼마나 벗어나는지로 확인합니다. DFT는 HF보다 스핀
+      오염이 대체로 작아서 열린 껍질 분자의 출발점으로 널리 쓰입니다.
+    limits:
+      - 개방 껍질 일중항 다이라디칼처럼 두 홀전자가 약하게 짝지은 상태는 단일 행렬식으로 기술되지 않습니다(다참조 항목 참고).
+      - 자기상호작용 오차 때문에 스핀 밀도가 실제보다 넓게 퍼질 수 있습니다.
+      - SCF가 원하는 전자 상태가 아닌 다른 해로 수렴할 수 있습니다.
+    checks:
+      - ⟨S²⟩가 S(S+1)에 가까운지(스핀 오염)
+      - SCF 안정성 분석 결과
+      - 스핀 밀도가 화학적으로 예상한 자리에 있는지
+      - 허수 진동수
+    concepts: [unrestricted-hartree-fock, density-functional-theory, dispersion-correction, casscf, electron-spin]
+
+  - id: transition-metal
+    title: 전이금속 착물
+    when:
+      system: [transition-metal]
+      goal: [structure, energy, thermo]
+      size: [small, medium, large]
+    method: 여러 범함수(GGA·메타 GGA와 혼성)로 비교하는 DFT + 분산 보정, 무거운 원소는 유효 코어 퍼텐셜(ECP)
+    examples: [PBE0-D3(BJ), TPSSh-D3(BJ), B3LYP-D3(BJ)]
+    basis: >-
+      def2 기저 집합(def2-SVP → def2-TZVP)이 흔한 선택입니다. 4d·5d 금속에는 def2 기저와 짝을 이루는 유효 코어
+      퍼텐셜이 함께 쓰여 스칼라 상대론 효과의 대부분을 담습니다.
+    workflow:
+      - 가능한 스핀 상태(고스핀·저스핀 등)를 모두 구조 최적화
+      - 각 상태의 ⟨S²⟩와 금속의 산화 상태·스핀 밀도 확인
+      - 서로 다른 HF 교환 비율의 범함수로 상대 에너지를 비교해 결론의 민감도 확인
+      - 스핀 상태 에너지가 결론을 좌우하면 다참조 진단 후 파동함수 방법과 비교
+    rationale: >-
+      전이금속은 d 오비탈이 가까이 모여 있어 여러 스핀 상태와 전자 배치가 에너지상 가깝습니다. 구조는 많은 범함수에서
+      비슷하게 나오는 편이지만, 스핀 상태 사이 에너지 차는 범함수, 특히 혼성 범함수의 HF 교환 비율에 따라 순서가 바뀔 수
+      있습니다. 그래서 한 범함수의 숫자보다 여러 범함수에 걸친 경향을 근거로 삼습니다.
+    limits:
+      - 스핀 상태 에너지 차는 DFT가 믿기 어려운 대표적 영역입니다. HF 교환이 많을수록 고스핀이 유리해지는 경향이 있습니다.
+      - 준축퇴한 d 배치, 금속–금속 결합, 산화 환원 활성 리간드는 다참조 성격을 띨 수 있습니다.
+      - 무거운 원소의 스핀–궤도 결합은 일반적인 ECP·스칼라 상대론 처리로 담기지 않습니다.
+      - 고정밀 기준이 필요해도 CCSD(T) 역시 다참조 성격이 있으면 신뢰도가 떨어집니다.
+    checks:
+      - 모든 후보 스핀 상태를 계산했는지, 각 상태의 ⟨S²⟩
+      - 범함수를 바꿔도 가장 낮은 스핀 상태와 결론이 유지되는지
+      - 금속의 산화 상태와 스핀 밀도가 의도한 전자 배치인지
+      - 다참조 진단(자연 오비탈 점유수, T1 진단)
+    concepts: [spin-state-energetics, effective-core-potential, xc-functionals, unrestricted-hartree-fock, crystal-field-theory, scalar-relativistic-method]
+
+  - id: noncovalent
+    title: 약한 상호작용이 중요한 복합체
+    when:
+      system: [noncovalent]
+      goal: [structure, energy, thermo]
+      size: [small, medium, large]
+    method: 분산 보정을 포함한 혼성 범함수 + 확산 함수를 포함한 triple-ζ 기저
+    examples: [ωB97X-D, B3LYP-D3(BJ), PBE0-D3(BJ)]
+    basis: >-
+      구조는 def2-SVP·def2-TZVP, 결합 에너지는 확산 함수가 붙은 triple-ζ(def2-TZVPD, aug-cc-pVTZ). 작은 기저에서는 기저 집합
+      중첩 오차(BSSE)를 counterpoise 보정으로 확인합니다.
+    workflow:
+      - 분산 보정 DFT로 복합체와 단량체 구조 최적화
+      - 확산 함수를 포함한 큰 기저로 결합 에너지 계산(필요하면 counterpoise 보정)
+      - 결합 자유 에너지가 필요하면 낮은 진동수 모드 처리와 형태 다양성에 주의
+    rationale: >-
+      분산 상호작용은 순간적인 전자 상관에서 나오므로 HF와 일반 GGA·혼성 범함수에는 거의 빠져 있어 분산 보정이 필요합니다.
+      약한 상호작용 에너지는 작은 값이어서 기저 집합 불완전성과 기저 집합 중첩 오차의 영향을 상대적으로 크게 받습니다.
+    limits:
+      - 분산 보정의 종류(D3, D4, 비국소 범함수 등)와 감쇠 함수에 따라 결과가 달라질 수 있습니다.
+      - 곡면이 평평해 최적화가 느슨하게 수렴하거나 여러 결합 모드가 비슷한 에너지를 가질 수 있습니다.
+      - 큰 복합체에서 쌍별 분산 보정은 다체 효과를 충분히 담지 못할 수 있습니다.
+    checks:
+      - 분산 보정을 끄고 켰을 때의 차이(결합이 분산에 얼마나 기대는지)
+      - counterpoise 보정 전후 차이와 기저 키움에 따른 수렴
+      - 여러 결합 배치(쌓임, T자형 등)를 비교했는지
+      - 허수 진동수(평평한 곡면에서 흔함)
+    concepts: [noncovalent-interaction, dispersion-correction, basis-set-superposition-error, basis-sets, xc-functionals]
+
+  - id: diffuse-anion
+    title: 음이온과 전자가 멀리 퍼진 계
+    when:
+      system: [diffuse]
+      goal: [structure, energy, thermo]
+      size: [small, medium, large]
+    method: 혼성 범함수(자기상호작용 오차가 작은 범위 분리 혼성 범함수도 고려) + 확산 함수를 포함한 기저
+    examples: [ωB97X-D, PBE0-D3(BJ), CAM-B3LYP]
+    basis: >-
+      확산 함수가 필수입니다. 예: 6-31+G(d), def2-SVPD → def2-TZVPD, aug-cc-pVTZ. 확산 함수는 모든 원자보다 음전하가
+      모인 원자에 우선 붙이는 방식도 쓰입니다.
+    workflow:
+      - 확산 함수를 포함한 기저로 구조 최적화와 진동수
+      - 중성 분자와 같은 방법·같은 기저로 전자 친화도나 양성자 친화도 계산
+      - 확산 함수를 한 단계 더 붙여 결과가 수렴했는지 확인
+    rationale: >-
+      음이온의 여분 전자는 핵에서 멀리까지 퍼져 있어 원자가 영역에 맞춘 기저 함수로는 담기지 않습니다. 확산 함수가 없으면 전자
+      친화도와 음이온의 상대 에너지가 크게 틀어집니다. 근사 범함수의 자기상호작용 오차는 여분 전자를 덜 붙잡게 만들 수 있어,
+      이 오차를 줄인 범위 분리 혼성 범함수가 대체로 유리한 출발점으로 쓰입니다.
+    limits:
+      - 음이온의 HOMO 에너지가 양수로 나오면 여분 전자가 실제로 결합되지 않았을 수 있습니다. 확산 함수를 늘릴수록 전자가 기저 바깥으로 빠져나가는 결과가 나오기도 합니다.
+      - 확산 함수가 많으면 기저 함수가 선형 의존에 가까워져 SCF 수렴이 어려워집니다.
+      - 리드베리 성격의 들뜬 상태는 바닥 상태보다 더 넓게 퍼진 함수가 필요합니다(UV-Vis 항목 참고).
+    checks:
+      - 음이온의 HOMO 에너지 부호와 전자 친화도의 부호
+      - 확산 함수를 추가했을 때 결과의 변화
+      - 선형 의존 경고와 SCF 수렴
+    concepts: [basis-sets, xc-functionals, density-functional-theory, molecular-property, method-basis-selection]
+
+  - id: multireference
+    title: 결합 절단·준축퇴 계(다참조)
+    when:
+      system: [multireference]
+      size: [small, medium]
+    priority: 1
+    method: CASSCF(정적 상관) + NEVPT2 또는 CASPT2(동적 상관)
+    examples: [CASSCF, NEVPT2, CASPT2]
+    basis: >-
+      활성 공간 탐색은 cc-pVDZ·def2-SVP 수준에서 하고, 최종 섭동 에너지는 cc-pVTZ·def2-TZVP 이상으로 계산합니다. 섭동 단계는
+      동적 상관을 담으므로 기저 수렴이 느립니다.
+    workflow:
+      - 비제한 DFT·HF의 자연 오비탈 점유수나 T1 진단으로 다참조 성격 확인
+      - 화학적으로 관련된 오비탈(끊어지는 결합의 결합·반결합 오비탈, 준축퇴 d 오비탈 등)로 활성 공간 선택
+      - CASSCF로 오비탈 최적화(여러 상태가 필요하면 상태 평균)
+      - NEVPT2 또는 CASPT2로 동적 상관을 더해 에너지 계산
+    rationale: >-
+      결합이 끊어지거나 오비탈이 준축퇴하면 하나의 행렬식이 파동함수를 대표하지 못해 HF·일반 DFT·CCSD(T)가 정성적으로 틀릴 수
+      있습니다. CASSCF는 활성 공간 안에서 모든 배치를 허용해 정적 상관을 담지만, 나머지 동적 상관은 빠지므로 다참조 섭동
+      이론으로 보완하는 2단계 구성이 표준적인 출발점입니다.
+    limits:
+      - 활성 공간 선택에 결과가 민감하고, 활성 공간이 커지면 비용이 지수적으로 늘어 큰 활성 공간은 DMRG 같은 근사가 필요합니다.
+      - CASPT2는 침입자 상태 문제가 생길 수 있어 수준 이동(level shift)을 쓰며, NEVPT2는 이 문제를 대체로 덜 겪습니다.
+      - 상태 평균의 가중치와 포함한 상태 수에 따라 결과가 달라집니다.
+    checks:
+      - 활성 오비탈의 자연 오비탈 점유수(0이나 2에 아주 가까운 오비탈은 활성 공간에서 뺄 후보)
+      - 활성 공간을 바꿔도 결론이 유지되는지
+      - CASPT2의 수준 이동 값에 따른 변화, 기준 가중치
+      - 해리 극한이 조각들의 에너지 합과 일치하는지
+    concepts: [casscf, multireference-perturbation-theory, electron-correlation, unrestricted-hartree-fock, density-matrix-renormalization-group, conical-intersection]
+
+  - id: multireference-large
+    title: 큰 계 안의 다참조 부분
+    when:
+      system: [multireference]
+      size: [large, huge]
+    priority: 1
+    method: 깨진 대칭 비제한 DFT로 출발 + 잘라 낸 작은 모형의 CASSCF/NEVPT2로 검증, 또는 양자 임베딩
+    examples: [깨진 대칭 UB3LYP-D3(BJ), 깨진 대칭 UPBE0-D3(BJ), CASSCF/NEVPT2(모형)]
+    basis: >-
+      큰 계 전체는 def2-SVP 수준의 DFT, 다참조 검증은 핵심 부분만 잘라 낸 모형에서 cc-pVDZ → cc-pVTZ 수준으로 계산합니다.
+    workflow:
+      - 깨진 대칭 비제한 DFT로 전체 계의 구조와 스핀 분포를 정성적으로 파악
+      - 다참조 성격이 모인 부분을 잘라 낸 모형(끝은 수소로 막음)으로 CASSCF/NEVPT2 계산
+      - 모형에서 DFT와 다참조 결과를 비교해 전체 계 결과의 신뢰 범위를 판단
+      - 필요하면 다참조 부분만 높은 수준으로 다루는 임베딩·QM/MM 사용
+    rationale: >-
+      다참조 방법은 활성 공간과 계 크기 모두에서 비용이 빠르게 커져 수백 원자 전체에 직접 쓰기 어렵습니다. 깨진 대칭 DFT는
+      약하게 짝지은 홀전자 쌍을 비제한 해로 흉내 내는 실용적 방법이지만 순수한 스핀 상태가 아니므로, 작은 모형의 다참조 결과로
+      검증하는 것이 출발점입니다.
+    limits:
+      - 깨진 대칭 해는 스핀 상태가 섞여 있어 에너지를 해석하려면 스핀 투영 같은 추가 처리가 필요합니다.
+      - 잘라 낸 모형은 주변 환경(전기장, 입체 효과)을 잃습니다.
+      - 임베딩 방법은 경계 처리와 영역 선택에 결과가 민감합니다.
+    checks:
+      - 깨진 대칭 해의 ⟨S²⟩와 스핀 밀도 분포
+      - 모형 크기를 키웠을 때 결론이 유지되는지
+      - 모형에서 DFT와 다참조 방법의 경향이 일치하는지
+    concepts: [magnetic-exchange-coupling, casscf, multireference-perturbation-theory, quantum-embedding, density-matrix-renormalization-group]
+
+  # ------------------------------------------------------------------ 다른 규모·다른 경계 조건
+  - id: periodic
+    title: 주기계(고체·표면)
+    when:
+      system: [periodic]
+    priority: 1
+    method: 평면파 기저 + 의사퍼텐셜(PAW)의 GGA 범함수, 국소화된 d·f 전자에는 DFT+U, 층·흡착에는 분산 보정
+    examples: [PBE, PBEsol, HSE06(띠 간격 확인)]
+    basis: >-
+      원자 중심 기저 대신 평면파를 쓰며, 기저 크기는 차단 에너지 하나로 정해집니다. 차단 에너지와 k점 격자를 키워 가며 에너지
+      차가 수렴하는 값을 찾습니다.
+    workflow:
+      - 차단 에너지와 k점 수렴 시험
+      - 격자 상수(부피)와 원자 위치 최적화
+      - 표면이면 슬랩 두께·진공 층·고정 층 수를 바꿔 수렴 확인 후 흡착 에너지 계산
+      - 띠 간격·광학 성질이 중요하면 혼성 범함수나 GW 계열로 확인
+    rationale: >-
+      주기 경계 조건에서는 블로흐 정리에 따라 평면파가 자연스러운 기저가 되고, 핵 근처의 급격한 변화는 의사퍼텐셜이 대신합니다.
+      GGA는 고체의 구조와 에너지에 대해 비용 대비 출발점으로 널리 쓰입니다. 국소화된 d·f 전자는 GGA의 자기상호작용 오차가
+      크게 드러나 Hubbard U 보정을 더하는 방식이 흔합니다.
+    limits:
+      - GGA는 띠 간격을 체계적으로 작게 주므로 띠 간격을 정량적으로 쓰지 않습니다.
+      - DFT+U의 U 값은 계와 성질에 따라 달라 결과가 U 선택에 의존합니다.
+      - 분산 보정이 없으면 층상 물질의 층 사이 거리와 물리 흡착 에너지가 틀어집니다.
+      - 전하를 띤 결함이나 극성 표면은 주기 이미지 사이 상호작용 보정이 필요합니다.
+    checks:
+      - 차단 에너지·k점·슬랩 두께에 대한 수렴
+      - 금속이면 부분 점유(smearing) 설정에 따른 변화
+      - U 값과 분산 보정 종류를 바꿨을 때 결론이 유지되는지
+      - 계산한 격자 상수와 실험값의 비교
+    concepts: [periodic-dft, plane-wave-basis, pseudopotential, k-point-sampling, dft-plus-u, surface-slab-model]
+
+  - id: biomolecular-large
+    title: "수천 원자 이상: 힘장 분자동역학과 QM/MM"
+    when:
+      - system: [biomolecular]
+      - system: [organic, open-shell, transition-metal, noncovalent, diffuse]
+        size: [huge]
+    priority: 1
+    method: 고전 힘장 분자동역학(구조·동역학) + 반응·분광이 일어나는 부분만 QM/MM
+    examples: [AMBER ff14SB, CHARMM36, "QM 영역: B3LYP-D3(BJ)/def2-SVP"]
+    basis: >-
+      힘장 영역에는 기저 집합이 없습니다. QM 영역은 분자 계산과 같은 기준(구조는 분극 포함 double-ζ, 에너지는 triple-ζ)을
+      따르고, QM 영역 크기를 키워 결과의 수렴을 확인합니다.
+    workflow:
+      - 구조 준비(양성자화 상태, 결측 원자), 용매 상자와 이온 추가
+      - 에너지 최소화 → 평형화 → 힘장 분자동역학으로 형태 샘플링
+      - 대표 구조 여러 개를 골라 반응 중심·발색단만 QM으로 다루는 QM/MM 계산
+      - 분광 성질은 QM/MM에서 QM 영역을 TDDFT 등으로 계산해 여러 스냅숏의 평균을 냄
+    rationale: >-
+      수천 원자 이상에서 양자역학 계산은 비용 때문에 긴 시간의 샘플링을 할 수 없습니다. 힘장은 결합 길이·각도·비틀림과 비결합
+      상호작용을 경험적 함수로 근사해 나노초 이상의 동역학과 형태 분포를 얻게 해 줍니다. 결합이 끊어지거나 전자 구조가 바뀌는
+      부분만 양자역학으로 다루는 QM/MM이 두 장점을 잇습니다.
+    limits:
+      - 일반 힘장은 결합이 끊어지거나 생기는 반응, 전하 이동, 금속 중심의 전자 구조를 다루지 못합니다.
+      - 힘장 매개변수가 없는 분자(리간드, 보조 인자)는 따로 매개변수화해야 하고, 그 품질이 결과를 좌우합니다.
+      - QM/MM 결과는 QM 영역 크기, 경계 처리, 샘플링한 스냅숏 수에 민감합니다.
+      - 짧은 시뮬레이션은 느린 형태 변화를 놓치므로 시간 평균이 앙상블 평균을 대표하지 못할 수 있습니다.
+    checks:
+      - 평형화 뒤 에너지·밀도·RMSD가 안정한지
+      - 독립적인 여러 궤적에서 같은 결론이 나오는지
+      - QM 영역을 키웠을 때 QM/MM 에너지 차가 수렴하는지
+      - 리간드·보조 인자 매개변수의 출처와 검증
+    concepts: [force-fields, molecular-dynamics, quantum-mechanics-molecular-mechanics, biomolecular-force-field, protein-md-simulation, water-model]
+
+  # ------------------------------------------------------------------ 성질별
+  - id: excited-states
+    title: UV-Vis 흡수와 들뜬 상태
+    when:
+      system: [organic, open-shell, transition-metal, noncovalent, diffuse]
+      goal: [uvvis]
+      size: [small, medium, large]
+    method: 바닥 상태 DFT 구조 + TDDFT 수직 들뜸(혼성 또는 범위 분리 혼성 범함수)
+    examples: [TD-PBE0, TD-CAM-B3LYP, TD-ωB97X-D]
+    basis: >-
+      원자가 들뜸은 분극 포함 triple-ζ(def2-TZVP), 리드베리 성격이나 음이온의 들뜸은 확산 함수(def2-TZVPD, aug-cc-pVDZ 이상)를
+      더합니다.
+    workflow:
+      - 바닥 상태 구조 최적화(용액이면 용매 모형 포함)
+      - TDDFT로 여러 개의 들뜬 상태를 계산해 들뜸 에너지와 진동자 세기 확인
+      - 자연 전이 오비탈(NTO) 등으로 각 들뜸의 성격(국소, 전하 이동, 리드베리) 판정
+      - 작은 분자에서 EOM-CCSD 같은 파동함수 방법이나 다른 범함수로 민감도 확인
+    rationale: >-
+      TDDFT는 바닥 상태 DFT의 선형 응답으로 들뜸 에너지를 구해 비용 대비 들뜬 상태 계산의 출발점으로 널리 쓰입니다. 국소적인
+      원자가 들뜸은 혼성 범함수로 대체로 잘 기술되지만, 전하 이동 들뜸은 장거리 교환이 부족한 범함수에서 체계적으로 낮게 나오므로
+      범위 분리 혼성 범함수가 쓰입니다.
+    limits:
+      - 전하 이동 들뜸은 GGA와 일반 혼성 범함수가 크게 낮게 주는 대표적 실패 영역입니다.
+      - 일반적인(단열 근사) TDDFT에는 이중 들뜸 성격이 빠져 있고, 바닥 상태가 다참조이면 신뢰하기 어렵습니다.
+      - 수직 들뜸 에너지는 진동 구조가 있는 흡수 띠의 최대 위치와 같지 않습니다.
+      - 원뿔 교차 근처나 들뜬 상태 동역학은 다참조 방법이 필요합니다.
+    checks:
+      - 각 들뜸의 성격(NTO), 특히 전하 이동 성격 여부
+      - 범위 분리 여부가 다른 범함수 사이의 차이
+      - 확산 함수를 더했을 때 들뜸 에너지 변화
+      - 용매 효과를 넣었을 때의 이동 방향
+    concepts: [time-dependent-dft, uv-vis-spectrum-calculation, xc-functionals, equation-of-motion-coupled-cluster, solvation-models, conical-intersection]
+
+  - id: nmr
+    title: NMR 화학적 이동 예측
+    when:
+      system: [organic, open-shell, transition-metal, noncovalent, diffuse]
+      goal: [nmr]
+      size: [small, medium, large]
+    method: DFT 구조 + GIAO 차폐 상수(혼성 범함수) + 기준 물질 또는 선형 회귀 보정 + 형태 볼츠만 평균
+    examples: [B3LYP, PBE0, "구조: B3LYP-D3(BJ)/def2-SVP"]
+    basis: >-
+      구조는 분극 포함 double-ζ(def2-SVP, 6-31G(d)), 차폐 계산은 더 큰 triple-ζ(def2-TZVP, 6-311+G(2d,p))를 씁니다. 차폐는 핵
+      근처의 전자 분포에 민감해 구조보다 큰 기저가 필요합니다.
+    workflow:
+      - 형태 탐색으로 에너지가 낮은 형태들을 모음
+      - 각 형태를 DFT로 최적화하고 GIAO 차폐 상수 계산(용액이면 용매 모형 포함)
+      - 같은 수준으로 계산한 기준 물질(TMS 등)이나 실험값과의 선형 회귀로 화학적 이동으로 변환
+      - 형태별 값을 볼츠만 가중 평균
+    rationale: >-
+      NMR 화학적 이동은 기준 물질에 대한 차폐 상수의 차이이므로, 같은 방법·같은 기저로 계산한 기준과 빼면 체계적 오차가 상당 부분
+      상쇄됩니다. 관측 스펙트럼은 빠르게 바뀌는 형태들의 평균이어서 형태 분포를 반영해야 실험과 비교할 수 있습니다. GIAO는 차폐
+      계산 결과가 좌표 원점의 선택에 의존하지 않게 해 주는 방법입니다.
+    limits:
+      - 아이오딘 같은 무거운 원자에 붙은 원자의 화학적 이동은 스핀–궤도 결합 같은 상대론 효과의 영향을 받습니다.
+      - 짝지음 상수(J)는 차폐 계산과 별도의 계산이 필요하고 기저 요구도 다릅니다.
+      - 상자성(열린 껍질) 분자의 NMR은 홀전자 기여를 따로 다뤄야 해 이 절차로는 부족합니다.
+      - 교환이 느린 형태, 수소 결합, 양성자 교환은 단순 평균으로 표현되지 않을 수 있습니다.
+    checks:
+      - 회귀 기울기와 절편이 같은 방법·같은 기저에서 얻은 것인지
+      - 형태 평균에 포함한 형태 수와 에너지 창
+      - 이성질체 후보 사이의 판별이 범함수를 바꿔도 유지되는지
+    concepts: [nmr-parameter-calculation, nmr-chemical-shift-prediction, conformational-analysis, boltzmann-distribution, solvation-models]
+
+  - id: conformer-sampling
+    title: 형태 탐색과 동역학
+    when:
+      system: [organic, open-shell, transition-metal, noncovalent, diffuse]
+      goal: [sampling]
+      size: [small, medium, large]
+    method: 힘장 또는 반경험적 방법으로 넓게 탐색 → DFT로 재최적화·재순위 → 볼츠만 분포
+    examples: [GFN2-xTB, MMFF94, r²SCAN-3c]
+    basis: >-
+      탐색 단계는 기저가 없거나(힘장) 최소 기저 수준(반경험적), 재순위는 def2-SVP 수준의 DFT나 복합 방법, 최종 에너지는
+      triple-ζ 단일점으로 단계마다 수준을 올립니다.
+    workflow:
+      - 힘장이나 반경험적 방법으로 비틀림 회전·메타다이내믹스 등을 이용해 형태를 넓게 생성
+      - 중복 제거 후 에너지 창 안의 형태를 DFT(분산 보정 포함)로 재최적화
+      - 높은 수준 단일점과 열 보정으로 자유 에너지 순위와 볼츠만 분포 계산
+      - 시간에 따른 동역학이 목적이면 힘장 분자동역학(결합 변화가 있으면 제일원리 분자동역학이나 머신러닝 퍼텐셜)
+    rationale: >-
+      구조 최적화는 가장 가까운 극소에 멈추므로, 형태가 여럿인 분자는 여러 시작 구조를 체계적으로 만들어야 가장 낮은 극소와 분포를
+      얻을 수 있습니다. 형태 수가 많아 모두를 DFT로 탐색하기 어렵기 때문에, 저렴한 방법으로 넓게 찾고 비싼 방법으로 좁혀 가는
+      단계식 절차가 일반적입니다.
+    limits:
+      - 탐색 단계 방법이 중요한 형태의 에너지를 크게 틀리게 주면 그 형태가 처음부터 빠질 수 있습니다.
+      - 분자 안 수소 결합과 분산 상호작용은 용매가 있으면 크게 달라지므로 기체 상태 순위가 용액에서 유지되지 않을 수 있습니다.
+      - 형태 엔트로피와 낮은 진동수 모드 처리에 따라 자유 에너지 순위가 바뀔 수 있습니다.
+      - 일반 힘장 분자동역학은 결합이 바뀌는 과정을 다루지 못합니다.
+    checks:
+      - 탐색을 다른 시작 구조나 다른 방법으로 반복해도 같은 최저 형태가 나오는지
+      - 재순위에 포함한 에너지 창이 충분히 넓은지
+      - 같은 형태가 중복으로 세어지지 않았는지
+    concepts: [conformational-analysis, semiempirical-method, force-fields, boltzmann-distribution, molecular-dynamics, machine-learning-potential]
+
+  # ------------------------------------------------------------------ 환경
+  - id: solution-phase
+    title: "용액 환경: 용매 효과 더하기"
+    when:
+      solvent: [solution]
+    method: 암시적 용매 모형(연속 유전체)으로 출발, 특정 용매 상호작용이 중요하면 명시적 용매 분자를 일부 추가
+    examples: [SMD, CPCM, "명시적 물 분자 몇 개 + 암시적 용매(클러스터–연속체)"]
+    basis: >-
+      용매 모형은 기저 선택을 바꾸지 않습니다. 기체 상태 계산과 같은 기저를 쓰되, 음이온이 용매 속에 있으면 확산 함수를 유지합니다.
+    workflow:
+      - 암시적 용매 모형으로 구조 최적화와 진동수(용매 속에서 구조가 크게 달라지는 이온성 계는 특히)
+      - 용매화 자유 에너지를 포함한 상대 에너지 계산과 표준 상태 변환
+      - 용질–용매 수소 결합이나 양성자 이동이 관여하면 명시적 용매 분자를 넣어 비교
+    rationale: >-
+      암시적 용매 모형은 용매를 유전 상수를 가진 연속체로 보고 용질의 전하 분포가 만드는 반응장을 계산해, 적은 비용으로 정전기적
+      용매화를 담습니다. 용매 분자 하나하나의 방향성 상호작용은 빠지므로, 그 효과가 중요한 경우 가까운 용매 분자를 명시적으로 더하는
+      절충이 흔히 쓰입니다.
+    limits:
+      - 용질과 용매의 특정 수소 결합, 용매가 직접 반응에 참여하는 경우를 담지 못합니다.
+      - 이온, 특히 작은 이온의 용매화 에너지는 모형 매개변수에 민감합니다.
+      - 서로 다른 용매 모형·공동(cavity) 정의를 섞어 비교하면 안 됩니다.
+    checks:
+      - 기체와 용매 모형에서 결론(순위, 장벽)이 달라지는지
+      - 명시적 용매 분자를 넣었을 때의 변화
+      - 표준 상태(1 atm ↔ 1 M) 변환을 일관되게 적용했는지
+    concepts: [solvation-models, statistical-thermochemistry, water-model, noncovalent-interaction]
+
+  # ------------------------------------------------------------------ 가장 일반적인 출발점(fallback)
+  - id: general-start
+    title: 일반적인 출발점
+    when: {}
+    method: 분산 보정 혼성 범함수 + 분극 포함 double-ζ로 구조, triple-ζ로 에너지
+    examples: [B3LYP-D3(BJ), PBE0-D3(BJ), r²SCAN-3c]
+    basis: 구조는 def2-SVP·6-31G(d), 에너지는 def2-TZVP·cc-pVTZ. 음이온·약한 상호작용이면 확산 함수를 더합니다.
+    workflow:
+      - 계의 전하·스핀 다중도와 다참조 가능성부터 점검
+      - 분산 보정 DFT로 구조 최적화와 진동수
+      - 더 큰 기저와 다른 범함수로 결론의 민감도 확인
+    rationale: >-
+      특별한 전자 구조 문제가 없는 분자라면 분산 보정 DFT가 비용 대비 정확도의 출발점으로 널리 쓰입니다. 구조와 에너지를
+      서로 다른 기저로 나누어 계산하는 절차는 어떤 방법에서나 비용을 줄이는 일반 원리입니다.
+    limits:
+      - 이 항목은 다른 추천이 맞지 않을 때의 일반론입니다. 계의 특성(열린 껍질, 전이금속, 다참조)이 있으면 해당 항목을 따르세요.
+      - 한 범함수의 결과만으로 정량 결론을 내리기 어렵습니다.
+    checks:
+      - 수렴 메시지, 전하·스핀 다중도, 허수 진동수
+      - 기저와 범함수를 바꿨을 때 결론이 유지되는지
+    concepts: [method-basis-selection, density-functional-theory, basis-sets, first-calculation, geometry-optimization]

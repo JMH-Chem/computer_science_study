@@ -1,4 +1,4 @@
-"""H₂(와 HeH⁺) 분자의 제한 하트리–폭(RHF) 계산 — STO-3G 최소 기저.
+"""H₂(와 HeH⁺) 분자의 제한 하트리–폭(RHF) 계산 — STO-3G 최소 기저 집합.
 
 Szabo & Ostlund, "Modern Quantum Chemistry" 3.5절의 방식을 따라
 모든 적분을 s형 가우스 함수의 해석식으로 직접 계산한다.
@@ -28,10 +28,10 @@ STO3G_ALPHA = np.array([0.109818, 0.405771, 2.22766])
 
 
 def contracted_1s(zeta):
-    """지수 ζ인 슬레이터 1s를 근사하는 (지수, 정규화 포함 계수) 배열을 돌려준다."""
+    """지수 ζ인 슬레이터 1s를 근사하는 (지수, 규격화 포함 계수) 배열을 돌려준다."""
     # 슬레이터 지수가 ζ로 바뀌면 가우스 지수는 ζ² 배로 바뀐다(길이 척도 변환).
     alpha = STO3G_ALPHA * zeta**2
-    # 원시 가우스 exp(-αr²)의 정규화 상수 (2α/π)^(3/4)를 계수에 미리 곱해 둔다.
+    # 원시 가우스 exp(-αr²)의 규격화 상수 (2α/π)^(3/4)를 계수에 미리 곱해 둔다.
     coef = STO3G_D * (2.0 * alpha / math.pi) ** 0.75
     return alpha, coef
 
@@ -143,7 +143,7 @@ def _contracted_eri(centers, prims, i, j, k, l):
 def symmetric_orthogonalizer(S):
     """대칭 직교화 행렬 X = S^(-1/2).
 
-    기저 함수는 서로 겹치므로(S ≠ 1) 로탄 방정식 FC = SCε 는 일반화 고유값
+    기저 함수는 서로 겹치므로(S ≠ 1) 로타안 방정식 FC = SCε 는 일반화 고유값
     문제다. X로 기저를 바꾸면 F' = XᵀFX 의 보통 고유값 문제 F'C' = C'ε 가 된다.
     """
     s, U = np.linalg.eigh(S)
@@ -157,7 +157,7 @@ def density_matrix(C, n_occ):
 
 
 def fock_matrix(Hcore, P, eri):
-    """포크 행렬 F = H_core + G(P).
+    """폭 행렬 F = H_core + G(P).
 
     G_μν = Σ_λσ P_λσ [ (μν|σλ) - ½ (μλ|σν) ]  — 쿨롱(J) 항과 교환(K) 항.
     """
@@ -223,13 +223,13 @@ def run_scf(R=1.4, zeta=1.24, max_iter=50, tol=1e-10, verbose=True):
 
     history, E_old, converged, it = [], None, False, 0
     for it in range(1, max_iter + 1):
-        # (3) 현재 밀도로 포크 행렬을 만들고 에너지를 계산한다.
+        # (3) 현재 밀도로 폭 행렬을 만들고 에너지를 계산한다.
         F = fock_matrix(Hcore, P, eri)
         E_elec = electronic_energy(P, Hcore, F)
         history.append(E_elec + E_nuc)
         dE = 0.0 if E_old is None else E_elec - E_old
 
-        # (4) 포크 행렬을 대각화해 새 오비탈과 새 밀도를 얻는다.
+        # (4) 폭 행렬을 대각화해 새 오비탈과 새 밀도를 얻는다.
         eps, C = solve_roothaan(F, X)
         P_new = density_matrix(C, n_occ)
         dP = float(np.max(np.abs(P_new - P)))
@@ -278,7 +278,7 @@ def _print_summary(converged, it, E_elec, E_nuc, E_total, eps):
 # ---------------------------------------------------------------------------
 # 6. 이핵 분자 HeH⁺ — 대칭이 없어 SCF 반복이 실제로 필요한 예
 # ---------------------------------------------------------------------------
-# H₂는 두 원자가 같아서 분자 오비탈이 대칭만으로 (φ_A + φ_B)/정규화 로 정해지고,
+# H₂는 두 원자가 같아서 분자 오비탈이 대칭만으로 (φ_A + φ_B)/규격화 로 정해지고,
 # 첫 추측이 곧 답이 된다. HeH⁺는 두 원자가 달라 전자가 He 쪽으로 얼마나
 # 치우칠지를 반복으로 찾아야 하므로, 수렴 과정을 눈으로 볼 수 있다.
 def heh_geometry(R):
@@ -333,7 +333,7 @@ def run_scf_heh(R=1.4632, zeta_he=2.0925, zeta_h=1.24, guess="core", damping=0.0
 
     history, dP_history, E_old, converged, it = [], [], None, False, 0
     for it in range(1, max_iter + 1):
-        # (3) 현재 밀도 → 포크 행렬 → 에너지
+        # (3) 현재 밀도 → 폭 행렬 → 에너지
         F = fock_matrix(Hcore, P, eri)
         E_elec = electronic_energy(P, Hcore, F)
         history.append(E_elec + E_nuc)

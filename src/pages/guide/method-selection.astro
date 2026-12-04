@@ -1,0 +1,81 @@
+---
+import guideRaw from '../../data/method-guide.yaml?raw';
+import Base from '../../layouts/Base.astro';
+import MethodGuide, { RecommendationCard, type GuideConceptInfo } from '../../components/content/MethodGuide';
+import { withBase } from '../../lib/paths';
+import { getSiteGraph } from '../../lib/site-graph';
+import { describeWhen, parseMethodGuide, unknownConcepts } from '../../lib/method-guide';
+
+const { graph } = await getSiteGraph();
+const guide = parseMethodGuide(guideRaw);
+const missing = unknownConcepts(guide, graph.nodes.keys());
+if (missing.length > 0) throw new Error(`method-guide.yaml: 없는 개념 id: ${missing.join(', ')}`);
+
+// Only the concepts the guide links to, with their status (published / draft / planned).
+const concepts: Record<string, GuideConceptInfo> = {};
+for (const id of new Set(guide.recommendations.flatMap((r) => r.concepts))) {
+  const n = graph.nodes.get(id)!;
+  concepts[id] = { title: n.title, status: n.status };
+}
+const statics = guide.recommendations.map((rec) => ({ rec, when: describeWhen(guide, rec) }));
+---
+
+<Base
+  title="방법 선택 가이드"
+  description="계의 종류와 목적을 고르면 출발점이 될 계산 방법·기저 집합 조합과 그 근거·한계·확인할 것을 보여 주는 결정 트리"
+>
+  <div class="page-wide">
+    <div style="max-width: var(--measure)">
+      <p class="small muted"><a href={withBase('/guide/')}>가이드</a></p>
+      <h1 class="page-title">방법 선택 가이드</h1>
+      <p class="page-lead">
+        "내 문제에는 어떤 계산 방법과 기저 집합을 써야 하나?" 계의 종류, 목적, 크기, 정확도, 환경을 고르면 출발점이 될 조합과
+        그렇게 고르는 이유, 실패하는 경우, 결과를 믿기 전에 확인할 것을 보여 줍니다.
+      </p>
+      <aside class="callout callout--warning" role="note">
+        <p class="callout-title"><span class="callout-label">주의</span></p>
+        <div class="callout-body"><p>{guide.notice}</p></div>
+      </aside>
+      <ul class="small muted">
+        <li>특정 범함수를 정답으로 고르는 도구가 아니라, 판단 기준을 익히는 도구입니다. 같은 조건에서도 "함께 고려" 항목과 근거 개념을 읽어 보세요.</li>
+        <li>조건을 바꾸면 추천이 바로 바뀝니다. 선택은 주소(URL)에 남으므로 링크로 공유할 수 있습니다.</li>
+        <li>
+          자바스크립트가 꺼져 있으면 아래 <a href="#all-recommendations">전체 추천 목록</a>에서 조건별 추천을 모두 볼 수 있습니다.
+        </li>
+      </ul>
+
+      <MethodGuide client:load guide={guide} concepts={concepts} />
+
+      <section class="mg-static" aria-labelledby="all-recommendations">
+        <h2 id="all-recommendations">전체 추천 목록</h2>
+        <p class="small muted">
+          가이드에 들어 있는 추천 {guide.recommendations.length}개입니다. 각 항목의 회색 줄은 그 추천이 적용되는 조건입니다.
+          조건이 여러 추천에 맞으면 조건이 더 구체적인 추천이 주 추천이 됩니다.
+        </p>
+        <ul class="mg-static__list">
+          {
+            statics.map(({ rec, when }) => (
+              <li>
+                <details class="mg-static__item">
+                  <summary>
+                    <span class="mg-static__title">{rec.title}</span>
+                    <span class="mg-static__when">적용 조건: {when}</span>
+                  </summary>
+                  <RecommendationCard rec={rec} concepts={concepts} headingLevel={2} hideTitle variant="static" />
+                </details>
+              </li>
+            ))
+          }
+        </ul>
+        <p class="small muted">{guide.examplesNote}</p>
+      </section>
+
+      <p class="small muted">
+        관련 개념: <a href={withBase('/concepts/method-basis-selection/')}>방법·기저 선택 전략</a>,
+        <a href={withBase('/concepts/basis-sets/')}>기저 집합</a>,
+        <a href={withBase('/concepts/density-functional-theory/')}>밀도범함수 이론</a>. 단위와 기호는
+        <a href={withBase('/guide/conventions/')}>표기·단위 규약</a>을 보세요.
+      </p>
+    </div>
+  </div>
+</Base>
