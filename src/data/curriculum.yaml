@@ -217,7 +217,7 @@ concepts:
     prerequisites: [wave-particle-duality, differential-equation]
     summary: "해밀토니안으로 계의 파동함수와 에너지를 결정하는 양자역학의 기본 방정식."
   - id: operators-observables
-    title: "연산자와 관측가능량"
+    title: "연산자와 관측 가능량"
     titleEn: "Operators and observables"
     level: 1
     tracks: [quantum-basics]

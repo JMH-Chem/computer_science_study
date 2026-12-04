@@ -270,7 +270,7 @@ export default function ButaneTorsion({ src = 'butane_torsion.json', initialDihe
           <dl className="viz-readout">
             <div><dt>현재 이면각</dt><dd>{cur.dihedral.toFixed(1)}°</dd></div>
             <div><dt>상대 에너지</dt><dd>{cur.relEnergy.toFixed(3)} kcal/mol</dd></div>
-            {metaGap !== null && <div><dt>anti–gauche 차 (meta.antiGaucheGap)</dt><dd>{metaGap.toFixed(3)} kcal/mol</dd></div>}
+            {metaGap !== null && <div><dt>anti–gauche 차 (계산 데이터)</dt><dd>{metaGap.toFixed(3)} kcal/mol</dd></div>}
             {analysis?.scanGap != null && <div><dt>anti–gauche 차 (스캔 점에서 읽음)</dt><dd>{analysis.scanGap.toFixed(3)} kcal/mol</dd></div>}
             {analysis?.eclipsed && <div><dt>가장 높은 극대 (φ = {analysis.eclipsed.coord.toFixed(0)}°)</dt><dd>{analysis.eclipsed.rel.toFixed(2)} kcal/mol</dd></div>}
             {barrierMeta.map((b) => (

@@ -410,6 +410,35 @@ Müller–Brown 모형 곡면 위의 극소·안장점과 최적화 경로(최�
 - `python/expected/hf_heh_sto3g_damping05.txt` — `m.run_scf_heh(damping=0.5)`
 - `python/expected/pib_fd_n400.txt` — `m.solve(n_grid=400)`
 
+### M3에서 추가된 위젯
+
+모두 React 위젯이며 MDX에서 `client:visible`로 씁니다. props는 전부 선택입니다. 화면에 나오는 계산 수치를 본문에 인용할 때는 아래 "수치 출처"의 파일에서 직접 읽은 값만 씁니다.
+
+| 위젯 (`../../components/viz/…`) | 주요 props (기본값) | 수치 출처 |
+|---|---|---|
+| `CrystalField` | `initialGeometry` 'Oh'\|'Td'\|'D4h' ('Oh'), `initialN` 1–10 (6), `initialDelta` (2), `initialP` (1.2) | `tests/crystalfield.test.ts` |
+| `BoltzmannPopulation` | `initialMode` 'harm'\|'two'\|'rot' ('harm'), `initialT` K (298.15), `initialSpacing` cm⁻¹ (1000), `initialDE` kcal/mol (1), `initialB` cm⁻¹ (2) | `tests/boltzmann.test.ts` |
+| `JacobsLadder` | `initialRung` 1–5 (4) | `src/data/jacobs-ladder.ts` (서술만, 수치 없음) |
+| `ScalingChart` | `initialRatio` (2), `initialM` (10), `initialElectrons` (10) | `tests/scaling.test.ts` |
+| `ForceFieldTerms` | `initialTab` 'bond'\|'angle'\|'torsion'\|'vdw'\|'elec' ('bond') | `tests/forcefield.test.ts` (매개변수는 예시값, 특정 힘장 값 아님) |
+| `ButaneTorsion` | `src` ('butane_torsion.json'), `initialDihedral` (180), `temperature` (298.15) | `public/data/butane_torsion.json` (HF/6-31G(d)) |
+| `DissociationCurve` | `src` ('h2_dissociation.json'), `curves` (['RHF','UHF','FCI','CASSCF(2,2)']), `initialR`, `unit` 'Ha'\|'kcal' ('Ha') | `public/data/h2_dissociation.json` (cc-pVDZ) |
+| `ReactionProfile` | `src` ('hcn_isomerization.json'), `title`, `initialAngle` | `public/data/hcn_isomerization.json` (HF/6-31G(d)) |
+| `SymmetryViewer` | `molecule` ('h2o'; nh3, ch4, benzene, ethylene, bf3, trans-dce, sf6, co2), `molecules` (메뉴 제한), `height` (380) | `tests/symmetry.test.ts` (점군·차수·켤레류) |
+| `NormalModeViewer` | `src` ('h2o_normal_modes.json'), `initialMode` (0), `amplitude` Å (0.25), `height` (340) | `public/data/h2o_normal_modes.json` (B3LYP/6-31G(d), 조화 근사) |
+| `LJMolecularDynamics` | `n` 36\|64\|100 (64), `density` (0.5), `temperature` (1.0), `dt` (0.005), `thermostat` (true), `stepsPerFrame` (5) | `tests/lj.test.ts` (환산 단위) |
+| `PES3D` (추가 props) | `hint`, `question` (지정하면 기본 문구 대신 사용; `showOptimizer={false}`면 지형 관찰용 문구) | `tests/mullerbrown.test.ts` |
+| `MoleculeViewer` (추가 prop) | `zoom` (1; 자동 맞춤 위의 추가 배율) | — |
+
+계산 데이터의 핵심 값(본문 인용 시 JSON의 해당 필드를 src 주석에 적을 것):
+
+- `h2_dissociation.json`: `meta.equilibrium`(FCI 최소), `meta.cfPoint`(UHF가 RHF에서 갈라지는 R), `atomLimit`, `uhfS2`
+- `h2o_normal_modes.json`: `modes[].frequency`, `meta.geometry`, `meta.zpe`
+- `hcn_isomerization.json`: `meta.reactant`, `meta.product`, `meta.maxPoint`(스캔 최대점), `meta.ts`(전이상태 최적화 결과, 허수 진동수)
+- `butane_torsion.json`: `meta.antiGaucheGap`, `meta.barriers`, gauche 극소는 격자상 70°/290°(60°가 아님)
+
+방법 선택 가이드는 `/guide/method-selection/`에 있습니다. 본문에서 방법·기저 집합 선택을 다룰 때 그 페이지와 모순되지 않게 쓰고 링크합니다(일반 마크다운 링크는 쓰지 말고 "방법 선택 가이드" 페이지를 언급만 — 내부 링크는 위키링크 개념 id만 지원).
+
 ## (g) 위키링크 규칙
 
 - 형식: `[[id]]`(링크 문구 = 그 개념의 title) 또는 `[[id|표시 문구]]`. 문장 속에서 조사가 자연스럽게 붙도록 고릅니다: `[[wave-particle-duality|파동처럼 행동]]합니다`.

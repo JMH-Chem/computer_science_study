@@ -427,3 +427,5 @@ toClientJson(g): { nodes: ConceptNode[]; edges: Edge[] }
   - `h2o_normal_modes.json`: `{ meta, atoms: {el,x,y,z}[] (Å), modes: { index, frequency (cm⁻¹), label, displacements: [dx,dy,dz][] (최대 변위 1로 정규화) }[] }`
   - `hcn_isomerization.json`: `{ meta, coordinate: {name, unit}, points: { angle, energy (Ha), relEnergy (kcal/mol), xyz: [el,x,y,z][] }[] }`
   - `butane_torsion.json`: `{ meta, points: { dihedral (deg), energy (Ha), relEnergy (kcal/mol), xyz: [el,x,y,z][] }[] }`
+- **WP-301 승인 후(데이터 계약 보충)**: 실제 JSON은 계약 필드에 더해 `meta.equilibrium`, `meta.cfPoint {R,…}`(H₂), `modes[].kind`·`symmetry`, `meta.geometry`·`zpe`(H₂O), `meta.reactant`·`product`·`maxPoint`·`ts`(HCN), `meta.antiGaucheGap`·`barriers`·`gaucheDihedral`(부탄)을 갖는다. H₂의 `meta.method`는 문자열 배열. 최적화가 있는 생성 스크립트는 결정성을 위해 단일 스레드로 실행한다.
+- 표기 확정: "관측 가능량"(띄어 씀), "유효 코어 퍼텐셜", "보른–오펜하이머".
