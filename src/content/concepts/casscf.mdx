@@ -1,0 +1,376 @@
+---
+title: 다참조 방법과 CASSCF
+titleEn: Multireference methods and CASSCF
+aliases: [CASSCF, MCSCF, CAS, SA-CASSCF, 완전 활성 공간 자기무모순장, 다배치 자기무모순장, 상태 평균 CASSCF, 활성 공간, complete active space SCF, multiconfigurational SCF, multireference methods]
+level: 4
+tracks: [electronic-structure]
+summary: 활성 공간 안의 완전 CI와 오비탈 최적화를 함께 수행해 정적 상관을 다룬다.
+prerequisites: [configuration-interaction, scf-procedure]
+related: [electron-correlation, unrestricted-hartree-fock, density-matrix, second-quantization]
+applications: [spin-state-energetics, magnetic-exchange-coupling, nonadiabatic-dynamics]
+contrasts: [coupled-cluster-theory]
+estimatedMinutes: 60
+references:
+  - text: "Helgaker, Jørgensen & Olsen, Molecular Electronic-Structure Theory, 3장 (오비탈 회전의 지수 매개변수화), 12장 (MCSCF 이론: 2차 최적화, 일반화 폭 행렬, CASSCF)"
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 4장 (배치 상호작용; 최소 기저 H₂의 완전 CI와 해리 극한)"
+  - text: "Jensen, Introduction to Computational Chemistry (다배치 SCF, CASSCF·RASSCF, 다참조 CI와 다참조 섭동 이론)"
+  - text: "이 사이트의 계산 데이터: public/data/h2_dissociation.json(scripts/gen_h2_dissociation.py), python/expected/casscf_n2_natocc.txt(scripts/examples/casscf_n2_natocc.py), python/expected/casscf_orbital_gradient.txt(scripts/examples/casscf_orbital_gradient.py), python/expected/casscf_h2_ci.txt"
+status: published
+reviewed: false
+---
+
+import DissociationCurve from '../../components/viz/DissociationCurve';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import ciExpected from '../../../python/expected/casscf_h2_ci.txt?raw';
+
+export const ciCode = `import numpy as np
+from math import comb
+import hf_h2_sto3g as m
+
+# H₂/STO-3G의 두 배치 CI: Φ₁ = |σg α, σg β|,  Φ₂ = |σu α, σu β|
+def two_config_ci(R):
+    rhf = m.run_scf(R=R, verbose=False)            # RHF 오비탈 σg, σu
+    centers, charges = m.h2_geometry(R)
+    basis = [m.contracted_1s(1.24), m.contracted_1s(1.24)]
+    eri_ao = m.two_electron_integrals(centers, basis)
+    C = rhf["coefficients"]
+    h = C.T @ rhf["Hcore"] @ C                      # MO 1전자 적분 h_pq
+    g = np.einsum("ap,bq,cr,ds,abcd->pqrs", C, C, C, C, eri_ao)   # MO (pq|rs)
+    H = np.array([[2 * h[0, 0] + g[0, 0, 0, 0], g[0, 1, 0, 1]],
+                  [g[0, 1, 0, 1], 2 * h[1, 1] + g[1, 1, 1, 1]]])
+    E, V = np.linalg.eigh(H)
+    c = V[:, 0] * np.sign(V[0, 0])                  # 바닥 상태, c1 > 0 으로 부호 고정
+    E_nuc = rhf["E_nuc"]
+    return rhf["E_total"], E[0] + E_nuc, H[1, 1] - H[0, 0], H[0, 1], c
+
+print(" R/bohr    E_RHF/Ha     E_CI/Ha   H22-H11   H12=K12     c1       c2     n(σg)  n(σu)")
+for R in [1.4, 2.0, 3.0, 4.0, 6.0, 10.0]:
+    e_rhf, e_ci, gap, k12, c = two_config_ci(R)
+    print(f"{R:6.1f} {e_rhf:11.6f} {e_ci:11.6f} {gap:9.5f} {k12:9.5f}"
+          f" {c[0]:8.5f} {c[1]:8.5f} {2*c[0]**2:6.3f} {2*c[1]**2:6.3f}")
+print("1/sqrt(2) =", f"{1/np.sqrt(2):.5f}")
+
+# 활성 공간 (n 전자, m 오비탈)의 크기: 행렬식(Ms = 0)과 일중항 CSF 수
+print()
+print("  (n,m)   determinants   singlet CSFs")
+for n, mo in [(2, 2), (6, 6), (10, 10), (14, 14), (18, 18)]:
+    k = n // 2
+    ndet = comb(mo, k) ** 2
+    ncsf = comb(mo, k) ** 2 - comb(mo, k + 1) * comb(mo, k - 1)
+    print(f"({n:2d},{mo:2d}) {ndet:16,d} {ncsf:14,d}")
+
+# 바꿔 보기
+#   for R in [8.0, 15.0]               → H22 − H11 이 0에 가까워질 때 c1, c2 는?
+#   E[0] 대신 H[0, 0] 만 쓰기(배치 하나) → RHF 에너지와 같아지나요?
+#   목록에 (22, 22) 를 추가             → 행렬식 수는 몇 자리 수인가요?
+`;
+
+## 왜 중요한가
+
+다참조 방법(multireference method)은 전자 배치 하나가 아니라 에너지가 비슷한 여러 배치를 함께 기준으로 삼는 전자구조 방법입니다. 그 출발점인 완전 활성 공간 자기무모순장(complete active space self-consistent field, CASSCF) 방법은 고른 오비탈 몇 개 안에서 [[configuration-interaction|배치 상호작용]]을 완전히 풀고, 오비탈도 [[scf-procedure|SCF]]처럼 다시 최적화합니다. 결합 해리 곡선, 이중 라디칼(diradical), 전이금속 착물, 광화학의 들뜬 상태처럼 단일 행렬식 방법이 정성적으로 틀리는 곳에서 쓰입니다.
+
+## 직관으로 이해하기
+
+여론조사 결과를 한 문장으로 요약한다고 해 봅시다. 한 후보가 95%를 얻었다면 "그 후보가 이겼다"는 요약으로 충분하고, 나머지 5%는 작은 보정으로 덧붙이면 됩니다. 두 후보가 50 대 50이면 어느 한쪽만 말하는 요약은 틀린 그림입니다. 비유가 어긋나는 곳도 있습니다. 파동함수에서는 두 배치가 경쟁하는 것이 아니라 정해진 부호로 동시에 겹쳐 있고, 그 겹침 자체가 물리적 상태입니다.
+
+[[hartree-fock|하트리–폭]]은 언제나 "한 후보만 말하는" 요약입니다. 평형 구조의 보통 분자에서는 그 배치 하나가 파동함수의 대부분을 차지하므로 잘 맞습니다. 그러나 결합을 늘이면 결합 오비탈과 반결합 오비탈의 에너지가 가까워져 두 오비탈에 전자를 넣는 서로 다른 배치들이 비슷한 무게를 갖게 됩니다.
+
+- **정적 상관**(static correlation): 에너지가 거의 같은 몇 개 배치가 크게 섞이는 효과입니다. 준축퇴(near-degeneracy)에서 생기며 CASSCF가 담는 대상입니다.
+- **동적 상관**(dynamic correlation): 전자들이 순간순간 서로 피하는 효과입니다. 아주 많은 배치가 조금씩 섞여 생기며, CASSCF에는 거의 빠져 있습니다.
+- **활성 공간**(active space): 정적 상관에 관여하는 오비탈 몇 개를 사람이 골라 그 안에서만 모든 배치를 허용합니다. 무엇을 고를지가 결과를 좌우합니다.
+
+## 수식으로 보기
+
+### 단일 참조가 무너지는 곳
+
+H₂의 결합을 끊는 경우가 가장 단순한 예입니다. 결합 오비탈 $\sigma_g$와 반결합 오비탈 $\sigma_u$로 만든 두 배치를 섞습니다.
+
+$$
+\Psi = c_1\,\lvert\sigma_g\bar\sigma_g\rvert + c_2\,\lvert\sigma_u\bar\sigma_u\rvert
+$$
+
+평형에서는 $c_1 \approx 1$이지만, 원자가 멀어지면 두 배치의 에너지가 같아져 $c_1 = -c_2 = 1/\sqrt2$가 됩니다. 이 조합에서 두 전자가 한 원자에 함께 있는 이온 배치가 상쇄되어 중성 원자 두 개가 남습니다. RHF는 $c_2 = 0$으로 고정되어 있어 이 상쇄를 할 수 없습니다. 같은 일이 다음 경우에 일어납니다.
+
+- 결합 절단: 끊어지는 결합마다 결합·반결합 오비탈 한 쌍이 준축퇴합니다.
+- 이중 라디칼: 두 홀전자가 약하게 짝지은 일중항은 행렬식 하나로 쓸 수 없습니다.
+- 전이금속: 부분적으로 찬 d 오비탈에 전자를 넣는 방법이 여럿이고 에너지가 가깝습니다.
+- 들뜬 상태와 [[conical-intersection|원뿔 교차점]] 근처: 두 전자 상태가 만나는 곳에서는 정의상 두 상태가 축퇴합니다.
+
+<Deeper level={4} title="두 배치의 혼합 각과 해리 극한의 공유 결합 꼴">
+
+1. 최소 기저에서 $\sigma_g \propto A + B$, $\sigma_u \propto A - B$입니다($A$, $B$는 두 원자의 1s). 공간 부분만 전개합니다.
+
+$$
+\begin{aligned}
+\sigma_g(1)\sigma_g(2) &\propto A_1A_2 + B_1B_2 + A_1B_2 + B_1A_2 \\
+\sigma_u(1)\sigma_u(2) &\propto A_1A_2 + B_1B_2 - A_1B_2 - B_1A_2
+\end{aligned}
+$$
+
+2. 앞의 두 항($A_1A_2$, $B_1B_2$)은 이온 배치 H⁻H⁺, 뒤의 두 항은 공유 배치입니다. RHF의 $\sigma_g^2$는 둘을 같은 비율로 갖습니다. 겹침 적분이 0이 되는 해리 극한에서 두 배치의 규격화 인자가 같아지므로 $(\sigma_g^2 - \sigma_u^2)/\sqrt2$에서는 이온 항이 정확히 지워집니다.
+3. 2×2 CI 행렬의 원소는 $H_{11} = 2h_{\sigma_g\sigma_g} + (\sigma_g\sigma_g\vert\sigma_g\sigma_g)$, $H_{22} = 2h_{\sigma_u\sigma_u} + (\sigma_u\sigma_u\vert\sigma_u\sigma_u)$, $H_{12} = (\sigma_g\sigma_u\vert\sigma_g\sigma_u) = K_{12}$입니다. 차이를 $\Delta = H_{22} - H_{11}$로 두면 바닥 상태는 $(\cos\theta, -\sin\theta)$입니다.
+
+$$
+\tan 2\theta = \frac{2K_{12}}{\Delta}
+$$
+
+4. $\Delta \to 0$이면 $2\theta \to 90^\circ$, 곧 $\lvert c_1\rvert = \lvert c_2\rvert = 1/\sqrt2$입니다. 최소 기저에서는 $\sigma_g\sigma_u$ 배치가 대칭이 달라 섞이지 않으므로 이 2×2 CI가 곧 완전 CI이고, 오비탈이 대칭으로 정해지므로 CASSCF(2,2)와도 같습니다.
+
+</Deeper>
+
+### MCSCF와 CASSCF
+
+다배치 자기무모순장(multiconfigurational SCF, MCSCF) 방법은 배치 상태 함수(configuration state function, CSF) $\Phi_I$의 선형 결합에서 CI 계수 $\mathbf c$와 오비탈을 함께 최적화합니다. 오비탈의 변화는 오비탈 회전 매개변수 $\boldsymbol\kappa$로 나타냅니다.
+
+$$
+\begin{aligned}
+\lvert\Psi(\boldsymbol\kappa,\mathbf c)\rangle &= e^{-\hat\kappa}\sum_I c_I\,\lvert\Phi_I\rangle \\
+E_{\text{MCSCF}} &= \min_{\boldsymbol\kappa,\,\mathbf c}\ \langle\Psi\vert\hat H\vert\Psi\rangle, \quad \mathbf c^{\mathsf T}\mathbf c = 1
+\end{aligned}
+$$
+
+CASSCF는 어떤 배치를 넣을지를 다음 규칙으로 정한 MCSCF입니다.
+
+- 비활성(inactive) 오비탈: 모든 배치에서 이중 점유됩니다.
+- 활성 오비탈 $m$개에 활성 전자 $n$개: 그 안의 모든 배치를 넣습니다. 활성 공간 안의 완전 CI이며 CAS($n$, $m$)으로 씁니다.
+- 가상 오비탈: 모든 배치에서 비어 있습니다.
+
+CI 단계의 행렬식 수는 $M_S = 0$에서 다음과 같습니다.
+
+$$
+N_{\text{det}} = \binom{m}{n_\alpha}\binom{m}{n_\beta}
+$$
+
+활성 공간이 커지면 이 수는 조합적으로 늘어납니다. (6,6)에서 400개인 행렬식이 (18,18)에서는 2,363,904,400개입니다{/* src: python/expected/casscf_h2_ci.txt (determinants 열) */}. 그래서 통상적인 CASSCF의 실용 한계를 대략 (18,18) 근방으로 말합니다. CI 단계는 큰 행렬의 바닥 고유값 몇 개만 구하는 [[iterative-diagonalization|반복 대각화]]로 풉니다.
+
+<Deeper level={4} title="CSF 수와 바이스 공식">
+
+1. 행렬식은 $\hat S_z$의 고유함수이지만 $\hat S^2$의 고유함수가 아닐 수 있습니다. 같은 공간 배치의 행렬식을 묶어 $\hat S^2$의 고유함수로 만든 것이 CSF입니다.
+2. $M_S = S$인 행렬식 공간에는 $S' \ge S$인 스핀 다중항이 하나씩 성분을 남기고, $M_S = S + 1$인 공간에는 $S' \ge S + 1$인 다중항이 하나씩 남깁니다. 차를 구하면 스핀이 정확히 $S$인 독립 상태의 수가 됩니다.
+
+$$
+N_{\text{CSF}}(S) = N_{\text{det}}(M_S = S) - N_{\text{det}}(M_S = S+1)
+$$
+
+3. 이 차를 닫힌 식으로 쓴 것이 바이스 공식(Weyl formula)입니다.
+
+$$
+N_{\text{CSF}}(n, m, S) = \frac{2S+1}{m+1}\binom{m+1}{\tfrac n2 - S}\binom{m+1}{\tfrac n2 + S + 1}
+$$
+
+4. 예: (2,2) 일중항은 $\tfrac13\binom32\binom32 = 3$개($\sigma_g^2$, $\sigma_u^2$, 열린 껍질 일중항 $\sigma_g\sigma_u$)이고, (6,6) 일중항은 175개입니다{/* src: python/expected/casscf_h2_ci.txt (singlet CSFs 열); 바이스 공식과 2번 식이 m ≤ 19의 모든 경우에 같음을 스크래치 스크립트로 확인 */}. CSF는 행렬식보다 적지만 증가 속도는 같은 조합적 꼴입니다.
+
+</Deeper>
+
+<Deeper level={5} title="오비탈 회전 e^(−κ), 에너지의 2차 전개, 일반화 브릴루앙 조건">
+
+공간 오비탈 첨자는 비활성 $i, j$, 활성 $t, u$, 가상 $a, b$, 일반 $p, q, r, s$로 씁니다. 스핀 합 들뜸 연산자 $\hat E_{pq} = \sum_\sigma \hat a^\dagger_{p\sigma}\hat a_{q\sigma}$는 [[second-quantization]]에서 정의합니다.
+
+1. **매개변수화.** 반대칭 행렬 $\kappa_{qp} = -\kappa_{pq}$로 $\hat\kappa = \sum_{p>q}\kappa_{pq}(\hat E_{pq} - \hat E_{qp})$를 만듭니다. $\hat\kappa$가 반에르미트이므로 $e^{-\hat\kappa}$는 유니터리이고, 오비탈은 $\phi'_p = \sum_q \phi_q\,[e^{-\boldsymbol\kappa}]_{qp}$로 바뀝니다. 규격 직교 조건이 저절로 유지되어 라그랑주 승수가 필요 없습니다.
+2. **중복 회전.** 비활성–비활성, 가상–가상 회전은 행렬식을 바꾸지 않습니다. 활성–활성 회전은 활성 공간 안의 완전 CI가 흡수합니다. 남는 비중복 회전은 비활성–활성, 비활성–가상, 활성–가상 세 블록입니다.
+3. **2차 전개.** CI 계수의 변화를 $\mathbf P$로 묶으면 에너지는 다음과 같이 전개됩니다.
+
+$$
+\begin{aligned}
+E(\boldsymbol\kappa, \mathbf P) &= E_0 + \mathbf g^{\mathsf T}\boldsymbol\lambda + \tfrac12\,\boldsymbol\lambda^{\mathsf T}\mathbf H\,\boldsymbol\lambda + \cdots \\
+\boldsymbol\lambda &= (\boldsymbol\kappa, \mathbf P)
+\end{aligned}
+$$
+
+4. **오비탈 기울기.** $E(\boldsymbol\kappa) = \langle\Psi\vert e^{\hat\kappa}\hat H e^{-\hat\kappa}\vert\Psi\rangle = E_0 + \langle\Psi\vert[\hat\kappa, \hat H]\vert\Psi\rangle + \cdots$이므로 기울기는 교환자의 기댓값입니다. 1·2체 축약 밀도 행렬 $D_{pq} = \langle\hat E_{pq}\rangle$, $d_{pqrs} = \langle\hat E_{pq}\hat E_{rs} - \delta_{qr}\hat E_{ps}\rangle$로 쓰면 일반화 폭 행렬(generalized Fock matrix) $F_{pq}$의 반대칭 부분입니다.
+
+$$
+\begin{aligned}
+g_{pq} &= \langle\Psi\vert[\hat E_{pq} - \hat E_{qp}, \hat H]\vert\Psi\rangle = 2\,(F_{pq} - F_{qp}) \\
+F_{pq} &= \sum_r D_{pr}h_{qr} + \sum_{rst} d_{prst}\,(qr\vert st)
+\end{aligned}
+$$
+
+5. **일반화 브릴루앙 조건**(generalized Brillouin condition). 수렴한 MCSCF는 모든 비중복 $(p, q)$에서 $g_{pq} = 0$을 만족합니다. 행렬식 하나이면 $\langle\Phi\vert\hat E_{ia}\hat H\vert\Phi\rangle = 0$이 남아 HF의 브릴루앙 정리 $\langle\Phi\vert\hat H\vert\Phi_i^a\rangle = 0$이 됩니다. CI 계수 쪽의 정류 조건은 CI 고유값 문제입니다.
+6. **뉴턴 단계.** $\mathbf H\boldsymbol\lambda = -\mathbf g$를 풀면 해 근처에서 2차 수렴합니다([[numerical-optimization]]). 오비탈–CI 결합 블록을 무시하고 두 단계를 번갈아 푸는 방식은 단순하지만 느리게 수렴할 수 있어, 실제 프로그램은 결합 블록을 넣거나 근사하고 보폭 제어(증강 헤시안, 수준 이동)를 씁니다.
+
+LiH/STO-3G의 CAS(2,2)로 4번 식을 확인했습니다. 오비탈을 $e^{-\boldsymbol\kappa}$로 조금씩 돌려 구한 수치 미분과 $2(F_{pq} - F_{qp})$가 $2.6\times10^{-10}$ 이내로 같습니다. RHF 오비탈의 CASCI에서 기울기의 최대 성분은 $3.03\times10^{-3}$이고, CASSCF 수렴 후에는 $2.98\times10^{-6}$입니다{/* src: python/expected/casscf_orbital_gradient.txt (scripts/examples/casscf_orbital_gradient.py) */}.
+
+</Deeper>
+
+### 상태 평균 CASSCF와 동적 상관
+
+여러 전자 상태를 함께 다룰 때는 상태 평균(state-averaged) CASSCF(SA-CASSCF)를 씁니다.
+
+$$
+E_{\text{SA}} = \sum_I w_I E_I, \qquad \sum_I w_I = 1
+$$
+
+모든 상태가 오비탈 한 벌을 공유하므로 상태들이 서로 직교하고, 들뜸 에너지와 상태 사이 결합을 같은 기준에서 계산할 수 있습니다. 상태마다 따로 최적화하면 두 상태가 가까운 곳에서 최적화가 다른 상태로 넘어가 수렴하지 않기 쉽습니다. 대가로 각 상태의 에너지는 상태별 최적화보다 조금 높습니다.
+
+CASSCF 에너지는 동적 상관을 거의 담지 못하므로 그 위에 보완 방법을 얹습니다.
+
+- **CASPT2·NEVPT2**: CASSCF를 0차로 한 2차 섭동 이론입니다([[multireference-perturbation-theory]]). CASPT2는 0차 에너지 분모가 0에 가까워지는 침입자 상태(intruder state) 문제가 생길 수 있어 수준 이동(level shift)을 씁니다. NEVPT2는 이 문제를 대체로 덜 겪습니다.
+- **MRCI(+Q)**: 기준 배치 모두에서 단일·이중 들뜸을 더한 CI입니다. 크기 일관성이 없어 데이비드슨 보정(+Q)을 더합니다.
+- **큰 활성 공간**: [[density-matrix-renormalization-group|DMRG]]와 선택 CI(selected CI)는 완전 CI를 근사해 수십 개 오비탈의 활성 공간을 다룹니다.
+
+<Deeper level={5} title="침입자 상태와 데이비드슨 보정의 식">
+
+1. 다참조 2차 섭동 에너지는 들뜬 함수 $\lvert K\rangle$를 써서 다음 꼴입니다.
+
+$$
+E^{(2)} = -\sum_K \frac{\lvert\langle K\vert\hat V\vert\Psi_0\rangle\rvert^2}{E_K^{(0)} - E_0^{(0)}}
+$$
+
+2. CASPT2의 0차 해밀토니안은 일반화 폭 연산자에 기반한 1체 연산자라 어떤 $E_K^{(0)}$가 $E_0^{(0)}$에 가까워질 수 있습니다. 분모가 0에 가까우면 $E^{(2)}$가 발산하거나 곡선에 뾰족한 점이 생기는데, 이것이 침입자 상태입니다. 실수 또는 허수 수준 이동 $\varepsilon$을 분모에 더하고 그 효과를 1차로 되돌려 보정합니다.
+3. NEVPT2는 활성 공간 안의 2전자 상호작용을 그대로 둔 다이얼 해밀토니안(Dyall Hamiltonian)을 0차로 씁니다. 활성 전자의 들뜸 에너지가 분모에 정확히 들어가므로 분모가 작아지는 일이 드물고, 크기 일관성도 갖습니다.
+4. MRCI의 데이비드슨 보정은 기준 가중치 $c_0^2 = \sum_{I \in \text{ref}} c_I^2$로 빠진 고차 들뜸 효과를 어림합니다.
+
+$$
+\Delta E_{\text{Q}} = (1 - c_0^2)\,(E_{\text{MRCI}} - E_{\text{ref}})
+$$
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 위젯은 같은 cc-pVDZ 기저의 RHF, FCI, CASSCF(2,2) H₂ 곡선입니다. FCI는 이 기저에서 정확한 답입니다.
+
+1. **결합 길이 R**을 0.750 Å(FCI 극소)에 두고 표의 CASSCF(2,2) 행을 읽으세요. FCI보다 0.016386 Ha, 곧 10.28 kcal/mol 높습니다. RHF는 21.87 kcal/mol 높으므로 CASSCF가 줄인 몫은 그 53%입니다{/* src: public/data/h2_dissociation.json (R = 0.75: RHF −1.12874313, FCI −1.16359356, CASSCF(2,2) −1.14720742; 차 × 627.5094740631; (0.03485043 − 0.01638614)/0.03485043 = 0.530) */}.
+2. R을 2.000 Å로 옮기면 CASSCF와 FCI의 차가 0.81 kcal/mol로 줄고, 4.000 Å에서는 3×10⁻⁶ Ha입니다{/* src: public/data/h2_dissociation.json (R = 2.0: 0.00129482 Ha; R = 4.0: 0.00000299 Ha) */}.
+3. **R 범위**를 "전체"로 바꾸세요. RHF는 4.000 Å에서도 수소 원자 2개의 에너지보다 0.216 Ha(135.77 kcal/mol) 위에 있습니다{/* src: public/data/h2_dissociation.json (RHF −0.78219821, atomLimit −0.99855681) */}.
+
+<DissociationCurve client:visible curves={['RHF', 'FCI', 'CASSCF(2,2)']} initialR={0.75} />
+
+## 코드로 확인하기
+
+먼저 최소 기저 H₂에서 두 배치 CI를 직접 풉니다. 적분은 교육 모듈 `hf_h2_sto3g`의 STO-3G 적분입니다. R = 1.4 bohr에서 CI 에너지는 −1.137276 Ha로 RHF보다 0.020562 Ha 낮습니다{/* src: python/expected/casscf_h2_ci.txt; 차는 유도 */}. 이 차이는 Szabo–Ostlund 4장이 같은 모형으로 구한 상관 에너지 −0.0206 Ha와 일치합니다{/* src: Szabo & Ostlund 4장 (최소 기저 H₂, R = 1.4 bohr의 완전 CI 상관 에너지) */}. 출력에서 R이 커지며 $H_{22} - H_{11}$이 1.57729에서 0.00022로 줄고, $\lvert c_1\rvert$, $\lvert c_2\rvert$가 0.70711에 다가가는 것을 확인하세요. R = 10 bohr에서 두 오비탈의 점유수는 모두 1.000입니다{/* src: python/expected/casscf_h2_ci.txt */}.
+
+<PyRunner client:visible module="hf_h2_sto3g" code={ciCode} expected={ciExpected} title="H₂ 두 배치 CI와 활성 공간의 크기" />
+
+실제 분자에서 다참조성을 진단하는 예로, N₂의 삼중 결합을 늘이며 CASSCF(6,6)/cc-pVDZ를 계산했습니다. 활성 공간은 결합 오비탈 $3\sigma_g$, $1\pi_u$ 두 개와 반결합 오비탈 $1\pi_g$ 두 개, $3\sigma_u$입니다. PySCF는 브라우저에서 실행되지 않으므로 핵심 부분과 실행 결과를 옮깁니다{/* src: scripts/examples/casscf_n2_natocc.py */}.
+
+```python
+import numpy as np
+from pyscf import gto, mcscf, mrpt, scf
+
+# 오비탈을 D2h 기약 표현으로 지정: 비활성 1σg 2σg 1σu 2σu, 활성 3σg 3σu 1πu 1πg
+CORE = {"Ag": 2, "B1u": 2}
+CAS = {"Ag": 1, "B1u": 1, "B2u": 1, "B3u": 1, "B2g": 1, "B3g": 1}
+
+for R in [1.1, 1.5, 2.0, 2.5]:
+    mol = gto.M(atom=[("N", (0, 0, 0)), ("N", (0, 0, R))], basis="cc-pVDZ",
+                unit="Angstrom", symmetry="D2h", verbose=0)
+    mf = scf.RHF(mol); mf.conv_tol = 1e-11; mf.kernel()
+    mc = mcscf.CASSCF(mf, 6, 6)
+    mc.fcisolver.wfnsym = "Ag"                    # 1Σg+ 바닥 상태
+    mc.kernel(mc.sort_mo_by_irrep(CAS, CORE))     # 구조마다 같은 성격의 활성 오비탈
+    assert mf.converged and mc.converged
+    dm1 = mc.fcisolver.make_rdm1(mc.ci, 6, 6)     # 활성 공간 1체 밀도 행렬
+    noon = sorted(np.linalg.eigvalsh(dm1), reverse=True)
+    c0sq = np.max(np.abs(mc.ci)) ** 2             # 가장 큰 행렬식의 가중치
+    e_pt2 = mrpt.NEVPT(mc).kernel()               # NEVPT2 보정
+```
+
+```text
+ R/A       E_RHF/Ha    E_CASSCF/Ha  CAS-RHF/(kcal/mol)   c0^2  2S+1
+ 1.1  -108.95379624  -109.09022707              -85.61  0.935  1.00
+ 1.5  -108.67751384  -108.92870048             -157.62  0.792  1.00
+ 2.0  -108.33058275  -108.78966141             -288.08  0.313  1.00
+ 2.5  -108.11975339  -108.77756606             -412.78  0.118  1.00
+
+natural orbital occupation numbers in the active space (largest first)
+ 1.1  1.9821  1.9414  1.9414  0.0586  0.0586  0.0181   sum = 6.0000
+ 1.5  1.9317  1.8024  1.8024  0.1974  0.1974  0.0686   sum = 6.0000
+ 2.0  1.6417  1.2898  1.2898  0.7102  0.7102  0.3583   sum = 6.0000
+ 2.5  1.2763  1.0715  1.0715  0.9285  0.9285  0.7237   sum = 6.0000
+
+dynamic correlation added on top of CASSCF(6,6): strongly contracted NEVPT2
+ R/A    E_CASSCF/Ha    E_NEVPT2/Ha  E_corr(NEVPT2)/Ha
+ 1.1  -109.09022707  -109.24645507          -0.156228
+ 1.5  -108.92870048  -109.09528070          -0.166580
+ 2.0  -108.78966141  -108.95093865          -0.161277
+ 2.5  -108.77756606  -108.93085740          -0.153291
+```
+
+{/* src: python/expected/casscf_n2_natocc.txt */}
+
+1.1 Å에서 자연 오비탈 점유수(natural orbital occupation number, NOON)는 1.98, 1.94, 0.06, 0.02처럼 2와 0에 가깝고, 가장 큰 행렬식의 가중치 $c_0^2$은 0.935입니다. 2.5 Å에서는 점유수가 0.72–1.28로 1에 모이고 $c_0^2$은 0.118로 떨어집니다{/* src: python/expected/casscf_n2_natocc.txt */}. NEVPT2가 더한 동적 상관은 네 구조 모두 −0.153 Ha에서 −0.167 Ha 사이로, 결합 길이에 따라 크게 변하지 않습니다{/* src: python/expected/casscf_n2_natocc.txt (E_corr(NEVPT2) 열) */}.
+
+## 계산화학 실무에서는
+
+다참조가 의심되면 비제한 계산의 자연 오비탈 점유수 같은 진단으로 먼저 확인하고, 활성 공간을 골라 CASSCF로 오비탈을 얻은 뒤, 더 큰 기저에서 NEVPT2나 CASPT2로 에너지를 계산하는 2단계 구성이 표준적인 출발점입니다. 진단에는 CASSCF의 자연 오비탈 점유수와 CI 벡터에서 가장 큰 배치의 가중치를 봅니다. 활성 공간 선택의 지침은 다음과 같습니다.
+
+- 끊어지거나 만들어지는 결합의 σ·σ* 오비탈, 반응에 참여하는 공액 π 계 전체
+- 전이금속의 원자가 d 오비탈, 3d 금속에서는 필요하면 두 번째 d 껍질("이중 껍질")과 금속–리간드 결합 오비탈([[spin-state-energetics]]처럼 상태 사이 에너지가 중요할 때)
+- 점유수가 2나 0에서 뚜렷이 벗어난 자연 오비탈(2나 0에 아주 가까운 활성 오비탈은 뺄 후보)
+- 대칭과 화학적 직관으로 짝을 맞추기. 원자 오비탈 투영이나 자연 오비탈 점유수에 기반한 자동 선택 방법도 있습니다.
+
+다음 경우에 결과가 틀어집니다.
+
+- **동적 상관 누락**: 위의 H₂처럼 평형 근처에서도 FCI와 10 kcal/mol 넘게 차이 날 수 있습니다. CASSCF 에너지 차만으로 반응 에너지를 결론짓지 않습니다.
+- **활성 공간 불균형**: 구조마다 활성 오비탈의 성격이 바뀌면 곡선이 끊기거나 뾰족해집니다. 끝점의 활성 공간이 같은 오비탈 집합인지 확인합니다.
+- **국소 극소와 오비탈 뒤바뀜**: 최적화가 다른 해로 가거나 활성 오비탈 하나가 엉뚱한 오비탈로 바뀌기 쉽습니다. 수렴 후 활성 오비탈의 모양을 반드시 봅니다.
+- **상태 뒤섞임**: 상태별 최적화가 가까운 상태 사이를 오가면 SA-CASSCF로 바꿉니다.
+- **비용**: 활성 공간을 조금만 늘려도 비용이 급증합니다. [[coupled-cluster-theory|결합 클러스터]] 같은 단일 참조 방법이 맞는 계라면 그쪽이 더 정확하고 덜 자의적입니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="CASSCF는 상관을 더한 방법이므로 정확한 에너지를 준다">
+CASSCF는 활성 공간 안의 정적 상관만 제대로 담습니다. cc-pVDZ의 H₂에서 CASSCF(2,2)는 해리 극한은 FCI와 맞추지만, 평형에서는 FCI보다 10.28 kcal/mol 높습니다{/* src: public/data/h2_dissociation.json (R = 0.75) */}. 정량적인 에너지에는 NEVPT2·CASPT2·MRCI 같은 동적 상관 보완이 필요합니다.
+</Callout>
+
+<Callout type="misconception" title="활성 공간은 클수록 좋다">
+활성 공간을 키우면 비용이 조합적으로 늘고, 점유수가 2나 0에 가까운 오비탈을 넣으면 최적화가 불안정해지거나 구조마다 다른 오비탈이 활성 공간에 들어와 곡선이 끊깁니다. 필요한 오비탈을 균형 있게 넣는 것이 목표이고, 나머지 상관은 섭동 단계가 맡습니다.
+</Callout>
+
+<Callout type="misconception" title="UHF로 해리 극한이 맞으면 다참조 방법이 필요 없다">
+UHF는 대칭을 깨서 해리 에너지를 맞추지만 파동함수가 스핀 고유함수가 아닙니다. 위젯에서 R = 2.000 Å을 고르면 UHF의 ⟨S²⟩는 0이 아니라 0.9042입니다{/* src: public/data/h2_dissociation.json (uhfS2, R = 2.0: 0.904229) */}. 스핀 상태 간격, 들뜬 상태, 성질 계산에는 스핀이 정해진 다참조 파동함수가 필요합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="CAS(6,6) 일중항의 CI 공간에서 M_S = 0 행렬식은 몇 개인가요?"
+  options={['36개', '175개', '400개', '924개']}
+  answer={2}
+  explanation="α 전자 3개를 6개 오비탈에 넣는 방법이 C(6,3) = 20, β도 20이므로 20 × 20 = 400개입니다. 175는 같은 공간의 일중항 CSF 수(400 − C(6,4)·C(6,2) = 400 − 225), 924는 C(12,6)으로 스핀 오비탈 12개에 전자 6개를 넣는 모든 경우(모든 M_S 포함)입니다."
+/>
+
+<Quiz
+  client:visible
+  question="N₂ CASSCF(6,6) 실행 결과에서 R = 2.5 Å의 자연 오비탈 점유수가 1.28, 1.07, 1.07, 0.93, 0.93, 0.72입니다. 이 결과에서 내릴 수 있는 결론으로 가장 알맞은 것은?"
+  options={[
+    '활성 오비탈을 잘못 골라 점유수가 고르게 퍼졌으므로 계산을 믿을 수 없다',
+    '결합·반결합 배치가 크게 섞여 단일 참조 기술이 맞지 않는다',
+    '점유수가 정수가 아니므로 활성 공간의 전자 수가 보존되지 않았다',
+    '결합이 늘어나 동적 상관이 커졌고 CASSCF가 그것을 대부분 담았다',
+  ]}
+  answer={1}
+  explanation="점유수가 2와 0에서 멀어져 1에 가까워지면 정적 상관이 강하다는 뜻이고, 가장 큰 배치의 가중치 c0²도 0.118로 작습니다. 점유수 합은 6.0000으로 전자 수는 보존됩니다. 점유수의 변화는 정적 상관의 지표이며, 동적 상관은 CASSCF에 거의 없고 NEVPT2 보정(−0.153 Ha)이 따로 더합니다."
+/>
+
+<Quiz
+  client:visible
+  question="여러 전자 상태의 들뜸 에너지와 원뿔 교차점을 계산할 때 상태 평균 CASSCF를 쓰는 주된 이유는?"
+  options={[
+    '각 상태의 에너지가 상태별로 최적화한 CASSCF보다 언제나 낮아지기 때문',
+    '여러 상태의 가중 평균을 취하는 과정에서 동적 상관이 저절로 포함되기 때문',
+    '상태를 평균하면 활성 공간을 따로 고를 필요가 없어지기 때문',
+    '상태들이 오비탈 한 벌을 공유해 직교하고 최적화가 안정되기 때문',
+  ]}
+  answer={3}
+  explanation="SA-CASSCF는 가중 평균 에너지를 최소화해 오비탈 한 벌을 공유합니다. 그래서 상태들이 직교하고, 상태가 가까운 곳에서 상태별 최적화가 다른 상태로 넘어가는 문제를 피합니다. 각 상태의 에너지는 오히려 상태별 최적화보다 조금 높고, 동적 상관은 여전히 NEVPT2·CASPT2로 더해야 합니다."
+/>
+
+<Quiz
+  client:visible
+  question="수렴한 CASSCF 파동함수가 반드시 만족하는 조건은? (F(pq)는 일반화 폭 행렬, E⁻(pq) = E(pq) − E(qp))"
+  options={[
+    '모든 오비탈 쌍에서 일반화 폭 행렬의 대칭 부분 F(pq) + F(qp)가 0',
+    '비중복 회전의 오비탈 기울기 ⟨Ψ|[E⁻(pq), H]|Ψ⟩가 0',
+    'CASSCF 파동함수와 모든 단일 들뜸 행렬식 사이의 행렬 원소 ⟨Ψ|H|Φᵢᵃ⟩가 0',
+    '일반화 폭 행렬의 모든 비대각 원소 F(pq) (p ≠ q)가 0',
+  ]}
+  answer={1}
+  explanation="일반화 브릴루앙 조건은 비중복 회전(비활성–활성, 비활성–가상, 활성–가상)의 기울기 ⟨Ψ|[E⁻(pq), H]|Ψ⟩ = 2(F(pq) − F(qp))가 0이라는 것입니다. 0이 되는 것은 반대칭 부분이지 대칭 부분이나 F(pq) 자체가 아닙니다. ⟨Ψ|H|Φᵢᵃ⟩ = 0은 행렬식 하나인 HF의 특수한 경우(브릴루앙 정리)이고, 다참조 파동함수에서는 단일 들뜸 행렬 원소가 일반적으로 0이 아닙니다."
+/>

@@ -1,0 +1,28 @@
+H2O, fixed geometry (O-H 0.958 A, H-O-H 104.5 deg), basis 6-31G(d), grid level 3, PySCF 2.15.1
+rung        method       E_total / Ha dipole / D -e_HOMO / eV IP_dSCF / eV
+-           HF           -76.00909978     2.2195       13.539       10.846
+1 LDA       SVWN         -75.84096772     2.1212        6.263       12.686
+2 GGA       BLYP         -76.38554559     2.0061        6.069       12.261
+2 GGA       PBE          -76.31982170     2.0344        6.181       12.350
+3 meta-GGA  TPSS         -76.40871079     2.0437        6.391       12.218
+3 meta-GGA  SCAN         -76.37319378     2.1148        6.761       12.190
+4 hybrid    B3LYP        -76.40681686     2.0736        7.913       12.394
+4 hybrid    PBE0         -76.32384498     2.1068        8.280       12.275
+4 RSH       CAM-B3LYP    -76.37821116     2.1041        9.804       12.385
+5 double    B2PLYP       -76.33332397     2.1375       10.262       12.233
+(WFT)       CCSD(T)      -76.20610747          -            -       12.003
+integration-grid check (grid level 3 -> 5): change in E_total and IP_dSCF
+  PBE   dE_total = -0.0002 mHa, dIP = +0.0000 eV
+  SCAN  dE_total = -0.7332 mHa, dIP = +0.0216 eV
+exact (HF) exchange fraction a_x as defined in this PySCF/libxc build (short range / long range):
+  SVWN       LDA   a_x = 0.00 / 0.00
+  BLYP       GGA   a_x = 0.00 / 0.00
+  PBE        GGA   a_x = 0.00 / 0.00
+  TPSS       MGGA  a_x = 0.00 / 0.00
+  SCAN       MGGA  a_x = 0.00 / 0.00
+  B3LYP      GGA   a_x = 0.20 / 0.20
+  PBE0       GGA   a_x = 0.25 / 0.25
+  CAM-B3LYP  GGA   a_x = 0.19 / 0.65, omega = 0.33 bohr^-1
+  B2PLYP     GGA   a_x = 0.53 / 0.53
+  B2PLYP PT2 correlation fraction = 0.27
+spread of IP_dSCF over the 9 functionals: 12.190 to 12.686 eV (range 0.496 eV)

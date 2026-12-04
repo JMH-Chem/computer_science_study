@@ -1,0 +1,4 @@
+LiH R = 1.6 A, STO-3G, CAS(2,2) + 1 core orbital; orbital gradient dE/dkappa_pq (p > q)
+RHF                          E = -7.86186477 Ha
+CASCI(2,2), RHF orbitals     E = -7.86212883 Ha   max|2(F_pq - F_qp)| = 3.03e-03   max|finite diff - formula| = 2.6e-10
+CASSCF(2,2), optimized       E = -7.88104525 Ha   max|2(F_pq - F_qp)| = 2.98e-06   max|finite diff - formula| = 1.7e-10

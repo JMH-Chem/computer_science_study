@@ -76,7 +76,8 @@ def main():
     print(f"basis functions = {mol.nao}, correlated electrons = {nelec}, correlated orbitals = {nmo}")
     print(f"{'method':<9} {'E_total / Ha':>15} {'E_corr / Ha':>13} {'% of FCI':>9} {'% of CCSD(T)':>13} {'E - E(FCI) / kcal/mol':>22}")
     for name, ec in rows:
-        print(f"{name:<9} {mf.e_tot + ec:15.8f} {ec:13.8f} {100 * ec / e_fci:9.2f} {100 * ec / e_cct:13.2f} "
+        pf, pc = 100 * ec / e_fci + 0.0, 100 * ec / e_cct + 0.0  # +0.0 avoids printing -0.00
+        print(f"{name:<9} {mf.e_tot + ec:15.8f} {ec:13.8f} {pf:9.2f} {pc:13.2f} "
               f"{(ec - e_fci) * HA_TO_KCAL:22.2f}")
     print(f"(T) correction = {e_t:.8f} Ha")
     print(f"T1 diagnostic (CCSD) = {t1diag:.4f}")

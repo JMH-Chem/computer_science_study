@@ -1,0 +1,219 @@
+---
+title: 진동수 계산과 IR
+titleEn: Vibrational frequency calculation and IR spectra
+aliases: [진동 분석, 정상 모드 분석, 적외선 스펙트럼 계산, frequency calculation, vibrational analysis, normal mode analysis, Freq, IR spectrum]
+level: 2
+tracks: [electronic-structure, physical-chemistry]
+summary: 헤시안을 대각화해 정상 모드와 진동수, 적외선 세기를 얻고 정류점의 성격을 판정한다.
+prerequisites: [geometry-optimization, harmonic-oscillator]
+related: [potential-energy-surface, spectroscopy-basics]
+applications: [reaction-mechanism-calculation, kinetic-isotope-effect]
+contrasts: []
+estimatedMinutes: 45
+references:
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach, 5장 (조화 진동자와 강체 회전자: 이원자 분자의 진동)"
+  - text: "Cramer, Essentials of Computational Chemistry (진동수 계산, 영점 에너지, 정류점의 성격 판정)"
+  - text: "Jensen, Introduction to Computational Chemistry (진동수 계산: 질량 가중 헤시안과 정상 모드, 스케일링 인자)"
+  - text: "PySCF로 계산한 물 분자의 정상 모드(B3LYP/6-31G(d)): 이 사이트의 public/data/h2o_normal_modes.json, 생성 스크립트 scripts/gen_normal_modes.py"
+status: published
+reviewed: false
+---
+
+import NormalModeViewer from '../../components/viz/NormalModeViewer';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import vibExpected from '../../../python/expected/vibrational_analysis_spring_model.txt?raw';
+
+export const vibCode = `import numpy as np
+
+# 1차원 선형 3원자 용수철 모형 (CO2 비슷): O - C - O. 질량은 amu 단위의 어림값, 힘 상수는 임의 단위입니다.
+m = np.array([16.0, 12.0, 16.0])
+k1, k2 = 1.0, 1.0
+
+# 헤시안 = 에너지 E = ½k1(x2-x1)² + ½k2(x3-x2)² 의 이차 미분 행렬
+H = np.array([[ k1,     -k1,  0.0],
+              [-k1, k1 + k2,  -k2],
+              [0.0,     -k2,   k2]])
+
+# 질량 가중 헤시안 H_ij / sqrt(m_i m_j) 를 대각화합니다.
+Hmw = H / np.sqrt(np.outer(m, m))
+lam, vec = np.linalg.eigh(Hmw)
+lam = np.where(np.abs(lam) < 1e-12, 0.0, lam)
+
+print("  λ = ω²        ω   성격  변위 (O-C-O, 최대 1로 규격화)")
+for i in range(3):
+    d = vec[:, i] / np.sqrt(m)               # 질량 가중 좌표를 원래 좌표의 변위로 되돌림
+    d = d / np.abs(d).max()
+    d = d * (1.0 if d[np.abs(d) > 1e-8][0] > 0 else -1.0)
+    d = np.round(d, 4) + 0.0
+    w = np.sqrt(abs(lam[i]))
+    kind = "병진" if lam[i] == 0 else ("허수" if lam[i] < 0 else "진동")
+    print(f"{lam[i]:9.5f} {w:8.4f}  {kind}  {d}")
+
+print("질량을 가중하지 않은 헤시안의 고유값:", np.round(np.linalg.eigvalsh(H), 4) + 0.0)
+print(f"해석식 sqrt(k/m_O) = {np.sqrt(k1 / m[0]):.4f}")
+
+# 같은 아이디어를 실제 물 분자의 계산 진동수에 적용: ZPE = ½ Σ ħω
+freq = [1710.7, 3720.7, 3844.5]                           # cm⁻¹ (B3LYP/6-31G(d))
+cm1_to_kcal = 627.5094740631 / 219474.6313632             # 1 cm⁻¹ 의 kcal/mol 환산값
+print(f"H2O ZPE = {0.5 * sum(freq) * cm1_to_kcal:.2f} kcal/mol")
+
+# 바꿔 보기
+#   m = [18.0, 12.0, 18.0]   → 대칭 신축의 ω는 어떻게 변하나요? 비대칭 신축은?
+#   k2 = -0.5                → 음의 고유값이 생기나요? 허수 진동수는 몇 개인가요?
+#   m = [16.0, 1.0, 16.0]    → 가운데 원자가 가벼우면 어느 모드가 가장 빨라지나요?
+`;
+
+## 왜 중요한가
+
+진동수 계산(frequency calculation)은 [[geometry-optimization|최적화]]한 구조에서 에너지의 이차 도함수 행렬인 헤시안(Hessian)을 만들고, 그 고유값과 고유벡터로 진동수와 정상 모드를 얻는 계산입니다. 허수 진동수의 개수로 구조가 극소인지 [[transition-state|전이상태]]인지 가리고, [[spectroscopy-basics|적외선 분광법]]의 봉우리 위치와 세기를 예측하며, 영점 에너지와 열 보정으로 [[statistical-thermochemistry|열화학]] 계산의 입력이 됩니다. [[harmonic-oscillator|조화 진동자]]를 분자 전체로 넓힌 계산입니다.
+
+## 직관으로 이해하기
+
+공 세 개를 용수철 두 개로 이은 장난감을 떠올려 보세요. 가운데를 툭 치면 복잡하게 흔들리는 것 같지만, 자세히 보면 몇 가지 단순한 흔들림이 겹쳐 있습니다. 양쪽 공이 서로 반대로 멀어졌다 가까워지는 흔들림, 양쪽 공이 한쪽으로 함께 쏠리고 가운데 공이 반대로 움직이는 흔들림이 그 예입니다. 한 흔들림 안에서는 모든 공이 같은 진동수로, 같은 순간에 평형 위치를 지나갑니다. 이 순수한 흔들림이 정상 모드(normal mode)입니다.
+
+분자도 같습니다. 헤시안은 원자 하나를 조금 밀었을 때 모든 원자가 받는 복원력의 표입니다. 같은 힘에도 무거운 원자는 느리게 움직이므로, 힘을 질량으로 보정한 질량 가중 헤시안(mass-weighted Hessian)을 만들어 [[eigenvalue-problem|대각화]]합니다.
+
+- 고유값 하나가 정상 모드 하나에 대응하고, 그 값은 진동수의 제곱입니다.
+- 고유벡터는 그 모드에서 어느 원자가 어느 방향으로 얼마나 움직이는지 알려 줍니다.
+- 분자 전체를 옮기거나 돌리는 방향은 에너지가 변하지 않으므로 진동수가 0이고, 나머지가 진짜 진동입니다.
+- [[potential-energy-surface|퍼텐셜 에너지 곡면]]에서 어떤 방향의 곡률이 음수이면 그쪽으로 밀수록 에너지가 내려갑니다. 언덕 꼭대기에 올려 둔 공과 같은 모드이고, 이것이 허수 진동수(imaginary frequency)입니다.
+
+## 수식으로 보기
+
+핵의 직교 좌표 $x_i$ ($3N$개)에 대한 질량 가중 헤시안과 그 고유값 문제는 다음과 같습니다.
+
+$$
+H^{\mathrm{mw}}_{ij}=\frac{1}{\sqrt{m_i m_j}}\,\frac{\partial^2 E}{\partial x_i\,\partial x_j},
+\qquad
+\mathbf{H}^{\mathrm{mw}}\,\mathbf{q}_k=\omega_k^{2}\,\mathbf{q}_k
+$$
+
+- $m_i$: 좌표 $x_i$가 속한 원자의 질량입니다.
+- $\omega_k^2$: 고유값이고, $\mathbf{q}_k$는 $k$번째 정상 모드입니다. 실제 원자의 변위는 $\mathbf{q}_k$의 각 성분을 $\sqrt{m_i}$로 나눈 것입니다.
+- 보고하는 값은 파수 $\tilde{\nu}_k=\omega_k/2\pi c$ (cm⁻¹)입니다.
+
+**진동 모드의 수.** 병진 3개와 회전 3개(선형 분자는 2개)를 빼면 $3N-6$개(선형 $3N-5$개)가 진동입니다. 물($N=3$)은 3개, 이산화탄소는 4개, 벤젠($N=12$)은 30개입니다{/* src: 유도 — 3N−6, 선형 3N−5 */}.
+
+**고유값의 부호.** $\omega^2>0$이면 그 방향은 에너지 골짜기이고, $\omega^2<0$이면 진동수가 허수가 되어 그 방향으로 에너지가 극대입니다. 따라서 허수 진동수가 몇 개인지가 정류점의 성격을 정합니다.
+
+| 허수 진동수 | 정류점의 성격 |
+|---|---|
+| 0개 | 극소 |
+| 1개 | 1차 안장점(전이상태 후보) |
+| 2개 이상 | 고차 안장점 |
+
+**영점 에너지와 적외선 세기.**
+
+$$
+E_{\mathrm{ZPE}}=\tfrac12\sum_{k}\hbar\omega_k,
+\qquad
+I_k\;\propto\;\left\lvert\frac{\partial\boldsymbol{\mu}}{\partial Q_k}\right\rvert^{2}
+$$
+
+$Q_k$는 $k$번째 모드를 따라 잰 좌표이고 $\boldsymbol{\mu}$는 쌍극자 모멘트입니다. 모드를 따라 움직일 때 쌍극자 모멘트가 변하는 모드만 적외선을 흡수합니다(IR 활성). 이산화탄소의 대칭 신축은 두 결합이 같이 늘고 줄어 쌍극자가 변하지 않으므로 IR에 나타나지 않습니다{/* src: 교재 일반 결과 — McQuarrie & Simon 의 분광 부분 */}.
+
+**조화 근사와 스케일링 인자.** 이 모든 것은 곡면을 극소 근처에서 이차식으로 본 결과입니다. 실제 결합은 [[anharmonic-vibrational-method|비조화성]]을 가져, 조화 진동수는 관측되는 기본 진동수와 체계적으로 다릅니다. 그래서 계산 수준(방법과 기저 집합)마다 경험적 보정 인자 $\lambda$를 곱해 $\tilde{\nu}_{\mathrm{scaled}}=\lambda\,\tilde{\nu}_{\mathrm{harm}}$로 실험과 비교합니다. 인자 값은 방법·기저 집합마다 다르고 문헌에 표로 정리되어 있으므로 쓰는 수준에 맞는 값을 찾아 써야 합니다.
+
+**같은 수준에서 최적화한 구조여야 합니다.** 조화 근사는 기울기가 0인 점에서 전개한 것입니다. 구조가 그 방법의 극소가 아니면 전개에 일차항이 남아 헤시안의 고유값이 진동수의 뜻을 잃고, 병진·회전에 해당하는 모드도 0이 되지 않습니다.
+
+<Deeper level={2} title="운동 방정식에서 고유값 문제까지">
+
+1. 기울기가 0인 구조 근처에서 에너지를 전개하면 $E\approx E_0+\tfrac12\sum_{ij}H_{ij}\,x_i x_j$입니다. $x_i$는 평형으로부터의 변위입니다.
+2. 뉴턴의 운동 방정식은 $m_i\ddot{x}_i=-\sum_j H_{ij}\,x_j$입니다.
+3. $q_i=\sqrt{m_i}\,x_i$로 바꾸고 $q_i\propto\cos\omega t$를 대입하면 $\omega^2 q_i=\sum_j H^{\mathrm{mw}}_{ij}\,q_j$가 되어 위의 고유값 문제가 나옵니다.
+4. 고유값이 양수이면 $\cos\omega t$로 진동하고, 음수이면 해가 $e^{\pm|\omega|t}$처럼 한쪽으로 커지므로 구조가 그 방향으로 무너집니다. 이것이 허수 진동수의 물리적 뜻입니다.
+
+</Deeper>
+
+<Deeper level={3} title="적외선 세기를 계산하는 과정">
+
+1. 세기에 필요한 것은 쌍극자 모멘트의 직교 좌표 미분 $\partial\boldsymbol{\mu}/\partial x_i$입니다. 이는 전기장 아래 에너지의 혼합 이차 미분과 같아, 헤시안과 함께 해석적으로 구하는 프로그램이 많습니다.
+2. 연쇄 법칙으로 모드 좌표 미분을 만듭니다. 질량 가중 고유벡터를 $L_{ik}$라 하면 $\partial\boldsymbol{\mu}/\partial Q_k=\sum_i\left(\partial\boldsymbol{\mu}/\partial x_i\right)L_{ik}/\sqrt{m_i}$입니다.
+3. 그 제곱이 모드의 세기입니다. 조화 진동자 모형에서 흡수는 $v\to v+1$ 전이이고 세기는 이 미분의 제곱에 비례합니다.
+4. 이렇게 얻은 세기는 상대적인 크기를 정성적으로 보여 줍니다. 봉우리의 폭과 모양은 따로 가정해 그려야 합니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 뷰어에서 **정상 모드** 메뉴로 세 모드를 차례로 고르고 **재생**을 누르세요. 먼저 굽힘(1710.7 cm⁻¹)에서는 두 O–H 길이가 거의 그대로이고 각도가 변하는지, 두 신축(3720.7, 3844.5 cm⁻¹)에서는 결합 길이가 바뀌는지 보세요. 신축의 진동수가 굽힘의 2배가 넘습니다{/* src: public/data/h2o_normal_modes.json (modes[].frequency), 비 3720.7/1710.7 = 2.17 은 유도 */}. 다음으로 **대칭 신축**과 **비대칭 신축**을 번갈아 보며 두 H가 같은 위상으로 움직이는지 반대 위상으로 움직이는지 비교하세요. **변위 화살표**를 켜면 세 모드 모두 O의 화살표가 H보다 훨씬 짧습니다{/* src: public/data/h2o_normal_modes.json (displacements: O의 변위 크기 0.07–0.10, H는 1.0) */}. 같은 힘에도 무거운 원자가 덜 움직이기 때문입니다. 모드 이름 끝의 a₁과 b₂는 [[molecular-symmetry|분자 대칭]]이 매긴 모드의 대칭 종류이고, 굽힘과 대칭 신축(a₁)은 C₂ 회전에서 모양이 그대로이며 비대칭 신축(b₂)은 변위의 부호가 바뀝니다{/* src: public/data/h2o_normal_modes.json (modes[].symmetry) */}. 마지막으로 판독 상자의 영점 에너지가 세 진동수의 합의 절반에 환산 계수 0.0028591 kcal/mol을 곱한 값(13.26 kcal/mol)과 같은지 직접 계산해 보세요{/* src: public/data/h2o_normal_modes.json (meta.zpe = 13.2605), tests/symmetry.test.ts (1 cm⁻¹ = 0.0028591 kcal/mol) */}.
+
+<NormalModeViewer client:visible />
+
+## 코드로 확인하기
+
+코드는 O–C–O가 일직선이고 1차원으로만 움직이는 용수철 모형의 헤시안을 만들고 질량 가중 후 대각화합니다. 고유값은 0, 0.0625, 0.2292이고, 0인 것이 병진(세 원자가 함께 이동)입니다{/* src: python/expected/vibrational_analysis_spring_model.txt */}. 변위가 (1, 0, −1)인 대칭 신축은 가운데 C가 움직이지 않으므로 진동수 0.2500이 $\sqrt{k/m_\mathrm{O}}$와 같아 C의 질량에 무관합니다. 비대칭 신축은 변위 (0.375, −1, 0.375)이고 진동수가 0.4787입니다. 질량을 가중하지 않고 대각화하면 0, 1, 3이 나와 모드의 구분이 틀립니다. 이 모형은 한 방향 움직임만 있어 굽힘이 빠지고 모드가 $N-1=2$개뿐입니다. 마지막 줄은 위젯의 세 진동수로 물의 ZPE를 계산합니다. 주석의 제안대로 `m`을 바꾸거나 `k2`를 음수로 만들어 보세요.
+
+<PyRunner client:visible code={vibCode} expected={vibExpected} title="용수철 모형의 질량 가중 헤시안과 정상 모드" />
+
+## 계산화학 실무에서는
+
+최적화가 끝나면 같은 방법과 기저 집합으로 진동수 계산을 하는 것이 표준 순서입니다([[first-calculation]]). 출력에서 제일 먼저 허수 진동수의 개수를 확인합니다. 0개이면 극소이고, 전이상태를 찾던 것이면 정확히 1개여야 합니다. 이어서 영점 에너지와 열 보정을 받아 에너지 비교에 더하고, 필요하면 스케일링 인자를 곱해 실험 IR 스펙트럼과 비교합니다. 해석적 헤시안이 없는 방법은 기울기를 좌표마다 앞뒤로 차분해 헤시안을 만들기 때문에 기울기 계산이 $6N$번 필요합니다{/* src: 유도 — 중심 차분은 좌표 3N개마다 기울기 2번 */}. 진동수 계산이 최적화보다 훨씬 비쌀 수 있는 이유입니다.
+
+다음과 같은 경우에는 결과를 그대로 믿으면 안 됩니다.
+
+- **최적화한 수준과 다른 수준의 진동수**: 비정류점에서 계산한 헤시안은 뜻이 없습니다. 물의 시작 구조(비최적화)에서 굽힘 1679.9, 비대칭 신축 3991.0 cm⁻¹이 나왔고, 최적화한 구조에서는 1710.7, 3844.6 cm⁻¹이었습니다{/* src: python/expected/first_calc_3_opt_freq.txt */}.
+- **조화 근사의 한계**: 진폭이 큰 모드와 결합이 약한 계에서 오차가 큽니다. 필요하면 비조화 보정을 합니다. 스케일링 인자는 방법·기저 집합이 같을 때만 의미가 있습니다.
+- **작은 허수 진동수**: 평평한 곡면(내부 회전, 약한 상호작용)에서는 수치 잡음으로 작은 허수 진동수가 나옵니다. 더 엄격한 수렴 기준과 조밀한 적분 격자로 다시 최적화해 보고, 사라지지 않으면 실제 안장점으로 취급해 그 모드를 따라 구조를 비틀어 다시 최적화합니다.
+- **저진동수 모드와 열화학**: 낮은 진동수 모드는 엔트로피를 과대평가하게 만듭니다(저진동수 문제).
+
+## 흔한 오해
+
+<Callout type="misconception" title="진동수 계산은 아무 구조에서나 돌려도 된다">
+헤시안의 고유값이 진동수가 되는 것은 기울기가 0인 구조에서 전개한 이차식 덕분입니다. 최적화하지 않은 구조에서 계산하면 일차항이 남아 진동수 값이 달라지고, 병진·회전 모드도 0이 되지 않습니다. 반드시 같은 수준에서 최적화한 구조에서 계산하세요.
+</Callout>
+
+<Callout type="misconception" title="계산한 진동수는 실험 IR 봉우리 위치와 같아야 한다">
+계산 진동수는 조화 근사의 값이고 방법 자체의 오차도 섞여 있어 관측 봉우리와 체계적으로 어긋납니다. 이를 줄이려고 계산 수준마다 정해진 스케일링 인자를 곱합니다. 봉우리의 배정에는 모드의 모양과 상대 순서가 위치 값 자체보다 믿을 만한 단서입니다.
+</Callout>
+
+<Callout type="misconception" title="모든 정상 모드가 IR 스펙트럼에 나타난다">
+IR에 나타나려면 모드를 따라 쌍극자 모멘트가 변해야 합니다. 쌍극자 미분이 0인 모드는 진동수가 있어도 IR 활성이 아닙니다. 세기는 쌍극자 미분의 제곱에 비례하며, 봉우리가 보이느냐는 이 값이 정합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="메탄 CH₄(비선형, 원자 5개)의 진동 모드는 몇 개인가요?"
+  options={['15개', '12개', '9개', '10개']}
+  answer={2}
+  explanation="비선형 분자는 3N − 6 = 15 − 6 = 9개입니다. 15개는 병진·회전을 빼지 않은 3N이고, 10개는 선형 분자의 식 3N − 5를 쓴 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드의 용수철 모형에서 대칭 신축의 진동수 0.2500은 √(k/mₒ)와 같고 가운데 C의 질량에는 의존하지 않습니다. 그 이유는?"
+  options={[
+    '질량 가중 헤시안에는 질량이 들어가지 않기 때문',
+    'C의 질량이 O의 질량보다 항상 작기 때문',
+    '이 모드는 병진 모드이기 때문',
+    'C는 이 모드에서 움직이지 않기 때문',
+  ]}
+  answer={3}
+  explanation="대칭 신축의 변위는 (1, 0, −1)이라 C는 가만히 있고, 두 O가 용수철 하나씩 맡아 진동합니다. 질량 가중 헤시안에는 질량이 들어가며, 병진 모드는 고유값 0인 별개 모드입니다."
+/>
+
+<Quiz
+  client:visible
+  question="구조 최적화 후 진동수 계산에서 허수 진동수가 하나도 나오지 않았습니다. 가장 정확한 결론은?"
+  options={[
+    '이 구조가 모든 극소 중 가장 낮은 전역 극소이다',
+    '이 구조는 같은 수준 곡면의 극소점이다',
+    '이 구조는 허수 진동수가 하나인 전이상태이다',
+    '이 구조의 계산 진동수는 실험 IR 봉우리와 일치한다',
+  ]}
+  answer={1}
+  explanation="모든 곡률이 양수이면 극소입니다. 하지만 근처의 극소일 뿐 가장 낮은 극소(전역 극소)라는 보장은 없습니다. 전이상태는 허수 진동수가 정확히 하나이고, 실험값과의 일치는 별개의 문제입니다."
+/>
+
+<Quiz
+  client:visible
+  question="물의 세 계산 진동수가 1710.7, 3720.7, 3844.5 cm⁻¹일 때 영점 에너지 ½Σħω는 (1 cm⁻¹ = 0.0028591 kcal/mol)?"
+  options={['13.26 kcal/mol', '26.52 kcal/mol', '4.89 kcal/mol', '9.28 kcal/mol']}
+  answer={0}
+  explanation="세 진동수의 합은 9275.9 cm⁻¹이고 절반은 4637.95 cm⁻¹입니다. 여기에 0.0028591을 곱하면 13.26 kcal/mol입니다. 26.52는 ½를 빠뜨린 값이고, 4.89는 굽힘 하나만의 ħω입니다."
+/>

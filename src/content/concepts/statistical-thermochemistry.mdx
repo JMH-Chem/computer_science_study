@@ -1,0 +1,262 @@
+---
+title: 분배함수와 열화학
+titleEn: Partition functions and thermochemistry
+aliases: [RRHO, 열화학, 열화학 보정, 통계 열화학, 분자 분배함수, statistical thermochemistry, thermochemistry, molecular partition function, thermal correction]
+level: 3
+tracks: [physical-chemistry]
+summary: 병진·회전·진동·전자 분배함수로 계산 결과에서 엔탈피, 엔트로피, 자유에너지를 얻는다.
+prerequisites: [statistical-ensemble, vibrational-analysis]
+related: [rigid-rotor, chemical-equilibrium, solvation-models]
+applications: [reaction-mechanism-calculation, catalytic-cycle-energy-span, spin-state-energetics]
+contrasts: []
+estimatedMinutes: 55
+references:
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach, 17–18장 (볼츠만 인자와 분배함수, 분배함수와 이상 기체)"
+  - text: "McQuarrie, Statistical Mechanics (이상 기체 분자의 병진·회전·진동·전자 분배함수)"
+  - text: "Cramer, Essentials of Computational Chemistry (열화학: 영점 에너지, 열 보정, 표준 상태)"
+  - text: "S. Grimme, Chemistry – A European Journal 18, 9955 (2012) (준-RRHO 진동 엔트로피)"
+  - text: "물 분자 열화학 예제(B3LYP/6-31G(d), PySCF·geomeTRIC): 이 사이트의 scripts/examples/thermo_h2o.py, 출력 python/expected/thermo_h2o.txt, public/data/h2o_normal_modes.json"
+status: published
+reviewed: false
+---
+
+import BoltzmannPopulation from '../../components/viz/BoltzmannPopulation';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import thermoExpected from '../../../python/expected/thermo_h2o_vib.txt?raw';
+
+export const thermoCode = `import numpy as np
+
+# src/lib/units.ts 의 상수 (CODATA 2018)
+HA_IN_CM = 219474.6313632        # 1 Ha = ... cm^-1
+HA_IN_KCAL = 627.5094740631      # 1 Ha = ... kcal/mol
+HA_IN_KJ = 2625.4996394799       # 1 Ha = ... kJ/mol
+KB_HA = 3.166811563e-6           # k_B, Ha/K
+T = 298.15                       # K
+
+# 물의 조화 진동수, B3LYP/6-31G(d) (public/data/h2o_normal_modes.json)
+freqs = np.array([1710.7, 3720.7, 3844.5])   # cm^-1
+
+kT = KB_HA * HA_IN_CM * T                    # k_B T, cm^-1
+zpe = 0.5 * freqs.sum() / HA_IN_CM * HA_IN_KCAL
+print(f"k_B T at {T} K = {kT:.1f} cm^-1")
+print(f"ZPE = (1/2) sum h nu = {zpe:.4f} kcal/mol")
+print()
+print(" nu/cm^-1   x = h nu / k_B T    q_vib       바닥 상태 분율 1/q   들뜬 상태 분율")
+q_total = 1.0
+for nu in freqs:
+    x = nu / kT
+    q = 1.0 / (1.0 - np.exp(-x))     # 바닥 준위를 에너지 0으로 둔 조화 진동자
+    q_total *= q
+    print(f"  {nu:7.1f}      {x:7.3f}        {q:.7f}    {1.0 / q:.7f}          {1.0 - 1.0 / q:.1e}")
+print(f"q_vib (세 모드의 곱) = {q_total:.7f}")
+
+# 표준 상태: 1 atm 이상 기체(1 mol의 부피 V) -> 1 mol/L 용액
+R_SI = KB_HA * HA_IN_KJ * 1000.0             # J/(mol K)
+V = R_SI * T / 101325.0 * 1000.0             # L
+RT = KB_HA * HA_IN_KCAL * T                  # kcal/mol
+print()
+print(f"1 atm, {T} K 에서 이상 기체 1 mol의 부피 = {V:.3f} L")
+print(f"표준 상태 보정 RT ln({V:.3f}) = {RT * np.log(V):.3f} kcal/mol (화학종마다 G에 더함)")
+
+# 바꿔 보기
+#   T = 1000.0 으로 올리면 굽힘 모드(1710.7)의 바닥 상태 분율은?
+#   freqs에 50.0 (낮은 진동수 모드)을 더하면 q_vib는 얼마가 되나요?
+`;
+
+## 왜 중요한가
+
+분배함수(partition function)는 분자가 여러 에너지 준위에 어떻게 퍼져 있는지를 하나의 수로 요약한 것이고, [[statistical-ensemble|통계 앙상블]]의 틀에서 모든 열역학 함수가 여기서 나옵니다. 양자화학 계산이 직접 주는 것은 0 K에서 핵이 정지한 상태의 전자 에너지뿐입니다. 실험의 엔탈피나 자유 에너지와 비교하려면 [[vibrational-analysis|진동수 계산]] 결과로 영점 에너지(zero-point energy, ZPE)와 열 보정(thermal correction)을 더해야 합니다. 반응 자유 에너지, 평형 상수, 활성화 자유 에너지가 모두 이 단계를 거칩니다.
+
+## 직관으로 이해하기
+
+계단식 객석을 떠올려 보세요. 위층으로 갈수록 자리가 비싸고, 관객(분자)이 쓸 수 있는 예산이 온도입니다. 계단이 아주 낮으면 관객은 여러 층에 넓게 퍼지고, 계단 하나가 예산보다 훨씬 높으면 모두 맨 아래층에 앉습니다. 분배함수는 "이 온도에서 실제로 채워지는 층의 수"에 해당합니다. 비유와 달리 분자는 자리를 고르지 않고, 볼츠만 확률에 따라 무작위로 놓입니다.
+
+분자의 운동은 네 종류의 계단으로 나뉩니다.
+
+- **병진**: 그릇 속 분자의 움직임입니다. 계단 간격이 아주 좁아 셀 수 없이 많은 상태가 열려 있고, 엔트로피의 가장 큰 몫을 차지하는 경우가 흔합니다.
+- **회전**: 간격이 좁아 실온에서 많은 준위가 채워집니다. 병진 다음으로 기여합니다.
+- **진동**: 간격이 넓어 실온에서는 대부분 바닥 준위에 있습니다. 그래도 바닥 준위의 에너지, 곧 영점 에너지는 남습니다. 아주 낮은 진동수의 모드만 예외입니다.
+- **전자**: 들뜬 상태가 보통 멀어서 바닥 상태의 축퇴도만 남습니다.
+
+## 수식으로 보기
+
+### 분자 분배함수와 RRHO 근사
+
+에너지가 네 운동의 합이라고 보면(독립 근사) 분배함수는 곱이 됩니다.
+
+$$
+q = q_\text{trans}\, q_\text{rot}\, q_\text{vib}\, q_\text{elec}
+$$
+
+회전은 [[rigid-rotor|강체 회전자]], 진동은 [[harmonic-oscillator|조화 진동자]]로 보는 이 틀을 강체 회전자–조화 진동자 근사(rigid rotor–harmonic oscillator approximation, RRHO)라 합니다. 각 인자는 다음과 같습니다.
+
+$$
+q_\text{trans} = \left(\frac{2\pi m k_B T}{h^2}\right)^{3/2} V
+$$
+
+$$
+\begin{gathered}
+q_\text{rot} = \frac{\sqrt{\pi}}{\sigma}\left(\frac{k_B T}{h c}\right)^{3/2} \frac{1}{\sqrt{ABC}} \\
+q_\text{rot}^\text{linear} = \frac{k_B T}{\sigma h c B}
+\end{gathered}
+$$
+
+$$
+q_\text{vib} = \prod_{k=1}^{3N-6} \frac{1}{1 - e^{-h\nu_k / k_B T}}, \qquad q_\text{elec} = g_0
+$$
+
+- $m$: 분자 질량, $V$: 부피(이상 기체 1 mol이면 $V = RT/p$).
+- $A, B, C$: 회전 상수(cm⁻¹). 회전 준위 간격이 $k_BT$보다 훨씬 작을 때의 고온 극한식입니다.
+- $\sigma$: 대칭수(symmetry number). 분자를 돌려서 같은 원자끼리만 자리를 바꾸는 방향의 수로, 물은 2입니다{/* src: python/expected/thermo_h2o.txt (rotational symmetry number = 2) */}.
+- $q_\text{vib}$는 바닥 준위를 에너지 0으로 잡은 식이고, 영점 에너지 $\tfrac12\sum_k h\nu_k$는 따로 더합니다. $g_0$은 전자 바닥 상태의 축퇴도입니다.
+
+### 분배함수에서 H, S, G로
+
+이상 기체 1 mol에 대해 내부 에너지와 엔트로피는 다음과 같고, $H = U + RT$, $G = H - TS$입니다.
+
+$$
+\begin{gathered}
+U = RT^2 \left(\frac{\partial \ln q}{\partial T}\right)_V \\
+S = R\left(\ln\frac{q}{N_A} + 1\right) + \frac{U}{T}
+\end{gathered}
+$$
+
+물 분자(B3LYP/6-31G(d), 298.15 K, 1 atm)에서 전자 에너지가 자유 에너지가 되기까지의 흐름입니다.
+
+| 단계 | 값 (Ha) | 이 단계에서 더한 양 |
+|---|---|---|
+| 전자 에너지 $E_\text{elec}$ | −76.40702405 | — |
+| $+$ ZPE | −76.38589180 | $+$13.2607 kcal/mol |
+| $+$ 열 에너지 → $U$ | −76.38305722 | $+$1.7787 kcal/mol |
+| $+RT$ → $H$ | −76.38211303 | $+$0.5925 kcal/mol |
+| $-TS$ → $G$ | −76.40355867 | −13.4573 kcal/mol |
+
+{/* src: python/expected/thermo_h2o.txt; U 행은 유도 −76.40702405 + 0.02396683 = −76.38305722, 증분은 유도 15.0394 − 13.2607 = 1.7787, 15.6319 − 15.0394 = 0.5925 */}
+
+엔트로피 45.136 cal/(mol·K) 중 병진이 34.609, 회전이 10.522, 진동이 0.005입니다{/* src: python/expected/thermo_h2o.txt ([entropy]) */}. 진동수가 1710.7 cm⁻¹ 이상인 물의 진동은 실온에서 엔트로피에 거의 기여하지 않습니다. ZPE 13.2607 kcal/mol은 정상 모드 데이터의 13.2605 kcal/mol과 0.0002 kcal/mol 차이로 일치합니다{/* src: python/expected/thermo_h2o.txt (ZPE) 와 public/data/h2o_normal_modes.json (meta.zpe = 13.2605). 차이는 데이터 파일의 C2v 대칭화된 구조 때문 */}.
+
+<Deeper level={3} title="낮은 진동수 모드가 엔트로피를 부풀리는 이유">
+
+1. 조화 진동자 한 모드의 엔트로피는 $x = h\nu/k_BT$로 다음과 같습니다.
+
+$$
+S_\text{vib} = R\left[\frac{x}{e^{x}-1} - \ln\!\left(1-e^{-x}\right)\right]
+$$
+
+2. $\nu \to 0$이면 $x \to 0$이고 $S_\text{vib} \approx R(1 - \ln x)$가 끝없이 커집니다.
+3. 실제로 수십 cm⁻¹의 모드는 대개 내부 회전이나 분자 사이의 약한 흔들림이라 포물선 우물이 아니고, 자유 회전자보다 많은 상태를 가질 수 없습니다. 조화 근사는 이런 모드의 엔트로피를 과대평가합니다.
+4. 준-RRHO(quasi-RRHO) 처방은 진동수가 기준값(흔히 100 cm⁻¹)보다 낮은 모드의 엔트로피를 자유 회전자의 엔트로피 쪽으로 부드럽게 바꿉니다{/* src: pyscf.hessian.thermo.thermo 문서 (qrrho_freq0 = 100 cm^-1, Grimme 2012의 가중) */}.
+
+</Deeper>
+
+### 표준 상태와 평형 상수
+
+기체상 계산의 표준 상태는 1 atm 이상 기체입니다. 용액의 표준 상태 1 mol/L로 바꾸려면 화학종마다 $G$에 $RT\ln(24.465)$ = 1.894 kcal/mol을 더합니다(298.15 K){/* src: python/expected/thermo_h2o_vib.txt (V = 24.465 L, 보정 1.894) */}. 24.465 L는 1 atm, 298.15 K에서 이상 기체 1 mol의 부피입니다. 반응 자유 에너지에서 평형 상수는 다음과 같습니다([[chemical-equilibrium]]).
+
+$$
+K = \exp\!\left(-\frac{\Delta G^\circ}{RT}\right)
+$$
+
+여러 형태가 공존하는 분자는 [[conformational-analysis|형태]]마다 $G$를 구해 볼츠만 가중으로 합치며, 이때 형태 엔트로피 $-R\sum_i p_i \ln p_i$가 더해집니다.
+
+## 직접 해 보기
+
+아래 위젯은 등간격 준위(조화 진동자)의 [[boltzmann-distribution|볼츠만 분포]]를 보여 줍니다.
+
+1. **준위 간격 ΔE**의 **3000 cm⁻¹** 단추를 누르세요. 298.15 K에서 바닥 상태 분율이 100.0 %로 표시되고 분배함수 q는 1.0000입니다{/* src: 유도 — 1/q = 1 − exp(−3000/207.2); kT = 207.2 cm⁻¹ (tests/boltzmann.test.ts) */}.
+2. **200 cm⁻¹** 단추를 누르세요. 바닥 상태 분율이 61.9 %로 떨어지고 q = 1.6153입니다{/* src: 유도 — 1 − exp(−200/207.2) = 0.6191, q = 1.6153 */}. 이런 저진동수 모드가 엔트로피를 크게 바꿉니다.
+3. **1000 cm⁻¹**로 놓고 **온도** 슬라이더를 1000 K로 올리면 바닥 상태 분율이 76.3 %가 됩니다{/* src: 유도 — 1 − exp(−1000/695.0) = 0.7628 */}. 진동 기여는 고온에서 커집니다.
+
+<BoltzmannPopulation client:visible initialMode="harm" />
+
+## 코드로 확인하기
+
+물의 세 진동수로 ZPE와 298.15 K의 진동 분배함수를 계산하고, 표준 상태 보정까지 구합니다. 출력에서 ZPE는 13.2606 kcal/mol, 가장 낮은 굽힘 모드조차 바닥 상태 분율이 0.9997401이고 세 모드의 곱 $q_\text{vib}$는 1.0002600입니다{/* src: python/expected/thermo_h2o_vib.txt */}. ZPE가 데이터 파일의 13.2605와 끝자리가 다른 것은 진동수를 0.1 cm⁻¹로 반올림해 넣었기 때문입니다. 주석대로 50 cm⁻¹ 모드를 넣어 $q_\text{vib}$가 얼마나 커지는지 보세요.
+
+<PyRunner client:visible code={thermoCode} expected={thermoExpected} title="물의 ZPE, 진동 분배함수, 표준 상태 보정" />
+
+표의 값은 PySCF로 최적화한 물에서 `pyscf.hessian.thermo.thermo`를 실행해 얻었습니다{/* src: scripts/examples/thermo_h2o.py */}.
+
+```python
+from pyscf.hessian import thermo
+
+# mf: 최적화한 구조의 B3LYP/6-31G(d) 계산 (first_calculation_3_opt_freq.py 와 같은 수준)
+hess = mf.Hessian().kernel()
+ha = thermo.harmonic_analysis(mf.mol, hess)
+res = thermo.thermo(mf, ha["freq_au"], 298.15, 101325)   # T (K), p (Pa)
+print(res["ZPE"], res["H_tot"], res["S_trans"], res["G_tot"])
+```
+
+```text
+  E_elec (0 K, nuclei at rest)    -76.40702405
+  ZPE                               0.02113225     13.2607
+  thermal correction to H           0.02491102     15.6319   (U + RT)
+  thermal correction to G           0.00346538      2.1746
+  S_trans =   34.609   S_rot   =   10.522   S_vib   =    0.005
+```
+
+{/* src: python/expected/thermo_h2o.txt (발췌, S 세 줄은 한 줄로 모음) */}
+
+## 계산화학 실무에서는
+
+흔한 방식은 구조 최적화와 진동수 계산을 한 수준에서 하고, 그 수준의 열 보정 $G - E_\text{elec}$을 더 높은 수준의 단일점 전자 에너지에 더하는 것입니다. 물에서는 이 보정이 2.1746 kcal/mol입니다{/* src: python/expected/thermo_h2o.txt (thermal correction to G) */}. 같은 값을 [[transition-state|전이상태]]에도 적용해 활성화 자유 에너지를 얻습니다.
+
+RRHO 열화학이 틀어지는 경우는 다음과 같습니다.
+
+- **저진동수 모드**: 큰 분자와 약한 복합체의 수십 cm⁻¹ 모드가 엔트로피를 과대평가합니다. 준-RRHO 처방을 쓰고 어떤 처방을 썼는지 밝힙니다.
+- **비조화성과 내부 회전**: 메틸 회전처럼 장벽이 낮은 비틀림은 조화 진동자도 자유 회전자도 아닙니다. 정밀한 값에는 [[anharmonic-vibrational-method|비조화 진동 계산]]이나 장애 회전자 모형이 필요합니다.
+- **용액 반응**: 기체상 병진·회전 엔트로피를 그대로 쓰면 용액 속에서 두 분자가 합쳐질 때 잃는 엔트로피를 과대평가합니다. 표준 상태 보정은 농도 기준만 고칠 뿐 이 문제를 풀지 않으며, 용매 효과는 [[solvation-models]]에서 따로 다룹니다.
+- **대칭수와 형태**: 대칭수를 잘못 넣거나 가장 낮은 형태 하나만 쓰면 엔트로피가 $R\ln\sigma$나 형태 엔트로피만큼 어긋납니다.
+- **가까운 들뜬 전자 상태**: 전이 금속이나 라디칼처럼 들뜬 상태가 가까우면 $q_\text{elec}$가 축퇴도 하나로 끝나지 않습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="출력의 총에너지가 곧 그 분자의 엔탈피다">
+SCF 총에너지는 0 K에서 핵이 정지한 전자 에너지입니다. 물에서는 엔탈피가 되려면 15.6319 kcal/mol, 자유 에너지가 되려면 2.1746 kcal/mol을 더해야 합니다{/* src: python/expected/thermo_h2o.txt */}. 반응 에너지에서는 이 보정이 상당 부분 상쇄되지만 결합 수나 분자 수가 바뀌는 반응에서는 남습니다.
+</Callout>
+
+<Callout type="misconception" title="분자가 진동하므로 진동이 엔트로피에 가장 크게 기여한다">
+진동 준위 간격이 $k_BT$보다 훨씬 넓으면 거의 모든 분자가 바닥 준위에 있어 엔트로피가 작습니다. 물에서 진동 엔트로피는 0.005, 병진은 34.609 cal/(mol·K)입니다{/* src: python/expected/thermo_h2o.txt */}. 진동이 중요해지는 것은 저진동수 모드가 많은 큰 분자에서입니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="298.15 K에서 반응의 표준 자유 에너지 변화가 −2.73 kcal/mol입니다. 평형 상수 K는 대략 얼마인가요? (RT ln 10 = 1.364 kcal/mol)"
+  options={['10', '100', '1000', '0.01']}
+  answer={1}
+  explanation="K = exp(−ΔG°/RT)이고 2.73 kcal/mol은 RT ln 10의 약 2배이므로 K ≈ 10² = 100입니다. 0.01은 ΔG°의 부호를 반대로 넣은 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="물 분자(298.15 K, 1 atm)의 엔트로피에 가장 크게 기여하는 운동은?"
+  options={['진동', '회전', '병진', '전자']}
+  answer={2}
+  explanation="계산 결과 병진 34.609, 회전 10.522, 진동 0.005 cal/(mol·K)입니다. 병진 준위 간격이 가장 좁아 열린 상태가 가장 많기 때문입니다. 전자는 비축퇴 바닥 상태라 기여가 0입니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력에서 물의 q_vib가 1.0002600입니다. 이 값이 뜻하는 것은?"
+  options={[
+    '진동 엔트로피와 진동의 열 에너지가 모두 큰 값이라는 뜻이다',
+    '거의 모든 분자가 진동 바닥 상태에 있다',
+    '바닥 준위가 0이므로 영점 에너지도 0이라는 뜻이다',
+    '1보다 커서 들뜬 준위 분율이 절반을 넘는다는 뜻이다',
+  ]}
+  answer={1}
+  explanation="바닥 준위를 0으로 잡은 q_vib가 1에 가까우면 들뜬 진동 준위가 거의 비어 있다는 뜻입니다. 영점 에너지는 q_vib와 별도로 13.26 kcal/mol이 남습니다. 진동 엔트로피와 열 에너지는 오히려 작습니다."
+/>
+
+<Quiz
+  client:visible
+  question="용액 반응 A + B → AB의 ΔG°를 기체상(1 atm 기준) 계산에서 1 mol/L 기준으로 바꾸면 얼마나 달라지나요? (298.15 K)"
+  options={['+1.89 kcal/mol', '0', '−1.89 kcal/mol', '+3.79 kcal/mol']}
+  answer={2}
+  explanation="화학종마다 G에 1.894 kcal/mol을 더하므로 ΔG = G(AB) − G(A) − G(B)는 1.894 − 2 × 1.894 = −1.894 kcal/mol만큼 바뀝니다. 분자 수가 변하지 않는 반응이라면 보정이 상쇄되어 0입니다."
+/>

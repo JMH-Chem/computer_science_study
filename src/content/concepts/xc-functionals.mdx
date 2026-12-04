@@ -1,0 +1,224 @@
+---
+title: 교환–상관 범함수와 야곱의 사다리
+titleEn: Exchange–correlation functionals and Jacob's ladder
+aliases: [XC functional, exchange-correlation functional, exchange–correlation functionals, 범함수, 야곱의 사다리, Jacob's ladder, LDA, GGA, meta-GGA, 혼성 범함수, hybrid functional, 범위 분리 혼성 범함수, 이중 혼성 범함수, B3LYP, PBE, PBE0]
+level: 3
+tracks: [electronic-structure]
+summary: 국소 밀도 근사에서 이중 혼성까지 범함수의 계층과 대표 범함수, 선택 지침.
+prerequisites: [density-functional-theory]
+related: [method-basis-selection, numerical-integration, periodic-dft]
+applications: [reaction-mechanism-calculation, band-structure]
+contrasts: [post-hf-methods]
+estimatedMinutes: 50
+references:
+  - text: "Koch & Holthausen, A Chemist's Guide to Density Functional Theory (교환–상관 범함수의 종류: LDA, GGA, 혼성 범함수, 자기상호작용 오차)"
+  - text: "Jensen, Introduction to Computational Chemistry (교환–상관 범함수의 계층, 분산 보정, 범함수 성능의 일반적 경향)"
+  - text: "Cramer, Essentials of Computational Chemistry (밀도범함수 방법의 실무상 강점과 한계)"
+  - text: "이 사이트의 계산 출력: python/expected/xc_ladder_h2o.txt(scripts/examples/xc_ladder_h2o.py), python/expected/dft_vs_hf_h2o.txt, src/data/jacobs-ladder.ts"
+status: published
+reviewed: false
+---
+
+import JacobsLadder from '../../components/viz/JacobsLadder';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+
+## 왜 중요한가
+
+교환–상관 범함수(exchange–correlation functional)는 [[density-functional-theory|콘–샴 DFT]]에서 유일하게 근사하는 항 $E_{\text{xc}}$의 구체적인 식입니다. 정확한 식을 모르므로 수백 가지 근사가 쓰이고, 같은 분자도 범함수에 따라 결과가 달라집니다. 그래서 DFT 계산의 방법 선택은 사실상 범함수 선택이며, 논문은 "B3LYP-D3/def2-TZVP"처럼 범함수와 기저를 함께 적습니다.
+
+## 직관으로 이해하기
+
+어둠 속에서 손전등으로 한 지점만 비추며 그 동네 사람들이 서로 얼마나 자주 부딪히는지 짐작한다고 해 보세요. 그 지점에 사람이 얼마나 많은지만 보면 "이만큼 붐비는 광장이라면 이 정도"라고 답할 수 있습니다. 붐빔이 어느 쪽으로 얼마나 빨리 변하는지까지 보면 더 잘 짐작합니다. 지도 전체를 펼쳐 보면 더 정확하지만 시간이 훨씬 듭니다. 이 비유는 범함수가 늘 "더 많이 볼수록 정확"하다고 오해하게 만들 수 있는데, 실제로는 그렇지 않다는 점이 이 개념의 핵심 중 하나입니다.
+
+야곱의 사다리(Jacob's ladder)는 범함수를 이렇게 "얼마나 많은 정보를 보느냐"로 다섯 단계에 줄 세운 그림입니다.
+
+- **1단계, 국소 밀도 근사**(LDA): 각 지점의 전자 밀도만 봅니다.
+- **2단계, 일반화 기울기 근사**(GGA): 밀도가 변하는 빠르기(기울기)도 봅니다.
+- **3단계, 메타 GGA**(meta-GGA): 점유 오비탈로 만든 운동 에너지 밀도까지 봅니다. 그 자리가 전자 하나짜리 영역인지 구별하는 신호가 됩니다.
+- **4단계, 혼성 범함수**(hybrid functional): 점유 오비탈로 계산한 정확한 교환(HF 교환)을 일부 섞습니다.
+- **5단계, 이중 혼성 범함수**(double-hybrid functional): 비점유 오비탈까지 써서 MP2형 상관을 섞습니다.
+
+위로 갈수록 비용이 늘지만 모든 성질에서 더 정확하지는 않습니다. 또 먼 거리의 분산 인력은 어느 단계에서도 따로 보정해야 하는 경우가 많습니다.
+
+## 수식으로 보기
+
+### 단계별 입력
+
+$$
+E_{\text{xc}}^{\text{LDA}} = \int \rho\,\varepsilon_{\text{xc}}^{\text{unif}}(\rho)\,d\mathbf{r}, \qquad
+E_{\text{xc}}^{\text{GGA}} = \int f(\rho, \nabla\rho)\,d\mathbf{r}
+$$
+
+$$
+E_{\text{xc}}^{\text{mGGA}} = \int f(\rho, \nabla\rho, \tau)\,d\mathbf{r}, \qquad
+\tau = \tfrac12\sum_i^{\text{occ}}\lvert\nabla\phi_i\rvert^2
+$$
+
+- $\varepsilon_{\text{xc}}^{\text{unif}}$: 균일 전자 기체(uniform electron gas)의 전자당 교환–상관 에너지
+- $\tau$: 콘–샴 점유 오비탈 $\phi_i$로 만든 운동 에너지 밀도
+
+세 식 모두 한 지점과 그 바로 옆의 정보만 쓰는 반국소(semilocal) 범함수입니다. 혼성 범함수는 HF 교환의 비율 $a_x$를 섞습니다.
+
+$$
+E_{\text{xc}}^{\text{hyb}} = a_x E_{\text{x}}^{\text{HF}} + (1 - a_x)\,E_{\text{x}}^{\text{DFA}} + E_{\text{c}}^{\text{DFA}}
+$$
+
+$a_x$는 B3LYP 0.20, PBE0 0.25입니다{/* src: python/expected/xc_ladder_h2o.txt (exact exchange fraction, PySCF/libxc 정의) */}. HF 교환은 같은 오비탈의 쿨롱 반발을 정확히 지우므로 $a_x$가 클수록 자기상호작용 오차가 줄어듭니다. 범위 분리 혼성 범함수(range-separated hybrid)는 전자 사이 거리 $r_{12}$에 따라 쿨롱 상호작용을 둘로 나눠, 먼 거리에서 HF 교환을 더 많이 씁니다.
+
+$$
+\frac{1}{r_{12}} = \frac{\operatorname{erfc}(\omega r_{12})}{r_{12}} + \frac{\operatorname{erf}(\omega r_{12})}{r_{12}}
+$$
+
+CAM-B3LYP는 짧은 거리 0.19, 긴 거리 0.65이고 $\omega$ = 0.33 bohr⁻¹입니다{/* src: python/expected/xc_ladder_h2o.txt */}. 이중 혼성 범함수 B2PLYP는 HF 교환 0.53에 콘–샴 오비탈로 계산한 2차 섭동 상관을 0.27만큼 더합니다{/* src: python/expected/xc_ladder_h2o.txt (B2PLYP a_x, PT2 fraction) */}. 그래서 비용이 MP2와 같은 $N^5$이고 [[basis-sets|기저 집합]] 의존성도 [[post-hf-methods]]처럼 커집니다.
+
+### 비경험적 범함수와 맞춤 범함수
+
+PBE, TPSS, SCAN은 정확한 범함수가 만족해야 할 조건들(균일 전자 기체 극한, 스케일링 관계 등)을 맞추도록 설계된 비경험적(nonempirical) 범함수입니다. B3LYP나 ωB97X-D는 매개변수를 분자 데이터에 맞춘 경험적 범함수입니다. 맞춤 범함수는 맞춘 데이터와 비슷한 계에서 잘 맞는 경향이 있고, 비경험적 범함수는 그 반대의 장단을 가집니다.
+
+<Deeper level={3} title="분산 보정이 따로 필요한 이유">
+
+분산 인력은 멀리 떨어진 두 전자 구름의 요동이 서로 맞물려 생기는 비국소 상관입니다. 반국소 범함수는 한 점과 그 근처의 밀도만 보므로, 두 분자의 밀도가 겹치지 않는 거리에서는 상호작용 에너지를 거의 내지 못합니다. 혼성 범함수가 섞는 HF 교환도 상관이 아니어서 이 결함을 고치지 못합니다. 그래서 [[dispersion-correction]]은 원자 쌍마다 다음 꼴의 항을 더합니다.
+
+$$
+E_{\text{disp}} = -\sum_{A<B}\sum_{n=6,8} s_n\,\frac{C_n^{AB}}{R_{AB}^{\,n}}\,f_{\text{damp}}(R_{AB})
+$$
+
+$C_n^{AB}$는 분산 계수, $f_{\text{damp}}$는 가까운 거리에서 이 항을 끄는 감쇠 함수, $s_n$은 범함수마다 맞춘 배율입니다(D3, D4). VV10 같은 비국소 상관 범함수는 두 지점의 밀도를 직접 짝지어 같은 효과를 냅니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+위젯의 사다리에서 다음을 확인해 보세요.
+
+1. 1단계부터 5단계까지 차례로 눌러 패널의 **입력**이 ρ → ρ, ∇ρ → ρ, ∇ρ, τ → 점유 오비탈 → 비점유 오비탈로 늘어나는지 보세요.
+2. 4단계 패널의 **대표 범함수**에서 범위 분리 혼성(ωB97X-D, CAM-B3LYP)이 4단계의 변형으로 분류되는지 보세요.
+3. 사다리 아래의 **덧붙이는 보정**이 단계가 아닌 별도 항으로 표시되는 까닭을 아래 Deeper와 비교해 보세요.
+
+<JacobsLadder client:visible initialRung={1} />
+
+같은 물 분자에서 단계별 범함수로 수직 이온화 에너지를 계산했습니다. "ΔSCF"는 양이온과 중성 분자를 따로 계산한 에너지 차입니다.
+
+| 단계 | 범함수 | $a_x$ (짧은/긴 거리) | 쌍극자 (D) | $-\varepsilon_{\text{HOMO}}$ (eV) | ΔSCF (eV) |
+|---|---|---|---|---|---|
+| — | HF | — | 2.2195 | 13.539 | 10.846 |
+| 1 | SVWN | 0 | 2.1212 | 6.263 | 12.686 |
+| 2 | BLYP | 0 | 2.0061 | 6.069 | 12.261 |
+| 2 | PBE | 0 | 2.0344 | 6.181 | 12.350 |
+| 3 | TPSS | 0 | 2.0437 | 6.391 | 12.218 |
+| 3 | SCAN | 0 | 2.1148 | 6.761 | 12.190 |
+| 4 | B3LYP | 0.20 | 2.0736 | 7.913 | 12.394 |
+| 4 | PBE0 | 0.25 | 2.1068 | 8.280 | 12.275 |
+| 4 (RSH) | CAM-B3LYP | 0.19 / 0.65 | 2.1041 | 9.804 | 12.385 |
+| 5 | B2PLYP | 0.53 | 2.1375 | 10.262 | 12.233 |
+| 참고 | CCSD(T) | — | — | — | 12.003 |
+
+{/* src: python/expected/xc_ladder_h2o.txt (scripts/examples/xc_ladder_h2o.py, PySCF 2.15.1, 6-31G(d), 격자 level 3; HF·SVWN·PBE·B3LYP 행은 python/expected/dft_vs_hf_h2o.txt 와 같음) */}
+
+1. **ΔSCF**: 아홉 범함수가 12.190–12.686 eV, 폭 0.496 eV 안에 있습니다{/* src: python/expected/xc_ladder_h2o.txt (spread line) */}. 사다리를 올라도 값이 한 방향으로 움직이지 않습니다.
+2. **$-\varepsilon_{\text{HOMO}}$**: $a_x$가 0인 범함수는 6.069–6.761 eV이고, HF 교환이 늘수록 커져 CAM-B3LYP에서 9.804 eV입니다. 자기상호작용 오차가 줄어드는 모습입니다.
+3. 같은 기저의 CCSD(T)는 비교용 파동함수 값일 뿐, 실험값이 아닙니다.
+
+## 코드로 확인하기
+
+표를 만든 스크립트의 핵심입니다{/* src: scripts/examples/xc_ladder_h2o.py */}. `xc` 문자열만 바꾸면 같은 코드가 다른 단계를 계산합니다. 이 PySCF 빌드에는 B2PLYP라는 이름이 없어, 정의대로 혼성 부분을 문자열로 만들고 MP2형 상관을 따로 더했습니다.
+
+```python
+from pyscf import dft, gto, mp
+
+mol = gto.M(atom=GEOM, basis="6-31G(d)", verbose=0)           # GEOM: 물 분자 좌표
+cat = gto.M(atom=GEOM, basis="6-31G(d)", charge=1, spin=1, verbose=0)
+
+def scf(m, xc, open_shell):
+    mf = dft.UKS(m) if open_shell else dft.RKS(m)
+    mf.xc, mf.grids.level, mf.conv_tol = xc, 3, 1e-10
+    return mf.run()
+
+for xc in ["lda,vwn", "pbe", "tpss", "scan", "b3lyp", "pbe0", "cam-b3lyp"]:
+    ip = (scf(cat, xc, True).e_tot - scf(mol, xc, False).e_tot) * 27.211386245988
+    print(xc, round(ip, 3))
+
+b2 = "0.53*HF + 0.47*B88, 0.73*LYP"                            # B2PLYP의 혼성 부분
+n, c = scf(mol, b2, False), scf(cat, b2, True)
+e_n = n.e_tot + 0.27 * mp.MP2(n).run().e_corr                    # + 0.27 × PT2 상관
+e_c = c.e_tot + 0.27 * mp.UMP2(c).run().e_corr
+```
+
+```text
+integration-grid check (grid level 3 -> 5): change in E_total and IP_dSCF
+  PBE   dE_total = -0.0002 mHa, dIP = +0.0000 eV
+  SCAN  dE_total = -0.7332 mHa, dIP = +0.0216 eV
+spread of IP_dSCF over the 9 functionals: 12.190 to 12.686 eV (range 0.496 eV)
+```
+
+{/* src: python/expected/xc_ladder_h2o.txt (발췌: 격자 점검 3줄과 마지막 줄; 전체 표는 위 표와 같음) */}
+
+격자를 level 3에서 5로 촘촘히 하면 PBE 에너지는 0.0002 mHa 바뀌지만 SCAN은 0.7332 mHa 바뀝니다. 메타 GGA가 [[numerical-integration|수치 적분]] 격자에 민감하다는 뜻입니다.
+
+## 계산화학 실무에서는
+
+방법 선택 가이드처럼 분자 계산의 흔한 출발점은 분산 보정을 더한 혼성 또는 메타 GGA 범함수입니다. 범함수는 이렇게 고릅니다. 대상 성질과 비슷한 계의 벤치마크 결과를 확인하고, 계열이 다른 범함수 두세 개로 결론이 유지되는지 점검하고, 같은 문제를 다룬 문헌의 선택을 참고합니다. 어느 한 범함수를 최선이라고 정할 수는 없습니다.
+
+다음 영역은 범함수 근사가 체계적으로 틀리는 곳입니다.
+
+- **전이 금속의 스핀 상태**: 높은 스핀과 낮은 스핀의 에너지 차가 $a_x$에 따라 순서까지 바뀝니다([[spin-state-energetics]]).
+- **전하 이동**: 반국소 범함수와 $a_x$가 작은 혼성은 퍼진 전하를 지나치게 안정하게 보고, 전하 이동 들뜸을 낮게 줍니다. 범위 분리 혼성이 쓰입니다([[time-dependent-dft]]).
+- **강한 상관**: 결합 절단과 다이라디칼은 단일 행렬식 기반 콘–샴으로 담기 어려워 [[casscf]] 같은 다참조 방법이 필요합니다.
+- **밴드 갭 과소**: 반국소 범함수의 콘–샴 갭은 고체의 [[band-structure|밴드 갭]]을 작게 줍니다. 혼성 범함수나 GW 근사로 보완합니다.
+- **분산 보정 누락**: [[noncovalent-interaction|비공유 상호작용]]이 중요한 계에서 보정 없이 계산하면 결합이 거의 사라집니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="사다리 위 단계의 범함수가 언제나 더 정확하다">
+위 단계는 더 많은 정보를 쓸 뿐, 모든 성질에서 더 정확하다는 보장은 없습니다. 위 표에서도 ΔSCF 값은 단계에 따라 한 방향으로 움직이지 않았습니다. 대상 성질에 대한 벤치마크로 판단합니다.
+</Callout>
+
+<Callout type="misconception" title="분산 보정은 상관이 빠진 낮은 단계에만 필요하다">
+혼성 범함수의 HF 교환은 상관이 아니므로 분산을 담지 못합니다. 대부분의 혼성 범함수에도 D3·D4 같은 보정을 더하고, 이중 혼성의 MP2형 상관도 분산을 일부만 담아 보정을 함께 쓰는 경우가 많습니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="운동 에너지 밀도 τ를 입력으로 처음 쓰는 단계는?"
+  options={['국소 밀도 근사(LDA)', '메타 GGA', '일반화 기울기 근사(GGA)', '혼성 범함수']}
+  answer={1}
+  explanation="τ = ½Σ|∇φᵢ|²는 점유 오비탈로 만들지만 범함수에는 밀도처럼 한 지점의 값으로 들어갑니다. 이것이 메타 GGA(3단계)의 입력입니다. GGA는 ρ와 ∇ρ까지, 혼성 범함수는 여기에 정확한 교환을 더합니다."
+/>
+
+<Quiz
+  client:visible
+  question="어떤 분자에서 E_x(HF) = −9.00 Ha, E_x(PBE) = −8.80 Ha입니다. a_x = 0.25인 PBE0의 교환 에너지는?"
+  options={['−8.85 Ha', '−8.95 Ha', '−8.80 Ha', '−9.00 Ha']}
+  answer={0}
+  explanation="0.25 × (−9.00) + 0.75 × (−8.80) = −2.25 − 6.60 = −8.85 Ha입니다. −8.95 Ha는 두 비율을 거꾸로 넣은 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="물 분자 표에서 −ε_HOMO가 PBE 6.181 eV에서 CAM-B3LYP 9.804 eV로 커진 까닭으로 가장 알맞은 것은?"
+  options={[
+    'CAM-B3LYP 계산이 PBE보다 더 큰 기저 집합과 촘촘한 격자를 썼기 때문',
+    '두 범함수의 에너지 기준점(0점)이 서로 다르기 때문',
+    '긴 거리 HF 교환이 자기상호작용 오차를 줄이기 때문',
+    'CAM-B3LYP가 분산 보정을 포함하기 때문',
+  ]}
+  answer={2}
+  explanation="두 계산은 같은 구조·기저·격자를 씁니다. 모든 전전자 계산은 같은 0점을 쓰므로 기준점 차이는 이유가 아닙니다. 반국소 범함수는 자기상호작용 오차로 점유 오비탈이 위로 올라가고, 긴 거리 HF 교환이 이를 줄여 −ε_HOMO가 ΔSCF 값에 가까워집니다."
+/>
+
+<Quiz
+  client:visible
+  question="분산 보정을 사다리의 단계가 아니라 덧붙이는 항으로 다루는 까닭은?"
+  options={[
+    '분산은 떨어진 밀도 사이의 비국소 상관이라 반국소 입력으로 거의 나오지 않기 때문',
+    '분산 상호작용은 양자역학적 효과가 아니어서 고전적인 항으로만 표현되기 때문',
+    '분산 보정의 계산 비용이 사다리의 어느 단계보다도 커서 따로 떼어 두기 때문',
+    '분산 보정은 HF 교환을 늘리는 방법이기 때문',
+  ]}
+  answer={0}
+  explanation="분산은 순간적인 전자 상관에서 나오는 양자 효과입니다. 두 밀도가 겹치지 않는 거리에서 반국소 범함수는 거의 아무것도 주지 못하므로, 원자 쌍 항(D3, D4)이나 비국소 상관 범함수를 따로 더합니다. 원자 쌍 보정은 계산 비용이 거의 들지 않습니다."
+/>

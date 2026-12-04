@@ -1,0 +1,31 @@
+HCN <-> HNC, HF/6-31G(d). Energies relative to E(HCN) from public/data/hcn_isomerization.json
+[start] relaxed-scan maximum: H-C-N = 75.0 deg, rel E = 52.024 kcal/mol
+[TS optimization (geomeTRIC, transition=True)] converged = True
+  H-C-N = 77.46 deg   rel E = 52.1585 kcal/mol   max |gradient| = 5.8e-05 Ha/bohr
+  r(C-N) = 1.1690 A   r(C-H) = 1.1548 A   r(N-H) = 1.4540 A
+  harmonic frequencies / cm-1: 1226.9i  2238.3  2858.6   (imaginary: 1)
+  imaginary mode, share of Cartesian displacement: C 0.8%  N 0.6%  H 98.6%
+  moving along +mode / -mode changes H-C-N from 77.46 to 78.64 / 76.29 deg
+[IRC toward larger angle] step 0.05 amu^1/2 bohr, 64 gradient evaluations
+     s   H-C-N/deg   rel E/kcal/mol   |g_mw|
+   0.05      78.88         52.112   2.9e-03
+   0.10      80.30         51.976   5.8e-03
+   0.20      83.17         51.438   1.1e-02
+   0.40      89.02         49.345   2.2e-02
+   0.80     101.08         41.915   3.6e-02
+   1.60     126.30         22.054   3.9e-02
+   3.20     179.17          0.006   7.4e-04
+  full optimization from the IRC end point: converged = True, H-C-N = 180.00 deg, rel E = 0.000 kcal/mol
+  -> same minimum as HCN in the data file: |dE| = 0.0000 kcal/mol
+[IRC toward smaller angle] step 0.05 amu^1/2 bohr, 78 gradient evaluations
+     s   H-C-N/deg   rel E/kcal/mol   |g_mw|
+   0.05      76.06         52.116   2.8e-03
+   0.10      74.66         51.985   5.6e-03
+   0.20      71.90         51.470   1.1e-02
+   0.40      66.52         49.541   1.9e-02
+   0.80      56.56         43.695   2.4e-02
+   1.60      41.91         33.080   2.0e-02
+   3.20      17.50         16.498   1.1e-02
+   3.90       6.50         13.272   1.7e-02
+  full optimization from the IRC end point: converged = True, H-C-N = 0.00 deg, rel E = 12.594 kcal/mol
+  -> same minimum as HNC in the data file: |dE| = 0.0000 kcal/mol

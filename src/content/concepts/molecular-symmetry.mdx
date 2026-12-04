@@ -1,0 +1,235 @@
+---
+title: 분자 대칭과 점군
+titleEn: Molecular symmetry and point groups
+aliases: [점군, 분자 대칭, 대칭 조작, 대칭 요소, 지표표, point group, symmetry operation, symmetry element, Schoenflies notation, character table]
+level: 2
+tracks: [inorganic]
+summary: 대칭 요소와 대칭 조작으로 분자의 점군을 판정하고 계산에 활용한다.
+prerequisites: [group-theory, chemical-bonding-and-lewis-structure]
+related: [huckel-theory, stereochemistry, term-symbol]
+applications: [vibrational-analysis, geometry-optimization, spectroscopy-basics]
+contrasts: []
+estimatedMinutes: 40
+references:
+  - text: "Miessler, Fischer & Tarr, Inorganic Chemistry, 4장 (대칭과 군론: 대칭 조작, 점군 판정, 지표표)"
+  - text: "Cotton, Chemical Applications of Group Theory (점군, 지표표, 분자 진동의 대칭 분류)"
+  - text: "PySCF로 계산한 물 분자의 정상 모드(B3LYP/6-31G(d)): 이 사이트의 public/data/h2o_normal_modes.json (modes[].symmetry)"
+status: published
+reviewed: false
+---
+
+import SymmetryViewer from '../../components/viz/SymmetryViewer';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import symExpected from '../../../python/expected/molecular_symmetry_h2o_ops.txt?raw';
+
+export const symCode = `import numpy as np
+
+# H2O (B3LYP/6-31G(d) 구조, Å): C2 축이 z, 분자면이 yz 평면입니다.
+el = ["O", "H", "H"]
+X = np.array([[0.0,  0.00000,  0.06684],
+              [0.0,  0.76262, -0.53042],
+              [0.0, -0.76262, -0.53042]])
+
+# 대칭 조작의 3x3 행렬 (좌표 벡터에 왼쪽에서 곱함)
+ops = {
+    "E":     np.eye(3),
+    "C2":    np.diag([-1.0, -1.0, 1.0]),   # z축 둘레 180° 회전
+    "σ(xz)": np.diag([1.0, -1.0, 1.0]),    # xz 평면 반사
+    "σ'(yz)": np.diag([-1.0, 1.0, 1.0]),   # yz 평면(분자면) 반사
+}
+c3 = np.array([[np.cos(2*np.pi/3), -np.sin(2*np.pi/3), 0.0],
+               [np.sin(2*np.pi/3),  np.cos(2*np.pi/3), 0.0],
+               [0.0, 0.0, 1.0]])           # 비교용: 120° 회전 (H2O의 대칭 조작이 아님)
+
+def permutation(M):
+    """조작 M으로 옮긴 원자 i가 놓인 자리 j (같은 원소). 어느 원자와도 안 맞으면 None."""
+    Y = X @ M.T
+    perm = []
+    for i in range(3):
+        hit = [j for j in range(3) if el[j] == el[i] and np.allclose(Y[i], X[j], atol=1e-6)]
+        if not hit:
+            return None
+        perm.append(hit[0])
+    return perm
+
+for name, M in list(ops.items()) + [("C3", c3)]:
+    p = permutation(M)
+    print(f"{name:7s}", "대칭 조작 아님" if p is None else "원자 i -> 자리 " + str([j + 1 for j in p]))
+
+print()
+print("곱셈표 (행 조작 · 열 조작, 열을 먼저 적용)")
+names = list(ops)
+print("        " + "  ".join(f"{n:7s}" for n in names))
+for a in names:
+    row = []
+    for b in names:
+        P = ops[a] @ ops[b]
+        row.append(next(n for n in names if np.allclose(P, ops[n])))
+    print(f"{a:7s} " + "  ".join(f"{r:7s}" for r in row))
+
+# 3N 데카르트 좌표 표현의 지표 = (행렬 대각합) x (제자리에 남는 원자 수)
+chi = [np.trace(M) * sum(1 for i, j in enumerate(permutation(M)) if i == j) for M in ops.values()]
+table = {"A1": [1, 1, 1, 1], "A2": [1, 1, -1, -1], "B1": [1, -1, 1, -1], "B2": [1, -1, -1, 1]}
+print()
+print("Γ(3N) 지표 (E, C2, σ(xz), σ'(yz)):", [int(x) for x in chi])
+trans_rot = {"A1": 1, "A2": 1, "B1": 2, "B2": 2}      # 병진 A1+B1+B2, 회전 A2+B1+B2
+vib = {}
+for irr, chars in table.items():
+    n = int(round(np.dot(chi, chars) / 4))               # 환원 공식: (1/h) Σ χ(R) χ_irr(R)
+    vib[irr] = n - trans_rot[irr]
+    print(f"{irr}: 3N 좌표에 {n}개, 진동은 {vib[irr]}개")
+
+# 바꿔 보기
+#   ops에 "i": -np.eye(3) 를 넣으면 → 반전은 H2O의 대칭 조작인가요?
+#   X의 두 H의 z 좌표를 서로 다르게 바꾸면 → 어떤 조작이 사라지나요?
+`;
+
+## 왜 중요한가
+
+분자 대칭(molecular symmetry)은 [[chemical-bonding-and-lewis-structure|결합]]으로 이어진 원자 배치를 돌리거나 비추어 처음과 같은 모습으로 만드는 움직임의 모임으로 분자의 모양을 분류하는 방법이고, 그 이름표가 점군(point group)입니다. 계산화학에서 점군은 오비탈, 진동 모드, 전자 상태에 붙이는 대칭 표지가 되고, 어떤 전이가 가능한지 가리는 선택 규칙의 근거가 되며, 대칭이 높은 분자의 계산량을 줄여 줍니다. 수학적 바탕은 [[group-theory|군론]]입니다.
+
+## 직관으로 이해하기
+
+눈을 감고 있는 사이에 누군가 분자를 돌려 놓았다고 해 봅시다. 눈을 뜨고 전과 똑같아 보인다면, 그 움직임이 대칭 조작(symmetry operation)입니다. 원자에 번호를 붙여 두었다면 번호는 바뀔 수 있지만 같은 종류의 원자가 같은 자리를 차지하므로 구별할 수 없습니다.
+
+움직임을 일으키는 기준이 되는 점, 선, 면을 대칭 요소(symmetry element)라 하고, 요소와 조작은 구별해야 합니다. 조작은 다섯 가지입니다.
+
+- **항등 E**: 아무것도 하지 않기. 모든 분자에 있습니다.
+- **회전 Cₙ**: 회전축을 중심으로 한 바퀴의 n분의 1만큼 돌리기.
+- **반사 σ**: 거울면에 비추기.
+- **반전 i**: 중심을 지나 반대편으로 옮기기.
+- **회전반사 Sₙ**: Cₙ 회전 뒤에 그 축에 수직인 면으로 반사하기.
+
+요소 하나가 여러 조작을 만듭니다. 3회 회전축은 120° 회전과 240° 회전을 모두 낳습니다. 한 조작 뒤에 다른 조작을 이어서 하면 결국 또 하나의 조작이 되고, 모든 조작은 되돌릴 수 있습니다. 이렇게 닫힌 모음을 군(group)이라 합니다. 모든 조작이 분자의 한 점은 움직이지 않기 때문에 점군이라 부릅니다.
+
+## 수식으로 보기
+
+대칭 조작은 좌표에 곱하는 $3\times3$ [[vector-and-matrix|행렬]]입니다. 물 분자를 $C_2$ 축이 $z$, 분자면이 $yz$ 평면이 되게 놓으면 두 가지는 다음과 같습니다.
+
+$$
+C_2(z)=\begin{pmatrix}-1&0&0\\0&-1&0\\0&0&1\end{pmatrix},
+\qquad
+\sigma(xz)=\begin{pmatrix}1&0&0\\0&-1&0\\0&0&1\end{pmatrix}
+$$
+
+**점군 판정 흐름.** 질문 순서대로 따라가면 점군이 정해집니다{/* src: src/lib/physics/symmetry.ts (classifyPointGroup), tests/symmetry.test.ts */}.
+
+1. 선형인가? 반전 중심이 있으면 $D_{\infty h}$, 없으면 $C_{\infty v}$입니다.
+2. 3차 이상의 회전축이 여러 개인가? 그렇다면 $T_d$, $O_h$, $I_h$ 같은 고대칭 군입니다.
+3. 회전축 $C_n$(주축)이 있는가? 없으면 거울면이 있을 때 $C_s$, 반전 중심만 있을 때 $C_i$, 아무것도 없으면 $C_1$입니다.
+4. 주축에 수직인 $C_2$ 축이 $n$개인가? 그렇다면 $\sigma_h$가 있을 때 $D_{nh}$, 주축을 포함하는 거울면이 $n$개일 때 $D_{nd}$, 둘 다 없으면 $D_n$입니다.
+5. 아니라면 $\sigma_h$가 있을 때 $C_{nh}$, 주축을 포함하는 거울면 $n$개가 있을 때 $C_{nv}$, 회전반사축 $S_{2n}$만 있을 때 $S_{2n}$, 아무것도 없으면 $C_n$입니다.
+
+| 분자 | 점군 | 차수 $h$ (조작 수) | 조작 |
+|---|---|---|---|
+| H₂O | $C_{2v}$ | 4 | $E,\,C_2,\,2\sigma_v$ |
+| NH₃ | $C_{3v}$ | 6 | $E,\,2C_3,\,3\sigma_v$ |
+| CH₄ | $T_d$ | 24 | $E,\,8C_3,\,3C_2,\,6S_4,\,6\sigma_d$ |
+| 벤젠 | $D_{6h}$ | 24 | 12개 켤레류: $E,\,2C_6,\,2C_3,\,C_2,\,3C_2',\,3C_2'',\,i,\,2S_3,\,2S_6,\,\sigma_h,\,3\sigma_d,\,3\sigma_v$ |
+
+{/* src: tests/symmetry.test.ts (EXPECTED: h2o C2v 4, nh3 C3v 6, ch4 Td 24, benzene D6h 24), src/lib/physics/molecules-sym.ts (classes) */}
+
+**지표표 맛보기.** 점군마다 가능한 대칭 종류(기약 표현)와 각 조작에서 그것이 갖는 값(지표)을 적은 표가 지표표(character table)입니다. $C_{2v}$의 지표표는 다음과 같습니다(분자면을 $yz$ 평면으로 둔 관례).
+
+| $C_{2v}$ | E | C₂ | σᵥ(xz) | σᵥ′(yz) | 함수 |
+|---|---|---|---|---|---|
+| A₁ | 1 | 1 | 1 | 1 | $z$ |
+| A₂ | 1 | 1 | −1 | −1 | $R_z$ |
+| B₁ | 1 | −1 | 1 | −1 | $x$, $R_y$ |
+| B₂ | 1 | −1 | −1 | 1 | $y$, $R_x$ |
+
+1은 그 조작에서 모양과 부호가 그대로, −1은 부호가 뒤집힌다는 뜻입니다. A는 C₂에 대해 대칭, B는 반대칭이고, 아래 첨자 1·2는 σᵥ(xz)에 대해 대칭·반대칭입니다. 오른쪽 열은 $x$, $y$, $z$ 좌표가 어느 종류인지 알려 줍니다. 물에서 분자면에 수직인 O의 $2p_x$ 오비탈은 B₁이고, 면 안의 $2p_y$는 B₂, $2p_z$는 A₁입니다{/* src: 표준 지표표 — Cotton, Miessler 등 (표의 오른쪽 열) */}.
+
+<Deeper level={2} title="환원 공식으로 진동 모드의 대칭 종류 구하기">
+
+1. 3N 직교 좌표 전체가 이루는 표현의 지표는 (조작 후 제자리에 남는 원자 수) × (그 조작의 행렬 대각합)입니다. 물은 $\chi=(9,\,-1,\,1,\,3)$입니다.
+2. 환원 공식 $n_i=\frac{1}{h}\sum_R \chi(R)\,\chi_i(R)$으로 각 종류의 개수를 구합니다. 예를 들어 $n(\mathrm{A_1})=(9-1+1+3)/4=3$입니다. 결과는 $3\mathrm{A_1}+\mathrm{A_2}+2\mathrm{B_1}+3\mathrm{B_2}$입니다.
+3. 병진은 $x,y,z$이므로 $\mathrm{A_1}+\mathrm{B_1}+\mathrm{B_2}$이고, 회전은 표의 $R_z,R_y,R_x$이므로 $\mathrm{A_2}+\mathrm{B_1}+\mathrm{B_2}$입니다. 이 여섯 개를 빼면 진동은 $2\mathrm{A_1}+\mathrm{B_2}$입니다.
+4. 이 결과가 위 [[vibrational-analysis|진동수 계산]] 뷰어의 굽힘 a₁, 대칭 신축 a₁, 비대칭 신축 b₂와 같습니다{/* src: public/data/h2o_normal_modes.json (modes[].symmetry), python/expected/molecular_symmetry_h2o_ops.txt */}.
+
+</Deeper>
+
+<Deeper level={3} title="지표표의 크기를 정하는 규칙">
+
+기약 표현의 개수는 켤레류의 개수와 같고, 기약 표현의 차원을 제곱해 더하면 차수 $h$가 됩니다. $C_{2v}$는 켤레류 4개, 기약 표현이 모두 1차원이어서 $1+1+1+1=4$입니다. $T_d$는 켤레류가 5개(위 표)이고 기약 표현은 $A_1$, $A_2$, $E$, $T_1$, $T_2$이며 차원은 1, 1, 2, 3, 3이므로 $1+1+4+9+9=24$입니다{/* src: 표준 군론 결과, 켤레류 수는 tests/symmetry.test.ts (conjugacy class sizes) 와 일치 */}. 서로 다른 두 기약 표현의 지표 벡터는 직교합니다. $C_{2v}$에서 A₂와 B₁은 $1\cdot1+1\cdot(-1)+(-1)\cdot1+(-1)\cdot(-1)=0$입니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+뷰어에서 분자를 **물 H₂O**로 두고 **대칭 조작**에서 C₂를 골라 **조작 실행**을 누르세요. 두 H의 번호가 바뀌어 "자리별 원자 번호"가 1, 3, 2가 됩니다{/* src: tests/symmetry.test.ts (H2O C2 swaps the hydrogens: [0, 2, 1]) */}. 한 번 더 실행하면 1, 2, 3으로 돌아옵니다. 다음으로 σv′(yz)를 실행하면 번호가 그대로입니다. 분자면이 곧 거울면이기 때문입니다. **암모니아**에서는 C₃을 세 번 이어 실행하며 번호가 어떻게 순환하는지 보고, **메테인**에서는 조작 목록에 반전 i가 없음을 확인하세요{/* src: tests/symmetry.test.ts (CH4: no inversion) */}. **벤젠**에서는 **표시할 대칭 요소**를 모두 숨긴 뒤 σh만 켜 분자면을 확인하고, "점군 판정 흐름도"에서 벤젠이 지나는 질문을 읽어 보세요.
+
+<SymmetryViewer client:visible molecules={['h2o', 'nh3', 'ch4', 'benzene']} />
+
+## 코드로 확인하기
+
+코드는 물 분자(B3LYP/6-31G(d) 구조의 좌표)에 $C_2$, 두 거울면의 행렬을 곱하고 원자가 어디로 가는지 셉니다. 출력에서 C₂는 원자 $[1,3,2]$로 두 수소를 맞바꾸고, σ(xz)도 같은 맞바꿈을 하며, σ′(yz)는 아무도 옮기지 않습니다. 두 조작이 같은 맞바꿈을 하는 것은 분자가 $x=0$ 평면에 놓여 있기 때문일 뿐, C₂는 $x$와 $y$의 부호를, σ(xz)는 $y$의 부호만 바꾸는 서로 다른 조작입니다. 120° 회전 $C_3$은 "대칭 조작 아님"으로 판정됩니다. 곱셈표에서 C₂ 행의 σ(xz) 열은 σ′(yz)이고, 각 행과 열에 네 조작이 한 번씩 나타나 군이 닫혀 있음을 보여 줍니다. 마지막 줄들은 위 Deeper의 환원 결과, 곧 3N 좌표의 3A₁ + A₂ + 2B₁ + 3B₂ 중 진동이 A₁ 2개와 B₂ 1개임을 계산합니다{/* src: python/expected/molecular_symmetry_h2o_ops.txt */}. `ops`에 반전 `"i": -np.eye(3)`을 넣어 H₂O의 대칭 조작인지 시험해 보세요.
+
+<PyRunner client:visible code={symCode} expected={symExpected} title="H₂O의 대칭 조작 행렬, 곱셈표, 진동 모드의 대칭 분류" />
+
+## 계산화학 실무에서는
+
+프로그램은 입력 좌표에서 점군을 자동으로 찾고, 그 대칭을 써서 적분을 줄이고 [[lcao-molecular-orbitals|분자 오비탈]]을 대칭 종류별로 나누어 계산합니다. 같은 종류끼리만 섞이므로 Fock 행렬이 작은 블록으로 쪼개집니다. 결과에서는 오비탈, 전자 상태, 진동 모드에 a₁, b₂ 같은 대칭 라벨이 붙고, 적외선 활성인 모드는 $x,y,z$와 같은 종류인 모드입니다. 물의 세 진동(2A₁ + B₂)은 모두 활성입니다. [[statistical-thermochemistry|열화학]]에는 회전 조작의 수인 회전 대칭수가 들어갑니다. 물은 2, 암모니아는 3, 메테인과 벤젠은 12입니다{/* src: 유도 — 점군의 순수 회전 조작 수: C2v E와 C2, C3v E와 2C3, Td E와 8C3와 3C2, D6h E와 2C6와 2C3와 C2와 3C2′와 3C2″ */}.
+
+다음과 같은 경우 대칭이 문제를 일으킵니다.
+
+- **대칭이 안장점에 가둠**: 대칭 구조에서 시작하면 기울기도 그 대칭을 유지하므로, 대칭을 깨는 방향의 곡률이 음수여도 [[geometry-optimization|최적화]]는 모릅니다. 진동수 계산에서 허수 진동수가 나오면 대칭을 낮춰 다시 최적화합니다.
+- **허용 오차**: 좌표가 조금만 어긋나도 프로그램은 낮은 점군으로 판정합니다. 반대로 허용 오차가 크면 틀리게 높은 점군을 줍니다. 좌표 자릿수와 판정 기준을 확인하세요.
+- **축퇴한 오비탈의 부분 점유**: 대칭이 높은 구조에서 축퇴 오비탈에 전자가 일부만 있으면 SCF가 수렴하지 않거나 대칭을 깬 해로 갑니다. [[jahn-teller-effect|얀–텔러 효과]]가 대표적입니다.
+- **전자의 대칭 깨짐**: 핵 배치가 대칭이어도 UHF나 DFT가 대칭을 깬 파동함수로 수렴할 수 있습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="대칭 요소와 대칭 조작은 같은 말이다">
+요소는 축, 면, 점이라는 기하이고 조작은 그 위에서 일어나는 움직임입니다. 한 요소가 여러 조작을 만듭니다. 벤젠의 C₆ 축 하나는 C₆, C₃, C₂와 그 거듭제곱 C₃², C₆⁵의 다섯 조작을 만듭니다{/* src: src/lib/physics/molecules-sym.ts (benzene note) */}.
+</Callout>
+
+<Callout type="misconception" title="대칭 조작을 하면 원자가 그대로 있어야 한다">
+조작 뒤에 같은 종류의 원자가 같은 자리를 차지하기만 하면 됩니다. 물의 C₂는 두 수소를 맞바꿉니다. 원자 번호는 바뀌지만 구별할 수 없으므로 분자는 그대로입니다. 위 뷰어의 "자리별 원자 번호"가 이를 보여 줍니다.
+</Callout>
+
+<Callout type="misconception" title="대칭이 높은 구조가 가장 안정한 구조다">
+높은 대칭은 기울기가 0이 되는 후보를 쉽게 만들 뿐, 극소라는 보장이 아닙니다. 대칭을 지킨 채 최적화한 구조가 안장점이어서, 대칭을 깨야 에너지가 내려가는 일이 흔합니다. 극소 여부는 진동수 계산으로 확인하세요.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="암모니아 NH₃의 점군 C₃ᵥ에는 E, 2C₃, 3σᵥ가 있습니다. 차수 h는?"
+  options={['4', '5', '6', '9']}
+  answer={2}
+  explanation="조작의 수는 1 + 2 + 3 = 6입니다. C₂ᵥ(물)의 4와 혼동하기 쉽습니다. 차수는 켤레류에 속한 조작의 수를 모두 더한 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="뷰어에서 메테인(점군 Td)의 대칭 조작 목록에 없는 것은?"
+  options={['회전반사 S₄', '반전 i', '3회 회전 C₃', '거울면 σd']}
+  answer={1}
+  explanation="Td는 E, 8C₃, 3C₂, 6S₄, 6σd의 24개이고 반전 중심이 없습니다. 정사면체는 반전하면 꼭짓점이 반대편 면의 중심으로 가서 겹치지 않습니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드의 곱셈표에서 σ(xz) 행, σ′(yz) 열의 값은 C₂입니다. 이것이 뜻하는 것은?"
+  options={[
+    '거울면 반사를 두 번 이으면 어떤 경우에도 항등 E가 된다',
+    'C₂ 회전은 거울면 반사의 조합으로는 만들 수 없다',
+    '두 거울면은 같은 위치에 있는 하나의 조작이다',
+    '두 거울면 반사를 이으면 C₂ 회전이 된다',
+  ]}
+  answer={3}
+  explanation="곱셈표는 두 조작을 이어서 한 결과가 또 하나의 조작임(닫힘)을 보여 줍니다. 서로 수직인 두 거울면의 반사를 이으면 두 면의 교선을 축으로 한 180° 회전이 됩니다. 같은 거울면을 두 번 하면 E입니다."
+/>
+
+<Quiz
+  client:visible
+  question="H₂O의 진동은 2A₁ + B₂입니다. 지표표의 오른쪽 열에서 z는 A₁, y는 B₂입니다. IR 활성인 모드는 몇 개인가요?"
+  options={['3개', '0개', '2개', '1개']}
+  answer={0}
+  explanation="IR 활성인 모드는 x, y, z 중 하나와 같은 종류입니다. A₁ 두 개는 z, B₂ 하나는 y와 같으므로 세 모드 모두 활성입니다. x, y, z와 같은 종류가 없는 모드는 활성이 아닙니다."
+/>

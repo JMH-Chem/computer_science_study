@@ -1,0 +1,189 @@
+---
+title: 분자역학과 힘장
+titleEn: Molecular mechanics and force fields
+aliases: [힘장, 분자역학, MM, 고전 힘장, 경험적 퍼텐셜, force field, molecular mechanics, empirical potential, MM force field]
+level: 2
+tracks: [simulation]
+summary: 결합·각·비틀림·비결합 항의 고전 함수로 분자 에너지를 빠르게 계산하는 모형.
+prerequisites: [potential-energy-surface, noncovalent-interaction]
+related: [classical-mechanics, conformational-analysis, force-field-parameterization]
+applications: [protein-md-simulation, quantum-mechanics-molecular-mechanics]
+contrasts: [machine-learning-potential, semiempirical-method]
+estimatedMinutes: 40
+references:
+  - text: "Leach, Molecular Modelling: Principles and Applications (분자역학과 힘장: 함수형, 원자 유형, 매개변수화)"
+  - text: "Jensen, Introduction to Computational Chemistry (힘장 방법: 결합 항과 비결합 항, 힘장의 한계)"
+  - text: "Cramer, Essentials of Computational Chemistry (분자역학의 개념과 힘장의 구성)"
+status: published
+reviewed: false
+---
+
+import ForceFieldTerms from '../../components/viz/ForceFieldTerms';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import ffExpected from '../../../python/expected/force_fields_terms.txt?raw';
+
+export const ffCode = `import numpy as np
+
+# Lennard-Jones: E = 4ε[(σ/r)¹² - (σ/r)⁶]. ε, σ는 예시 값(특정 힘장의 값이 아님).
+eps, sigma = 0.3, 3.4          # kcal/mol, Å
+def lj(r):
+    s6 = (sigma / r) ** 6
+    return 4 * eps * (s6 * s6 - s6)
+
+r_min = 2 ** (1 / 6) * sigma
+print(f"LJ 최소 위치 2^(1/6)σ = {r_min:.4f} Å, E(r_min) = {lj(r_min):.4f} kcal/mol (= -ε)")
+print(f"E(σ) = {lj(sigma):.4f},  E(0.9σ) = {lj(0.9 * sigma):+.4f},  E(2σ) = {lj(2 * sigma):+.4f} kcal/mol")
+
+# 결합 신축: 조화형 ½k(r-r0)²  대  Morse De[1-exp(-a(r-r0))]², a = sqrt(k/2De) (같은 곡률)
+k, r0, De = 400.0, 1.5, 100.0  # kcal/mol/Å², Å, kcal/mol
+a = np.sqrt(k / (2 * De))
+d = np.array([0.05, 0.1, 0.2, 0.5, 1.0, 2.0])      # r - r0 (Å)
+harm = 0.5 * k * d ** 2
+morse = De * (1 - np.exp(-a * d)) ** 2
+print()
+print(f"a = {a:.4f} 1/Å,  조화형이 De에 닿는 r - r0 = {np.sqrt(2 * De / k):.4f} Å")
+print("r-r0(Å)   조화형     Morse   조화/Morse")
+for x, h, m in zip(d, harm, morse):
+    print(f"{x:7.2f} {h:9.3f} {m:9.3f} {h / m:9.3f}")
+
+# 쌍 상호작용의 수: 모든 쌍을 세면 N(N-1)/2
+for N in [100, 1000, 10000]:
+    print(f"N = {N:5d}: 비결합 쌍 {N * (N - 1) // 2:,}")
+
+# 바꿔 보기
+#   sigma = 3.4 → 4.0     → r_min 은 몇 Å이 되나요? 최소 깊이는 그대로인가요?
+#   k = 400 → 800         → 조화형이 De에 닿는 거리는 어떻게 변하나요?
+#   d 에 3.0 을 추가       → 조화형과 Morse의 차이가 얼마나 커지나요?
+`;
+
+## 왜 중요한가
+
+힘장(force field)은 전자를 직접 다루지 않고 원자를 공, 결합을 용수철로 보아 분자의 에너지를 간단한 함수의 합으로 계산하는 모형입니다. 이 방식을 분자역학(molecular mechanics)이라 하며, 같은 [[potential-energy-surface|퍼텐셜 에너지 곡면]]을 양자 계산보다 훨씬 싸게 내놓습니다. 그 덕분에 수많은 형태의 탐색, 단백질과 용매를 합친 큰 계의 분자동역학, 그리고 [[noncovalent-interaction|비공유 상호작용]]이 지배하는 계의 시뮬레이션이 가능합니다.
+
+## 직관으로 이해하기
+
+분자 모형 키트를 떠올려 보세요. 구슬은 원자, 막대는 결합이고, 막대를 용수철로 바꾸어 늘이고 구부리면 힘이 느껴지는 장난감입니다. 힘장은 이 장난감에 값을 매긴 것입니다. 용수철이 늘어나거나 구부러진 만큼, 결합 둘레로 돌린 만큼, 이어지지 않은 원자끼리 가까워지거나 전하가 끌고 미는 만큼 에너지를 더합니다.
+
+각 원자는 전자가 없는 공이고, 어떤 환경의 어떤 원소인지를 나타내는 원자 유형(atom type)에 따라 크기와 부분 전하가 정해져 있습니다. 같은 탄소라도 메틸의 탄소와 카르보닐의 탄소는 다른 유형이어서 다른 용수철 상수와 평형 길이를 받습니다. 이 값들을 정하는 일이 매개변수화(parameterization)이고, 실험값과 양자화학 계산 결과에 맞춰 둡니다. 전자 없이도 되는 것은 [[born-oppenheimer|보른–오펜하이머 근사]]로 핵 배치마다 에너지가 정해지기 때문입니다. 힘장은 그 곡면을 함수로 흉내 냅니다.
+
+- 에너지는 항 몇 개를 단순한 식으로 더한 것이라 한 번 계산하는 데 SCF가 필요 없고 매우 빠릅니다.
+- 결합은 처음에 목록으로 정해져 있으므로 결합이 끊어지거나 새로 생기는 반응은 기술하지 못합니다.
+- 한 원자 유형의 매개변수를 여러 분자에서 그대로 쓴다는 가정(전이성, transferability)에 기대고 있습니다.
+
+## 수식으로 보기
+
+힘장의 에너지는 다섯 항의 합입니다.
+
+$$
+E=E_{\mathrm{bond}}+E_{\mathrm{angle}}+E_{\mathrm{torsion}}+E_{\mathrm{vdW}}+E_{\mathrm{elec}}
+$$
+
+| 항 | 함수형 | 역할 |
+|---|---|---|
+| 결합 신축 | $\tfrac12 k\,(r-r_0)^2$ | 결합 길이를 $r_0$ 근처에 둡니다 |
+| 각 굽힘 | $\tfrac12 k_\theta\,(\theta-\theta_0)^2$ | 결합각을 $\theta_0$ 근처에 둡니다 |
+| 비틀림 | $\sum_n \tfrac{V_n}{2}\left[1+\cos(n\phi-\gamma_n)\right]$ | 결합 둘레의 회전 장벽과 형태의 순서를 정합니다 |
+| 반데르발스 | $4\varepsilon\left[(\sigma/r)^{12}-(\sigma/r)^{6}\right]$ | 가까우면 밀고 멀면 당깁니다 |
+| 정전기 | $k_e\,q_iq_j/r$ | 부분 전하 사이의 인력과 반발입니다 |
+
+식에서 읽히는 사실은 다음과 같습니다. 반데르발스 항은 비공유 상호작용을 나타내는 레너드–존스 퍼텐셜(Lennard–Jones potential)이고, 최소가 $r=2^{1/6}\sigma$에서 깊이 $-\varepsilon$입니다{/* src: tests/forcefield.test.ts (Lennard-Jones minimum at 2^(1/6) sigma with depth −epsilon) */}. 정전기에서 $k_e=332.0637$ kcal·Å/(mol·e²)이고 $1/r$로 줄어듭니다{/* src: tests/forcefield.test.ts (COULOMB_CONSTANT = 332.0637; Coulomb 1/r scaling) */}. 비틀림에서 $V_3$만 있으면 에너지가 120°마다 되풀이되어 극소가 60°, 180°, 300°에 있습니다{/* src: tests/forcefield.test.ts (V3 only: period 120, minima at 60, 180, 300) */}. 결합 신축은 조화형 대신 모스 퍼텐셜을 쓸 수도 있으며, 평형 근처에서 두 식은 같지만 모스 곡선만 해리 한계 $D_e$에서 평평해집니다{/* src: tests/forcefield.test.ts (harmonic and Morse agree near r0; Morse levels off at De) */}. 이 때문에 조화형 힘장은 결합 끊김을 기술하지 못합니다.
+
+<Deeper level={2} title="가까운 원자 쌍과 혼합 규칙">
+
+1. 결합으로 직접 이어진 쌍(1–2)과 한 원자 건너 이어진 쌍(1–3)은 결합 항과 각 항이 이미 다루므로 비결합 항에서 뺍니다.
+2. 세 결합 건너의 쌍(1–4)은 비틀림 항과 겹치므로 힘장마다 정한 비율만큼 줄여 반영합니다. 비율은 힘장마다 다릅니다.
+3. 서로 다른 원자 유형 쌍의 $\varepsilon$, $\sigma$는 각 유형의 값에서 혼합 규칙(combining rule)으로 만듭니다. 흔한 규칙은 $\sigma_{ij}=(\sigma_i+\sigma_j)/2$, $\varepsilon_{ij}=\sqrt{\varepsilon_i\varepsilon_j}$입니다. 어떤 규칙을 쓰는지도 힘장에 속한 약속이므로 바꾸면 안 됩니다.
+
+</Deeper>
+
+<Deeper level={3} title="모든 쌍을 세면 N², 절단하면 N에 가깝다">
+
+비결합 쌍은 $N(N-1)/2$개이므로 계산량이 $N^2$으로 늘어납니다. 레너드–존스 항은 $r^{-6}$으로 빨리 줄어 절단 반경(cutoff)을 넘는 쌍을 버려도 되고, 그러면 한 원자에 대해 센 쌍의 수가 $N$에 상관없이 일정해져 전체 비용이 $N$에 가까워집니다. 정전기는 $1/r$이라 절단 오차가 커서 [[long-range-electrostatics|장거리 정전기]]를 에발트(Ewald) 계열의 방법으로 따로 다룹니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+위젯의 탭을 차례로 열어 보세요. **결합 신축** 탭에서 기본값(k = 400, r₀ = 1.5, Dₑ = 100)일 때 조화 곡선이 Dₑ에 닿는 거리가 2.21 Å이고{/* src: tests/forcefield.test.ts (harmonicReachesDe = r0 + sqrt(2 De / k)) 에서 유도: 1.5 + 0.7071 */}, 그보다 늘리면 조화 곡선은 오르고 Morse 곡선은 평평해집니다. **비틀림** 탭의 기본 V₃ = 3.0에서 극소가 몇 개이고 몇 도마다 되풀이되는지 세고, **부탄 비슷하게** 버튼을 눌러 E(φ = ±60°)와 E(φ = 180°)가 달라지는지 확인하세요. **반데르발스** 탭에서는 σ를 키울 때 $r_\mathrm{min}$이 어떻게 변하고 최소의 깊이는 그대로인지 봅니다. **정전기** 탭에서 q₁ = 0.5, q₂ = −0.5이면 4 Å에서 E가 −20.75 kcal/mol이고{/* src: 유도 — 332.0637 × (0.5)(−0.5) / 4 (tests/forcefield.test.ts 의 상수) */}, q₂의 부호를 바꾸면 반발로 바뀝니다.
+
+<ForceFieldTerms client:visible />
+
+## 코드로 확인하기
+
+코드는 위젯의 기본값 ε = 0.3 kcal/mol, σ = 3.4 Å인 레너드–존스 곡선의 최소와, 같은 곡률을 갖는 조화형과 모스형 결합 신축을 비교합니다. 출력에서 최소는 3.8164 Å이고 깊이는 −0.3000 kcal/mol, 곧 −ε입니다. 결합 신축은 늘림 $r-r_0$가 0.05 Å이면 조화형 0.500, 모스 0.466 kcal/mol로 가깝지만 1.0 Å에서는 조화형 200.000, 모스 57.287 kcal/mol로 벌어져, 조화형이 해리 에너지 100을 넘어 계속 올라갑니다{/* src: python/expected/force_fields_terms.txt */}. 마지막 줄은 모든 비결합 쌍의 수를 셉니다. 원자가 10배(100에서 1000) 늘면 쌍은 4,950에서 499,500으로 100배를 조금 넘게 늘어납니다. 주석대로 `sigma`를 바꿔 보세요.
+
+<PyRunner client:visible code={ffCode} expected={ffExpected} title="레너드–존스 최소, 조화 대 Morse, 비결합 쌍의 수" />
+
+## 계산화학 실무에서는
+
+힘장은 양자 계산으로는 엄두가 나지 않는 큰 계에서 쓰입니다. 단백질, 막, 용매를 포함한 [[molecular-dynamics|분자동역학]], 많은 형태의 사전 탐색, DFT 최적화의 초기 구조 만들기가 대표적입니다. 단백질과 핵산에는 AMBER, CHARMM 계열이 흔히 쓰이고, 유기 소분자와 액체에는 OPLS, GAFF 같은 계열이 쓰입니다{/* src: 교재 일반 결과 — Leach, Jensen 등의 힘장 개관 (계열의 이름과 대략의 용도만) */}. 힘장 한 가지를 정했다면 그 힘장의 물 모형과 혼합 규칙까지 같이 써야 합니다.
+
+다음과 같은 경우에는 힘장을 믿을 수 없습니다.
+
+- **결합이 바뀌는 과정**: 전자가 없으므로 반응, 해리, 양성자 이동을 기술하지 못합니다. 반응성 힘장이나 [[quantum-mechanics-molecular-mechanics|QM/MM]]이 필요합니다.
+- **고정 전하**: 환경에 따라 전하 분포가 변하는 계(금속 이온 근처, 극성 용매 속의 큰 이동)에서는 오차가 큽니다. 전하가 반응하게 한 [[polarizable-force-field|분극 힘장]]이 대안입니다.
+- **매개변수가 없는 환경**: 원자 유형에 없는 작용기나 전이금속은 새로 [[force-field-parameterization|매개변수화]]해야 하고, 전이성 가정이 깨지면 정확도가 떨어집니다.
+- **에너지의 절대 비교**: 힘장 에너지는 같은 분자의 형태끼리만 비교할 수 있습니다. 서로 다른 분자나 힘장의 값을 비교하면 뜻이 없습니다.
+
+양자 계산으로 학습한 신경망 퍼텐셜([[machine-learning-potential]])은 힘장의 속도와 양자 계산의 정확도를 함께 노리는 최근의 대안입니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="힘장 에너지는 분자의 총 에너지다">
+힘장 에너지는 결합·각·비틀림이 평형값에서 벗어난 정도와 비결합 상호작용을 더한 값이고, 전자와 핵의 총 에너지가 아닙니다. 같은 분자의 서로 다른 형태끼리는 비교할 수 있어도, 서로 다른 분자의 값을 비교해 안정성을 가를 수는 없습니다.
+</Callout>
+
+<Callout type="misconception" title="힘장은 양자역학과 무관하다">
+계산 중에는 전자를 풀지 않지만 매개변수는 양자화학 계산과 실험에 맞춰 만든 것입니다. 부분 전하와 비틀림 항에는 양자 계산의 결과가 압축되어 들어 있고, 그래서 매개변수가 만들어진 화학 환경 밖에서 쓰면 정확도가 떨어집니다.
+</Callout>
+
+<Callout type="misconception" title="레너드–존스의 12제곱 반발은 이론에서 나온 식이다">
+인력 항의 $r^{-6}$은 분산 상호작용의 이론적 형태이지만 반발 항의 12제곱은 계산이 편해서 고른 형태입니다. 실제 전자 구름의 겹침 반발은 지수 함수에 가깝습니다. 그래서 LJ는 평형 근처에서만 믿을 만합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="레너드–존스에서 σ = 3.0 Å이면 퍼텐셜 최소의 위치 rmin = 2^(1/6)σ는?"
+  options={['3.00 Å', '3.82 Å', '2.67 Å', '3.37 Å']}
+  answer={3}
+  explanation="2^(1/6) = 1.1225이므로 rmin = 1.1225 × 3.0 = 3.37 Å입니다. 3.00은 E = 0이 되는 거리 σ이고, 3.82는 σ = 3.4일 때의 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력에서 r − r₀ = 1.0 Å일 때 조화형은 200.000, Morse는 57.287 kcal/mol입니다(Dₑ = 100). 이 결과가 보여 주는 것은?"
+  options={[
+    '조화형은 계속 올라가 결합 끊김을 기술하지 못한다',
+    'Morse 식이 조화형보다 평형 근처에서도 더 부정확하다는 것',
+    '두 식은 늘림이 커질수록 서로 같은 값으로 수렴한다는 것',
+    '조화형의 k를 충분히 키우면 해리 한계가 생긴다는 것',
+  ]}
+  answer={0}
+  explanation="조화형은 해리 에너지 100을 넘어 끝없이 오르고 Morse는 Dₑ로 수렴합니다. 평형 근처에서는 두 식이 같고, k를 키워도 조화형에는 해리 한계가 생기지 않습니다."
+/>
+
+<Quiz
+  client:visible
+  question="고전 힘장으로 결합이 끊어지는 반응을 기술할 수 없는 근본 이유는?"
+  options={[
+    '결합 신축을 조화형으로만 쓰기 때문이다',
+    '레너드–존스 인력 항이 지나치게 약하기 때문이다',
+    '결합 연결이 고정이고 전자를 풀지 않기 때문',
+    '정전기 항이 먼 거리까지 영향을 주기 때문이다',
+  ]}
+  answer={2}
+  explanation="힘장에서 어떤 원자가 어떤 결합으로 이어졌는지는 입력으로 고정되고, 전자 구조가 없어 결합이 바뀌는 과정의 에너지를 계산할 수 없습니다. 모스 식을 써도 목록이 고정이면 같습니다."
+/>
+
+<Quiz
+  client:visible
+  question="모든 비결합 쌍을 센다면 원자 수가 10배로 늘 때 비결합 계산량은 대략 몇 배가 되나요?"
+  options={['10배', '약 100배', '1000배', '변하지 않는다']}
+  answer={1}
+  explanation="쌍의 수는 N(N − 1)/2이므로 N에 대해 이차식입니다. 코드 출력에서도 N이 100에서 1000으로 늘 때 4,950쌍이 499,500쌍이 됩니다. 절단 반경을 쓰면 N에 가깝게 줄일 수 있습니다."
+/>

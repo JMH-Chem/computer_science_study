@@ -1,0 +1,11 @@
+H2O, fixed geometry (O-H 0.958 A, H-O-H 104.5 deg), 6-31G(d), frozen O 1s, PySCF 2.15.1
+basis functions = 18, correlated electrons = 8, correlated orbitals = 17
+method       E_total / Ha   E_corr / Ha  % of FCI  % of CCSD(T)  E - E(FCI) / kcal/mol
+HF           -76.00909978    0.00000000      0.00          0.00                 123.16
+MP2          -76.19372779   -0.18462801     94.07         94.40                   7.30
+CISD         -76.19537065   -0.18627087     94.91         95.24                   6.27
+CCSD         -76.20294875   -0.19384897     98.77         99.11                   1.51
+CCSD(T)      -76.20468434   -0.19558456     99.66        100.00                   0.42
+FCI          -76.20536092   -0.19626114    100.00        100.35                   0.00
+(T) correction = -0.00173559 Ha
+T1 diagnostic (CCSD) = 0.0057

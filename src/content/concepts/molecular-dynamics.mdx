@@ -1,0 +1,240 @@
+---
+title: 분자동역학
+titleEn: Molecular dynamics
+aliases: [MD, MD 시뮬레이션, 고전 분자동역학, molecular dynamics simulation, classical molecular dynamics]
+level: 3
+tracks: [simulation]
+summary: 운동 방정식을 수치 적분해 분자의 시간 변화와 평형 성질을 얻는 시뮬레이션.
+prerequisites: [force-fields, periodic-boundary-condition, statistical-ensemble]
+related: [long-range-electrostatics, water-model, numerical-integration]
+applications: [metadynamics, replica-exchange, markov-state-model]
+contrasts: [monte-carlo-simulation]
+estimatedMinutes: 55
+references:
+  - text: "Frenkel & Smit, Understanding Molecular Simulation, 4장 (분자동역학 시뮬레이션: 적분 알고리즘, 에너지 보존, 관측량)"
+  - text: "Allen & Tildesley, Computer Simulation of Liquids, 3장 (분자동역학: Verlet 알고리즘과 시간 간격)"
+  - text: "Tuckerman, Statistical Mechanics: Theory and Molecular Simulation (심플렉틱 적분, 열욕과 앙상블)"
+  - text: "2차원 레너드–존스 유체 위젯의 검증 테스트: 이 사이트의 src/lib/physics/lj.ts, tests/lj.test.ts"
+status: published
+reviewed: false
+---
+
+import LJMolecularDynamics from '../../components/viz/LJMolecularDynamics';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import mdExpected from '../../../python/expected/md_verlet_euler.txt?raw';
+
+export const mdCode = `import numpy as np
+
+# 1차원 조화 진동자: m = k = 1 이므로 각진동수 1, 주기 2 pi.
+# x = 1, v = 0 에서 출발하면 정확한 에너지는 언제나 0.5 입니다.
+def force(x):
+    return -x
+
+def energy(x, v):
+    return 0.5 * v * v + 0.5 * x * x
+
+def euler(x, v, dt, n):
+    E = [energy(x, v)]
+    for _ in range(n):
+        x, v = x + dt * v, v + dt * force(x)      # 지금의 속도·힘으로 한꺼번에
+        E.append(energy(x, v))
+    return np.array(E)
+
+def velocity_verlet(x, v, dt, n):
+    f = force(x)
+    E = [energy(x, v)]
+    for _ in range(n):
+        v = v + 0.5 * dt * f                       # 반 걸음 속도
+        x = x + dt * v                             # 위치
+        f = force(x)                               # 새 위치의 힘
+        v = v + 0.5 * dt * f                       # 나머지 반 걸음 속도
+        E.append(energy(x, v))
+    return np.array(E)
+
+periods = 10
+err = {}
+for dt in [0.1, 0.05]:
+    n = int(round(periods * 2 * np.pi / dt))
+    Ee = euler(1.0, 0.0, dt, n)
+    Ev = velocity_verlet(1.0, 0.0, dt, n)
+    per = n // periods
+    print(f"dt = {dt}: {n} steps ({periods} periods)")
+    print("  구간(주기)   E_Euler(구간 끝)   E_Verlet 최소 ~ 최대")
+    for p in range(0, periods, 2):
+        w = Ev[p * per:(p + 2) * per + 1]
+        print(f"   {p:2d}-{p + 2:2d}      {Ee[(p + 2) * per]:10.4f}       {w.min():.6f} ~ {w.max():.6f}")
+    err[dt] = np.abs(Ev - 0.5).max()
+    print(f"  Verlet max |E - E0| = {err[dt]:.3e}")
+    print()
+print(f"Verlet error ratio (dt 0.1 / dt 0.05) = {err[0.1] / err[0.05]:.2f}")
+
+# 바꿔 보기
+#   dt = 0.2 를 목록에 넣으면 Euler 에너지는 10주기 뒤 몇 배가 되나요?
+#   Verlet 루프 끝에서 v = -v 로 뒤집고 같은 수만큼 더 적분하면 x = 1 로 돌아오나요?
+`;
+
+## 왜 중요한가
+
+분자동역학(molecular dynamics, MD)은 원자들의 뉴턴 운동 방정식을 수치로 적분해 시간에 따른 궤적을 얻는 시뮬레이션입니다. 원자에 걸리는 힘은 [[force-fields|힘장]]이나 전자 구조 계산에서 얻고, 궤적의 평균으로 [[statistical-ensemble|앙상블]] 평균인 열역학 성질과 확산 같은 동적 성질을 계산합니다. 액체, 단백질, 고분자, 계면처럼 원자가 수천 개 이상인 계를 다루는 기본 도구입니다.
+
+## 직관으로 이해하기
+
+당구대 위의 공들을 아주 짧은 간격으로 사진 찍는다고 해 봅시다. 한 장의 사진에서 공마다 걸리는 힘과 속도를 알면, 다음 사진에서 공이 어디 있을지 계산할 수 있습니다. 이것을 수백만 번 되풀이한 것이 MD의 궤적입니다. 비유와 달리 원자는 부딪힐 때만 힘을 받지 않고, 떨어져 있어도 늘 서로 당기고 밉니다.
+
+- **사진 간격**은 가장 빠른 움직임보다 훨씬 짧아야 합니다. 간격이 길면 공이 서로를 뚫고 지나가는 것 같은 엉터리 결과가 나오고 에너지가 무너집니다.
+- **벽 없는 상자**: 수천 개의 원자만으로 액체 전체를 흉내 내려고 상자를 사방으로 무한히 복사해 붙입니다.
+- **오래 찍어야 평균이 의미가 있습니다.** 한 순간의 사진이 아니라 긴 영상 전체의 평균이 측정값입니다.
+- 원자를 고전 입자로 다루므로 영점 진동이나 터널링 같은 양자 효과는 빠집니다.
+
+## 수식으로 보기
+
+### 운동 방정식과 velocity Verlet
+
+원자 $i$의 운동은 퍼텐셜 에너지 $U$의 기울기가 정합니다([[classical-mechanics]]). $U$는 [[potential-energy-surface|퍼텐셜 에너지 곡면]]을 힘장으로 근사한 것이거나, 매 걸음 전자 구조로 계산한 것입니다.
+
+$$
+m_i \frac{d^2 \mathbf{r}_i}{dt^2} = \mathbf{F}_i = -\nabla_i U(\mathbf{r}_1, \dots, \mathbf{r}_N)
+$$
+
+가장 널리 쓰는 적분법인 속도 베를레 알고리즘(velocity Verlet algorithm)의 한 걸음은 다음 세 줄입니다.
+
+$$
+\begin{aligned}
+\mathbf{v}_i &\leftarrow \mathbf{v}_i + \tfrac{\Delta t}{2 m_i}\,\mathbf{F}_i(t) \\
+\mathbf{r}_i(t + \Delta t) &= \mathbf{r}_i(t) + \Delta t\, \mathbf{v}_i \\
+\mathbf{v}_i &\leftarrow \mathbf{v}_i + \tfrac{\Delta t}{2 m_i}\,\mathbf{F}_i(t + \Delta t)
+\end{aligned}
+$$
+
+$\leftarrow$는 값을 덮어쓴다는 뜻이라, 첫 줄의 결과는 반 걸음 뒤의 속도 $\mathbf{v}_i(t + \Delta t/2)$입니다. 힘 계산은 한 걸음에 한 번입니다. 이 방법에는 세 가지 성질이 있습니다.
+
+- **시간 가역**: 속도를 뒤집어 같은 수만큼 적분하면 출발점으로 돌아옵니다. 레포의 테스트는 200걸음 왕복 뒤 위치 오차가 10⁻⁶ 미만임을 확인합니다{/* src: tests/lj.test.ts ("time reversible ... restores positions to 1e-6", n = 200) */}.
+- **심플렉틱**: 위상 공간의 부피를 보존하는 적분법이라 총 에너지가 한쪽으로 표류하지 않고 참값 주변에서 요동합니다. 64입자 유체에서 1000걸음 동안 에너지 표류가 1 % 미만입니다{/* src: tests/lj.test.ts ("total energy drift over 1000 steps at dt = 0.005 is below 1%") */}.
+- **2차 정확도**: 오차가 $\Delta t^2$에 비례해, $\Delta t$를 반으로 줄이면 에너지 요동이 약 1/4이 됩니다{/* src: tests/lj.test.ts ("halving dt reduces the energy fluctuation by about 4": 비율 2–6 범위 검증); python/expected/md_verlet_euler.txt (조화 진동자에서 4.00) */}.
+
+<Deeper level={3} title="단순 오일러 방법의 에너지가 계속 늘어나는 이유">
+
+질량과 힘 상수가 1인 조화 진동자에서 오일러 한 걸음은 $x' = x + \Delta t\, v$, $v' = v - \Delta t\, x$입니다.
+
+1. 두 식을 제곱해 더하면 교차항이 상쇄됩니다.
+
+$$
+x'^2 + v'^2 = (1 + \Delta t^2)(x^2 + v^2)
+$$
+
+2. 에너지 $\tfrac12(x^2+v^2)$가 매 걸음 정확히 $1+\Delta t^2$배가 됩니다. $\Delta t = 0.1$로 620걸음이면 $1.01^{620}$ = 477.8배라 에너지 0.5가 238.9가 됩니다{/* src: 유도 — 0.5 × 1.01^620 = 238.903; python/expected/md_verlet_euler.txt (238.9031) */}.
+3. velocity Verlet은 원래 에너지와 $\Delta t^2$만큼 다른 "그림자" 보존량을 정확히 지키므로, 에너지가 일정한 폭 안에서만 흔들립니다.
+
+</Deeper>
+
+### 시간 간격과 상자
+
+시간 간격(time step) $\Delta t$는 가장 빠른 진동 주기보다 충분히 작아야 합니다. 분자에서 가장 빠른 것은 X–H 신축이고, 물의 O–H 신축 3844.5 cm⁻¹의 주기는 8.68 fs입니다{/* src: 유도 — 1/(c · 3844.5 cm⁻¹) = 8.676 fs; 진동수는 public/data/h2o_normal_modes.json (B3LYP/6-31G(d)) */}. 그래서 통상 1 fs를 쓰고, SHAKE 같은 결합 제약으로 X–H 결합 길이를 고정하면 2 fs까지 늘립니다.
+
+[[periodic-boundary-condition|주기 경계 조건]](periodic boundary conditions, PBC)에서는 상자 밖으로 나간 원자가 반대편으로 들어오고, 두 원자 사이 거리는 가장 가까운 복사본으로 잽니다(최소 영상 규약, minimum image convention). 비결합 상호작용은 절단 반경 $r_c$ 밖에서 버리는데, $r_c$는 상자 길이의 절반보다 작아야 합니다. 느리게 줄어드는 정전기 상호작용은 단순히 자르면 오차가 커서 Ewald 합이나 PME로 계산합니다([[long-range-electrostatics|장거리 정전기]]).
+
+### 앙상블, 평형화, 시간 평균
+
+운동 방정식만 적분하면 입자 수, 부피, 에너지가 일정한 미시 정준 앙상블(microcanonical ensemble, NVE)이 됩니다. 온도를 고정한 정준 앙상블(NVT)이나 압력까지 고정한 등온등압 앙상블(NPT)을 원하면 온도 조절 장치(thermostat)와 압력 조절 장치(barostat)를 붙입니다. 온도 조절 장치는 계를 가상의 열욕(heat bath)에 닿게 한 효과를 냅니다. 속도 재조정이나 Berendsen 방법은 온도를 목표로 끌어당기지만 정준 분포의 요동을 엄밀히 주지 않고, Nosé–Hoover 방법이나 Langevin 동역학은 정준 분포를 줍니다([[thermostat-barostat]]).
+
+계산은 계가 목표 조건에 자리를 잡는 평형화(equilibration)와 데이터를 모으는 생산 계산(production run)으로 나눕니다. 측정값은 시간 평균이고, 이것이 앙상블 평균과 같다는 에르고딕 가정에 기댑니다.
+
+$$
+\langle A \rangle_\text{ens} = \lim_{\tau\to\infty} \frac{1}{\tau}\int_0^\tau A(t)\,dt
+$$
+
+장벽이 $k_BT$보다 훨씬 높거나 움직임이 느리면 시뮬레이션 시간 안에 중요한 영역을 방문하지 못해 이 등식이 실제로 깨집니다. [[umbrella-sampling|우산 샘플링]] 같은 향상된 샘플링(enhanced sampling) 방법이 이 문제를 다룹니다.
+
+### 관측량
+
+- **쌍 분포 함수**(pair distribution function, RDF) $g(r)$: 한 원자에서 거리 $r$에 있는 원자의 밀도를 전체 평균 밀도로 나눈 값입니다. 이상 기체는 1이고, 액체는 이웃 껍질마다 봉우리가 생깁니다.
+- **평균 제곱 변위**(mean squared displacement, MSD)와 확산 계수: 긴 시간에서 3차원 확산은 다음 식을 따릅니다.
+
+$$
+\left\langle \lvert \mathbf{r}(t) - \mathbf{r}(0) \rvert^2 \right\rangle \to 6 D t
+$$
+
+## 직접 해 보기
+
+아래 위젯은 2차원 레너드–존스(Lennard–Jones) 유체의 MD입니다. 환산 단위라 길이는 입자 크기 σ, 에너지는 우물 깊이 ε, 질량은 m을 1로 둡니다.
+
+1. 위젯은 화면에 들어오면 스스로 움직입니다(멈춰 있으면 **시작**). 순간 온도 T\*가 목표 1.00 근처에 머무는지 보세요. 열욕이 켜진 동안 "총 에너지 표류"가 크게 나오는 것은 정상입니다. **열욕** 상자를 끄면 그 순간부터 NVE가 되고, 표류가 0 % 근처에서 작게 흔들립니다.
+2. **시간 간격 Δt**를 0.015 이상으로 올리고 **초기화**한 뒤 열욕을 끈 채 돌려 보세요. 표류가 Δt = 0.005일 때보다 커지며 한쪽으로 쌓이는지, 발산 경고가 뜨는지 보세요.
+3. **밀도**(ρ\*)를 0.80, **목표 온도**(T\*)를 0.40으로 놓고 g(r)을 모으세요. 첫 봉우리가 r ≈ 1σ 근처에서 2를 넘습니다{/* src: tests/lj.test.ts ("dense cold fluid has a first g(r) peak ... well above 1": ρ* 0.8, T* 0.4, 봉우리 > 2, r 0.95–1.25) */}. 밀도를 0.10, 온도를 2.00으로 바꾸면 봉우리가 낮아지고 먼 거리에서 1에 가까워집니다{/* src: tests/lj.test.ts ("ideal-gas limit: g(r) -> 1 at large r": ρ* 0.02, T* 2.0 — 위젯의 최저 밀도는 0.1이라 정성적 비교) */}.
+
+<LJMolecularDynamics client:visible />
+
+## 코드로 확인하기
+
+1차원 조화 진동자를 단순 오일러 방법과 velocity Verlet으로 10주기 동안 적분해 에너지를 비교합니다. $\Delta t = 0.1$에서 오일러의 에너지는 0.5에서 238.9031로 불어나고, Verlet은 0.498750과 0.500000 사이에서만 흔들립니다. Verlet의 최대 오차는 $\Delta t = 0.1$에서 1.250×10⁻³, 0.05에서 3.125×10⁻⁴로 비율이 4.00입니다{/* src: python/expected/md_verlet_euler.txt */}. 주석대로 속도를 뒤집어 거꾸로 적분해 시간 가역성도 확인해 보세요.
+
+<PyRunner client:visible code={mdCode} expected={mdExpected} title="오일러와 velocity Verlet — 에너지 보존 비교" />
+
+## 계산화학 실무에서는
+
+실제 생체 분자나 용액 MD는 대개 "구조 준비(용매·이온 추가) → [[energy-minimization|에너지 최소화]] → NVT 평형화 → NPT 평형화 → 생산 계산 → 궤적 분석" 순서로 진행합니다. 엔진 사용법은 [[md-engine-usage]]에서 다룹니다.
+
+한계는 다음과 같습니다.
+
+- **양자 효과 없음**: 핵을 고전 입자로 다루어 영점 에너지와 터널링이 빠집니다. 가벼운 원자의 성질이 중요하면 [[path-integral-molecular-dynamics|경로 적분 MD]]가 필요합니다.
+- **결합 절단 불가**: 보통의 힘장은 결합 목록이 고정되어 있어 화학 반응을 다루지 못합니다. 힘을 전자 구조로 구하는 [[ab-initio-molecular-dynamics|제일원리 MD]]나 [[machine-learning-potential|기계 학습 퍼텐셜]]을 씁니다.
+- **힘장의 정확도**: 결과는 힘장 매개변수만큼만 정확하고, 분극이나 전하 이동은 대개 빠져 있습니다.
+- **시간 규모**: $\Delta t$ = 1 fs이면 1 ns에 10⁶걸음이 필요합니다{/* src: 유도 — 1 ns / 1 fs = 10^6 */}. 단백질 접힘처럼 느린 과정은 직접 도달하기 어렵습니다.
+- **크기 효과**: 상자가 작으면 주기 복사본끼리 상호작용해 긴 파장의 요동이 잘립니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="MD 궤적 하나가 실제 분자의 움직임을 그대로 예측한다">
+여러 입자의 운동은 초기 조건의 아주 작은 차이가 시간이 지나며 크게 벌어집니다. 그래서 개별 궤적은 정확한 예측이 아니라 앙상블의 표본입니다. 의미가 있는 것은 충분히 긴 시간 평균과 여러 궤적의 통계입니다.
+</Callout>
+
+<Callout type="misconception" title="열욕만 켜면 정확한 정준 앙상블을 얻는다">
+온도가 목표값 근처에 있다고 분포가 정준 분포인 것은 아닙니다. 위젯의 Berendsen 열욕은 운동 에너지의 요동을 줄여 정준 분포를 엄밀히 주지 않습니다. 요동이 중요한 성질에는 Nosé–Hoover나 Langevin 방법을 씁니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="velocity Verlet으로 NVE 시뮬레이션을 합니다. 시간 간격을 반으로 줄이면 총 에너지의 요동 폭은 대략 어떻게 되나요?"
+  options={['1/2', '그대로', '1/4', '1/8']}
+  answer={2}
+  explanation="velocity Verlet은 2차 정확도라 오차가 Δt²에 비례합니다. 코드 출력에서도 최대 오차 비율이 4.00입니다. 1/2은 1차 방법을 가정한 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="물 모형에 O–H 결합 제약이 없고, 가장 빠른 O–H 신축의 주기가 약 8.7 fs입니다. 알맞은 시간 간격은?"
+  options={['10 fs', '5 fs', '1 fs', '0.001 fs']}
+  answer={2}
+  explanation="시간 간격은 가장 빠른 진동 주기보다 충분히 작아야 하므로 1 fs가 통상의 선택입니다. 5 fs나 10 fs는 한 주기에 2번 이하로 찍어 에너지가 무너집니다. 0.001 fs는 안정하지만 같은 시간을 1000배 더 많은 걸음으로 계산하는 낭비입니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력에서 Δt = 0.1일 때 오일러 에너지는 238.9로 불어나고 Verlet은 0.49875–0.5 사이에 머뭅니다. 차이의 핵심 원인은?"
+  options={[
+    'Verlet이 힘을 더 정확한 해석적 공식으로 계산해 매 걸음의 오차가 작기 때문',
+    'Verlet은 심플렉틱이라 에너지가 요동만 하기 때문',
+    '코드에서 오일러의 시간 간격이 Verlet보다 실제로는 더 크게 설정되었기 때문',
+    '조화 진동자에서는 처음부터 총 에너지가 보존되지 않는 것이 정상이기 때문',
+  ]}
+  answer={1}
+  explanation="두 방법은 같은 힘 함수와 같은 Δt를 씁니다. 오일러는 매 걸음 에너지를 1 + Δt²배로 키우는 비심플렉틱 방법이고, Verlet은 그림자 보존량을 지켜 에너지가 일정한 폭 안에서만 흔들립니다. 조화 진동자의 정확한 에너지는 0.5로 보존됩니다."
+/>
+
+<Quiz
+  client:visible
+  question="고밀도·저온 레너드–존스 유체에서 g(r)의 첫 봉우리가 r ≈ 1σ에서 2를 넘었습니다. 이것이 뜻하는 것은?"
+  options={[
+    '그 거리에 평균의 두 배 넘게 몰린 이웃 껍질이 있다',
+    '그 거리에 있는 원자 두 개가 서로 화학 결합을 만들었다',
+    '에너지가 발산해 입자들이 한곳에 겹쳐 버린 수치 불안정이다',
+    '입자 사이 상호작용이 없는 이상 기체처럼 행동하고 있다',
+  ]}
+  answer={0}
+  explanation="g(r)은 거리 r에서의 국소 밀도를 평균 밀도로 나눈 값이라, 2를 넘으면 첫 번째 이웃 껍질에 원자가 몰려 있다는 뜻입니다. 이상 기체라면 g(r)은 1입니다. 레너드–존스 힘장에는 결합이 없습니다."
+/>

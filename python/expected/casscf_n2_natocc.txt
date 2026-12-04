@@ -1,0 +1,20 @@
+N2, RHF and CASSCF(6,6) / cc-pVDZ, PySCF (D2h symmetry, ground state 1Sigma_g+)
+active space: 3sg, 1pu x2, 1pg x2, 3su (6 electrons in 6 orbitals)
+ R/A       E_RHF/Ha    E_CASSCF/Ha  CAS-RHF/(kcal/mol)   c0^2  2S+1
+ 1.1  -108.95379624  -109.09022707              -85.61  0.935  1.00
+ 1.5  -108.67751384  -108.92870048             -157.62  0.792  1.00
+ 2.0  -108.33058275  -108.78966141             -288.08  0.313  1.00
+ 2.5  -108.11975339  -108.77756606             -412.78  0.118  1.00
+
+natural orbital occupation numbers in the active space (largest first)
+ 1.1  1.9821  1.9414  1.9414  0.0586  0.0586  0.0181   sum = 6.0000
+ 1.5  1.9317  1.8024  1.8024  0.1974  0.1974  0.0686   sum = 6.0000
+ 2.0  1.6417  1.2898  1.2898  0.7102  0.7102  0.3583   sum = 6.0000
+ 2.5  1.2763  1.0715  1.0715  0.9285  0.9285  0.7237   sum = 6.0000
+
+dynamic correlation added on top of CASSCF(6,6): strongly contracted NEVPT2
+ R/A    E_CASSCF/Ha    E_NEVPT2/Ha  E_corr(NEVPT2)/Ha
+ 1.1  -109.09022707  -109.24645507          -0.156228
+ 1.5  -108.92870048  -109.09528070          -0.166580
+ 2.0  -108.78966141  -108.95093865          -0.161277
+ 2.5  -108.77756606  -108.93085740          -0.153291

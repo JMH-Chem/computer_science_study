@@ -1,0 +1,8 @@
+B3LYP/6-31G(d), fixed gas-phase geometries, water eps = 78.3553, PySCF 2.15.1
+species     E_gas / Ha     E_PCM / Ha  dE(PCM) / kcal/mol  dE(SMD) / kcal/mol  SMD CDS part / kcal/mol
+H2O      -76.40681686   -76.41703731               -6.41               -8.18                     1.44
+NH4+     -56.89259086   -57.02286190              -81.75              -82.02                     2.95
+Na+     -162.08122986  -162.17712592              -60.18              -72.22                     0.00
+H2O dipole moment / D: gas 2.0736, IEF-PCM 2.3321, SMD 2.4478
+PCM cavity radius of Na+ = 1.2 x vdW = 2.7240 A = 5.1476 bohr
+SMD cavity radius of Na+ (water) = 2.2700 A

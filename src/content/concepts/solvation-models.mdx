@@ -1,0 +1,239 @@
+---
+title: 용매화 모델
+titleEn: Solvation models
+aliases: [solvation model, 용매화 모형, 용매 모형, 암시적 용매, implicit solvation, 명시적 용매, explicit solvation, PCM, IEF-PCM, C-PCM, CPCM, COSMO, SMD, 반응장, reaction field]
+level: 3
+tracks: [electronic-structure, simulation]
+summary: 연속체 모델과 명시적 용매로 용매 효과와 용매화 자유에너지를 계산하는 방법.
+prerequisites: [density-functional-theory, noncovalent-interaction]
+related: [molecular-dynamics, quantum-mechanics-molecular-mechanics, statistical-thermochemistry]
+applications: [uv-vis-spectrum-calculation]
+contrasts: [water-model]
+estimatedMinutes: 50
+references:
+  - text: "Cramer, Essentials of Computational Chemistry (암시적 용매화 모형: 보른·온사거 모형, 반응장, 연속 유전체 모형과 비정전기 항)"
+  - text: "Jensen, Introduction to Computational Chemistry (용매화 모형: 연속 매질 모형과 명시적 용매)"
+  - text: "이 사이트의 계산 출력: python/expected/solvation_pcm_h2o.txt(scripts/examples/solvation_pcm_h2o.py, PySCF 2.15.1), python/expected/solvation_born_model.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import bornExpected from '../../../python/expected/solvation_born_model.txt?raw';
+
+export const bornCode = `import numpy as np
+
+HA_TO_KCAL = 627.5094740631        # 1 Ha = 627.509 kcal/mol (CODATA 2018)
+BOHR_IN_ANGSTROM = 0.529177210903  # 1 bohr = 0.529 Å
+
+def born(q, a_angstrom, eps):
+    """보른 모형: 반지름 a인 구 안의 전하 q가 유전 상수 eps인 매질로 옮겨질 때의
+    정전기 용매화 자유 에너지 ΔG = −(q²/2a)(1 − 1/eps), 원자 단위 → kcal/mol."""
+    a = a_angstrom / BOHR_IN_ANGSTROM
+    return -(q**2 / (2 * a)) * (1 - 1 / eps) * HA_TO_KCAL + 0.0  # + 0.0: −0.00 대신 0.00
+
+# Na⁺: PySCF PCM 공동 반지름(1.2 × 반데르발스 반지름)과 물의 유전 상수
+a_na, eps_w = 2.7240, 78.3553
+print(f"Na+  a = {a_na:.4f} A, eps = {eps_w}:  dG_Born = {born(1, a_na, eps_w):.2f} kcal/mol")
+
+print("eps 의존성 (q = +1, a = 2.7240 A)")
+for eps in [1.0, 2.0, 4.8, 20.0, 78.3553]:
+    print(f"  eps = {eps:8.4f}   dG = {born(1, a_na, eps):8.2f} kcal/mol")
+
+print("반지름과 전하 의존성 (eps = 78.3553)")
+for q, a in [(1, 2.0), (1, 3.0), (2, 2.7240), (-1, 2.7240)]:
+    print(f"  q = {q:+d}, a = {a:.4f} A   dG = {born(q, a, eps_w):8.2f} kcal/mol")
+
+# 표준 상태 보정: 기체 1 atm → 용액 1 mol/L, 298.15 K
+K_B_HA = 3.166811563e-6             # 볼츠만 상수 (Ha/K, CODATA 2018)
+T = 298.15
+RT = K_B_HA * T * HA_TO_KCAL        # kcal/mol
+V_m = 8.314462618 * T / 101325.0 * 1000.0   # 1 atm 이상 기체 1 mol의 부피 (L), R = 8.314462618 J/(mol·K)
+print(f"V_m(1 atm, {T} K) = {V_m:.3f} L;  RT ln(V_m / 1 L) = {RT * np.log(V_m):.2f} kcal/mol")
+
+# 바꿔 보기
+#   q = 2, a = 2.0  → 전하가 두 배면 ΔG는 몇 배가 되나요?
+#   eps = 2.0       → 극성이 작은 용매(유전 상수 2 정도)에서는 얼마나 줄어드나요?
+`;
+
+## 왜 중요한가
+
+용매화 모델(solvation model)은 용매가 분자의 에너지와 구조에 미치는 영향을 계산에 넣는 방법입니다. [[hartree-fock|HF]]·[[density-functional-theory|DFT]] 계산은 기본적으로 진공 속 분자 하나를 다루지만, 실제 반응은 대부분 용액에서 일어납니다. 이온, 전하가 분리된 중간체, 극성이 큰 전이상태는 용매 속에서 크게 안정해지므로 기체상 에너지만으로는 반응 에너지와 장벽의 순서까지 바뀔 수 있습니다.
+
+## 직관으로 이해하기
+
+양이온 하나를 물에 넣으면 주변 물 분자들이 음전하를 띤 산소 쪽을 이온으로 돌립니다. 이온은 반대 전하의 옷을 입은 셈이고, 그만큼 안정해집니다. 이 옷이 만드는 전기장을 반응장(reaction field)이라고 합니다. 반응장은 다시 용질의 전자 구름을 당겨 용질의 쌍극자를 키우고, 커진 쌍극자는 용매를 더 분극시킵니다. 그래서 용질과 용매의 분극은 함께 맞춰 풀어야 합니다.
+
+용매를 다루는 길은 두 가지입니다.
+
+- **명시적 용매 모형**(explicit solvent model): 물 분자를 실제로 수백 개 넣습니다. 수소 결합 같은 방향성 있는 상호작용이 그대로 나오지만, 용매 배치가 끝없이 많아 여러 배치를 평균내야 합니다.
+- **암시적 용매 모형**(implicit solvent model): 용매를 유전 상수 ε인 연속 매질로 바꾸고, 용질은 분자 모양의 빈 공간인 공동(cavity)에 둡니다. 평균적인 정전기 효과를 한 번의 계산으로 얻지만, 개별 용매 분자의 방향성은 사라집니다.
+
+[[noncovalent-interaction|비공유 상호작용]] 중 정전기 부분은 연속 매질이 잘 담고, 수소 결합의 방향성과 배위는 명시적 분자가 필요합니다.
+
+## 수식으로 보기
+
+### 용매화 자유 에너지의 구성
+
+용매화 자유 에너지(solvation free energy)는 분자를 기체에서 용액으로 옮길 때의 자유 에너지 변화입니다.
+
+$$
+\Delta G_{\text{solv}} = \Delta G_{\text{elec}} + \Delta G_{\text{cav}} + \Delta G_{\text{disp}} + \Delta G_{\text{rep}}
+$$
+
+- $\Delta G_{\text{elec}}$: 용질 전하와 분극된 매질 사이의 정전기 항(반응장)
+- $\Delta G_{\text{cav}}$: 용매 속에 공동을 만드는 데 드는 일
+- $\Delta G_{\text{disp}}$, $\Delta G_{\text{rep}}$: 용질–용매 사이의 분산 인력과 교환 반발
+
+### SCF 안의 반응장
+
+연속 매질 모형은 공동 표면의 작은 조각마다 겉보기 전하 $q_k$를 두고, 용질 밀도가 만드는 정전기 퍼텐셜에서 이 전하를 구합니다. 표면 전하가 만드는 퍼텐셜 $\hat V_{\text{RF}}$를 폭 행렬에 더해 [[scf-procedure|SCF]]를 반복하면 용질 밀도와 표면 전하가 자기일관적으로 맞춰집니다. 이때의 자유 에너지는 다음과 같습니다.
+
+$$
+G = \langle\Psi\vert\hat H_0 + \tfrac12\hat V_{\text{RF}}\vert\Psi\rangle
+$$
+
+$\tfrac12$은 매질을 분극시키는 데 든 일을 빼기 때문입니다. 대표 모형의 차이는 표면 전하를 정하는 방식과 비정전기 항의 처리에 있습니다.
+
+- **PCM 계열**(polarizable continuum model): IEF-PCM, C-PCM 등은 유전체 경계 조건을 서로 다르게 근사해 풉니다. 정전기 항만 계산하는 것이 기본입니다.
+- **COSMO**: 매질을 도체로 보고 표면 전하를 구한 뒤 ε에 맞게 줄입니다.
+- **SMD**: 용질의 전체 전자 밀도로 정전기 항을 풀고, 공동·분산·용매 구조 효과를 용매 접근 표면적에 비례하는 매개변수 항(CDS)으로 더합니다. 매개변수는 측정된 용매화 자유 에너지에 맞춘 것입니다.
+
+<Deeper level={3} title="보른 모형과 온사거 모형">
+
+전하 $q$가 반지름 $a$인 구 안에 있을 때, 구 밖을 유전 상수 $\varepsilon$인 매질로 채우면 정전기 에너지가 줄어듭니다(원자 단위).
+
+$$
+\Delta G_{\text{Born}} = -\frac{q^2}{2a}\left(1 - \frac{1}{\varepsilon}\right)
+$$
+
+$q^2$에 비례하므로 전하가 2배면 4배이고, 반지름이 작을수록 큽니다. 전하는 없고 쌍극자 $\mu$만 있는 구에서는 온사거(Onsager) 식이 됩니다.
+
+$$
+\Delta G_{\text{Onsager}} = -\frac{\varepsilon - 1}{2\varepsilon + 1}\,\frac{\mu^2}{a^3}
+$$
+
+쌍극자의 안정화는 $a^3$에 반비례하고 전하보다 훨씬 작습니다. 두 식 모두 공동 반지름 $a$의 선택에 민감합니다.
+
+</Deeper>
+
+### 열화학 사이클과 표준 상태
+
+용액 반응의 자유 에너지는 보통 기체상 반응 자유 에너지에 각 화학종의 $\Delta G_{\text{solv}}$를 더하는 열화학 사이클로 구합니다. 이때 기체 1 atm 기준을 용액 1 mol/L 기준으로 바꾸는 표준 상태 보정(standard state correction)이 화학종마다 $RT\ln(24.465)$ = 1.89 kcal/mol(298.15 K) 들어갑니다{/* src: python/expected/solvation_born_model.txt (V_m = 24.465 L, RT 는 src/lib/units.ts 의 볼츠만 상수 3.166811563e-6 Ha/K 와 627.5094740631 kcal/mol/Ha) */}. 반응에서 화학종 수가 바뀌면 이 보정이 반응 자유 에너지에 남습니다([[statistical-thermochemistry]]).
+
+## 직접 해 보기
+
+아래 코드는 보른 식으로 Na⁺의 정전기 용매화 에너지를 어림합니다. 반지름은 PySCF PCM이 Na⁺에 쓰는 공동 반지름 2.7240 Å입니다{/* src: python/expected/solvation_pcm_h2o.txt (PCM cavity radius of Na+) */}. **실행**하고 다음을 읽어 보세요.
+
+1. 물에서 −60.17 kcal/mol입니다. 아래 PCM 계산의 −60.18 kcal/mol과 거의 같습니다{/* src: python/expected/solvation_born_model.txt, python/expected/solvation_pcm_h2o.txt (Na+ dE(PCM)) */}. 공 모양 이온 하나라면 PCM은 보른 모형과 같은 물리를 풉니다.
+2. ε = 2.0이면 −30.48, ε = 20.0이면 −57.90 kcal/mol입니다. ε가 커질수록 빠르게 포화됩니다.
+3. 반지름 2.0 Å와 3.0 Å는 −81.96과 −54.64 kcal/mol입니다. 1 Å 차이로 27 kcal/mol 넘게 바뀝니다{/* src: python/expected/solvation_born_model.txt; −54.64 − (−81.96) = 27.32 유도 */}.
+4. q = −1도 +1과 같은 값입니다. 실제 음이온과 양이온은 수소 결합 방식이 달라 이렇게 대칭이지 않습니다.
+
+<PyRunner client:visible code={bornCode} expected={bornExpected} title="보른 모형과 표준 상태 보정 (NumPy)" />
+
+## 코드로 확인하기
+
+PySCF의 IEF-PCM과 SMD로 세 화학종을 B3LYP/6-31G(d)에서 계산한 스크립트의 핵심입니다{/* src: scripts/examples/solvation_pcm_h2o.py */}. 계산 객체에 `.PCM()`이나 `.SMD()`를 붙이면 SCF 반복마다 반응장이 갱신됩니다. 구조는 기체상 값으로 고정했습니다.
+
+```python
+from pyscf import dft, gto
+
+def run(mol, model=None):
+    mf = dft.RKS(mol)
+    mf.xc, mf.grids.level, mf.conv_tol = "b3lyp", 3, 1e-10
+    if model == "pcm":
+        mf = mf.PCM()
+        mf.with_solvent.method = "IEF-PCM"          # eps 기본값: 물 78.3553
+    elif model == "smd":
+        mf = mf.SMD()
+        mf.with_solvent.solvent = "water"
+    return mf.run()
+
+mol = gto.M(atom="O 0 0 0; H 0.757481 0.586504 0; H -0.757481 0.586504 0", basis="6-31G(d)")
+gas, pcm = run(mol), run(mol, "pcm")
+print((pcm.e_tot - gas.e_tot) * 627.5094740631)    # kcal/mol
+```
+
+```text
+B3LYP/6-31G(d), fixed gas-phase geometries, water eps = 78.3553, PySCF 2.15.1
+species     E_gas / Ha     E_PCM / Ha  dE(PCM) / kcal/mol  dE(SMD) / kcal/mol  SMD CDS part / kcal/mol
+H2O      -76.40681686   -76.41703731               -6.41               -8.18                     1.44
+NH4+     -56.89259086   -57.02286190              -81.75              -82.02                     2.95
+Na+     -162.08122986  -162.17712592              -60.18              -72.22                     0.00
+H2O dipole moment / D: gas 2.0736, IEF-PCM 2.3321, SMD 2.4478
+PCM cavity radius of Na+ = 1.2 x vdW = 2.7240 A = 5.1476 bohr
+SMD cavity radius of Na+ (water) = 2.2700 A
+```
+
+{/* src: python/expected/solvation_pcm_h2o.txt */}
+
+중성인 물은 PCM에서 −6.41 kcal/mol, 양이온 NH₄⁺는 −81.75 kcal/mol로 열 배 넘게 안정해집니다. 물의 쌍극자는 2.0736 D에서 2.3321 D로 커지는데, 반응장이 용질을 분극시킨 결과입니다. Na⁺는 PCM과 SMD가 12 kcal/mol 다릅니다{/* src: python/expected/solvation_pcm_h2o.txt; −60.18 − (−72.22) = 12.04 유도 */}. SMD는 Na⁺에 2.2700 Å의 더 작은 공동 반지름을 쓰고 CDS 항이 0이므로{/* src: python/expected/solvation_pcm_h2o.txt */}, 이 차이는 공동 반지름에서 나옵니다. 보른 코드의 반지름을 2.27로 바꿔 SMD 값과 비교해 보세요.
+
+## 계산화학 실무에서는
+
+흔한 흐름은 암시적 용매 모형으로 구조를 최적화하거나 기체상 구조에서 용매 단일점을 계산한 뒤, 열화학 사이클로 용액 반응 자유 에너지를 구하는 것입니다. [[pka-calculation]], 산화 환원 전위, 이온이 관여하는 반응 장벽이 대표적입니다. 용매 분자의 움직임과 샘플링이 중요하면 [[molecular-dynamics]]나 [[quantum-mechanics-molecular-mechanics|QM/MM]]으로 용매를 명시적으로 다루고, 그때는 [[water-model]]이 용매를 표현합니다.
+
+다음 경우에는 암시적 용매 모형이 체계적으로 틀립니다.
+
+- **특이적 상호작용**: 용질과 용매 사이의 강한 수소 결합, 금속 이온의 배위, 용매가 직접 참여하는 양성자 이동을 담지 못합니다. 가까운 용매 분자 몇 개를 명시적으로 넣고 바깥은 연속 매질로 두는 클러스터–연속체 접근(cluster–continuum approach)을 씁니다.
+- **매개변수 의존**: 위 Na⁺처럼 공동 반지름만 바꿔도 이온의 값이 크게 달라집니다. 서로 다른 모형의 값을 섞어 비교하지 않습니다.
+- **전하가 크거나 작은 이온**: 정전기 항이 $q^2/a$로 커서 작은 매개변수 오차도 큰 에너지 오차가 됩니다.
+- **엔트로피와 형태 변화**: 연속 매질은 용매 구조의 엔트로피를 매개변수로만 담고, 용액에서 바뀌는 용질의 형태 분포는 따로 탐색해야 합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="PCM 에너지와 기체상 에너지의 차가 곧 실험 용매화 자유 에너지다">
+기본 PCM 차이는 정전기 항뿐이고 공동 형성과 분산 항이 빠져 있습니다. 위 물의 PCM과 SMD 값이 다른 것도 이 때문입니다. 실험과 비교하려면 비정전기 항, 구조 이완, 표준 상태를 함께 맞춰야 합니다.
+</Callout>
+
+<Callout type="misconception" title="암시적 용매에서는 수소 결합까지 자동으로 계산된다">
+연속 매질은 평균적인 분극만 표현하므로 특정 방향으로 놓인 수소 결합 하나하나가 없습니다. 수소 결합이 반응의 핵심이면 그 용매 분자를 명시적으로 넣어야 합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="보른 모형에서 반지름이 같은 구형 이온의 전하를 +1에서 +2로 바꾸면 정전기 용매화 에너지는 몇 배가 되나요?"
+  options={['2배', '1/2배', '4배', '변하지 않는다']}
+  answer={2}
+  explanation="ΔG = −(q²/2a)(1 − 1/ε)이므로 q²에 비례합니다. 실습 출력에서도 같은 반지름의 q = +2는 −240.69 kcal/mol로 q = +1의 −60.17 kcal/mol의 4배입니다."
+/>
+
+<Quiz
+  client:visible
+  question="용액에서 A + B → C 반응의 자유 에너지를 기체상 표준 상태(1 atm) 값으로 계산했습니다. 1 M 표준 상태로 바꾸면 298.15 K에서 얼마를 더해야 하나요?"
+  options={['+1.89 kcal/mol', '−3.78 kcal/mol', '0', '−1.89 kcal/mol']}
+  answer={3}
+  explanation="화학종마다 G가 RT ln(24.465) = 1.89 kcal/mol씩 올라갑니다. 생성물 1개 − 반응물 2개 = −1이므로 반응 자유 에너지에는 −1.89 kcal/mol이 더해집니다. 화학종 수가 같은 반응이라면 보정이 상쇄됩니다."
+/>
+
+<Quiz
+  client:visible
+  question="PySCF 출력에서 물의 쌍극자 모멘트가 기체 2.07 D에서 IEF-PCM 2.33 D로 커졌습니다. 그 까닭은?"
+  options={[
+    '용매 속에서 구조를 다시 최적화해 결합 각이 바뀌었기 때문',
+    '반응장이 용질의 전자 밀도를 분극시켰기 때문',
+    'PCM이 물 분자 여러 개를 명시적으로 추가했기 때문',
+    '연속 매질의 표면 전하까지 쌍극자에 더해 계산했기 때문',
+  ]}
+  answer={1}
+  explanation="스크립트는 구조를 고정했고 명시적 용매도 넣지 않았습니다. 쌍극자는 용질의 전자 밀도와 핵으로만 계산합니다. 분극된 매질이 만든 반응장이 SCF 안에서 용질 밀도를 끌어당겨 쌍극자를 키운 것입니다."
+/>
+
+<Quiz
+  client:visible
+  question="암시적 용매 모형만으로 다루기 가장 어려운 경우는?"
+  options={[
+    '극성 용매 속에서 중성 분자가 정전기적으로 안정해지는 정도의 어림',
+    '유전 상수가 다른 두 용매에서의 용매화 에너지 비교',
+    '물 분자가 양성자를 직접 옮겨 주는 반응',
+    '이온이 용매 속에서 안정해지는 경향의 정성적 설명',
+  ]}
+  answer={2}
+  explanation="연속 매질에는 개별 분자가 없으므로 용매 분자가 반응에 직접 참여하는 경로를 표현할 수 없습니다. 이런 경우 그 물 분자를 명시적으로 넣고 바깥을 연속 매질로 두는 클러스터–연속체 접근을 씁니다. 나머지 셋은 평균적인 정전기 효과로 다룰 수 있습니다."
+/>

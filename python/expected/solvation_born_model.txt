@@ -1,0 +1,13 @@
+Na+  a = 2.7240 A, eps = 78.3553:  dG_Born = -60.17 kcal/mol
+eps 의존성 (q = +1, a = 2.7240 A)
+  eps =   1.0000   dG =     0.00 kcal/mol
+  eps =   2.0000   dG =   -30.48 kcal/mol
+  eps =   4.8000   dG =   -48.25 kcal/mol
+  eps =  20.0000   dG =   -57.90 kcal/mol
+  eps =  78.3553   dG =   -60.17 kcal/mol
+반지름과 전하 의존성 (eps = 78.3553)
+  q = +1, a = 2.0000 A   dG =   -81.96 kcal/mol
+  q = +1, a = 3.0000 A   dG =   -54.64 kcal/mol
+  q = +2, a = 2.7240 A   dG =  -240.69 kcal/mol
+  q = -1, a = 2.7240 A   dG =   -60.17 kcal/mol
+V_m(1 atm, 298.15 K) = 24.465 L;  RT ln(V_m / 1 L) = 1.89 kcal/mol

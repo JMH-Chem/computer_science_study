@@ -1,0 +1,21 @@
+B3LYP/6-31G(d), H2O, RRHO thermochemistry at T = 298.15 K, p = 101325 Pa (1 atm)
+optimization converged = True; rotational symmetry number = 2
+harmonic frequencies / cm-1 : 1710.7  3720.8  3844.6
+[energies]                          Ha            kcal/mol
+  E_elec (0 K, nuclei at rest)    -76.40702405
+  ZPE                               0.02113225     13.2607
+  E_elec + ZPE                    -76.38589180
+  thermal correction to U           0.02396683     15.0394   (ZPE included)
+  thermal correction to H           0.02491102     15.6319   (U + RT)
+  H = E_elec + corr(H)            -76.38211303
+  -T*S                             -0.02144564    -13.4573
+  thermal correction to G           0.00346538      2.1746
+  G = E_elec + corr(G)            -76.40355867
+[entropy / cal/(mol K)]
+  S_trans =   34.609
+  S_rot   =   10.522
+  S_vib   =    0.005
+  S_elec  =    0.000
+  S_total =   45.136
+[parts of the thermal energy / kcal/mol]
+  E_trans = 0.8887   E_rot = 0.8887   E_vib = 13.2620 (of which ZPE 13.2607)

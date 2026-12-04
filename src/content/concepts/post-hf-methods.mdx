@@ -1,0 +1,240 @@
+---
+title: MP2·CI·CC 개요
+titleEn: Overview of post-Hartree–Fock methods
+aliases: [post-HF, post-HF methods, post-Hartree–Fock methods, 포스트 HF, 상관 방법, 파동함수 상관 방법, MP2, CI, CISD, FCI, CC, CCSD, "CCSD(T)"]
+level: 3
+tracks: [electronic-structure]
+summary: 평균장 해 위에 상관을 더하는 섭동, 배치 상호작용, 결합 클러스터 방법의 비교.
+prerequisites: [electron-correlation]
+related: [casscf, local-correlation, explicitly-correlated-method]
+applications: [method-basis-selection, noncovalent-interaction]
+contrasts: []
+estimatedMinutes: 55
+references:
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 4장 (배치 상호작용, 절단된 CI와 크기 일관성)"
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 5장 (쌍 이론과 결합 클러스터 근사)"
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 6장 (다체 섭동 이론, MP2)"
+  - text: "Helgaker, Jørgensen & Olsen, Molecular Electronic-Structure Theory (배치 상호작용, 결합 클러스터 이론, 섭동 이론)"
+  - text: "Jensen, Introduction to Computational Chemistry (전자 상관 방법의 비교, 계산 비용, 기저 집합 수렴과 외삽)"
+  - text: "이 사이트의 계산 출력: python/expected/posthf_h2o_hierarchy.txt(scripts/examples/posthf_h2o_hierarchy.py), python/expected/posthf_size_consistency.txt(scripts/examples/posthf_size_consistency.py), tests/scaling.test.ts"
+status: published
+reviewed: false
+---
+
+import ScalingChart from '../../components/viz/ScalingChart';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+
+## 왜 중요한가
+
+post-HF 방법(post-Hartree–Fock methods)은 [[hartree-fock|하트리–폭(HF)]] 행렬식을 기준으로 삼고, 거기서 빠진 [[electron-correlation|전자 상관]]을 더하는 파동함수 방법들입니다. 대표 계열은 섭동 이론(MP2), 배치 상호작용(CI), 결합 클러스터(CC) 세 가지입니다. 기저와 들뜸 수준을 올리면 정확한 답에 체계적으로 다가가므로 DFT 범함수를 평가하는 기준값을 만듭니다.
+
+## 직관으로 이해하기
+
+HF 해를 잘 그린 초안이라고 생각해 보세요. 초안의 전자들은 정해진 오비탈에 앉아 있습니다. 상관을 넣는다는 것은 "전자 둘이 함께 빈 오비탈로 옮겨 간 그림" 같은 다른 배치를 조금씩 겹쳐 그려, 전자들이 서로를 피하는 모습을 표현하는 일입니다. 세 계열은 이 덧그림의 비중을 정하는 규칙이 다릅니다.
+
+- **CI**: 정한 범위의 배치를 모두 늘어놓고, 에너지가 가장 낮아지도록 비중을 한꺼번에 고릅니다.
+- **MP2**: 덧그림이 작은 보정이라고 보고, 보정을 차수별로 더해 2차에서 멈춥니다.
+- **CC**: 들뜸을 "독립적으로 일어나는 사건"으로 다룹니다. 멀리 떨어진 두 분자에서 각각 일어난 들뜸이 동시에 일어나는 경우도 자동으로 셉니다.
+
+- 들뜸을 모두 넣으면(FCI) 그 기저 안의 정확한 답이지만, 배치 수가 계승적으로 늘어납니다.
+- 실제로는 들뜸을 잘라 쓰고, 자르는 방식에 따라 정확도·비용·성질(변분성, 크기 일관성)이 달라집니다.
+- 기준 행렬식 하나가 바닥 상태를 잘 대표할 때만 잘 작동합니다.
+
+## 수식으로 보기
+
+모든 방법은 HF 행렬식 $\Phi_0$와 들뜬 행렬식의 조합으로 파동함수를 씁니다([[electron-correlation]]). $i, j$는 점유 오비탈, $a, b$는 비점유 오비탈입니다.
+
+### 배치 상호작용
+
+배치 상호작용(configuration interaction, CI)은 계수를 [[variational-principle]]으로 정합니다.
+
+$$
+\Psi_{\text{CI}} = \big(1 + \hat C_1 + \hat C_2 + \cdots\big)\,\Phi_0
+$$
+
+$\hat C_n$은 $n$전자 들뜸을 만드는 연산자입니다. 해밀토니안 행렬의 가장 낮은 고유값을 구하므로 에너지는 정확한 값의 상한입니다. 단일·이중 들뜸에서 자른 CISD는 변분적이지만 크기 일관성(size consistency)이 없습니다. 전체 CI(full CI, FCI)는 공간 오비탈 $M$개에 전자를 놓는 모든 행렬식 $\binom{M}{N_\alpha}\binom{M}{N_\beta}$개를 씁니다. $M = 10$, 전자 10개에서 이미 63504개입니다{/* src: tests/scaling.test.ts (determinantCount(10, 5, 5) = 63504n) */}.
+
+### 묄러–플레세트 섭동 이론
+
+묄러–플레세트 섭동 이론(Møller–Plesset perturbation theory)은 폭 연산자의 합을 0차 해밀토니안으로 두는 [[perturbation-theory]]입니다. 2차 에너지(MP2)는 다음과 같습니다.
+
+$$
+E^{(2)} = \frac{1}{4}\sum_{ijab}\frac{\lvert\langle ij\Vert ab\rangle\rvert^2}{\varepsilon_i + \varepsilon_j - \varepsilon_a - \varepsilon_b}
+$$
+
+$\langle ij\Vert ab\rangle$는 반대칭화한 2전자 적분, $\varepsilon$은 오비탈 에너지입니다. 분모가 항상 음수라서 $E^{(2)}$는 0 이하이고, 변분 상한은 아닙니다. HOMO–LUMO 간격이 작으면 분모가 0에 가까워져 보정이 지나치게 커집니다. MP2는 분산 인력을 담는 가장 싼 상관 방법입니다.
+
+### 결합 클러스터
+
+결합 클러스터(coupled cluster, CC)는 들뜸 연산자 $\hat T = \hat T_1 + \hat T_2 + \cdots$를 지수에 둡니다.
+
+$$
+\Psi_{\text{CC}} = e^{\hat T}\Phi_0, \qquad
+e^{\hat T} = 1 + \hat T + \tfrac{1}{2}\hat T^2 + \cdots
+$$
+
+$\hat T_2$에서 자른 CCSD도 $\tfrac12\hat T_2^2$ 항을 통해 두 쌍 들뜸이 동시에 일어난 4중 들뜸을 담아 크기 일관적입니다. 에너지는 변분이 아니라 투영 방정식으로 구하므로 비변분적입니다. CCSD(T)는 CCSD 위에 3중 들뜸을 섭동으로 더하며, 단일 참조 계에서 "황금 표준(gold standard)"이라 불립니다.
+
+| 방법 | 형식적 비용 | 계 크기 2배 | 변분적 | 크기 일관적 |
+|---|---|---|---|---|
+| HF | $N^4$ | ×16 | 예 | 예 |
+| MP2 | $N^5$ | ×32 | 아니오 | 예 |
+| CISD | $N^6$ | ×64 | 예 | 아니오 |
+| CCSD | $N^6$ | ×64 | 아니오 | 예 |
+| CCSD(T) | $N^7$ | ×128 | 아니오 | 예 |
+| FCI | 계승적 | — | 예 | 예 |
+
+{/* src: tests/scaling.test.ts (HF 16, MP2 32, CCSD 64, CCSD(T) 128); CISD ×64 는 유도 — 2^6; 변분성·크기 일관성은 Szabo & Ostlund 4–6장 */}
+
+<Deeper level={3} title="크기 일관성: 100 Å 떨어진 He 두 개">
+
+크기 일관적인 방법이라면 상호작용하지 않는 두 원자의 에너지가 원자 하나의 2배여야 합니다(cc-pVDZ).
+
+| 방법 | 2 × E(He) (Ha) | E(He···He) (Ha) | 차이 (kcal/mol) |
+|---|---|---|---|
+| HF | −5.71032095 | −5.71032095 | 0.0000 |
+| MP2 | −5.76197763 | −5.76197763 | 0.0000 |
+| CISD | −5.77518966 | −5.77472591 | 0.2910 |
+| CCSD | −5.77518966 | −5.77518966 | 0.0000 |
+
+{/* src: python/expected/posthf_size_consistency.txt (scripts/examples/posthf_size_consistency.py, PySCF 2.15.1) */}
+
+1. 전자가 2개인 He 원자에서는 CISD가 곧 FCI이므로, 단량체의 CISD와 CCSD 에너지가 같습니다.
+2. 이량체의 정확한 파동함수에는 두 원자가 동시에 이중 들뜸한 배치, 곧 4중 들뜸이 필요합니다. CISD는 이를 잘라 버려 0.2910 kcal/mol 높게 나옵니다.
+3. CCSD는 $\tfrac12\hat T_2^2$가 그 배치를 두 이중 들뜸의 곱으로 담아 차이가 0입니다. 분자가 커질수록 CISD가 회수하는 상관 에너지의 비율은 줄어듭니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+위젯에서 다음을 순서대로 확인해 보세요.
+
+1. **계 크기 N/N₀**를 2.0에 두고 표의 "2배 시" 열이 ×16, ×32, ×64, ×128인지 보세요{/* src: tests/scaling.test.ts */}.
+2. 슬라이더를 10.0으로 옮기면 CCSD(T)는 10⁷배입니다{/* src: tests/scaling.test.ts (scalingFactor('CCSDT', 10) ≈ 1e7) */}. **기준 방법**을 HF로 두고 "HF 대비" 열을 읽어 보세요.
+3. **공간 오비탈 수 M**과 **전자 수 N**에 10, 10을 넣으면 행렬식 수가 63504입니다. 둘을 함께 늘려 증가 속도를 보세요.
+
+<ScalingChart client:visible />
+
+아래 표는 물 분자(6-31G(d), 산소 1s 동결)에서 같은 기저의 FCI를 기준으로 각 방법이 회수한 상관 에너지입니다.
+
+| 방법 | 총에너지 (Ha) | 상관 에너지 (Ha) | FCI 대비 (%) | CCSD(T) 대비 (%) | FCI와의 차 (kcal/mol) |
+|---|---|---|---|---|---|
+| HF | −76.00909978 | 0 | 0.00 | 0.00 | 123.16 |
+| MP2 | −76.19372779 | −0.18462801 | 94.07 | 94.40 | 7.30 |
+| CISD | −76.19537065 | −0.18627087 | 94.91 | 95.24 | 6.27 |
+| CCSD | −76.20294875 | −0.19384897 | 98.77 | 99.11 | 1.51 |
+| CCSD(T) | −76.20468434 | −0.19558456 | 99.66 | 100.00 | 0.42 |
+| FCI | −76.20536092 | −0.19626114 | 100.00 | 100.35 | 0.00 |
+
+{/* src: python/expected/posthf_h2o_hierarchy.txt (scripts/examples/posthf_h2o_hierarchy.py, PySCF 2.15.1, O–H 0.958 Å, H–O–H 104.5°) */}
+
+HF가 FCI보다 123.16 kcal/mol 높고, CCSD(T)는 그 차이를 0.42 kcal/mol로 줄입니다. 6-31G(d) 안에서의 비교일 뿐 실험값이나 완전 기저 극한과 비교한 것이 아닙니다.
+
+## 코드로 확인하기
+
+위 표를 만든 PySCF 스크립트의 핵심 부분입니다. PySCF는 브라우저에서 실행되지 않으므로 이 컨테이너에서 실행한 출력을 옮겼습니다{/* src: scripts/examples/posthf_h2o_hierarchy.py */}. 모든 방법이 같은 RHF 객체 `mf`를 기준으로 쓰고, FCI는 산소 1s를 뺀 17개 오비탈의 CASCI로 풉니다. 이 FCI 한 번이 나머지를 합친 것보다 훨씬 오래 걸립니다.
+
+```python
+from pyscf import cc, ci, gto, mcscf, mp, scf
+
+GEOM = """
+O   0.000000  0.000000  0.000000
+H   0.757481  0.586504  0.000000
+H  -0.757481  0.586504  0.000000
+"""
+mol = gto.M(atom=GEOM, unit="Angstrom", basis="6-31G(d)", verbose=0)
+mf = scf.RHF(mol).run(conv_tol=1e-11)
+
+e_mp2 = mp.MP2(mf, frozen=1).run().e_corr          # frozen=1: O 1s 동결
+e_cisd = ci.CISD(mf, frozen=1).run(conv_tol=1e-10).e_corr
+mycc = cc.CCSD(mf, frozen=1).run(conv_tol=1e-10, conv_tol_normt=1e-8)
+e_t = mycc.ccsd_t()                                  # 섭동 3중 들뜸 (T)
+t1diag = (mycc.t1**2).sum() ** 0.5 / (2 * mycc.nocc) ** 0.5
+cas = mcscf.CASCI(mf, mol.nao - 1, mol.nelectron - 2)  # 동결 코어 FCI
+e_fci = cas.kernel()[0] - mf.e_tot
+```
+
+```text
+H2O, fixed geometry (O-H 0.958 A, H-O-H 104.5 deg), 6-31G(d), frozen O 1s, PySCF 2.15.1
+basis functions = 18, correlated electrons = 8, correlated orbitals = 17
+method       E_total / Ha   E_corr / Ha  % of FCI  % of CCSD(T)  E - E(FCI) / kcal/mol
+HF           -76.00909978    0.00000000      0.00          0.00                 123.16
+MP2          -76.19372779   -0.18462801     94.07         94.40                   7.30
+CISD         -76.19537065   -0.18627087     94.91         95.24                   6.27
+CCSD         -76.20294875   -0.19384897     98.77         99.11                   1.51
+CCSD(T)      -76.20468434   -0.19558456     99.66        100.00                   0.42
+FCI          -76.20536092   -0.19626114    100.00        100.35                   0.00
+(T) correction = -0.00173559 Ha
+T1 diagnostic (CCSD) = 0.0057
+```
+
+{/* src: python/expected/posthf_h2o_hierarchy.txt */}
+
+마지막 줄의 T1 진단(T1 diagnostic)은 CCSD의 단일 들뜸 진폭 크기로, 단일 참조가 적절한지 가늠하는 지표입니다. 물에서는 0.0057로 작습니다{/* src: python/expected/posthf_h2o_hierarchy.txt */}. `frozen`을 빼면 내껍질 상관이 더해져 상관 에너지가 커지는지 확인해 보세요.
+
+## 계산화학 실무에서는
+
+작은 계에서는 CCSD(T)를 큰 기저로 계산해 범함수 벤치마크와 [[noncovalent-interaction|비공유 상호작용]] 에너지의 기준값으로 씁니다. 밀도 맞춤과 DLPNO 같은 [[local-correlation]] 근사는 실제 비용을 형식적 지수보다 낮춰 큰 분자로 적용 범위를 넓힙니다(방법 선택 가이드의 고정밀 항목).
+
+다음 경우에는 post-HF 결과를 그대로 믿기 어렵습니다.
+
+- **기저 집합 불완전**: 상관 에너지는 [[basis-sets|기저 집합]]에 대한 수렴이 느립니다. 작은 기저의 CCSD(T)는 큰 기저의 DFT보다 나쁠 수 있어, cc-pVXZ 계열의 외삽이나 전자 사이 거리를 직접 넣는 [[explicitly-correlated-method|F12 방법]]을 씁니다.
+- **다참조 성격**: 결합 절단, 다이라디칼, 많은 전이 금속 계는 기준 행렬식 하나가 틀립니다. T1 진단과 자연 오비탈 점유수로 점검하고, 성격이 강하면 [[casscf]]에서 출발합니다.
+- **MP2의 발산과 과대평가**: HOMO–LUMO 간격이 작은 계에서 MP2 보정이 비정상적으로 커지고, 쌓인 방향족 고리의 분산 인력도 지나치게 크게 줄 수 있습니다.
+- **CISD의 크기 일관성 결여**: 분자가 커질수록 오차가 커져, 크기가 다른 계의 에너지 비교에 쓰지 않습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="CCSD(T)는 어떤 분자에서든 정확한 답을 준다">
+"황금 표준"은 단일 참조 성격이 강한 계에서 큰 기저로 계산할 때의 이야기입니다. 위 물 계산의 0.42 kcal/mol도 같은 기저 안의 차이이고, 기저 자체의 오차는 따로 남습니다. 결합이 끊어지는 구조에서는 CCSD(T)도 크게 틀릴 수 있습니다.
+</Callout>
+
+<Callout type="misconception" title="MP2 에너지가 HF보다 낮으니 변분 원리로 더 정확함이 보장된다">
+MP2 에너지는 어떤 시도 파동함수의 기댓값이 아니므로 변분 원리의 대상이 아닙니다. 정확한 에너지보다 낮게 나올 수도 있습니다. 같은 이유로 CCSD와 CCSD(T)도 비변분적이며, 정확도는 기준값과의 비교로 판단합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="계 크기가 3배가 되면, 형식적으로 MP2(N⁵)의 비용은 HF(N⁴)에 비해 몇 배 더 늘어나나요?"
+  options={['1.25배', '3배', '27배', '81배']}
+  answer={1}
+  explanation="MP2는 3⁵ = 243배, HF는 3⁴ = 81배이므로 243 / 81 = 3배입니다. 지수 차가 1이면 크기 배율이 그대로 남습니다. 81배는 HF 자체의 증가이고, 27배는 지수 차를 3으로 잘못 본 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="100 Å 떨어진 He 두 개의 CISD 에너지가 He 원자 하나의 2배보다 0.29 kcal/mol 높게 나왔습니다. 원인은?"
+  options={[
+    '이량체의 SCF가 대칭이 깨진 다른 해로 수렴해 에너지가 높아졌다',
+    'CISD가 두 원자의 동시 이중 들뜸(4중 들뜸)을 빼기 때문',
+    '100 Å에서도 두 He 원자가 서로 끌어당긴다',
+    '두 원자의 기저 함수가 서로 겹쳐 기저 집합 중첩 오차가 생겼다',
+  ]}
+  answer={1}
+  explanation="같은 계산에서 HF, MP2, CCSD는 차이가 0입니다. 상호작용이나 기저 중첩 오차라면 이 방법들에서도 차이가 보여야 합니다. CISD는 각 원자의 이중 들뜸은 담지만 둘이 동시에 일어난 배치는 4중 들뜸이라 잘라 버립니다."
+/>
+
+<Quiz
+  client:visible
+  question="물 분자 표에서 MP2가 회수한 상관 에너지는 FCI의 몇 %이고, CCSD(T)는 FCI와 몇 kcal/mol 다른가요?"
+  options={['94.07 %, 0.42 kcal/mol', '99.66 %, 7.30 kcal/mol', '94.40 %, 1.51 kcal/mol', '100 %, 0 kcal/mol']}
+  answer={0}
+  explanation="MP2 행의 FCI 대비 열은 94.07 %, CCSD(T) 행의 FCI와의 차는 0.42 kcal/mol입니다. 94.40 %는 CCSD(T)를 기준으로 한 MP2의 비율이고, 7.30 kcal/mol은 MP2가 FCI와 다른 양입니다."
+/>
+
+<Quiz
+  client:visible
+  question="CCSD가 크기 일관적인 이유로 가장 알맞은 것은?"
+  options={[
+    '변분 원리로 계수를 정해 에너지가 정확한 값의 상한이 되기 때문',
+    '3중 들뜸을 섭동으로 더하기 때문',
+    '모든 행렬식을 포함하기 때문',
+    'e^T의 T₂²/2 같은 곱 항이 독립된 들뜸의 동시 발생을 담기 때문',
+  ]}
+  answer={3}
+  explanation="e^T를 전개하면 T₂²/2처럼 이중 들뜸 두 개의 곱이 자동으로 생겨, 떨어진 두 조각에서 동시에 일어난 들뜸을 표현합니다. CCSD는 변분적이지 않고, 3중 들뜸 보정은 CCSD(T)의 (T)이며, 모든 행렬식을 쓰는 것은 FCI입니다."
+/>

@@ -1,0 +1,278 @@
+---
+title: 전이상태와 반응 경로(IRC)
+titleEn: Transition states and reaction paths (IRC)
+aliases: [TS, IRC, 전이상태, 고유 반응 좌표, 전이상태 탐색, 안장점 탐색, transition state, transition state search, intrinsic reaction coordinate, saddle point search]
+level: 3
+tracks: [electronic-structure, organic]
+summary: 허수 진동수가 하나인 안장점을 찾고 고유 반응 좌표로 반응물·생성물과 잇는다.
+prerequisites: [vibrational-analysis, chemical-kinetics]
+related: [statistical-thermochemistry, tunneling-correction, quantum-tunneling]
+applications: [catalytic-cycle-energy-span, selectivity-prediction, enzyme-mechanism]
+contrasts: []
+estimatedMinutes: 55
+references:
+  - text: "Jensen, Introduction to Computational Chemistry (전이상태 최적화, 고유벡터 따라가기, 반응 경로와 IRC)"
+  - text: "Cramer, Essentials of Computational Chemistry (전이상태의 확인과 반응 경로, 전이상태 이론)"
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach (화학 반응 속도론과 전이상태 이론, 아이링 식)"
+  - text: "HCN → HNC 이성질화 데이터(HF/6-31G(d), PySCF·geomeTRIC): 이 사이트의 public/data/hcn_isomerization.json, scripts/gen_hcn_isomerization.py, scripts/examples/ts_hcn_irc.py, 출력 python/expected/ts_hcn_irc.txt"
+status: published
+reviewed: false
+---
+
+import ReactionProfile from '../../components/viz/ReactionProfile';
+import PES3D from '../../components/viz/PES3D';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import eyringExpected from '../../../python/expected/ts_eyring.txt?raw';
+
+export const eyringCode = `import numpy as np
+
+# 물리 상수 (CODATA 2018). k_B와 h는 SI 정의값입니다.
+# R = k_B N_A 는 src/lib/units.ts 의 BOLTZMANN_IN_HARTREE_PER_K x HARTREE_IN_KCAL_PER_MOL 로 만듭니다.
+KB = 1.380649e-23                      # J/K
+H = 6.62607015e-34                     # J s
+R = 3.166811563e-6 * 627.5094740631    # kcal/(mol K)
+T = 298.15                             # K
+
+def eyring(dG):
+    # 아이링 식, 전달 계수 1. dG: 활성화 자유 에너지 (kcal/mol)
+    return KB * T / H * np.exp(-dG / (R * T))
+
+def readable(t):
+    # 초를 읽기 쉬운 단위로
+    for unit, sec in [("year", 365.25 * 86400), ("day", 86400), ("h", 3600), ("min", 60)]:
+        if t >= sec:
+            return f"{t / sec:.3g} {unit}"
+    return f"{t:.3g} s"
+
+print(f"k_B T / h = {KB * T / H:.4e} s^-1,   RT = {R * T:.4f} kcal/mol")
+print(f"RT ln 10  = {R * T * np.log(10):.3f} kcal/mol  (장벽이 이만큼 높아지면 k는 1/10)")
+print()
+print(" 장벽/kcal/mol   k/s^-1      반감기 ln2/k")
+for dG in [10.0, 15.0, 20.0, 25.0]:
+    k = eyring(dG)
+    print(f"   {dG:5.1f}      {k:9.3e}    {readable(np.log(2) / k)}")
+
+# HCN -> HNC: HF/6-31G(d) 전이상태의 전자 에너지 차 (public/data/hcn_isomerization.json, meta.ts.relEnergy)
+# ZPE와 엔트로피를 넣지 않은 값을 dG 자리에 넣은 어림입니다.
+dE = 52.1585
+k = eyring(dE)
+print()
+print(f"HCN -> HNC, dE = {dE} kcal/mol: k = {k:.2e} s^-1, 반감기 = {readable(np.log(2) / k)}")
+
+# 바꿔 보기
+#   T = 373.15 로 올리면 20 kcal/mol 반응의 반감기는 몇 배 짧아지나요?
+#   장벽 목록에 21.364 를 넣고 20.0 의 k와 비교해 보세요 (RT ln 10 만큼 차이).
+`;
+
+## 왜 중요한가
+
+전이상태(transition state, TS)는 [[potential-energy-surface|퍼텐셜 에너지 곡면]]에서 반응물 골짜기와 생성물 골짜기를 잇는 가장 낮은 고개, 곧 1차 안장점(first-order saddle point)입니다. 반응물에서 전이상태까지의 높이가 장벽이고, 장벽은 [[chemical-kinetics|반응 속도]]를 지수 함수로 좌우합니다. 그래서 반응 메커니즘을 계산할 때 가장 먼저 찾는 구조이며, 찾은 뒤에는 [[vibrational-analysis|진동수 계산]]과 고유 반응 좌표로 그 구조가 맞는지 확인합니다.
+
+## 직관으로 이해하기
+
+두 골짜기 사이의 산맥을 넘는 길을 떠올려 보세요. 가장 쉬운 길은 산꼭대기가 아니라 능선이 가장 낮게 꺼진 고개를 지납니다. 고개는 길을 따라가면 가장 높은 곳이지만, 능선을 따라 옆으로 보면 가장 낮은 곳입니다.
+
+골짜기 바닥은 공을 놓아 두기만 하면 찾아집니다. 고개는 다릅니다. 한 방향으로는 올라가고 나머지 모든 방향으로는 내려가야 하므로, 어느 방향으로 올라갈지 미리 알아야 합니다. 그래서 전이상태 탐색은 극소 탐색보다 어렵고, 좋은 출발 구조와 곡률 정보가 필요합니다.
+
+- 고개에서 내리막인 방향은 길 방향 하나뿐입니다. 진동 해석에서는 허수 진동수가 정확히 하나로 나타나고, 그 모드가 반응이 진행하는 방향이어야 합니다.
+- 고개를 하나 찾았다고 원하는 두 골짜기를 잇는다는 보장은 없습니다. 양쪽으로 굴려 보아 어느 골짜기에 닿는지 확인해야 합니다.
+- 고개가 조금만 높아져도 넘는 분자의 수는 크게 줄어듭니다.
+
+비유와 달리 분자는 고개를 걸어서 넘지 않습니다. 열 운동으로 우연히 충분한 에너지를 모은 분자만 넘고, 가벼운 수소는 고개 아래를 뚫고 지나가기도 합니다.
+
+## 수식으로 보기
+
+### 정류점의 조건과 허수 진동수
+
+전이상태에서는 기울기가 0이고, 질량 가중 헤시안의 고유값 중 정확히 하나가 음수입니다.
+
+$$
+\begin{gathered}
+\mathbf{g} = \nabla E = \mathbf{0} \\
+\lambda_1 < 0 < \lambda_2 \le \cdots \le \lambda_{3N-6}
+\end{gathered}
+$$
+
+고유값은 $\omega^2$이므로 $\lambda_1 < 0$이면 $\omega_1$이 허수가 되어 출력에 `1226.9i`처럼 표시됩니다. HF/6-31G(d)로 찾은 HCN → HNC 전이상태의 진동수는 1226.9i, 2238.3, 2858.6 cm⁻¹이고, 허수 모드의 변위는 98.6%가 H 원자의 움직임입니다{/* src: python/expected/ts_hcn_irc.txt (harmonic frequencies, imaginary mode share H 98.6%) */}. H가 C–N 결합 둘레를 도는 움직임, 곧 반응 좌표(reaction coordinate) 방향입니다.
+
+### 전이상태를 찾는 방법
+
+- **좌표 스캔**: 결합 길이나 각 하나를 고정하고 나머지를 최적화하며 에너지를 그립니다. 최대점은 전이상태가 아니라 좋은 초기 추측입니다.
+- **고유벡터 따라가기(eigenvector following)**: 헤시안의 가장 낮은 고유벡터 방향으로는 올라가고 나머지로는 내려가는 준뉴턴 최적화입니다. 첫 헤시안을 계산해 주면 훨씬 안정적입니다.
+- **QST**: 반응물과 생성물 구조(QST2), 또는 여기에 추측 구조까지(QST3) 주면 그 사이를 보간해 출발점을 만듭니다.
+- **사슬 방법**: 두 끝 사이에 구조 여러 개를 사슬처럼 놓고 함께 최적화해 최소 에너지 경로를 얻습니다. [[nudged-elastic-band|NEB]]와 문자열 방법(string method)이 대표입니다.
+- **dimer 방법**: 헤시안 없이 가까운 두 구조의 기울기만으로 곡률이 가장 낮은 방향을 찾아 그쪽으로 올라갑니다. 원자 수가 많은 고체 표면 계산 등에서 쓰입니다.
+
+<Deeper level={4} title="고유벡터 따라가기 한 걸음(P-RFO)">
+
+헤시안의 고유벡터 좌표로 기울기를 $g_k$, 고유값을 $\lambda_k$라 하면 뉴턴 걸음은 $\Delta y_k = -g_k/\lambda_k$입니다. 분할 유리 함수 최적화(P-RFO)는 이동량 $\mu$로 각 성분의 방향을 정합니다.
+
+$$
+\begin{gathered}
+\Delta y_1 = \frac{-g_1}{\lambda_1 - \mu_P} \\
+\Delta y_k = \frac{-g_k}{\lambda_k - \mu_N}\ \ (k \ge 2)
+\end{gathered}
+$$
+
+1. $\mu_P$는 아래 2×2 행렬의 큰 고유값이라 $\mu_P \ge \max(\lambda_1, 0)$입니다. 분모가 음수이므로 1번 모드로는 기울기를 따라 올라갑니다.
+
+$$
+\begin{pmatrix}\lambda_1 & g_1 \\ g_1 & 0\end{pmatrix}
+$$
+
+2. $\mu_N$은 나머지 모드로 만든 같은 꼴 행렬의 가장 작은 고유값이라 $\mu_N \le \min(\lambda_k, 0)$입니다. 분모가 양수이므로 나머지로는 내려갑니다.
+3. 헤시안의 음수 고유값 개수와 상관없이 걸음 방향이 정해지므로, 출발 구조가 극소 근처여도 고개를 향해 걸을 수 있습니다.
+
+</Deeper>
+
+### 고유 반응 좌표(IRC)
+
+고유 반응 좌표(intrinsic reaction coordinate, IRC)는 질량 가중 좌표 $q_i = \sqrt{m_i}\,x_i$에서 전이상태로부터 양쪽으로 내려가는 최급강하 경로입니다.
+
+$$
+\frac{d\mathbf{q}}{ds} = -\frac{\mathbf{g}_q}{\lVert \mathbf{g}_q \rVert}, \qquad \mathbf{g}_q = \nabla_{\mathbf{q}} E
+$$
+
+- $s$: 경로를 따라 잰 길이(amu$^{1/2}$ bohr), 출발은 허수 모드의 $+$, $-$ 두 방향입니다.
+
+이 경로의 두 끝이 어느 극소인지 확인해야 그 전이상태가 원하는 반응물과 생성물을 잇는다고 말할 수 있습니다. HCN 예에서 한쪽은 179.17°까지 내려가 HCN에, 다른 쪽은 끝점 최적화 뒤 12.594 kcal/mol의 HNC에 닿았습니다{/* src: python/expected/ts_hcn_irc.txt (IRC 두 방향, 끝점 최적화) */}.
+
+### 장벽과 반응 속도: 아이링 식
+
+전이상태 이론의 아이링 식(Eyring equation)은 활성화 자유 에너지 $\Delta G^\ddagger$로 속도 상수를 줍니다(전달 계수 1).
+
+$$
+k = \frac{k_B T}{h}\,\exp\!\left(-\frac{\Delta G^\ddagger}{RT}\right)
+$$
+
+$\Delta G^\ddagger$가 $RT\ln 10$ = 1.364 kcal/mol 커질 때마다 $k$는 10분의 1이 됩니다(298.15 K){/* src: python/expected/ts_eyring.txt (RT ln 10) */}. 이 식은 전이상태를 한 번 넘은 분자가 되돌아오지 않는다고 가정하고(재교차 없음), 고전적으로 넘는 것만 셉니다(터널링 없음). 두 가정과 그 보정은 [[transition-state-theory]]와 [[tunneling-correction]]에서 다룹니다.
+
+## 직접 해 보기
+
+아래 위젯은 HCN → HNC 이성질화의 이완 스캔입니다. H–C–N 각을 5° 간격으로 고정하고 나머지를 최적화했습니다.
+
+1. **H–C–N 각도** 슬라이더를 75.0°로 옮기세요. 스캔 최대점이고 HCN보다 52.02 kcal/mol 높습니다{/* src: public/data/hcn_isomerization.json (meta.maxPoint: 75°, 52.0236) */}.
+2. 판독 상자의 "전이상태 최적화로 구한 장벽" 52.16 kcal/mol, "전이상태의 각도" 77.5°와 비교하세요{/* src: public/data/hcn_isomerization.json (meta.ts: 77.462°, 52.1585 kcal/mol; 위젯은 소수 둘째·첫째 자리로 표시) */}. 스캔 최대점은 각도가 2.46° 어긋나고 에너지가 0.135 kcal/mol 낮습니다{/* src: 유도 — 77.462 − 75 = 2.462, 52.1585 − 52.0236 = 0.1349 */}.
+3. **재생**을 눌러 H가 C 쪽에서 N 쪽으로 옮겨 가는 동안 C–N 결합이 끊기지 않는지 보세요.
+
+<ReactionProfile client:visible />
+
+모형 곡면에서도 확인해 보세요. 뉴턴법은 기울기가 0인 점이면 어디로든 가므로 안장점 근처에서 시작하면 안장점에 수렴합니다. **시작점**을 (0.30, 0.40)으로 두고 **실행**하면 안장점 −72.25에, (−0.70, 0.70)에서는 안장점 −40.66에 도착합니다{/* src: tests/optimizers.test.ts ("converges to a saddle point from starts near it") */}. 극소 근처나 먼 곳에서 시작하면 안장점에 가지 않으니 출발점이 결과를 정합니다.
+
+<PES3D
+  client:visible
+  mode="contour"
+  methods={['newton']}
+  initialStart={[0.3, 0.4]}
+  hint="등고선을 클릭하거나 슬라이더로 시작점을 정하고 실행을 누르세요. 뉴턴법은 기울기가 0인 가장 가까운 점을 찾으므로 안장점에도 수렴합니다."
+  question="어느 시작점에서 안장점(×)에 도착하고, 어느 시작점에서 극소에 도착하나요? 결과 표의 '도착한 곳'을 비교해 보세요."
+/>
+
+## 코드로 확인하기
+
+아이링 식으로 298.15 K에서 장벽 10, 15, 20, 25 kcal/mol의 속도 상수와 1차 반응의 반감기를 계산합니다. 출력에서 반감기는 2.39×10⁻⁶ s, 0.011 s, 51 s, 2.73일입니다{/* src: python/expected/ts_eyring.txt */}. 장벽이 5 kcal/mol 오를 때마다 반감기는 $e^{5/RT}$ = 4,624배씩 길어집니다{/* src: 유도 — exp(5 / RT), RT = 0.5925 kcal/mol (python/expected/ts_eyring.txt) → 4624.08 */}. 마지막 줄은 HCN의 전자 에너지 장벽 52.1585 kcal/mol을 $\Delta G^\ddagger$ 자리에 넣은 어림으로, 반감기가 6.04×10¹⁷년입니다{/* src: python/expected/ts_eyring.txt; 장벽은 public/data/hcn_isomerization.json meta.ts.relEnergy */}. 영점 에너지와 엔트로피를 넣지 않았고 HF/6-31G(d) 장벽이므로 실제 속도의 예측이 아니라 크기 감각용입니다.
+
+<PyRunner client:visible code={eyringCode} expected={eyringExpected} title="아이링 식 — 장벽 높이와 반감기" />
+
+실제 전이상태 계산은 브라우저에서 돌릴 수 없어, 이 사이트를 만들 때 PySCF와 geomeTRIC으로 실행한 코드의 핵심(줄여 씀)과 출력 일부를 옮깁니다{/* src: scripts/examples/ts_hcn_irc.py */}.
+
+```python
+from pyscf import scf
+from pyscf.geomopt import geometric_solver
+from pyscf.hessian import thermo
+
+# start: 이완 스캔의 최대점(75도) 구조, mf: RHF/6-31G(d)
+conv, mol_ts = geometric_solver.kernel(mf, transition=True, hessian="first+last")  # 전이상태 최적화
+hess = scf.RHF(mol_ts).run().Hessian().kernel()                                      # 해석적 헤시안
+freq = thermo.harmonic_analysis(mol_ts, hess)["freq_wavenumber"]                     # 허수 1개인지 확인
+# 그다음 질량 가중 좌표에서 허수 모드의 +, - 방향으로 최급강하(IRC)
+```
+
+```text
+[TS optimization (geomeTRIC, transition=True)] converged = True
+  H-C-N = 77.46 deg   rel E = 52.1585 kcal/mol   max |gradient| = 5.8e-05 Ha/bohr
+  harmonic frequencies / cm-1: 1226.9i  2238.3  2858.6   (imaginary: 1)
+[IRC toward larger angle] ... 3.20      179.17          0.006   7.4e-04
+  full optimization from the IRC end point: converged = True, H-C-N = 180.00 deg, rel E = 0.000 kcal/mol
+[IRC toward smaller angle] ... 3.90       6.50         13.272   1.7e-02
+  full optimization from the IRC end point: converged = True, H-C-N = 0.00 deg, rel E = 12.594 kcal/mol
+```
+
+{/* src: python/expected/ts_hcn_irc.txt (발췌) */}
+
+## 계산화학 실무에서는
+
+흔한 순서는 "좌표 스캔이나 사슬 방법으로 추측 → 헤시안을 계산해 TS 최적화 → 진동수 계산(허수 1개, 모드 방향 확인) → IRC로 양쪽 끝 확인 → 더 높은 수준의 단일점 에너지 → [[statistical-thermochemistry|열 보정]]으로 $\Delta G^\ddagger$"입니다. 이 결과를 모아 메커니즘을 비교하는 일이 [[reaction-mechanism-calculation]]입니다.
+
+실패하거나 해석을 조심할 경우는 다음과 같습니다.
+
+- **나쁜 초기 추측**: 반응과 무관한 안장점이나 극소로 수렴합니다. 결합이 둘 이상 동시에 바뀌는 반응은 스캔 한 좌표로 추측이 잘 나오지 않습니다.
+- **허수 진동수가 여럿이거나 아주 작음**: 고차 안장점이거나, 메틸 회전 같은 무른 모드와 수치 잡음이 섞인 경우입니다. 모드를 애니메이션으로 보고 판단합니다.
+- **방법 의존**: 장벽은 전자 상관에 민감합니다. 이 페이지의 HF/6-31G(d) 값은 경향 설명용이고 정량적으로 맞는다고 볼 수 없습니다.
+- **TST의 한계**: 수소 이동 반응은 [[quantum-tunneling|터널링]]이 속도를 키우고, 장벽이 넓고 평평하면 재교차로 속도가 줄어듭니다. 용액 반응은 기체상 전이상태와 구조·장벽이 달라질 수 있습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="스캔에서 에너지가 가장 높은 점이 전이상태다">
+스캔 최대점은 고정한 좌표의 격자 위에서 고른 점이라 진짜 안장점이 아닙니다. HCN 예에서 스캔 최대점은 75°, 52.024 kcal/mol이고, 전이상태 최적화 결과는 77.46°, 52.158 kcal/mol입니다{/* src: public/data/hcn_isomerization.json (meta.maxPoint, meta.ts; relEnergy 52.0236, 52.1585 반올림) */}. 스캔 최대점에서 TS 최적화를 시작하고 진동수로 확인해야 합니다.
+</Callout>
+
+<Callout type="misconception" title="허수 진동수가 하나면 원하는 반응의 전이상태다">
+허수 진동수 하나는 1차 안장점이라는 뜻일 뿐, 어떤 두 극소를 잇는지는 말해 주지 않습니다. 허수 모드가 반응하는 원자의 움직임인지 보고, IRC로 양쪽 끝이 의도한 반응물과 생성물인지 확인해야 합니다.
+</Callout>
+
+<Callout type="misconception" title="전자 에너지 장벽을 아이링 식에 넣으면 속도 상수가 나온다">
+아이링 식에는 활성화 자유 에너지가 들어갑니다. 전자 에너지 차에는 영점 에너지, 열 에너지, 엔트로피가 빠져 있어 지수 안에서 큰 오차가 됩니다. 1.364 kcal/mol의 오차가 속도에서는 10배이기 때문입니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="298.15 K에서 어떤 반응의 활성화 자유 에너지가 2.73 kcal/mol 높아졌습니다. 속도 상수는 대략 몇 배가 되나요? (RT ln 10 = 1.364 kcal/mol)"
+  options={['1/2', '1/10', '1/100', '1/1000']}
+  answer={2}
+  explanation="2.73 kcal/mol은 RT ln 10의 약 2배이므로 k는 10⁻², 곧 1/100이 됩니다. 1/10은 1.364 kcal/mol만큼 높아졌을 때의 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="TS 최적화 후 진동수가 412.3i, 85.2i, 그리고 나머지는 모두 실수로 나왔습니다. 올바른 해석은?"
+  options={[
+    '1차 안장점이므로 그대로 전이상태로 보고해도 된다',
+    '2차 안장점이므로 다시 TS 최적화가 필요하다',
+    '허수 진동수는 수치 오류이므로 무시하고 열 보정을 진행한다',
+    '모든 진동수가 양수는 아니므로 극소점으로 보고 반응물로 쓴다',
+  ]}
+  answer={1}
+  explanation="허수 진동수가 2개면 헤시안의 음수 고유값이 2개인 2차 안장점입니다. 반응 방향이 아닌 허수 모드를 따라 구조를 조금 옮겨 다시 TS 최적화합니다. 다만 아주 작은 허수는 수치 잡음일 수도 있으므로 모드 모양을 확인합니다. 극소점이라면 허수 진동수가 하나도 없어야 합니다."
+/>
+
+<Quiz
+  client:visible
+  question="IRC 계산을 하는 가장 중요한 이유는?"
+  options={[
+    '전이상태의 에너지를 더 높은 정확도로 다시 얻기 위해',
+    '전이상태에 남아 있는 허수 진동수를 없애기 위해',
+    '의도한 반응물·생성물과 이어지는지 확인하려고',
+    '전이상태 이론 없이 반응 속도 상수를 직접 계산하기 위해',
+  ]}
+  answer={2}
+  explanation="IRC는 전이상태에서 양쪽으로 최급강하해 어느 극소에 닿는지 보여 줍니다. 전이상태 에너지 자체는 바뀌지 않고, 허수 진동수는 안장점의 본래 성질입니다. 속도 상수는 아이링 식에 자유 에너지를 넣어 따로 구합니다."
+/>
+
+<Quiz
+  client:visible
+  question="HCN 스캔 최대점(75°)의 에너지 52.024 kcal/mol이 전이상태 최적화 값 52.158 kcal/mol보다 낮게 나온 이유로 알맞은 것은?"
+  options={[
+    'HF는 변분 방법이라 스캔 에너지가 언제나 아래쪽에서 참값에 다가가기 때문',
+    '5° 격자의 점만 보고, 고정한 각에서 나머지 좌표를 최소화하기 때문',
+    '스캔 계산에 더 큰 기저 집합을 써서 에너지가 전체적으로 내려갔기 때문',
+    '전이상태 최적화가 수렴하지 않아서 에너지가 실제보다 높게 남았기 때문',
+  ]}
+  answer={1}
+  explanation="이완 스캔은 각도 하나를 고정하고 나머지를 최소화한 점들의 모음이라, 격자 사이에 있는 진짜 안장점(77.46°)을 지나지 않고 보통 그보다 약간 낮습니다. 두 계산의 방법·기저는 같고, TS 최적화는 수렴했으며 허수 진동수가 1개입니다."
+/>

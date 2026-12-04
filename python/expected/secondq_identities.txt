@@ -1,0 +1,9 @@
+M = 6 spin orbitals, |Phi> = |111000>, Fock space dimension 64
+1. {a_p,a_q+} = delta_pq, {a_p,a_q} = {a_p+,a_q+} = 0      max dev 0.0e+00  OK
+2. Wick expansion of a_p+ a_q and a_p+ a_q+ a_s a_r        max dev 0.0e+00  OK
+3. <Phi|{normal-ordered string}|Phi> = 0                   max dev 0.0e+00  OK
+4. H = E_HF + F_N + V_N                                    max dev 1.4e-14  OK
+5. Slater-Condon: <Phi|H|Phi>, <Phi|H|Phi_i^a>, <Phi|H|Phi_ij^ab> max dev 1.8e-15  OK
+6. <Phi|a_i+ a_a a_b+ a_j|Phi> = delta_ij delta_ab         max dev 0.0e+00  OK
+7. [E_pq,E_rs] = d_qr E_ps - d_ps E_rq, [S^2,E_pq] = 0     max dev 0.0e+00  OK
+8. [N, H] = 0                                              max dev 0.0e+00  OK

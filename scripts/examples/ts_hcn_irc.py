@@ -150,7 +150,7 @@ def main():
     e_ts = mf_ts.kernel()
     g_ts = mf_ts.nuc_grad_method().kernel()
     print(f"[TS optimization (geomeTRIC, transition=True)] converged = {conv}")
-    print(f"  H-C-N = {hcn_angle(ts_pos):.2f} deg   rel E = {(e_ts - e_hcn) * HA_TO_KCAL:.3f} kcal/mol   "
+    print(f"  H-C-N = {hcn_angle(ts_pos):.2f} deg   rel E = {(e_ts - e_hcn) * HA_TO_KCAL:.4f} kcal/mol   "
           f"max |gradient| = {np.abs(g_ts).max():.1e} Ha/bohr")
     print(f"  r(C-N) = {np.linalg.norm(ts_pos[1] - ts_pos[0]):.4f} A   r(C-H) = "
           f"{np.linalg.norm(ts_pos[2] - ts_pos[0]):.4f} A   r(N-H) = {np.linalg.norm(ts_pos[2] - ts_pos[1]):.4f} A")
