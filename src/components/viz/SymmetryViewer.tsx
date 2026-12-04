@@ -600,7 +600,7 @@ export default function SymmetryViewer({
         <ol>
           {classification.steps.map((s, i) => (
             <li key={i} className={s.answer ? 'sym-yes' : 'sym-no'}>
-              {s.question} <strong>{s.answer ? '예' : '아니오'}</strong>
+              <SymText text={s.question} /> <strong>{s.answer ? '예' : '아니오'}</strong>
             </li>
           ))}
           <li className="sym-result">
