@@ -257,6 +257,16 @@ export function berendsenRescale(s: MDState, target: number, dt: number, tau: nu
   for (let k = 0; k < 2 * s.n; k++) s.vel[k] *= lam;
 }
 
+/**
+ * Relative total-energy drift (E - E0) / E_ref with E_ref = max(|E0|, K0). Dividing by |E0| alone is
+ * meaningless when the total energy happens to be close to zero (kinetic and potential nearly cancel), so
+ * the kinetic energy at the reference time sets a floor for the scale.
+ */
+export function relativeEnergyDrift(e: number, e0: number, k0: number): number {
+  const ref = Math.max(Math.abs(e0), Math.abs(k0));
+  return ref > 0 ? (e - e0) / ref : 0;
+}
+
 /** True when every coordinate and velocity is finite. */
 export function isFiniteState(s: MDState): boolean {
   for (let k = 0; k < 2 * s.n; k++) if (!Number.isFinite(s.pos[k]) || !Number.isFinite(s.vel[k])) return false;

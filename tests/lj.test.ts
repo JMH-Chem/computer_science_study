@@ -11,6 +11,7 @@ import {
   ljPotential,
   minimumImage,
   pressure,
+  relativeEnergyDrift,
   rdfCurve,
   run,
   temperature,
@@ -58,6 +59,14 @@ describe('pair potential and force', () => {
     expect(ljPotential(LJ_RC - 1e-9)).toBeCloseTo(0, 8);
     expect(ljPotential(LJ_RC)).toBe(0);
     expect(ljPotential(LJ_RC + 0.1)).toBe(0);
+  });
+});
+
+describe('drift measure', () => {
+  it('uses max(|E0|, K0) as the scale', () => {
+    expect(relativeEnergyDrift(-9, -10, 2)).toBeCloseTo(0.1, 12);
+    expect(relativeEnergyDrift(0.5, 0.01, 2)).toBeCloseTo(0.245, 12);
+    expect(relativeEnergyDrift(1, 0, 0)).toBe(0);
   });
 });
 

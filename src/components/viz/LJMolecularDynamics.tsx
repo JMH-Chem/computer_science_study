@@ -12,6 +12,7 @@ import {
   kineticEnergy,
   pressure,
   rdfCurve,
+  relativeEnergyDrift,
   temperature,
   totalEnergy,
   velocityVerletStep,
@@ -51,6 +52,7 @@ interface Readout {
   T: number;
   ePer: number;
   drift: number;
+  dePer: number;
   P: number;
 }
 
@@ -87,6 +89,7 @@ export default function LJMolecularDynamics({
   const sim = useRef<MDState | null>(null);
   const rdf = useRef<Rdf | null>(null);
   const e0 = useRef(0);
+  const k0 = useRef(0);
   const hist = useRef<{ t: number[]; k: number[]; u: number[]; e: number[]; T: number[] }>({ t: [], k: [], u: [], e: [], T: [] });
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -111,7 +114,7 @@ export default function LJMolecularDynamics({
     const s = sim.current;
     if (!s) return;
     const E = totalEnergy(s);
-    setReadout({ step: s.step, time: s.time, T: temperature(s), ePer: E / s.n, drift: (E - e0.current) / Math.abs(e0.current), P: pressure(s) });
+    setReadout({ step: s.step, time: s.time, T: temperature(s), ePer: E / s.n, drift: relativeEnergyDrift(E, e0.current, k0.current), dePer: (E - e0.current) / s.n, P: pressure(s) });
     const h = hist.current;
     const g = rdf.current && rdf.current.samples > 0 ? rdfCurve(rdf.current) : { r: [], g: [] };
     setSeries({
@@ -128,6 +131,7 @@ export default function LJMolecularDynamics({
   const initialize = useCallback(() => {
     sim.current = initSystem({ n, density: rho, temperature: params.current.Tt, seed });
     e0.current = totalEnergy(sim.current);
+    k0.current = kineticEnergy(sim.current);
     hist.current = { t: [], k: [], u: [], e: [], T: [] };
     resetRdf();
     setDiverged(false);
@@ -146,7 +150,10 @@ export default function LJMolecularDynamics({
 
   // Energy reference restarts when the run becomes NVE; g(r) restarts when the target temperature changes.
   useEffect(() => {
-    if (!thermo && sim.current) e0.current = totalEnergy(sim.current);
+    if (!thermo && sim.current) {
+      e0.current = totalEnergy(sim.current);
+      k0.current = kineticEnergy(sim.current);
+    }
   }, [thermo]);
   useEffect(() => {
     resetRdf();
@@ -363,10 +370,14 @@ export default function LJMolecularDynamics({
               <dd>{readout ? formatSig(readout.ePer, 5) : '—'}</dd>
             </div>
             <div>
-              <dt>총 에너지 표류 ΔE/|E₀|</dt>
+              <dt>총 에너지 표류 ΔE/E<sub>ref</sub></dt>
               <dd className="ljmd-drift" data-drift={readout ? readout.drift : 0}>
                 {readout ? `${driftPct >= 0 ? '+' : '−'}${formatSig(Math.abs(driftPct), 3)} %` : '—'}
               </dd>
+            </div>
+            <div>
+              <dt>ΔE/N</dt>
+              <dd>{readout ? formatSig(readout.dePer, 3) : '—'}</dd>
             </div>
             <div>
               <dt>압력 P*(비리얼)</dt>
@@ -380,7 +391,7 @@ export default function LJMolecularDynamics({
           )}
           <p className="viz-caption">
             환산 단위(σ = ε = m = k<sub>B</sub> = 1). 퍼텐셜은 r<sub>c</sub> = {LJ_RC}σ에서 잘라 0이 되도록 이동했고, 적분은 velocity Verlet입니다. 온도는 총 운동량을
-            0으로 고정했으므로 T* = Σmv²/(2N − 2)로 계산합니다. 표류의 기준 E₀는 초기화하거나 열욕을 끈 순간의 값입니다.
+            0으로 고정했으므로 T* = Σmv²/(2N − 2)로 계산합니다. 표류의 기준 E₀와 K₀는 초기화하거나 열욕을 끈 순간의 총·운동 에너지이고, E<sub>ref</sub> = max(|E₀|, K₀)입니다(총 에너지가 0에 가까울 때 |E₀|로만 나누면 비율이 의미를 잃기 때문).
             {thermo
               ? ' 지금은 열욕이 켜져 있어 총 에너지가 보존되지 않는 것이 정상입니다.'
               : ' 지금은 NVE(에너지 보존) 조건입니다.'}{' '}

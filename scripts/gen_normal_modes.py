@@ -13,9 +13,15 @@ exceeds 1e-3 of the largest component is made positive.
 """
 from __future__ import annotations
 
+import os
+
+# Single-threaded arithmetic: multi-threaded integral/BLAS reductions change the summation order
+# between runs, and the optimizer amplifies that noise enough to flip the last rounded digit.
+for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ[_var] = "1"
+
 import json
 import math
-import os
 import shutil
 import sys
 import tempfile

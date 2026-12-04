@@ -6,6 +6,7 @@ import { readdirSync, readFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { cpus } from 'node:os';
 import { startServer, BASE } from './serve.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -64,6 +65,25 @@ const info = (s, n, d) => rec(s, 'INFO', n, d);
 const check = (s, n, ok, d = '') => (ok ? pass(s, n, d) : fail(s, n, d));
 
 // ---------- Helpers ----------
+/** Parallel browser contexts per pooled section: CPU count, clamped to 4-6 (override: CRAWL_WORKERS). */
+const WORKERS = Number(process.env.CRAWL_WORKERS) || Math.min(6, Math.max(4, cpus().length));
+
+/** Run `fn(item, index)` over `items` with at most `n` in flight; results keep the input order. */
+async function pool(items, n, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(n, items.length) }, async () => {
+      for (;;) {
+        const i = next++;
+        if (i >= items.length) return;
+        out[i] = await fn(items[i], i);
+      }
+    }),
+  );
+  return out;
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let origin = '';
 const url = (p) => `${origin}${BASE}/${p.replace(/^\//, '')}`;
@@ -135,6 +155,8 @@ async function hydrated(locator, timeout = 30_000) {
 
 /** Wait until every .viz-frame inside .prose has a canvas or svg. Returns names of frames that never rendered. */
 async function waitWidgets(page, timeout = 60_000) {
+  // A page with no .viz-frame has nothing to wait for (frames are server-rendered); the result is the same empty list.
+  if ((await page.locator('.prose .viz-frame').count()) === 0) return [];
   try {
     await page.waitForFunction(
       () => {
@@ -172,56 +194,56 @@ async function sectionPages(browser) {
   ];
   const jobs = [];
   for (const p of paths) for (const w of [1280, 390]) jobs.push({ p, w });
-  const results = new Array(jobs.length);
-  let next = 0;
-  async function worker() {
-    for (;;) {
-      const i = next++;
-      if (i >= jobs.length) return;
-      const { p, w } = jobs[i];
-      const { ctx, page, log } = await newPage(browser, { width: w, height: w === 390 ? 844 : 900 });
-      const problems = [];
-      try {
-        const resp = await page.goto(url(p), { waitUntil: 'load' });
-        if (!resp || resp.status() !== 200) problems.push(`HTTP ${resp?.status()}`);
-        await scrollThrough(page, 0.8, 120);
-        await sleep(800);
-        const dom = await page.evaluate(() => ({
-          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          h1: document.querySelectorAll('h1').length,
-          broken: [...document.images].filter((im) => im.complete && im.naturalWidth === 0 && im.currentSrc).map((im) => im.currentSrc),
-        }));
-        if (dom.overflow > 1) problems.push(`horizontal scroll +${dom.overflow}px`);
-        if (dom.h1 < 1) problems.push('no h1');
-        if (dom.broken.length) problems.push(`broken images: ${dom.broken.slice(0, 3).join(', ')}`);
-        if (log.console.length) problems.push(`console errors: ${log.console.slice(0, 2).join(' | ')}`);
-        if (log.pageerrors.length) problems.push(`pageerror: ${log.pageerrors.slice(0, 2).join(' | ')}`);
-        if (log.badRequests.length) problems.push(`bad responses: ${log.badRequests.slice(0, 3).join(', ')}`);
-        if (log.failed.length) problems.push(`failed requests: ${log.failed.slice(0, 3).join(', ')}`);
-      } catch (e) {
-        problems.push(`exception: ${String(e.message).split('\n')[0]}`);
-      } finally {
-        await ctx.close();
-      }
-      results[i] = { name: `page /${p} @${w}`, problems };
+  const results = await pool(jobs, WORKERS, async ({ p, w }) => {
+    const { ctx, page, log } = await newPage(browser, { width: w, height: w === 390 ? 844 : 900 });
+    const problems = [];
+    try {
+      const resp = await page.goto(url(p), { waitUntil: 'load' });
+      if (!resp || resp.status() !== 200) problems.push(`HTTP ${resp?.status()}`);
+      await scrollThrough(page, 0.8, 120);
+      await sleep(800);
+      const dom = await page.evaluate(() => ({
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        h1: document.querySelectorAll('h1').length,
+        broken: [...document.images].filter((im) => im.complete && im.naturalWidth === 0 && im.currentSrc).map((im) => im.currentSrc),
+      }));
+      if (dom.overflow > 1) problems.push(`horizontal scroll +${dom.overflow}px`);
+      if (dom.h1 < 1) problems.push('no h1');
+      if (dom.broken.length) problems.push(`broken images: ${dom.broken.slice(0, 3).join(', ')}`);
+      if (log.console.length) problems.push(`console errors: ${log.console.slice(0, 2).join(' | ')}`);
+      if (log.pageerrors.length) problems.push(`pageerror: ${log.pageerrors.slice(0, 2).join(' | ')}`);
+      if (log.badRequests.length) problems.push(`bad responses: ${log.badRequests.slice(0, 3).join(', ')}`);
+      if (log.failed.length) problems.push(`failed requests: ${log.failed.slice(0, 3).join(', ')}`);
+    } catch (e) {
+      problems.push(`exception: ${String(e.message).split('\n')[0]}`);
+    } finally {
+      await ctx.close();
     }
-  }
-  await Promise.all(Array.from({ length: 3 }, worker));
+    return { name: `page /${p} @${w}`, problems };
+  });
   for (const r of results) check(S, r.name, r.problems.length === 0, r.problems.join('; '));
 }
 
 // ---------- c. published concept extras ----------
 async function sectionConcepts(browser) {
   const S = 'concepts';
-  for (const id of published) {
+  // Each concept runs in its own context; results are buffered and recorded in concept order afterwards.
+  const per = await pool(published, WORKERS, async (id) => {
     const tag = `[${id}]`;
+    const out = [];
+    const chk = (name, ok, d = '') => out.push([ok ? 'PASS' : 'FAIL', name, d]);
+    const bad_ = (name, d = '') => out.push(['FAIL', name, d]);
+    let hasFrame = false;
+    let hasRunner = false;
     const { ctx, page, log } = await newPage(browser);
     try {
       await page.goto(url(`concepts/${id}/`), { waitUntil: 'load' });
       await scrollThrough(page, 0.5, 400);
       const missing = await waitWidgets(page);
       const frameCount = await page.locator('.prose .viz-frame').count();
-      check(S, `${tag} widgets render canvas/svg`, missing.length === 0, `${frameCount} .viz-frame${missing.length ? `, empty: ${missing.join(', ')}` : ''}`);
+      hasFrame = frameCount > 0;
+      hasRunner = (await page.locator('.prose section.pyrunner').count()) > 0;
+      chk(`${tag} widgets render canvas/svg`, missing.length === 0, `${frameCount} .viz-frame${missing.length ? `, empty: ${missing.join(', ')}` : ''}`);
 
       // local graph canvas
       let lg = false;
@@ -229,10 +251,10 @@ async function sectionConcepts(browser) {
         await page.locator('.lg-canvas canvas').first().waitFor({ state: 'attached', timeout: 20_000 });
         lg = true;
       } catch { /* reported below */ }
-      check(S, `${tag} local graph canvas`, lg);
+      chk(`${tag} local graph canvas`, lg);
 
       const kx = await page.locator('.katex-error').count();
-      check(S, `${tag} no .katex-error`, kx === 0, `${kx} found`);
+      chk(`${tag} no .katex-error`, kx === 0, `${kx} found`);
 
       const links = await page.evaluate(() => [...new Set([...document.querySelectorAll('a.concept-link')].map((a) => a.href))]);
       const bad = [];
@@ -240,24 +262,24 @@ async function sectionConcepts(browser) {
         const r = await ctx.request.get(h.split('#')[0]);
         if (r.status() !== 200) bad.push(`${r.status()} ${h}`);
       }
-      check(S, `${tag} wikilinks all 200`, links.length > 0 && bad.length === 0, `${links.length} links${bad.length ? `, bad: ${bad.slice(0, 3).join(', ')}` : ''}`);
+      chk(`${tag} wikilinks all 200`, links.length > 0 && bad.length === 0, `${links.length} links${bad.length ? `, bad: ${bad.slice(0, 3).join(', ')}` : ''}`);
 
       // Deeper
       const deeper = page.locator('details.deeper').first();
       if ((await deeper.count()) === 0) {
-        fail(S, `${tag} Deeper opens on click`, 'no details.deeper found');
+        bad_(`${tag} Deeper opens on click`, 'no details.deeper found');
       } else {
         await deeper.scrollIntoViewIfNeeded();
         const before = await deeper.evaluate((d) => d.open);
         await deeper.locator('summary').click();
         const after = await deeper.evaluate((d) => d.open);
-        check(S, `${tag} Deeper opens on click`, !before && after, `before=${before} after=${after}`);
+        chk(`${tag} Deeper opens on click`, !before && after, `before=${before} after=${after}`);
       }
 
       // Quiz
       const quiz = page.locator('section.quiz').first();
       if ((await quiz.count()) === 0) {
-        fail(S, `${tag} Quiz select → check → result`, 'no section.quiz found');
+        bad_(`${tag} Quiz select → check → result`, 'no section.quiz found');
       } else {
         await quiz.scrollIntoViewIfNeeded();
         await hydrated(quiz);
@@ -267,18 +289,23 @@ async function sectionConcepts(browser) {
         try {
           verdict = (await quiz.locator('.quiz__verdict').first().innerText({ timeout: 5000 })).trim();
         } catch { /* empty */ }
-        check(S, `${tag} Quiz select → check → result`, /정답입니다|오답입니다/.test(verdict), `result: "${verdict}"`);
+        chk(`${tag} Quiz select → check → result`, /정답입니다|오답입니다/.test(verdict), `result: "${verdict}"`);
       }
 
       await sleep(300);
       const noise = [...log.console, ...log.pageerrors];
-      check(S, `${tag} no console/page errors during interactions`, noise.length === 0, noise.slice(0, 2).join(' | '));
+      chk(`${tag} no console/page errors during interactions`, noise.length === 0, noise.slice(0, 2).join(' | '));
     } catch (e) {
-      fail(S, `${tag} exception`, String(e.message).split('\n')[0]);
+      bad_(`${tag} exception`, String(e.message).split('\n')[0]);
     } finally {
       await ctx.close();
     }
-  }
+    return { id, out, hasFrame, hasRunner };
+  });
+  for (const r of per) for (const [st, name, d] of r.out) rec(S, st, name, d);
+  // Pages that have neither an interactive widget nor a PyRunner (informational; not graded).
+  const plain = per.filter((r) => !r.hasFrame && !r.hasRunner).map((r) => r.id);
+  info(S, 'published concepts with neither a widget (.viz-frame) nor a PyRunner', plain.length ? `${plain.length}: ${plain.join(', ')}` : 'none');
 }
 
 // ---------- d. scf PyRunner ----------
@@ -562,7 +589,8 @@ async function sectionJsSize(browser) {
     }
     return total / 1024;
   };
-  for (const id of published) {
+  const per = await pool(published, WORKERS, async (id) => {
+    const out = [];
     const { ctx, page } = await newPage(browser);
     const atLoad = [];
     const later = [];
@@ -575,19 +603,21 @@ async function sectionJsSize(browser) {
     try {
       await page.goto(url(`concepts/${id}/`), { waitUntil: 'load' });
       const kbLoad = await gz(atLoad);
-      info(S, `[${id}] JS received by load event (before scroll/interaction)`, `${atLoad.length} files, ${kbLoad.toFixed(1)} KB gzip (${kbLoad <= BUDGET ? 'within' : 'OVER'} ${BUDGET} KB budget)`);
+      out.push(['INFO', `[${id}] JS received by load event (before scroll/interaction)`, `${atLoad.length} files, ${kbLoad.toFixed(1)} KB gzip (${kbLoad <= BUDGET ? 'within' : 'OVER'} ${BUDGET} KB budget)`]);
       await scrollThrough(page, 0.5, 300);
       await waitWidgets(page);
       await sleep(1500);
       const all = [...atLoad, ...later];
       const kbAll = await gz(all);
-      info(S, `[${id}] JS after full scroll (every island hydrated, lazy 3Dmol/cytoscape/uPlot included)`, `${all.length} files, ${kbAll.toFixed(1)} KB gzip (${kbAll <= BUDGET ? 'within' : 'OVER'} ${BUDGET} KB budget)`);
+      out.push(['INFO', `[${id}] JS after full scroll (every island hydrated, lazy 3Dmol/cytoscape/uPlot included)`, `${all.length} files, ${kbAll.toFixed(1)} KB gzip (${kbAll <= BUDGET ? 'within' : 'OVER'} ${BUDGET} KB budget)`]);
     } catch (e) {
-      fail(S, `[${id}] js size exception`, String(e.message).split('\n')[0]);
+      out.push(['FAIL', `[${id}] js size exception`, String(e.message).split('\n')[0]]);
     } finally {
       await ctx.close();
     }
-  }
+    return out;
+  });
+  for (const out of per) for (const [st, name, d] of out) rec(S, st, name, d);
 }
 
 // ---------- 3. remaining screenshots ----------
@@ -667,8 +697,10 @@ try {
         console.error(`[${n}] done in ${((Date.now() - t) / 1000).toFixed(1)}s`);
       }
     })();
-  tasks.push(lane(['pages', 'search', 'glossary', 'theme', 'jssize']));
-  tasks.push(lane(['scf', 'concepts']));
+  tasks.push(lane(['pages']));
+  tasks.push(lane(['search', 'glossary', 'theme', 'jssize']));
+  tasks.push(lane(['concepts']));
+  tasks.push(lane(['scf']));
   tasks.push(lane(['huckel', 'map']));
   tasks.push(lane(['shots']));
   await Promise.all(tasks);

@@ -149,8 +149,10 @@ export default function NormalModeViewer({
   useEffect(() => {
     if (!viewer || !data || viewDone.current) return;
     draw(phase.current);
-    chemistryView(viewer, 15);
+    // The contract geometry lies in the yz plane: look along x (slightly rotated) to see the plane nearly face-on.
+    chemistryView(viewer, 15, 20);
     fitToRadius(viewer, Math.max(...data.atoms.map((a) => Math.hypot(a.x, a.y, a.z))) + 0.9);
+    viewer.zoom(1.5);
     viewer.render();
     viewDone.current = true;
   }, [viewer, data, draw]);

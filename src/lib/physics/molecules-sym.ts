@@ -147,7 +147,7 @@ function methane(): SymMolecule {
     pointGroup: 'Td',
     order: 24,
     elements: [
-      ...dirs.map((d, i): SymElement => ({ id: `c3-${i}`, kind: 'C', dir: d, n: 3, label: 'C₃', tag: `(C–H${i + 1})` })),
+      ...dirs.map((d, i): SymElement => ({ id: `c3-${i}`, kind: 'C', dir: d, n: 3, label: 'C₃', tag: `(1–${i + 2})` })),
       ...axes.map(([nm, d]): SymElement => ({ id: `c2-${nm}`, kind: 'C', dir: d, n: 2, label: 'C₂', tag: `(${nm})` })),
       ...axes.map(([nm, d]): SymElement => ({ id: `s4-${nm}`, kind: 'S', dir: d, n: 4, powers: [1, 3], label: 'S₄', tag: `(${nm})` })),
       ...planes.map((d, i): SymElement => ({ id: `sd${i}`, kind: 'sigma', dir: d, label: 'σ_d', sub: 'd' })),
@@ -159,7 +159,7 @@ function methane(): SymMolecule {
       { label: '6S₄', size: 6 },
       { label: '6σ_d', size: 6 },
     ],
-    note: '세 C₂ 축(x, y, z)은 각각 S₄ 축과 겹칩니다. C₃ 축은 C–H 결합 방향입니다.',
+    note: '세 C₂ 축(x, y, z)은 각각 S₄ 축과 겹칩니다. C₃ 축은 C–H 결합 방향입니다(표시는 원자 번호, 예: C₃(1–2)는 원자 1–2 결합 축).',
   };
 }
 

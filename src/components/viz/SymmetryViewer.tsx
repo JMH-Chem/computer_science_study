@@ -82,11 +82,69 @@ export function drawBallStick(
   return h;
 }
 
-/** Initial camera: z up, seen from slightly above (same composition as OrbitalViewer). */
-export function chemistryView(viewer: GLViewer, elevationDeg = 25): void {
-  viewer.rotate(elevationDeg, 'x');
-  viewer.rotate(-120, 'y');
-  viewer.rotate(-90, 'x');
+/**
+ * Camera looking at the origin from azimuth phi (from +x toward +y) and elevation theta above the xy plane,
+ * with +z pointing up on screen. The model rotation is R = Rx(theta - 90°) Rz(-90° - phi), written as a
+ * quaternion into the view (3Dmol view = [x, y, z, distance, qx, qy, qz, qw]); position and zoom are kept.
+ */
+export function chemistryView(viewer: GLViewer, elevationDeg = 25, azimuthDeg = 30): void {
+  const a = ((-90 - azimuthDeg) * Math.PI) / 180;
+  const b = ((elevationDeg - 90) * Math.PI) / 180;
+  const sx = Math.sin(b / 2);
+  const cx = Math.cos(b / 2);
+  const sz = Math.sin(a / 2);
+  const cz = Math.cos(a / 2);
+  const v = viewer.getView() as number[];
+  viewer.setView([v[0], v[1], v[2], v[3], sx * cz, -sx * sz, cx * sz, cx * cz] as never);
+}
+
+type XYZ = { x: number; y: number; z: number };
+interface Mesh {
+  vertexArr: XYZ[];
+  normalArr: XYZ[];
+  faceArr: number[];
+}
+
+/**
+ * Double-sided disc of radius R through the origin with unit normal n (a mirror plane) and a point just
+ * outside its rim for the label.
+ */
+function discMesh(n: Vec3, R: number, segments = 72): { mesh: Mesh; labelAt: XYZ } {
+  // in-plane orthonormal basis (b points "up" where possible)
+  let b: Vec3 = [-n[0] * n[2], -n[1] * n[2], 1 - n[2] * n[2]];
+  let bl = Math.hypot(...b);
+  if (bl < 1e-6) {
+    b = [1, 0, 0];
+    bl = 1;
+  }
+  b = [b[0] / bl, b[1] / bl, b[2] / bl];
+  const a: Vec3 = [b[1] * n[2] - b[2] * n[1], b[2] * n[0] - b[0] * n[2], b[0] * n[1] - b[1] * n[0]];
+  const at = (r: number, t: number): XYZ => ({
+    x: r * (Math.cos(t) * a[0] + Math.sin(t) * b[0]),
+    y: r * (Math.cos(t) * a[1] + Math.sin(t) * b[1]),
+    z: r * (Math.cos(t) * a[2] + Math.sin(t) * b[2]),
+  });
+  const up = { x: n[0], y: n[1], z: n[2] };
+  const down = { x: -n[0], y: -n[1], z: -n[2] };
+  const mesh: Mesh = { vertexArr: [], normalArr: [], faceArr: [] };
+  for (const [normal, flip] of [
+    [up, false],
+    [down, true],
+  ] as const) {
+    const base = mesh.vertexArr.length;
+    mesh.vertexArr.push({ x: 0, y: 0, z: 0 });
+    mesh.normalArr.push(normal);
+    for (let k = 0; k < segments; k++) {
+      mesh.vertexArr.push(at(R, (2 * Math.PI * k) / segments));
+      mesh.normalArr.push(normal);
+    }
+    for (let k = 0; k < segments; k++) {
+      const i1 = base + 1 + k;
+      const i2 = base + 1 + ((k + 1) % segments);
+      mesh.faceArr.push(...(flip ? [base, i2, i1] : [base, i1, i2]));
+    }
+  }
+  return { mesh, labelAt: at(R * 1.08, Math.PI / 6) };
 }
 
 /**
@@ -106,6 +164,8 @@ export function fitToRadius(viewer: GLViewer, R: number): void {
   viewer.addModel(`6\nbox\n${pts.map((p) => `He ${p.join(' ')}`).join('\n')}\n`, 'xyz');
   viewer.setStyle({}, {});
   viewer.zoomTo();
+  // zoomTo fits the box diagonal (2*sqrt(3)*R); a sphere of radius R only needs about 1/sqrt(3) of that.
+  viewer.zoom(1.25);
 }
 
 /** Respect the user's reduced-motion preference (browser only). */
@@ -301,17 +361,18 @@ export default function SymmetryViewer({
         const u = e.dir as Vec3;
         const len = Math.hypot(...u);
         const d = [u[0] / len, u[1] / len, u[2] / len];
-        const t = 0.006;
         const color = e.sub === 'h' ? colH : e.sub === 'd' ? colD : colV;
-        h.shapes.push(
-          viewer.addCylinder({
-            start: { x: -t * d[0], y: -t * d[1], z: -t * d[2] },
-            end: { x: t * d[0], y: t * d[1], z: t * d[2] },
-            radius: R * 0.92,
-            color,
-            alpha: isSel ? 0.5 : 0.28,
-            fromCap: 1,
-            toCap: 1,
+        const disc = discMesh(d as Vec3, R * 0.95);
+        h.shapes.push(viewer.addCustom({ ...disc.mesh, color, alpha: isSel ? 0.55 : 0.32 }));
+        h.labels.push(
+          viewer.addLabel(plain(e.label), {
+            position: disc.labelAt,
+            fontColor: color,
+            backgroundColor: bg,
+            backgroundOpacity: 0.6,
+            fontSize: 12,
+            inFront: true,
+            alignment: 'center',
           }),
         );
       } else if (e.kind === 'i') {
@@ -351,9 +412,8 @@ export default function SymmetryViewer({
     if (!viewer || animating) return;
     drawAtoms(positions);
     if (viewSet.current !== mol.id) {
-      viewer.setView([0, 0, 0, 0, 0, 0, 0, 1] as never);
-      chemistryView(viewer);
-      fitToRadius(viewer, Math.max(...mol.atoms.map((a) => Math.hypot(a.x, a.y, a.z))) + 1.1);
+      chemistryView(viewer, 25, 40);
+      fitToRadius(viewer, Math.max(...mol.atoms.map((a) => Math.hypot(a.x, a.y, a.z))) + 1.4);
       viewer.render();
       viewSet.current = mol.id;
     }
@@ -535,7 +595,7 @@ export default function SymmetryViewer({
         </div>
       </div>
 
-      <details className="sym-flow">
+      <details className="sym-flow" open>
         <summary>점군 판정 흐름도에서 이 분자가 지나는 길</summary>
         <ol>
           {classification.steps.map((s, i) => (

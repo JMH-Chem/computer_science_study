@@ -6,20 +6,31 @@ Output: public/data/butane_torsion.json. Progress goes to stderr, a summary to s
 
 Every point (0, 10, ..., 360 deg; 0 = syn eclipsed, 180 = anti) is a geomeTRIC optimization of
 all coordinates with the C1-C2-C3-C4 dihedral fixed (`$set dihedral`).
-* 180 -> 0 deg: sequential scan, each point started from the previous optimized structure with
-  the C3 half of the molecule rotated by -10 deg about the C2-C3 bond.
-* 190 -> 360 deg: each point started from the mirror image (y -> -y in the standard frame) of the
-  optimized structure at 360 - phi, then optimized independently. The mirror image only provides
+* 180 deg is optimized first (from an idealized anti structure).
+* 0 -> 170 deg: each point starts from the optimized 180-deg structure with the C3 half of the
+  molecule rigidly rotated about the C2-C3 bond to the target dihedral.
+* 190 -> 360 deg: each point starts from the mirror image (y -> -y in the standard frame) of the
+  optimized structure at 360 - phi and is optimized independently. The mirror image only provides
   the starting structure; the energy is recomputed and optimized, so the 180-deg symmetry of the
   profile is a genuine check, not an assumption.
+Determinism: every optimization is independent and single-threaded (OMP/BLAS threads = 1), so
+results do not depend on summation order; the independent points run in a pool of worker processes.
 Standard frame: midpoint of C2-C3 at the origin, C2 -> C3 along +z, C1 in the xz plane (x > 0).
 """
 from __future__ import annotations
 
+import os
+
+# Single-threaded arithmetic in every process: multi-threaded integral/BLAS reductions change the
+# summation order between runs, and the optimizer amplifies that noise into the rounded digits.
+for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ[_var] = "1"
+
 import json
 import math
-import os
+import multiprocessing
 import shutil
+from concurrent.futures import ProcessPoolExecutor
 import sys
 import tempfile
 import time
@@ -175,18 +186,24 @@ def main():
     assert abs(dihedral(pos) - 180.0) < 1e-6
 
     result = {}
-    for phi in range(180, -1, -STEP):
-        start = pos if phi == 180 else rotate_c3_side(pos, -STEP)
-        pos, e = constrained_opt(start, float(phi))
-        result[phi] = (pos, e)
-        log(f"dihedral {phi:3d}: E = {e:.8f} Ha  ({time.time() - t0:.0f} s)")
+    pos180, e180 = constrained_opt(pos, 180.0)
+    result[180] = (pos180, e180)
+    log(f"dihedral 180: E = {e180:.8f} Ha  ({time.time() - t0:.0f} s)")
     mirror = np.diag([1.0, -1.0, 1.0])
-    for phi in range(180 + STEP, 361, STEP):
-        start = result[360 - phi][0] @ mirror
-        p, e = constrained_opt(start, float(phi))
-        result[phi] = (p, e)
-        log(f"dihedral {phi:3d}: E = {e:.8f} Ha  (mirror of {360 - phi} deg: "
-            f"{(e - result[360 - phi][1]) * HA_TO_KCAL:+.4f} kcal/mol)  ({time.time() - t0:.0f} s)")
+    workers = max(1, min(4, os.cpu_count() or 1))
+    ctx = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(max_workers=workers, mp_context=ctx) as pool:
+        first = list(range(0, 180, STEP))
+        starts = [rotate_c3_side(pos180, phi - 180) for phi in first]
+        for phi, (p, e) in zip(first, pool.map(constrained_opt, starts, [float(x) for x in first])):
+            result[phi] = (p, e)
+            log(f"dihedral {phi:3d}: E = {e:.8f} Ha  ({time.time() - t0:.0f} s)")
+        second = list(range(180 + STEP, 361, STEP))
+        starts = [result[360 - phi][0] @ mirror for phi in second]
+        for phi, (p, e) in zip(second, pool.map(constrained_opt, starts, [float(x) for x in second])):
+            result[phi] = (p, e)
+            log(f"dihedral {phi:3d}: E = {e:.8f} Ha  (mirror of {360 - phi} deg: "
+                f"{(e - result[360 - phi][1]) * HA_TO_KCAL:+.4f} kcal/mol)  ({time.time() - t0:.0f} s)")
 
     phis = list(range(0, 361, STEP))
     E = np.array([result[p][1] for p in phis])
@@ -220,8 +237,9 @@ def main():
             "system": "n-butane C4H10, C1-C2-C3-C4 dihedral (0 = syn eclipsed, 180 = anti)",
             "notes": "Relaxed scan: each point is a geomeTRIC optimization with only the C-C-C-C dihedral fixed. "
                      "HF/6-31G(d) chosen for cost; no electron correlation and no dispersion, energies without "
-                     "zero-point correction. Points 190-360 deg were started from mirror images of the 170-0 deg "
-                     "structures and optimized independently. relEnergy is relative to the anti (180 deg) point "
+                     "zero-point correction. Points 0-170 deg were started from the optimized anti structure rigidly "
+                     "rotated about the central bond; points 190-360 deg from mirror images of the 170-0 deg "
+                     "structures; every point was optimized independently. relEnergy is relative to the anti (180 deg) point "
                      "(1 Ha = 627.5094740631 kcal/mol). Gauche minimum and barriers are grid values "
                      f"({STEP} deg step), not interpolated. xyz: middle C-C bond on the z axis "
                      "(C2 -> C3 = +z, midpoint at origin), C1 in the xz plane.",

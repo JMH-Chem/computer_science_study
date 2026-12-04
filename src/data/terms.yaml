@@ -104,6 +104,11 @@ terms:
   - ko: 볼츠만 가중
     en: Boltzmann weighting
     def: 에너지에 따른 볼츠만 인자로 각 상태의 비중을 정하는 일.
+  - ko: 결합 길이 교대
+    en: bond length alternation
+    abbr: BLA
+    note: 확인 필요
+    def: 켤레 사슬에서 단일·이중 결합 길이가 번갈아 나타나는 정도.
   - ko: 결합 차수
     en: bond order
     def: 두 원자 사이 결합의 정도를 나타내는 값.
@@ -135,6 +140,9 @@ terms:
     avoid:
       - 표준 앙상블
     def: 입자 수, 부피, 온도가 일정한 통계 앙상블.
+  - ko: 정준 오비탈
+    en: canonical orbital
+    def: 폭 행렬을 대각화해 얻는, 오비탈 에너지가 정해진 오비탈.
   - ko: 직교 좌표
     en: Cartesian coordinates
     avoid:
@@ -147,6 +155,13 @@ terms:
   - ko: 지표표
     en: character table
     def: 점군의 기약 표현마다 대칭 조작의 지표를 모은 표.
+  - ko: 화학적 정확도
+    en: chemical accuracy
+    def: 실험과 견줄 때 화학적으로 쓸 만하다고 보는 에너지 오차 기준.
+  - ko: 화학자 표기
+    en: chemists' notation
+    note: 확인 필요
+    def: 이전자 적분을 같은 전자의 오비탈끼리 묶어 적는 표기.
   - ko: 클러스터–연속체 접근
     en: cluster–continuum approach
     note: 확인 필요
@@ -197,6 +212,9 @@ terms:
   - ko: 형태 탐색
     en: conformational search
     def: 분자의 가능한 형태를 체계적으로 또는 무작위로 찾는 절차.
+  - ko: 원뿔 교차점
+    en: conical intersection
+    def: 두 전자 상태의 퍼텐셜 에너지 곡면이 원뿔 꼴로 만나는 점.
   - ko: 축약
     en: contraction
     note: 축약 기저 함수; 확인 필요
@@ -225,6 +243,10 @@ terms:
     en: Coulomb operator
     abbr: J
     def: 전자 밀도가 만드는 평균 반발 퍼텐셜을 나타내는 연산자.
+  - ko: 카운터포이즈 보정
+    en: counterpoise correction
+    abbr: CP
+    def: 상대 분자의 기저 함수를 빌려 쓰는 효과를 덜어내는 보정.
   - ko: 결합 클러스터
     en: coupled cluster
     abbr: CC
@@ -416,6 +438,9 @@ terms:
     avoid:
       - 페르미 에너지
     def: 절대 영도에서 전자가 채워진 가장 높은 에너지 준위.
+  - ko: 일차 안장점
+    en: first-order saddle point
+    def: 헤시안의 음의 고유값이 하나뿐인 정류점으로, 전이상태에 해당.
   - ko: 폭 행렬
     en: Fock matrix
     abbr: F
@@ -618,6 +643,9 @@ terms:
       - 내재 반응 좌표
     note: 확인 필요
     def: 전이상태에서 반응물과 생성물로 내려가는 최소 에너지 경로.
+  - ko: 등결합 반응
+    en: isodesmic reaction
+    def: 반응물과 생성물의 결합 종류와 개수가 같게 짠 반응.
   - ko: 등온등압 앙상블
     en: isothermal–isobaric ensemble
     avoid:
@@ -662,6 +690,9 @@ terms:
   - ko: 리간드장 이론
     en: ligand field theory
     def: 결정장 이론에 공유 결합 효과를 더한 이론.
+  - ko: 선탐색
+    en: line search
+    def: 정한 방향을 따라 에너지가 가장 낮아지는 보폭을 찾는 탐색.
   - ko: 원자 오비탈 선형 결합
     en: linear combination of atomic orbitals
     abbr: LCAO
@@ -763,6 +794,13 @@ terms:
     abbr: NEVPT2
     note: 확인 필요
     def: 다참조 파동함수에 동적 상관을 더하는 이차 섭동 이론.
+  - ko: 자연 오비탈 점유수
+    en: natural orbital occupation number
+    abbr: NOON
+    def: 밀도 행렬을 대각화해 얻은 자연 오비탈의 전자 점유수.
+  - ko: 준축퇴
+    en: near-degeneracy
+    def: 에너지가 거의 같은 오비탈이나 상태가 여럿 있는 상황.
   - ko: 뉴턴–랩슨 방법
     en: Newton–Raphson method
     avoid:
@@ -771,6 +809,10 @@ terms:
   - ko: 마디
     en: node
     def: 파동함수가 영이 되며 부호가 바뀌는 지점이나 면.
+  - ko: 비단열 결합
+    en: nonadiabatic coupling
+    note: 확인 필요
+    def: 핵의 움직임이 서로 다른 전자 상태를 섞는 정도.
   - ko: 비결합 상호작용
     en: nonbonded interaction
     avoid:
@@ -792,6 +834,10 @@ terms:
       - 정규화
     note: 정규화는 normalization의 다른 번역; 확인 필요
     def: 파동함수의 전체 확률을 하나로 맞추는 일.
+  - ko: 핵 독립 화학적 이동
+    en: nucleus-independent chemical shift
+    abbr: NICS
+    def: 고리 중심 같은 빈 공간에 가상 탐침을 두고 구한 자기 차폐.
   - ko: 관측 가능량
     en: observable
     avoid:
@@ -892,6 +938,9 @@ terms:
       - 퍼텐셜 에너지 표면
     note: 퍼텐셜/포텐셜, 곡면/표면 표기 병존; 확인 필요
     def: 핵의 배치에 따른 전자 에너지를 나타낸 함수.
+  - ko: 원시 가우스 함수
+    en: primitive Gaussian
+    def: 수축하지 않은 낱개의 가우스 함수.
   - ko: 생산 계산
     en: production run
     note: 확인 필요
@@ -954,6 +1003,9 @@ terms:
     avoid:
       - 역 격자
     def: 실제 격자의 푸리에 변환에 대응하는 격자.
+  - ko: 환산 질량
+    en: reduced mass
+    def: 두 입자의 상대 운동을 한 입자로 바꿔 쓸 때의 유효 질량.
   - ko: 위치 선택성
     en: regioselectivity
     avoid:
@@ -965,6 +1017,9 @@ terms:
   - ko: 상대론 효과
     en: relativistic effect
     def: 빠르게 움직이는 전자에서 나타나는 상대성 이론의 효과.
+  - ko: 이완 스캔
+    en: relaxed scan
+    def: 한 좌표를 고정해 가며 나머지 좌표는 매번 최적화하는 스캔.
   - ko: 공명 적분
     en: resonance integral
     abbr: β
@@ -989,6 +1044,9 @@ terms:
     en: rigid rotor–harmonic oscillator approximation
     abbr: RRHO
     def: 회전은 강체, 진동은 조화로 보는 열화학 근사.
+  - ko: 고리 전류
+    en: ring current
+    def: 자기장이 고리 모양 켤레 계에 유도하는 전자의 순환 전류.
   - ko: 로타안 방정식
     en: Roothaan equations
     avoid:
@@ -1109,6 +1167,9 @@ terms:
     avoid:
       - 정상점
     def: 기울기가 영이 되는 퍼텐셜 곡면의 점.
+  - ko: 정상 상태
+    en: stationary state
+    def: 에너지가 일정하고 확률 밀도가 시간에 따라 변하지 않는 상태.
   - ko: 최급강하법
     en: steepest descent
     avoid:
@@ -1176,6 +1237,9 @@ terms:
     avoid:
       - 시험 함수
     def: 변분법에서 바닥 상태를 근사하려고 가정하는 함수.
+  - ko: 신뢰 반경
+    en: trust radius
+    def: 이차 모형을 믿고 한 번에 움직일 수 있는 최대 거리.
   - ko: 터널링
     en: tunneling
     avoid:
@@ -1202,6 +1266,10 @@ terms:
     en: unrestricted Hartree–Fock
     abbr: UHF
     def: 알파와 베타 스핀 전자가 서로 다른 공간 오비탈을 쓰는 방법.
+  - ko: 원자가 결합
+    en: valence bond
+    abbr: VB
+    def: 국소적인 결합 쌍을 바탕으로 분자 파동함수를 세우는 이론.
   - ko: 변분 원리
     en: variational principle
     avoid:
