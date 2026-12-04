@@ -351,7 +351,7 @@ export default function LJMolecularDynamics({
             ref={canvasRef}
             className="ljmd-canvas"
             role="img"
-            aria-label={`주기 경계 상자 안의 입자 ${n}개. 한 변 길이 ${sim.current ? sim.current.L.toFixed(2) : ''} σ.`}
+            aria-label={`주기 경계 상자 안의 입자 ${n}개(2차원, 밀도 ${rho.toFixed(2)}, 목표 온도 ${Tt.toFixed(2)}, 열욕 ${thermo ? '켜짐' : '꺼짐'}). 한 변 길이 ${sim.current ? sim.current.L.toFixed(2) : ''} σ. ${running ? '재생 중' : '정지'}.`}
           />
           <dl className="viz-readout ljmd-readout" aria-live="off">
             <div>

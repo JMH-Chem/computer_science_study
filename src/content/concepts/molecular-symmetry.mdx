@@ -70,7 +70,7 @@ for a in names:
         row.append(next(n for n in names if np.allclose(P, ops[n])))
     print(f"{a:7s} " + "  ".join(f"{r:7s}" for r in row))
 
-# 3N 데카르트 좌표 표현의 지표 = (행렬 대각합) x (제자리에 남는 원자 수)
+# 3N 직교 좌표 표현의 지표 = (행렬 대각합) x (제자리에 남는 원자 수)
 chi = [np.trace(M) * sum(1 for i, j in enumerate(permutation(M)) if i == j) for M in ops.values()]
 table = {"A1": [1, 1, 1, 1], "A2": [1, 1, -1, -1], "B1": [1, -1, 1, -1], "B2": [1, -1, -1, 1]}
 print()
@@ -210,7 +210,7 @@ $$
   question="뷰어에서 메테인(점군 Td)의 대칭 조작 목록에 없는 것은?"
   options={['회전반사 S₄', '반전 i', '3회 회전 C₃', '거울면 σd']}
   answer={1}
-  explanation="Td는 E, 8C₃, 3C₂, 6S₄, 6σd의 24개이고 반전 중심이 없습니다. 정사면체는 반전하면 꼭짓점이 반대편 면의 중심으로 가서 겹치지 않습니다."
+  explanation="Td는 E, 8C₃, 3C₂, 6S₄, 6σd의 24개이고 반전 중심이 없습니다. 정사면체는 반전하면 꼭짓점이 원점 반대편, 곧 반대편 면 너머의 빈 자리로 가서 겹치지 않습니다."
 />
 
 <Quiz

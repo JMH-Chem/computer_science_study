@@ -50,7 +50,7 @@ for T in [100.0, 200.0, 298.15, 400.0, 600.0, 1000.0]:
 
 ## 직관으로 이해하기
 
-에탄(H₃C–CH₃)의 C–C 결합을 따라 보면 앞 탄소의 세 수소와 뒤 탄소의 세 수소가 보입니다. 이 그림이 뉴먼 투영(Newman projection)입니다. 뒤 탄소를 돌리면 수소들이 엇갈려 놓인 엇갈린 형태(staggered)와 정면으로 겹친 겹침 형태(eclipsed)가 번갈아 나타나고, 겹침 형태에서 에너지가 더 높습니다. 이 회전을 막는 에너지 언덕이 회전 장벽(rotational barrier)입니다. 같은 분자의 형태는 결합을 끊지 않고 회전만으로 바뀌므로, 결합을 끊어야 바뀌는 [[stereochemistry|입체 이성질체]]와 다릅니다.
+에탄(H₃C–CH₃)의 C–C 결합을 따라 보면 앞 탄소의 세 수소와 뒤 탄소의 세 수소가 보입니다. 이 그림이 뉴먼 투영(Newman projection)입니다. 뒤 탄소를 돌리면 수소들이 엇갈려 놓인 엇갈린 형태(staggered)와 정면으로 겹친 겹침 형태(eclipsed)가 번갈아 나타나고, 겹침 형태에서 에너지가 더 높습니다. 이 회전을 막는 에너지 언덕이 회전 장벽(rotational barrier)입니다. 같은 분자의 형태는 결합을 끊지 않고 회전만으로 바뀌므로, 결합을 끊어야 바뀌는 배열 이성질체(configurational isomer)와 다릅니다. 형태 이성질체도 [[stereochemistry|입체 이성질체]]의 한 종류입니다.
 
 부탄은 가운데 C–C 결합을 돌릴 때 두 메틸이 문제입니다. 두 메틸 사이의 이면각(dihedral angle) 180°가 안티 형태(anti)로 메틸이 가장 멀고, ±60° 부근이 고시 형태(gauche)로 메틸이 이웃해 서로 밀치며, 0°는 메틸끼리 겹쳐 가장 불리합니다.
 
@@ -71,7 +71,7 @@ $$
 
 $\langle A\rangle$는 어떤 성질 $A$의 형태 평균이고, NMR의 결합 상수처럼 빠르게 평균되는 값을 구할 때 씁니다. 부탄의 anti와 고시를 비교하면 $x=e^{-\Delta E/RT}$로 놓았을 때 고시 형태 하나와 anti의 비가 $x:1$이고, 고시 전체의 분율은 $2x/(1+2x)$입니다.
 
-**부탄 계산값.** 이면각을 10° 간격으로 고정하고 나머지 구조를 최적화한 HF/6-31G(d) 스캔에서 고시가 anti보다 0.997 kcal/mol 높습니다{/* src: public/data/butane_torsion.json (meta.antiGaucheGap = 0.997) */}. 이 계산에서 anti에서 고시로 가는 장벽은 이면각 120°에서 3.659 kcal/mol이고, 0°(syn, 메틸 겹침)는 anti보다 6.196 kcal/mol 높습니다{/* src: public/data/butane_torsion.json (meta.barriers: antiToGauche 3.6586 at 120°, syn 6.1961) */}. 반대 방향의 고시에서 anti로 가는 장벽은 2.662 kcal/mol입니다{/* src: public/data/butane_torsion.json (meta.barriers.gaucheToAnti = 2.6616) */}. 이 격자에서 고시의 가장 낮은 점은 70°(와 290°)이고, 60°는 1.017로 0.020 kcal/mol 더 높습니다{/* src: public/data/butane_torsion.json (points: 60° 1.0171, 70° 0.997, 80° 1.3708; meta.gaucheDihedral = 70, 290) */}. 교과서의 60°는 이상화한 엇갈린 값이고, 이 계산의 최저점은 60°가 아니라 그보다 이면각이 큰 쪽(70°)에 있습니다. 두 메틸이 가까워 서로 밀어내기 때문이라고 설명하지만, 이 데이터가 직접 보여 주는 것은 격자 최저점의 위치뿐이고 10° 격자보다 정밀한 위치는 말할 수 없습니다.
+**부탄 계산값.** 이면각을 10° 간격으로 고정하고 나머지 구조를 최적화한 HF/6-31G(d) 스캔에서 고시가 anti보다 0.997 kcal/mol 높습니다. 이 값은 10° 간격 스캔에서 가장 낮은 70° 점의 값입니다{/* src: public/data/butane_torsion.json (meta.antiGaucheGap = 0.997) */}. 이 계산에서 anti에서 고시로 가는 장벽은 이면각 120°에서 3.659 kcal/mol이고, 0°(syn, 메틸 겹침)는 anti보다 6.196 kcal/mol 높습니다{/* src: public/data/butane_torsion.json (meta.barriers: antiToGauche 3.6586 at 120°, syn 6.1961) */}. 반대 방향의 고시에서 anti로 가는 장벽은 2.662 kcal/mol입니다{/* src: public/data/butane_torsion.json (meta.barriers.gaucheToAnti = 2.6616) */}. 이 격자에서 고시의 가장 낮은 점은 70°(와 290°)이고, 60°는 1.017로 0.020 kcal/mol 더 높습니다{/* src: public/data/butane_torsion.json (points: 60° 1.0171, 70° 0.997, 80° 1.3708; meta.gaucheDihedral = 70, 290) */}. 교과서의 60°는 이상화한 엇갈린 값이고, 이 계산의 최저점은 60°가 아니라 그보다 이면각이 큰 쪽(70°)에 있습니다. 두 메틸이 가까워 서로 밀어내기 때문이라고 설명하지만, 이 데이터가 직접 보여 주는 것은 격자 최저점의 위치뿐이고 10° 격자보다 정밀한 위치는 말할 수 없습니다.
 
 298.15 K에서 $RT=0.5925$ kcal/mol이므로 $x=e^{-0.997/0.5925}=0.186$이고, 고시 전체는 27.1퍼센트, anti는 72.9퍼센트입니다{/* src: python/expected/conformational_analysis_populations.txt, tests/boltzmann.test.ts (kT 0.5925 kcal/mol at 298.15 K) */}. 이 값은 **전자 에너지 차만** 쓴 것이고 영점 에너지, 열 보정, 엔트로피가 들어간 자유 에너지가 아닙니다.
 
@@ -95,7 +95,7 @@ anti→고시 장벽 3.659 kcal/mol은 $RT$의 $3.659/0.5925=6.2$배입니다{/*
 
 ## 코드로 확인하기
 
-코드는 ΔE = 0.997 kcal/mol을 넣고 온도별 분율을 계산합니다. 298.15 K에서는 고시 하나 대 anti가 0.186 : 1이고 고시 전체 27.1퍼센트, anti 72.9퍼센트로 위젯과 같습니다. 축퇴를 무시하고 두 상태만 세면 고시가 15.7퍼센트에 그쳐 차이가 큽니다. 온도를 올리면 에너지 차의 영향이 줄어 1000 K에서 고시 전체가 54.8퍼센트가 되고, 더 올리면 축퇴비 2 : 1에 따라 2/3로 갑니다{/* src: python/expected/conformational_analysis_populations.txt; 2/3은 유도 — x → 1 이면 2x/(1+2x) → 2/3 */}. `dE`를 바꿔 에너지 차가 분율에 미치는 영향을 확인해 보세요.
+코드는 격자 값 ΔE = 0.997 kcal/mol을 넣고 온도별 분율을 계산합니다. 298.15 K에서는 고시 하나 대 anti가 0.186 : 1이고 고시 전체 27.1퍼센트, anti 72.9퍼센트로 위젯과 같습니다. 축퇴를 무시하고 두 상태만 세면 고시가 15.7퍼센트에 그쳐 차이가 큽니다. 온도를 올리면 에너지 차의 영향이 줄어 1000 K에서 고시 전체가 54.8퍼센트가 되고, 더 올리면 축퇴비 2 : 1에 따라 2/3로 갑니다{/* src: python/expected/conformational_analysis_populations.txt; 2/3은 유도 — x → 1 이면 2x/(1+2x) → 2/3 */}. `dE`를 바꿔 에너지 차가 분율에 미치는 영향을 확인해 보세요.
 
 <PyRunner client:visible code={confCode} expected={confExpected} title="부탄 고시와 anti의 온도별 볼츠만 분율" />
 
@@ -122,7 +122,7 @@ anti→고시 장벽 3.659 kcal/mol은 $RT$의 $3.659/0.5925=6.2$배입니다{/*
 </Callout>
 
 <Callout type="misconception" title="형태 이성질체는 서로 분리해 병에 담을 수 있다">
-형태는 결합을 끊지 않고 회전만으로 바뀌고, 부탄의 장벽은 RT의 6배 정도에 불과해 실온에서 순식간에 서로 바뀝니다. 장벽이 아주 높은 경우에만 분리할 수 있고, 그때는 입체 이성질체와 비슷하게 다룹니다.
+형태는 결합을 끊지 않고 회전만으로 바뀌고, 부탄의 장벽은 RT의 6배 정도에 불과해 실온에서 순식간에 서로 바뀝니다. 장벽이 아주 높은 경우에만 분리할 수 있고, 그때는 배열 이성질체와 비슷하게 다룹니다.
 </Callout>
 
 ## 확인 문제

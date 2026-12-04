@@ -14,7 +14,7 @@ references:
   - text: "Jensen, Introduction to Computational Chemistry (전이상태 최적화, 고유벡터 따라가기, 반응 경로와 IRC)"
   - text: "Cramer, Essentials of Computational Chemistry (전이상태의 확인과 반응 경로, 전이상태 이론)"
   - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach (화학 반응 속도론과 전이상태 이론, 아이링 식)"
-  - text: "HCN → HNC 이성질화 데이터(HF/6-31G(d), PySCF·geomeTRIC): 이 사이트의 public/data/hcn_isomerization.json, scripts/gen_hcn_isomerization.py, scripts/examples/ts_hcn_irc.py, 출력 python/expected/ts_hcn_irc.txt"
+  - text: "HCN과 HNC 사이 이성질화 데이터(HF/6-31G(d), PySCF·geomeTRIC): 이 사이트의 public/data/hcn_isomerization.json, scripts/gen_hcn_isomerization.py, scripts/examples/ts_hcn_irc.py, 출력 python/expected/ts_hcn_irc.txt"
 status: published
 reviewed: false
 ---
@@ -96,7 +96,7 @@ $$
 \end{gathered}
 $$
 
-고유값은 $\omega^2$이므로 $\lambda_1 < 0$이면 $\omega_1$이 허수가 되어 출력에 `1226.9i`처럼 표시됩니다. HF/6-31G(d)로 찾은 HCN → HNC 전이상태의 진동수는 1226.9i, 2238.3, 2858.6 cm⁻¹이고, 허수 모드의 변위는 98.6%가 H 원자의 움직임입니다{/* src: python/expected/ts_hcn_irc.txt (harmonic frequencies, imaginary mode share H 98.6%) */}. H가 C–N 결합 둘레를 도는 움직임, 곧 반응 좌표(reaction coordinate) 방향입니다.
+고유값은 $\omega^2$이므로 $\lambda_1 < 0$이면 $\omega_1$이 허수가 되어 출력에 `1226.9i`처럼 표시됩니다. HF/6-31G(d)로 찾은, HCN과 HNC 사이 이성질화의 전이상태 진동수는 1226.9i, 2238.3, 2858.6 cm⁻¹이고, 허수 모드의 변위는 98.6%가 H 원자의 움직임입니다{/* src: python/expected/ts_hcn_irc.txt (harmonic frequencies, imaginary mode share H 98.6%) */}. H가 C–N 결합 둘레를 도는 움직임, 곧 반응 좌표(reaction coordinate) 방향입니다.
 
 ### 전이상태를 찾는 방법
 
@@ -142,20 +142,20 @@ $$
 
 ### 장벽과 반응 속도: 아이링 식
 
-전이상태 이론의 아이링 식(Eyring equation)은 활성화 자유 에너지 $\Delta G^\ddagger$로 속도 상수를 줍니다(전달 계수 1).
+전이상태 이론의 아이링 식(Eyring equation)은 활성화 자유 에너지 $\Delta G^\ddagger$로 반응 속도 상수(rate constant)를 줍니다(전달 계수 1).
 
 $$
 k = \frac{k_B T}{h}\,\exp\!\left(-\frac{\Delta G^\ddagger}{RT}\right)
 $$
 
-$\Delta G^\ddagger$가 $RT\ln 10$ = 1.364 kcal/mol 커질 때마다 $k$는 10분의 1이 됩니다(298.15 K){/* src: python/expected/ts_eyring.txt (RT ln 10) */}. 이 식은 전이상태를 한 번 넘은 분자가 되돌아오지 않는다고 가정하고(재교차 없음), 고전적으로 넘는 것만 셉니다(터널링 없음). 두 가정과 그 보정은 [[transition-state-theory]]와 [[tunneling-correction]]에서 다룹니다.
+$\Delta G^\ddagger$가 $RT\ln 10$ = 1.364 kcal/mol 커질 때마다 $k$는 10분의 1이 됩니다(298.15 K){/* src: python/expected/ts_eyring.txt (RT ln 10) */}. 이 식은 전이상태를 한 번 넘은 분자가 되돌아오지 않는다고 가정하고(재교차 없음), 고전적으로 넘는 것만 셉니다(터널링 없음). 두 가정과 그 보정은 [[transition-state-theory]]와 [[tunneling-correction]]에서 다룹니다. 두 분자가 만나는 이분자 반응에서는 $\Delta G^\ddagger$를 어떤 표준 상태(1 atm 기체 또는 1 mol/L 용액)로 계산했는지에 따라 속도 상수 값과 단위가 달라지므로, [[statistical-thermochemistry]]의 표준 상태 보정을 맞춰야 합니다.
 
 ## 직접 해 보기
 
 아래 위젯은 HCN → HNC 이성질화의 이완 스캔입니다. H–C–N 각을 5° 간격으로 고정하고 나머지를 최적화했습니다.
 
 1. **H–C–N 각도** 슬라이더를 75.0°로 옮기세요. 스캔 최대점이고 HCN보다 52.02 kcal/mol 높습니다{/* src: public/data/hcn_isomerization.json (meta.maxPoint: 75°, 52.0236) */}.
-2. 판독 상자의 "전이상태 최적화로 구한 장벽" 52.16 kcal/mol, "전이상태의 각도" 77.5°와 비교하세요{/* src: public/data/hcn_isomerization.json (meta.ts: 77.462°, 52.1585 kcal/mol; 위젯은 소수 둘째·첫째 자리로 표시) */}. 스캔 최대점은 각도가 2.46° 어긋나고 에너지가 0.135 kcal/mol 낮습니다{/* src: 유도 — 77.462 − 75 = 2.462, 52.1585 − 52.0236 = 0.1349 */}.
+2. 판독 상자의 "전이상태 최적화로 구한 장벽" 52.16 kcal/mol, "전이상태의 각도" 77.5°와 비교하세요{/* src: public/data/hcn_isomerization.json (meta.ts: 77.462°, 52.1585 kcal/mol; 위젯은 소수 둘째·첫째 자리로 표시) */}. 스캔 최대점은 각도가 2.46° 어긋나고 에너지가 0.135 kcal/mol 낮습니다{/* src: 유도 — 77.462 − 75 = 2.462, 52.1585 − 52.0236 = 0.1349 */}. 같은 방식으로 각을 77.462°에 고정해 최적화하면 52.1585 kcal/mol로 전이상태와 같고, 76.0°와 79.0°에서는 52.1117, 52.1035 kcal/mol입니다{/* src: python/expected/ts_hcn_irc.txt (relaxed scan points near the TS) */}. 이 예에서 차이는 5° 간격이 꼭대기를 건너뛰었기 때문입니다.
 3. **재생**을 눌러 H가 C 쪽에서 N 쪽으로 옮겨 가는 동안 C–N 결합이 끊기지 않는지 보세요.
 
 <ReactionProfile client:visible />
@@ -269,10 +269,10 @@ freq = thermo.harmonic_analysis(mol_ts, hess)["freq_wavenumber"]                
   question="HCN 스캔 최대점(75°)의 에너지 52.024 kcal/mol이 전이상태 최적화 값 52.158 kcal/mol보다 낮게 나온 이유로 알맞은 것은?"
   options={[
     'HF는 변분 방법이라 스캔 에너지가 언제나 아래쪽에서 참값에 다가가기 때문',
-    '5° 격자의 점만 보고, 고정한 각에서 나머지 좌표를 최소화하기 때문',
+    '5° 간격의 점만 계산해 그 사이의 꼭대기(77.46°)를 건너뛰어서',
     '스캔 계산에 더 큰 기저 집합을 써서 에너지가 전체적으로 내려갔기 때문',
     '전이상태 최적화가 수렴하지 않아서 에너지가 실제보다 높게 남았기 때문',
   ]}
   answer={1}
-  explanation="이완 스캔은 각도 하나를 고정하고 나머지를 최소화한 점들의 모음이라, 격자 사이에 있는 진짜 안장점(77.46°)을 지나지 않고 보통 그보다 약간 낮습니다. 두 계산의 방법·기저는 같고, TS 최적화는 수렴했으며 허수 진동수가 1개입니다."
+  explanation="이완 스캔을 연속으로 그리면 이 예에서는 최대점이 안장점과 같은 높이를 지납니다(77.462°에 고정한 최적화가 52.1585 kcal/mol). 격자 점만 보면 꼭대기를 건너뛰어 약간 낮게 나옵니다. 반응 좌표를 잘못 고르면 스캔 곡선이 끊기거나 안장점과 다른 높이가 나올 수도 있습니다. 두 계산의 방법·기저는 같고, TS 최적화는 수렴했으며 허수 진동수가 1개입니다."
 />

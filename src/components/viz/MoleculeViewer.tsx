@@ -154,7 +154,7 @@ export default function MoleculeViewer({
   return (
     <VizFrame title={title} hint={hint} question={question}>
       <div className="mol3d-stage" style={{ height }}>
-        <div ref={containerRef} className="mol3d-canvas" role="img" aria-label="분자의 3차원 구조" />
+        <div ref={containerRef} className="mol3d-canvas" role="img" aria-label={`분자의 3차원 구조(${MOL_STYLE_LABELS[molStyle]} 표시)`} />
         {busy && (
           <div className="mol3d-overlay" role="status">
             불러오는 중…

@@ -6,6 +6,10 @@ HCN <-> HNC, HF/6-31G(d). Energies relative to E(HCN) from public/data/hcn_isome
   harmonic frequencies / cm-1: 1226.9i  2238.3  2858.6   (imaginary: 1)
   imaginary mode, share of Cartesian displacement: C 0.8%  N 0.6%  H 98.6%
   moving along +mode / -mode changes H-C-N from 77.46 to 78.64 / 76.29 deg
+[relaxed scan points near the TS (H-C-N fixed, other coordinates optimized)]
+  H-C-N =  76.000 deg   converged = True   rel E = 52.1117 kcal/mol
+  H-C-N =  77.462 deg   converged = True   rel E = 52.1585 kcal/mol
+  H-C-N =  79.000 deg   converged = True   rel E = 52.1035 kcal/mol
 [IRC toward larger angle] step 0.05 amu^1/2 bohr, 64 gradient evaluations
      s   H-C-N/deg   rel E/kcal/mol   |g_mw|
    0.05      78.88         52.112   2.9e-03

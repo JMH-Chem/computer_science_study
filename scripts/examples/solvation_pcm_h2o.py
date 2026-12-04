@@ -12,7 +12,8 @@ B3LYP/6-31G(d), grid level 3, fixed geometries (no re-optimization in solution):
   dE(PCM) : E(IEF-PCM, eps of water) - E(gas). Electrostatic part only (no cavity/dispersion
             terms); it includes the cost of polarizing the solute.
   dE(SMD) : E(SMD, water) - E(gas). SMD adds a non-electrostatic CDS term (cavity,
-            dispersion, solvent structure), printed separately.
+            dispersion, solvent structure), printed separately; PySCF's e_tot includes it,
+            so the SMD electrostatic part is dE(SMD) - CDS (last line).
 PySCF PCM cavity: union of atom-centred spheres, radius = 1.2 x (modified Bondi vdW radius).
 The Na+ cavity radii (PCM and SMD) are printed so that they can be compared with the Born model.
 Only differences between models / species are meant to be read; no experimental values.
@@ -63,6 +64,7 @@ def main():
     print(f"{'species':<6} {'E_gas / Ha':>14} {'E_PCM / Ha':>14} {'dE(PCM) / kcal/mol':>19} "
           f"{'dE(SMD) / kcal/mol':>19} {'SMD CDS part / kcal/mol':>24}")
     dip = {}
+    smd_elec = []
     for name, atom, charge in SPECIES:
         mol = gto.M(atom=atom, unit="Angstrom", basis=BASIS, charge=charge, spin=0, verbose=0)
         g = run(mol)
@@ -71,6 +73,7 @@ def main():
         cds = s.with_solvent.get_cds()
         print(f"{name:<6} {g.e_tot:14.8f} {p.e_tot:14.8f} {(p.e_tot - g.e_tot) * HA_TO_KCAL:19.2f} "
               f"{(s.e_tot - g.e_tot) * HA_TO_KCAL:19.2f} {cds * HA_TO_KCAL:24.2f}")
+        smd_elec.append((name, (s.e_tot - g.e_tot - cds) * HA_TO_KCAL))  # e_tot includes e_cds
         if name == "H2O":
             dip = {k: float(np.linalg.norm(m.dip_moment(unit="Debye", verbose=0))) for k, m in
                    (("gas", g), ("PCM", p), ("SMD", s))}
@@ -79,6 +82,8 @@ def main():
     print(f"PCM cavity radius of Na+ = 1.2 x vdW = {r_na:.4f} A = {r_na / BOHR_IN_ANGSTROM:.4f} bohr")
     r_smd = smd_radii(solvent_db["water"][2])[11] * BOHR_IN_ANGSTROM
     print(f"SMD cavity radius of Na+ (water) = {r_smd:.4f} A")
+    print("SMD electrostatic part = dE(SMD) - CDS / kcal/mol: "
+          + ", ".join(f"{n} {v:.2f}" for n, v in smd_elec))
 
 
 if __name__ == "__main__":

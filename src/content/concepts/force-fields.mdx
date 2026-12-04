@@ -75,7 +75,7 @@ for N in [100, 1000, 10000]:
 
 ## 수식으로 보기
 
-힘장의 에너지는 다섯 항의 합입니다.
+가장 단순한 형태의 힘장은 에너지가 다섯 항의 합입니다.
 
 $$
 E=E_{\mathrm{bond}}+E_{\mathrm{angle}}+E_{\mathrm{torsion}}+E_{\mathrm{vdW}}+E_{\mathrm{elec}}
@@ -89,11 +89,11 @@ $$
 | 반데르발스 | $4\varepsilon\left[(\sigma/r)^{12}-(\sigma/r)^{6}\right]$ | 가까우면 밀고 멀면 당깁니다 |
 | 정전기 | $k_e\,q_iq_j/r$ | 부분 전하 사이의 인력과 반발입니다 |
 
-식에서 읽히는 사실은 다음과 같습니다. 반데르발스 항은 비공유 상호작용을 나타내는 레너드–존스 퍼텐셜(Lennard–Jones potential)이고, 최소가 $r=2^{1/6}\sigma$에서 깊이 $-\varepsilon$입니다{/* src: tests/forcefield.test.ts (Lennard-Jones minimum at 2^(1/6) sigma with depth −epsilon) */}. 정전기에서 $k_e=332.0637$ kcal·Å/(mol·e²)이고 $1/r$로 줄어듭니다{/* src: tests/forcefield.test.ts (COULOMB_CONSTANT = 332.0637; Coulomb 1/r scaling) */}. 비틀림에서 $V_3$만 있으면 에너지가 120°마다 되풀이되어 극소가 60°, 180°, 300°에 있습니다{/* src: tests/forcefield.test.ts (V3 only: period 120, minima at 60, 180, 300) */}. 결합 신축은 조화형 대신 모스 퍼텐셜을 쓸 수도 있으며, 평형 근처에서 두 식은 같지만 모스 곡선만 해리 한계 $D_e$에서 평평해집니다{/* src: tests/forcefield.test.ts (harmonic and Morse agree near r0; Morse levels off at De) */}. 이 때문에 조화형 힘장은 결합 끊김을 기술하지 못합니다.
+식에서 읽히는 사실은 다음과 같습니다. 반데르발스 항은 비공유 상호작용을 나타내는 레너드–존스 퍼텐셜(Lennard–Jones potential)이고, 최소가 $r=2^{1/6}\sigma$에서 깊이 $-\varepsilon$입니다{/* src: tests/forcefield.test.ts (Lennard-Jones minimum at 2^(1/6) sigma with depth −epsilon) */}. 정전기에서 $k_e=332.0637$ kcal·Å/(mol·e²)이고 $1/r$로 줄어듭니다{/* src: tests/forcefield.test.ts (COULOMB_CONSTANT = 332.0637; Coulomb 1/r scaling) */}. 비틀림에서 $V_3$만 있고 위상 $\gamma=0$이면 에너지가 120°마다 되풀이되어 극소가 60°, 180°, 300°에 있습니다{/* src: tests/forcefield.test.ts (V3 only: period 120, minima at 60, 180, 300) */}. 결합 신축은 조화형 대신 모스 퍼텐셜을 쓸 수도 있으며, 평형 근처에서 두 식은 같지만 모스 곡선만 해리 한계 $D_e$에서 평평해집니다{/* src: tests/forcefield.test.ts (harmonic and Morse agree near r0; Morse levels off at De) */}. 조화형 항은 해리 에너지를 줄 수 없고, 더 근본적으로는 결합 목록이 고정되어 있어 결합 끊김을 기술하지 못합니다.
 
 <Deeper level={2} title="가까운 원자 쌍과 혼합 규칙">
 
-1. 결합으로 직접 이어진 쌍(1–2)과 한 원자 건너 이어진 쌍(1–3)은 결합 항과 각 항이 이미 다루므로 비결합 항에서 뺍니다.
+1. 결합으로 직접 이어진 쌍(1–2)과 한 원자 건너 이어진 쌍(1–3)은 결합 항과 각 항이 이미 다루므로 비결합 상호작용 항에서 뺍니다.
 2. 세 결합 건너의 쌍(1–4)은 비틀림 항과 겹치므로 힘장마다 정한 비율만큼 줄여 반영합니다. 비율은 힘장마다 다릅니다.
 3. 서로 다른 원자 유형 쌍의 $\varepsilon$, $\sigma$는 각 유형의 값에서 혼합 규칙(combining rule)으로 만듭니다. 흔한 규칙은 $\sigma_{ij}=(\sigma_i+\sigma_j)/2$, $\varepsilon_{ij}=\sqrt{\varepsilon_i\varepsilon_j}$입니다. 어떤 규칙을 쓰는지도 힘장에 속한 약속이므로 바꾸면 안 됩니다.
 
@@ -101,7 +101,7 @@ $$
 
 <Deeper level={3} title="모든 쌍을 세면 N², 절단하면 N에 가깝다">
 
-비결합 쌍은 $N(N-1)/2$개이므로 계산량이 $N^2$으로 늘어납니다. 레너드–존스 항은 $r^{-6}$으로 빨리 줄어 절단 반경(cutoff)을 넘는 쌍을 버려도 되고, 그러면 한 원자에 대해 센 쌍의 수가 $N$에 상관없이 일정해져 전체 비용이 $N$에 가까워집니다. 정전기는 $1/r$이라 절단 오차가 커서 [[long-range-electrostatics|장거리 정전기]]를 에발트(Ewald) 계열의 방법으로 따로 다룹니다.
+비결합 쌍은 $N(N-1)/2$개이므로 계산량이 $N^2$으로 늘어납니다. 레너드–존스 항은 $r^{-6}$으로 빨리 줄어 절단 반경(cutoff)을 넘는 쌍을 버려도 되고, 그러면 한 원자에 대해 센 쌍의 수가 $N$에 상관없이 일정해져 전체 비용이 $N$에 가까워집니다. 이는 절단 반경과 이웃 목록(또는 셀 목록)을 함께 써야 얻는 비용입니다. 정전기는 $1/r$이라 절단 오차가 커서 [[long-range-electrostatics|장거리 정전기]]를 에발트(Ewald) 계열의 방법으로 따로 다룹니다.
 
 </Deeper>
 

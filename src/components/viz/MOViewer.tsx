@@ -186,7 +186,7 @@ export default function MOViewer({
   return (
     <VizFrame title={title} hint={hint} question={question}>
       <div className="mol3d-stage" style={{ height }}>
-        <div ref={containerRef} className="mol3d-canvas" role="img" aria-label="분자 오비탈의 3차원 등가면" />
+        <div ref={containerRef} className="mol3d-canvas" role="img" aria-label={mol && orb ? `${mol.name}의 분자 오비탈 ${orb.label}(${orb.role ?? '일반 오비탈'}, ${fmt(eV, 2)} eV)의 3차원 등가면. 양의 위상은 파랑, 음의 위상은 주황이며 등가면 값은 ${iso.toFixed(3)}입니다.` : '분자 오비탈의 3차원 등가면'} />
         {busy && (
           <div className="mol3d-overlay" role="status">
             불러오는 중…
