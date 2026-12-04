@@ -13,10 +13,6 @@ const paths = entries.map((e) => ({
   ...e.data,
   minutes: e.data.steps.reduce((s, id) => s + (graph.nodes.get(id)?.estimatedMinutes ?? 0), 0),
 }));
-const planned = [
-  { title: '반응 메커니즘 계산(유기)', desc: '퍼텐셜 에너지 곡면, 구조 최적화, 전이 상태, 진동수, 열화학, 용매화 순서로 반응 경로를 계산하는 법.' },
-  { title: '분자 시뮬레이션 입문', desc: '힘장에서 형태 분석을 거쳐 분자동역학(MD)까지.' },
-];
 ---
 
 <Base title="학습 경로" description="무엇을 어떤 순서로 공부할지 정해 둔 큐레이션 코스. 단계별로 개념을 따라가며 내 진도를 확인합니다.">
@@ -43,13 +39,7 @@ const planned = [
       ))}
     </ul>
 
-    <section class="page-section" aria-labelledby="planned-h">
-      <h2 id="planned-h">준비 중인 경로</h2>
-      <p class="small muted">해당 개념의 본문이 준비되면 열립니다.</p>
-      <ul class="path-planned">
-        {planned.map((p) => <li><strong>{p.title}</strong> <span class="muted">— {p.desc}</span></li>)}
-      </ul>
-    </section>
+    <p class="small muted">앞으로 본문이 늘어나는 대로 새 경로가 추가됩니다.</p>
   </div>
 </Base>
 

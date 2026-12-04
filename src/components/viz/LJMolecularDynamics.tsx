@@ -66,8 +66,8 @@ export default function LJMolecularDynamics({
   thermostat: thermo0 = true,
   stepsPerFrame: spf0 = 5,
   seed = 1,
-  title = '2차원 레너드-존스 유체의 분자동역학',
-  hint = '시작을 누르고 온도·밀도·시간 간격을 바꿔 보세요. 입자 수나 밀도를 바꾸면 새로 시작합니다.',
+  title = '2차원 레너드–존스 유체의 분자동역학',
+  hint = '화면에 들어오면 자동으로 재생됩니다("움직임 줄이기" 설정에서는 "시작"을 눌러야 합니다). 온도·밀도·시간 간격을 바꿔 보세요. 입자 수나 밀도를 바꾸면 새로 시작합니다.',
   question = '열욕을 끄고 Δt를 키우면 총 에너지는 어떻게 되나요? 낮은 온도와 높은 온도에서 g(r)의 봉우리는 어떻게 다른가요?',
 }: LJMolecularDynamicsProps) {
   const uid = useId();
@@ -153,8 +153,9 @@ export default function LJMolecularDynamics({
     if (!thermo && sim.current) {
       e0.current = totalEnergy(sim.current);
       k0.current = kineticEnergy(sim.current);
+      publish();
     }
-  }, [thermo]);
+  }, [thermo, publish]);
   useEffect(() => {
     resetRdf();
   }, [Tt, resetRdf]);
@@ -369,16 +370,27 @@ export default function LJMolecularDynamics({
               <dt>총 에너지/N</dt>
               <dd>{readout ? formatSig(readout.ePer, 5) : '—'}</dd>
             </div>
-            <div>
-              <dt>총 에너지 표류 ΔE/E<sub>ref</sub></dt>
-              <dd className="ljmd-drift" data-drift={readout ? readout.drift : 0}>
-                {readout ? `${driftPct >= 0 ? '+' : '−'}${formatSig(Math.abs(driftPct), 3)} %` : '—'}
-              </dd>
-            </div>
-            <div>
-              <dt>ΔE/N</dt>
-              <dd>{readout ? formatSig(readout.dePer, 3) : '—'}</dd>
-            </div>
+            {thermo ? (
+              <div>
+                <dt>총 에너지 표류</dt>
+                <dd className="ljmd-drift" data-drift="hidden">
+                  열욕이 켜져 있어 총 에너지는 보존되지 않습니다(표류는 열욕을 끈 NVE에서 표시)
+                </dd>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <dt>총 에너지 표류 ΔE/E<sub>ref</sub></dt>
+                  <dd className="ljmd-drift" data-drift={readout ? readout.drift : 0}>
+                    {readout ? `${driftPct >= 0 ? '+' : '−'}${formatSig(Math.abs(driftPct), 3)} %` : '—'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>ΔE/N</dt>
+                  <dd>{readout ? formatSig(readout.dePer, 3) : '—'}</dd>
+                </div>
+              </>
+            )}
             <div>
               <dt>압력 P*(비리얼)</dt>
               <dd>{readout ? formatSig(readout.P, 4) : '—'}</dd>

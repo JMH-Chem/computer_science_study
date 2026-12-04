@@ -42,9 +42,10 @@ function isAncestor(anc: string, id: string): boolean {
 const files = readdirSync(PATHS_DIR).filter((f) => f.endsWith('.yaml'));
 
 describe('learning path files', () => {
-  it('contains the two M2 paths', () => {
+  it('contains the five expected paths', () => {
     expect(files).toContain('quantum-chemistry-first-steps.yaml');
     expect(files).toContain('dft-in-practice.yaml');
+    for (const f of ['reaction-mechanism', 'molecular-simulation-intro', 'beyond-dft']) expect(files).toContain(`${f}.yaml`);
   });
 
   for (const file of files) {

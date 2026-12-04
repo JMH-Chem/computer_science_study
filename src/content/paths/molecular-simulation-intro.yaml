@@ -1,0 +1,12 @@
+title: "분자 시뮬레이션 입문: 힘장에서 분자동역학까지"
+description: >-
+  퍼텐셜 에너지 곡면의 개념을 알고 큰 분자나 많은 분자를 다루는 시뮬레이션이 어떻게 돌아가는지 알고 싶은 사람을 위한 경로입니다.
+  퍼텐셜 에너지 곡면, 힘장, 형태 분석을 거쳐 분자동역학(MD)까지 다룹니다.
+  마치면 힘장이 무엇을 근사하는지, MD가 어떤 양을 샘플링하는지 설명할 수 있습니다. 이후 자유 에너지 계산·강화 샘플링 본문이 생기면 이어진다.
+level: 2
+steps:
+  - potential-energy-surface
+  - force-fields
+  - conformational-analysis
+  - molecular-dynamics
+estimatedHours: 3

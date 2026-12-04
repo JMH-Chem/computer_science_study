@@ -1,0 +1,15 @@
+title: "반응 메커니즘 계산: 전이상태를 찾고 장벽을 구하기"
+description: >-
+  밀도범함수 계산을 돌려 본 적이 있고 반응이 어떤 경로로, 얼마의 장벽을 넘어 일어나는지 계산으로 알아내려는 사람을 위한 경로입니다.
+  퍼텐셜 에너지 곡면과 형태 분석에서 출발해 구조 최적화와 진동수 계산, 전이상태 탐색, 통계열역학적 보정, 용매 효과까지 이어집니다.
+  마치면 반응물에서 생성물까지의 정류점을 찾고 자유 에너지 장벽을 구하는 계산 흐름을 설계할 수 있습니다.
+level: 2
+steps:
+  - potential-energy-surface
+  - conformational-analysis
+  - geometry-optimization
+  - vibrational-analysis
+  - transition-state
+  - statistical-thermochemistry
+  - solvation-models
+estimatedHours: 6

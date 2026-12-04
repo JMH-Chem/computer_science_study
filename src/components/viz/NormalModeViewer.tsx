@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import VizFrame from './VizFrame';
 import { fetchDataText, onThemeChange, readCssVar, useMolViewer } from './mol3d';
 import './mol3d.css';
-import { chemistryView, clearHandles, fitToRadius, drawBallStick, prefersReducedMotion, type DrawHandles } from './SymmetryViewer';
+import { ATOM_RADIUS, chemistryView, clearHandles, fitToRadius, drawBallStick, prefersReducedMotion, type DrawHandles } from './SymmetryViewer';
 import {
   classifyTriatomicMode,
   displacedAtoms,
@@ -73,6 +73,7 @@ export default function NormalModeViewer({
   const [speed, setSpeed] = useState(0.8);
   const [playing, setPlaying] = useState(false);
   const [arrows, setArrows] = useState(true);
+  const [ghost, setGhost] = useState(true);
   const [themeTick, setThemeTick] = useState(0);
   const atomHandles = useRef<DrawHandles>({ shapes: [], labels: [] });
   const arrowHandles = useRef<DrawHandles>({ shapes: [], labels: [] });
@@ -113,10 +114,12 @@ export default function NormalModeViewer({
     (ph: number) => {
       if (!viewer || !data || !mode) return;
       clearHandles(viewer, atomHandles.current);
-      atomHandles.current = drawBallStick(viewer, displacedAtoms(data.atoms, mode.displacements, amp, ph), bonds);
+      // Atoms and bonds are drawn semi-transparent while arrows are shown, so an arrow lying along a bond stays visible.
+      const alpha = arrows && ghost ? 0.4 : 1;
+      atomHandles.current = drawBallStick(viewer, displacedAtoms(data.atoms, mode.displacements, amp, ph), bonds, undefined, alpha);
       viewer.render();
     },
-    [viewer, data, mode, amp, bonds],
+    [viewer, data, mode, amp, bonds, arrows, ghost],
   );
 
   // Arrows at the equilibrium positions, along the displacement (length proportional to |d|).
@@ -130,11 +133,14 @@ export default function NormalModeViewer({
         const d = mode.displacements[i];
         const len = Math.hypot(d[0], d[1], d[2]);
         if (len < 0.05) return;
+        // Start on the atom's surface (not at its centre) so the shaft is not buried inside the sphere.
+        const r0 = (ATOM_RADIUS[a.el] ?? 0.34) + 0.03;
+        const u = [d[0] / len, d[1] / len, d[2] / len];
         arrowHandles.current.shapes.push(
           viewer.addArrow({
-            start: { x: a.x, y: a.y, z: a.z },
-            end: { x: a.x + scale * d[0], y: a.y + scale * d[1], z: a.z + scale * d[2] },
-            radius: 0.045,
+            start: { x: a.x + r0 * u[0], y: a.y + r0 * u[1], z: a.z + r0 * u[2] },
+            end: { x: a.x + r0 * u[0] + scale * d[0], y: a.y + r0 * u[1] + scale * d[1], z: a.z + r0 * u[2] + scale * d[2] },
+            radius: 0.055,
             radiusRatio: 2.2,
             mid: 0.75,
             color,
@@ -186,7 +192,7 @@ export default function NormalModeViewer({
   return (
     <VizFrame title={title} hint={hint} question={question}>
       <div className="mol3d-stage" style={{ height }}>
-        <div ref={containerRef} className="mol3d-canvas" role="img" aria-label={mode ? `정상 모드 ${mode.label}의 진동 애니메이션` : '정상 모드 뷰어'} />
+        <div ref={containerRef} className="mol3d-canvas" role="img" aria-label={mode ? `정상 모드 ${mode.label}(${kind ? KIND_SHORT[kind] : ''}, ${mode.frequency.toFixed(1)} cm⁻¹)의 진동 애니메이션. ${playing ? '재생 중' : '정지'}${arrows ? ', 변위 화살표 표시' : ''}.` : '정상 모드 뷰어'} />
         {!error && (!viewer || !data) && (
           <div className="mol3d-overlay" role="status">
             불러오는 중…
@@ -237,6 +243,10 @@ export default function NormalModeViewer({
         <label className="viz-check">
           <input type="checkbox" checked={arrows} onChange={(e) => setArrows(e.target.checked)} />
           변위 화살표
+        </label>
+        <label className="viz-check">
+          <input type="checkbox" checked={ghost} onChange={(e) => setGhost(e.target.checked)} disabled={!arrows} />
+          화살표가 보이게 원자·결합 반투명
         </label>
       </div>
 

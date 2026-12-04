@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import VizFrame from './VizFrame';
 import Chart from './Chart';
+import { withSegments } from '../../lib/data-json';
 import {
   determinantCount,
   formatBig,
@@ -51,23 +52,30 @@ export default function ScalingChart({ initialRatio = 2, initialM = 10, initialE
   const fciScaled = useMemo(() => determinantCount(scaledM, sa.nAlpha, sa.nBeta), [scaledM, sa.nAlpha, sa.nBeta]);
   const fciGrowthLog = log10Big(fciScaled) - log10Big(fci);
 
-  const data = useMemo(() => {
+  const base = useMemo(() => {
     const xs = Array.from({ length: POINTS }, (_, i) => i / (POINTS - 1)); // log10(ratio)
     const cols = SCALING_METHODS.map((m) => xs.map((x) => m.exponent * x));
     // FCI curve: base system scaled continuously via log-gamma.
     const lg = (z: number) => lnGamma(z);
     const lnC = (n: number, k: number) => lg(n + 1) - lg(k + 1) - lg(n - k + 1);
-    const base = (2 * lnC(mm, ne / 2)) / Math.LN10;
+    const lnBase = (2 * lnC(mm, ne / 2)) / Math.LN10;
     const fciCol = xs.map((x) => {
       const r = Math.pow(10, x);
-      return (2 * lnC(mm * r, (ne * r) / 2)) / Math.LN10 - base;
+      return (2 * lnC(mm * r, (ne * r) / 2)) / Math.LN10 - lnBase;
     });
-    return [xs, ...cols, fciCol];
+    return { xs, cols: [...cols, fciCol] };
   }, [mm, ne]);
+
+  // Vertical guide at the current system size (log10 of the ratio), drawn as an extra two-point series.
+  const data = useMemo(
+    () => withSegments(base.xs, base.cols, [{ x: Math.log10(ratio), y0: 0, y1: 10 }]),
+    [base, ratio],
+  );
 
   const series = [
     ...SCALING_METHODS.map((m) => ({ label: `${m.label} N^${m.exponent}`, color: COLORS[m.id], width: m.id === 'DFT' ? 3 : 2 })),
     { label: 'FCI', color: '--track-math', width: 2 },
+    { label: '현재 계 크기', color: '--text', width: 1 },
   ];
 
   const refExp = SCALING_METHODS.find((m) => m.id === ref)?.exponent ?? 4;
@@ -103,13 +111,14 @@ export default function ScalingChart({ initialRatio = 2, initialM = 10, initialE
         xRange={[0, 1]}
         yRange={[0, 10]}
         height={320}
-        ariaLabel="계 크기에 따른 형식적 비용 증가를 로그-로그로 그린 그래프. HF와 DFT는 기울기 4, MP2는 5, CCSD는 6, CCSD(T)는 7의 직선이고 FCI는 위로 휘는 곡선입니다."
+        ariaLabel={`계 크기에 따른 형식적 비용 증가를 로그-로그로 그린 그래프. 세로선은 현재 슬라이더 값 ${ratio.toFixed(1)}배의 위치입니다. HF와 DFT는 기울기 4, MP2는 5, CCSD는 6, CCSD(T)는 7의 직선이고 FCI는 위로 휘는 곡선입니다.`}
       />
       <ul className="viz-legend" aria-label="범례">
         {SCALING_METHODS.map((m) => (
           <li key={m.id}><span className="viz-swatch" style={{ background: `var(${COLORS[m.id]})` }} />{m.label} ∝ N<sup>{m.exponent}</sup></li>
         ))}
         <li><span className="viz-swatch" style={{ background: 'var(--track-math)' }} />FCI (아래 계산기의 계를 키울 때, 계승적)</li>
+        <li><span className="viz-swatch" style={{ background: 'var(--text)' }} />세로선: 슬라이더의 현재 계 크기 ({ratio.toFixed(1)}배)</li>
       </ul>
       <p className="viz-caption">
         로그–로그 그래프에서 직선의 기울기가 지수입니다. HF와 DFT는 겹쳐 보입니다. FCI 곡선은 세로 축 범위를 넘어 위로 사라집니다. 비용은 N₀에서 1로 맞춘 상대값이라 앞의 상수는 무시합니다.

@@ -31,7 +31,7 @@ export const ATOM_COLORS: Record<string, string> = {
   S: '#d8b400',
   Cl: '#21a043',
 };
-const ATOM_RADIUS: Record<string, number> = { H: 0.22, B: 0.34, C: 0.34, N: 0.34, O: 0.34, F: 0.32, S: 0.42, Cl: 0.4 };
+export const ATOM_RADIUS: Record<string, number> = { H: 0.22, B: 0.34, C: 0.34, N: 0.34, O: 0.34, F: 0.32, S: 0.42, Cl: 0.4 };
 
 export interface DrawHandles {
   shapes: GLShape[];
@@ -51,6 +51,8 @@ export function drawBallStick(
   atoms: readonly Atom[],
   bonds: readonly [number, number][],
   labels?: { text: string[]; color: string; background: string },
+  /** Opacity of atoms and bonds (1 = solid). Used to keep displacement arrows visible inside bonds. */
+  alpha = 1,
 ): DrawHandles {
   const h: DrawHandles = { shapes: [], labels: [] };
   const p = (a: Atom) => ({ x: a.x, y: a.y, z: a.z });
@@ -58,11 +60,11 @@ export function drawBallStick(
     const a = atoms[i];
     const b = atoms[j];
     const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 };
-    h.shapes.push(viewer.addCylinder({ start: p(a), end: mid, radius: 0.09, color: ATOM_COLORS[a.el] ?? '#888888', fromCap: 1, toCap: 0 }));
-    h.shapes.push(viewer.addCylinder({ start: mid, end: p(b), radius: 0.09, color: ATOM_COLORS[b.el] ?? '#888888', fromCap: 0, toCap: 1 }));
+    h.shapes.push(viewer.addCylinder({ start: p(a), end: mid, radius: 0.09, color: ATOM_COLORS[a.el] ?? '#888888', fromCap: 1, toCap: 0, alpha }));
+    h.shapes.push(viewer.addCylinder({ start: mid, end: p(b), radius: 0.09, color: ATOM_COLORS[b.el] ?? '#888888', fromCap: 0, toCap: 1, alpha }));
   }
   atoms.forEach((a) => {
-    h.shapes.push(viewer.addSphere({ center: p(a), radius: ATOM_RADIUS[a.el] ?? 0.34, color: ATOM_COLORS[a.el] ?? '#888888' }));
+    h.shapes.push(viewer.addSphere({ center: p(a), radius: ATOM_RADIUS[a.el] ?? 0.34, color: ATOM_COLORS[a.el] ?? '#888888', alpha }));
   });
   if (labels) {
     atoms.forEach((a, i) => {
@@ -200,8 +202,12 @@ function SymText({ text }: { text: string }): ReactNode {
   );
 }
 
-/** Label for 3D text (no HTML): "σ_v" → "σv". */
-const plain = (s: string) => s.replace(/_/g, '');
+/**
+ * Label for text that cannot hold markup (3D labels, aria-label): "σ_v" → "σᵥ", "σ_h" → "σₕ".
+ * Unicode has no subscript d, so "σ_d" stays "σd" there; on the page every label goes through SymText (<sub>).
+ */
+const UNI_SUB: Record<string, string> = { v: 'ᵥ', h: 'ₕ' };
+const plain = (s: string) => s.replace(/_([a-z]+)/g, (_m, t: string) => [...t].map((c) => UNI_SUB[c] ?? c).join(''));
 
 // ---------------------------------------------------------------- element groups
 
@@ -493,20 +499,6 @@ export default function SymmetryViewer({
             ))}
           </select>
         </div>
-        <div className="mol3d-field mol3d-field-wide">
-          <label htmlFor={`${uid}-op`}>대칭 조작</label>
-          <select id={`${uid}-op`} value={opIndex} onChange={(e) => setOpIndex(Number(e.target.value))} disabled={animating}>
-            {opGroups.map((g) => (
-              <optgroup key={g.label} label={plain(g.label)}>
-                {g.items.map(({ idx, op }) => (
-                  <option key={idx} value={idx}>
-                    {plain(op.label)}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </div>
         <button type="button" className="mol3d-btn sym-run" onClick={runOp} disabled={!viewer || animating}>
           조작 실행
         </button>
@@ -514,13 +506,28 @@ export default function SymmetryViewer({
           처음 번호로
         </button>
       </div>
+      <fieldset className="viz-toggle sym-ops" disabled={animating}>
+        <legend>대칭 조작 (고른 뒤 "조작 실행")</legend>
+        {opGroups.map((g) => (
+          <span className="sym-op-group" key={g.label}>
+            {g.items.map(({ idx, op }) => (
+              <label key={idx}>
+                <input type="radio" name={`${uid}-op`} checked={opIndex === idx} onChange={() => setOpIndex(idx)} />
+                <span>
+                  <SymText text={op.label} />
+                </span>
+              </label>
+            ))}
+          </span>
+        ))}
+      </fieldset>
 
       <div className="mol3d-stage" style={{ height }}>
         <div
           ref={containerRef}
           className="mol3d-canvas"
           role="img"
-          aria-label={`${mol.name}의 3차원 구조와 대칭 요소. 원자마다 번호가 붙어 있습니다.`}
+          aria-label={`${mol.name}의 3차원 구조와 대칭 요소(점군 ${mol.pointGroup}). 원자마다 번호가 붙어 있습니다. 선택한 조작: ${plain(selected.op.label)}${lastOp ? `, 마지막으로 실행한 조작: ${plain(lastOp)}` : ''}. 자리별 원자 번호: ${siteMap.map((k) => k + 1).join(', ')}.`}
         />
         {!viewer && !error && (
           <div className="mol3d-overlay" role="status">
@@ -578,7 +585,7 @@ export default function SymmetryViewer({
           </div>
         )}
         <div>
-          선택한 조작 <strong>{plain(selected.op.label)}</strong>
+          선택한 조작 <strong><SymText text={selected.op.label} /></strong>
           {selectedPerm && (
             <>
               : 원자 번호의 이동{' '}
@@ -589,7 +596,12 @@ export default function SymmetryViewer({
           )}
         </div>
         <div data-sites={siteMap.map((k) => k + 1).join(',')} className="sym-sites">
-          {lastOp ? `"${plain(lastOp)}" 실행 후 ` : ''}자리별 원자 번호(처음 배치의 1, 2, 3, … 자리 순):{' '}
+          {lastOp ? (
+            <>
+              &quot;<SymText text={lastOp} />&quot; 실행 후{' '}
+            </>
+          ) : null}
+          자리별 원자 번호(처음 배치의 1, 2, 3, … 자리 순):{' '}
           <span className="mono">{siteMap.map((k) => k + 1).join(', ')}</span>
           {moved ? ' — 같은 자리에 다른 번호가 있습니다.' : ' — 처음 배치와 같습니다.'}
         </div>
