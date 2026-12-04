@@ -421,3 +421,9 @@ toClientJson(g): { nodes: ConceptNode[]; edges: Edge[] }
 - **빌드 시 그래프 접근**: 페이지·엔드포인트는 `src/lib/site-graph.ts`의 `getSiteGraph()`(→ `{ graph, curriculum }`)만 사용한다(총괄 소유). 클라이언트 컴포넌트는 이를 import하지 않고 props/JSON으로 받는다.
 - **2026-12-01 · 게이트 G1 통과(사용자 승인), M2 시작**: 본문 지침은 `docs/content-guide.md`가 유일한 기준. 분량은 공백 제외 1,800–3,500자. Playwright는 `/opt/node-tools/node_modules/playwright`(레포에서 해석 안 되면 `createRequire`로). island 조작 전 `astro-island[ssr]` 속성이 사라질 때까지 대기(수화 완료). 순회 점검은 `npm run build && node tests/e2e/crawl.mjs --no-shots`.
 - 새 위젯은 `src/pages/dev/viz-<wp>.astro` 데모 페이지를 함께 만들고, 보고서에 "컴포넌트 카탈로그 항목"(import 경로, props와 기본값, 사용 예 1개)을 적는다. 총괄이 content-guide (f)에 반영한다.
+- **2026-12-04 · 게이트 G2 통과(사용자 승인), M3 시작**: 본문의 실제 계산 예는 `scripts/examples/*.py`(PySCF) + `python/expected/*.txt`에 근거. 검증 명령에 `python scripts/check-pyrunner-expected.py` 추가. "방법마다 에너지 기준점이 다르다"는 설명은 틀림 — 총에너지 비교 설명은 "근사마다 절대 오차가 다르다"로.
+- **M3 데이터 계약(`public/data/`, 모두 `meta` 포함)**:
+  - `h2_dissociation.json`: `{ meta, R: number[] (Å), curves: { "RHF": number[], "UHF": number[], "FCI": number[], "CASSCF(2,2)": number[] } (Ha), uhfS2: number[], atomLimit: number (2·E(H), 같은 기저, Ha) }`
+  - `h2o_normal_modes.json`: `{ meta, atoms: {el,x,y,z}[] (Å), modes: { index, frequency (cm⁻¹), label, displacements: [dx,dy,dz][] (최대 변위 1로 정규화) }[] }`
+  - `hcn_isomerization.json`: `{ meta, coordinate: {name, unit}, points: { angle, energy (Ha), relEnergy (kcal/mol), xyz: [el,x,y,z][] }[] }`
+  - `butane_torsion.json`: `{ meta, points: { dihedral (deg), energy (Ha), relEnergy (kcal/mol), xyz: [el,x,y,z][] }[] }`
