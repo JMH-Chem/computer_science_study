@@ -1,15 +1,15 @@
 ---
-import Base from '../../layouts/Base.astro';
+import DevLayout from './_DevLayout.astro';
 import CrystalField from '../../components/viz/CrystalField';
 import BoltzmannPopulation from '../../components/viz/BoltzmannPopulation';
 import JacobsLadder from '../../components/viz/JacobsLadder';
 import ScalingChart from '../../components/viz/ScalingChart';
 ---
 
-<Base title="위젯 확인 (WP-302a)" description="결정장 분리, 볼츠만 분포, 야곱의 사다리, 계산 비용 스케일링 위젯 개발 확인용 페이지">
+<DevLayout title="위젯 확인 (WP-302a)" description="결정장 분리, 볼츠만 분포, 야곱의 사다리, 계산 비용 스케일링 위젯 개발 확인용 페이지">
   <h1>위젯 확인 (WP-302a)</h1>
   <CrystalField client:visible />
   <BoltzmannPopulation client:visible />
   <JacobsLadder client:visible />
   <ScalingChart client:visible />
-</Base>
+</DevLayout>

@@ -1,0 +1,86 @@
+---
+// Layout for the developer demo pages under /dev/. Unlike Base.astro it adds <meta name="robots" content="noindex">
+// (Base has no such option) and marks the content with data-pagefind-ignore so the search index never holds these pages.
+import '../../styles/global.css';
+import '../../styles/pages.css';
+import { withBase } from '../../lib/paths';
+
+interface Props {
+  title: string;
+  description?: string;
+}
+const { title, description = '위젯 개발 확인용 페이지(검색·색인 제외)' } = Astro.props;
+---
+
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{title} | CompChem Atlas (개발용)</title>
+    <meta name="description" content={description} />
+    <script is:inline>
+      try {
+        var t = localStorage.getItem('cca:theme');
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    </script>
+  </head>
+  <body data-pagefind-ignore>
+    <a class="dev-skip" href="#dev-main">본문으로 건너뛰기</a>
+    <header class="site-header">
+      <div class="site-header-inner">
+        <a class="site-title" href={withBase('/dev/')}>개발용 위젯 확인</a>
+        <nav class="site-nav" aria-label="개발용 메뉴">
+          <ul>
+            <li><a href={withBase('/')}>사이트 홈</a></li>
+            <li><a href={withBase('/dev/')}>데모 목록</a></li>
+          </ul>
+        </nav>
+        <div class="site-tools">
+          <button type="button" class="theme-toggle" id="theme-toggle" aria-label="테마 전환">테마</button>
+        </div>
+      </div>
+    </header>
+    <main id="dev-main" tabindex="-1" data-pagefind-ignore>
+      <slot />
+    </main>
+    <script is:inline>
+      (function () {
+        var root = document.documentElement;
+        var button = document.getElementById('theme-toggle');
+        function systemDark() {
+          try { return window.matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return false; }
+        }
+        function current() {
+          var a = root.getAttribute('data-theme');
+          return a === 'light' || a === 'dark' ? a : systemDark() ? 'dark' : 'light';
+        }
+        function label() { if (button) button.textContent = current() === 'dark' ? '라이트 모드' : '다크 모드'; }
+        label();
+        if (button) button.addEventListener('click', function () {
+          var next = current() === 'dark' ? 'light' : 'dark';
+          root.setAttribute('data-theme', next);
+          try { localStorage.setItem('cca:theme', next); } catch (e) {}
+          label();
+        });
+      })();
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  .dev-skip {
+    position: absolute;
+    left: 0.5rem;
+    top: -4rem;
+    z-index: 100;
+    padding: 0.5rem 0.9rem;
+    background: var(--accent);
+    color: var(--accent-contrast);
+    border-radius: 6px;
+    text-decoration: none;
+  }
+  .dev-skip:focus { top: 0.5rem; }
+</style>

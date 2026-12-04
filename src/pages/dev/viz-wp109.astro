@@ -1,10 +1,10 @@
 ---
-import Base from '../../layouts/Base.astro';
+import DevLayout from './_DevLayout.astro';
 import MoleculeViewer from '../../components/viz/MoleculeViewer';
 import MOViewer from '../../components/viz/MOViewer';
 ---
 
-<Base title="WP-109 3D 뷰어 (개발용)">
+<DevLayout title="WP-109 3D 뷰어 (개발용)">
   <h1>WP-109 3D 뷰어</h1>
   <p>개발 확인용 페이지입니다.</p>
   <h2>MoleculeViewer (벤젠)</h2>
@@ -15,4 +15,4 @@ import MOViewer from '../../components/viz/MOViewer';
   <MOViewer client:visible molecule="benzene" orbital="π1" />
   <h2>MoleculeViewer (없는 경로: 실패 표시 확인)</h2>
   <MoleculeViewer client:visible src="xyz/does-not-exist.xyz" height={200} />
-</Base>
+</DevLayout>

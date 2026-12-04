@@ -16,6 +16,7 @@ export default function JacobsLadder({ initialRung = 4 }: JacobsLadderProps) {
 
   return (
     <VizFrame
+      kind="html"
       title="범함수의 야곱의 사다리 (Jacob's ladder of DFT functionals)"
       hint="단계를 클릭하거나 Tab으로 사다리에 들어가 위·아래 화살표 키로 단계를 바꾸면 오른쪽(좁은 화면에서는 아래) 패널에 설명이 나옵니다."
       question="위 단계로 올라갈 때마다 범함수의 입력에 무엇이 추가되나요? 분산 보정은 왜 사다리의 단계가 아니라 덧붙이는 보정인가요?"

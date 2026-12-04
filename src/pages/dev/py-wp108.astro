@@ -1,5 +1,5 @@
 ---
-import Base from '../../layouts/Base.astro';
+import DevLayout from './_DevLayout.astro';
 import PyRunner from '../../components/code/PyRunner';
 import hfExpected from '../../../python/expected/hf_h2_sto3g.txt?raw';
 import hehExpected from '../../../python/expected/hf_heh_sto3g.txt?raw';
@@ -22,7 +22,7 @@ m.run_scf_typo(R=1.4)
 `;
 ---
 
-<Base title="WP-108 PyRunner 확인" description="Python 실습 컴포넌트 개발용 확인 페이지">
+<DevLayout title="WP-108 PyRunner 확인" description="Python 실습 컴포넌트 개발용 확인 페이지">
   <h1>PyRunner 확인 (WP-108)</h1>
   <p>"실행"을 누를 때만 브라우저 안 Python(Pyodide)을 불러옵니다.</p>
 
@@ -34,4 +34,4 @@ m.run_scf_typo(R=1.4)
 
   <h2>예외 표시</h2>
   <PyRunner client:visible module="hf_h2_sto3g" code={errorCode} title="일부러 내는 예외" />
-</Base>
+</DevLayout>

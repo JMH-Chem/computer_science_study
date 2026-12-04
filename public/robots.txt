@@ -1,0 +1,2 @@
+User-agent: *
+Disallow: /computer_science_study/dev/

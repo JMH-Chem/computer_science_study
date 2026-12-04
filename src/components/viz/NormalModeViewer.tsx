@@ -115,7 +115,7 @@ export default function NormalModeViewer({
       if (!viewer || !data || !mode) return;
       clearHandles(viewer, atomHandles.current);
       // Atoms and bonds are drawn semi-transparent while arrows are shown, so an arrow lying along a bond stays visible.
-      const alpha = arrows && ghost ? 0.4 : 1;
+      const alpha = arrows && ghost ? 0.5 : 1;
       atomHandles.current = drawBallStick(viewer, displacedAtoms(data.atoms, mode.displacements, amp, ph), bonds, undefined, alpha);
       viewer.render();
     },

@@ -61,7 +61,7 @@ def rhf(mol):
     return mf
 
 
-def quiet_optimize(mf, **kwargs):
+def quiet_optimize(mf, constraint_text=None, **kwargs):
     workdir = tempfile.mkdtemp(prefix="geomopt_")
     cwd = os.getcwd()
     sys.stdout.flush()
@@ -74,7 +74,12 @@ def quiet_optimize(mf, **kwargs):
     try:
         params = dict(CONV_PARAMS)
         params.update(kwargs)
-        return geometric_solver.kernel(mf, maxsteps=200, assert_convergence=False, **params)
+        cons = None
+        if constraint_text:
+            cons = os.path.join(workdir, "constraints.txt")
+            with open(cons, "w") as f:
+                f.write(constraint_text)
+        return geometric_solver.kernel(mf, maxsteps=200, constraints=cons, assert_convergence=False, **params)
     finally:
         sys.stdout.flush()
         sys.stderr.flush()
@@ -182,6 +187,18 @@ def main():
     a_minus = hcn_angle(ts_pos - probe * (mode / sq).reshape(3, 3) / np.abs(cart).max())
     print(f"  moving along +mode / -mode changes H-C-N from {hcn_angle(ts_pos):.2f} to "
           f"{a_plus:.2f} / {a_minus:.2f} deg")
+
+    # ------------------------------------------------------------------ relaxed scan at the TS angle
+    # Constrained optimization (H-C-N fixed, everything else relaxed), as in the scan of the data file,
+    # but at the TS angle and two nearby angles: is the continuous relaxed-scan maximum the TS energy?
+    ts_angle = hcn_angle(ts_pos)
+    print("[relaxed scan points near the TS (H-C-N fixed, other coordinates optimized)]")
+    for ang in (76.0, round(ts_angle, 3), 79.0):
+        cons = f"$set\nangle 3 1 2 {ang:.6f}\n"
+        conv_c, mol_c = quiet_optimize(rhf(make_mol(ts_pos)), constraint_text=cons)
+        pos_c = mol_c.atom_coords() * BOHR_TO_ANG
+        e_c = rhf(make_mol(pos_c)).kernel()
+        print(f"  H-C-N = {hcn_angle(pos_c):7.3f} deg   converged = {conv_c}   rel E = {(e_c - e_hcn) * HA_TO_KCAL:.4f} kcal/mol")
 
     # ------------------------------------------------------------------ IRC, both directions
     for label, sign, target, e_target in (("toward larger angle", 1.0, "HCN", e_hcn),

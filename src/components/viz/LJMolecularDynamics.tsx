@@ -371,7 +371,7 @@ export default function LJMolecularDynamics({
               <dd>{readout ? formatSig(readout.ePer, 5) : '—'}</dd>
             </div>
             {thermo ? (
-              <div>
+              <div className="ljmd-drift-note">
                 <dt>총 에너지 표류</dt>
                 <dd className="ljmd-drift" data-drift="hidden">
                   열욕이 켜져 있어 총 에너지는 보존되지 않습니다(표류는 열욕을 끈 NVE에서 표시)

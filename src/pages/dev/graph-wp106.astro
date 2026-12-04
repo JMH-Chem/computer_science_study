@@ -1,9 +1,9 @@
 ---
-import Base from '../../layouts/Base.astro';
+import DevLayout from './_DevLayout.astro';
 import LocalGraphMount from '../../components/graph/LocalGraphMount.astro';
 ---
 
-<Base title="로컬 그래프 확인 (WP-106)" description="로컬 그래프 컴포넌트 개발 확인용 페이지">
+<DevLayout title="로컬 그래프 확인 (WP-106)" description="로컬 그래프 컴포넌트 개발 확인용 페이지">
   <h1>로컬 그래프 확인 (WP-106)</h1>
   <h2>hartree-fock</h2>
   <LocalGraphMount id="hartree-fock" />
@@ -11,4 +11,4 @@ import LocalGraphMount from '../../components/graph/LocalGraphMount.astro';
   <LocalGraphMount id="particle-in-a-box" />
   <h2>second-quantization</h2>
   <LocalGraphMount id="second-quantization" />
-</Base>
+</DevLayout>

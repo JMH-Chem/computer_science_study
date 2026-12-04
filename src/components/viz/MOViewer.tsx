@@ -42,7 +42,7 @@ export interface MOViewerProps {
 }
 
 const POS_COLOR = '#2f6fe0';
-const NEG_COLOR = '#e8832a';
+const NEG_COLOR = '#d96a12';
 
 let indexPromise: Promise<MoIndex> | null = null;
 function loadIndex(): Promise<MoIndex> {

@@ -24,13 +24,17 @@ function Sym({ id }: { id: string }) {
   );
 }
 
-/** SVG tspans for a symbol label. */
+/**
+ * SVG tspans for a symbol label ("t2g" -> t with a subscript 2g). The subscript is lowered with an explicit dy
+ * (baseline-shift is not applied consistently); whatever follows must start with dy={-SUB_DY} to return to the baseline.
+ */
+const SUB_DY = 3;
 function SvgSym({ id }: { id: string }) {
   return (
     <>
       {id[0]}
       {id.length > 1 && (
-        <tspan baselineShift="sub" fontSize="0.75em">
+        <tspan dy={SUB_DY} fontSize="0.75em">
           {id.slice(1)}
         </tspan>
       )}
@@ -42,7 +46,7 @@ function SvgDelta({ geometry }: { geometry: Geometry }) {
   return (
     <>
       Δ
-      <tspan baselineShift="sub" fontSize="0.75em">
+      <tspan dy={SUB_DY} fontSize="0.75em">
         {deltaSub(geometry)}
       </tspan>
     </>
@@ -106,20 +110,20 @@ function LevelDiagram({ fill, delta, yMin, yMax, title }: DiagramProps) {
   const label = `${title}: 전자 배치 ${fill.config.replace(/\^/g, '')}, 홀전자 ${fill.unpaired}개`;
   return (
     <svg className="viz-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
-      <text x={W / 2} y={14} fontSize={12.5} fontWeight={700} textAnchor="middle">
+      <text x={W / 2} y={14} fontSize={13} fontWeight={700} textAnchor="middle">
         {title}
       </text>
       <line x1={AXIS_X} x2={AXIS_X} y1={TOP - 8} y2={BOTTOM + 8} stroke="var(--text-muted)" strokeWidth={1.5} />
-      <text x={AXIS_X + 6} y={TOP - 4} fontSize={11} className="viz-muted">
+      <text x={AXIS_X + 6} y={TOP - 4} fontSize={12.5} className="viz-muted">
         에너지 ↑
       </text>
       {/* free ion level (barycenter) */}
       <line x1={AXIS_X + 8} x2={AXIS_X + 52} y1={y0} y2={y0} stroke="var(--text-muted)" strokeWidth={2.5} strokeDasharray="5 3" />
-      <text x={AXIS_X + 30} y={y0 - 8} fontSize={11} textAnchor="middle" className="viz-muted">
+      <text x={AXIS_X + 38} y={y0 - 8} fontSize={12.5} textAnchor="middle" className="viz-muted">
         자유 이온 d
       </text>
-      <text x={AXIS_X + 30} y={y0 + 16} fontSize={11} textAnchor="middle" className="viz-muted">
-        (무게중심 0)
+      <text x={AXIS_X + 38} y={y0 + 18} fontSize={12.5} textAnchor="middle" className="viz-muted">
+        (기준 0)
       </text>
       {levels.map((l, i) => {
         const w = groupW(l.degeneracy);
@@ -147,15 +151,15 @@ function LevelDiagram({ fill, delta, yMin, yMax, title }: DiagramProps) {
                 </g>
               );
             })}
-            <text x={x0 + w + 8} y={yy - 1} fontSize={13} fontWeight={700}>
+            <text x={x0 + w + 8} y={yy - 1} fontSize={14.5} fontWeight={700}>
               <SvgSym id={l.id} />
-              <tspan className="viz-mono" fontWeight={400} fontSize={12}>
+              <tspan className="viz-mono" fontWeight={400} fontSize={13} dy={l.id.length > 1 ? -SUB_DY : 0}>
                 {'  '}
                 {signed(l.energy / delta)}
                 <SvgDelta geometry={geometry} />
               </tspan>
             </text>
-            <text x={x0 + w + 8} y={yy + 13} fontSize={11} className="viz-muted">
+            <text x={x0 + w + 8} y={yy + 16} fontSize={12.5} className="viz-muted">
               {l.orbitals.join(' · ')}
             </text>
           </g>

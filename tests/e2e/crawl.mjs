@@ -1,6 +1,6 @@
 // WP-112 browser crawl: visits the built site (dist/) with a real Chromium and reports
 // console errors, failed requests, layout overflow and widget render failures.
-// Usage: npm run build && node tests/e2e/crawl.mjs [--only pages,concepts,scf,huckel,map,search,glossary,theme,jssize,shots] [--no-shots]
+// Usage: npm run build && node tests/e2e/crawl.mjs [--only pages,concepts,scf,huckel,map,search,glossary,theme,jssize,guide,dark3d,shots] [--no-shots]
 import { createRequire } from 'node:module';
 import { readdirSync, readFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -25,7 +25,7 @@ const { parse: parseYaml } = require('yaml');
 
 // ---------- CLI ----------
 const argv = process.argv.slice(2);
-const ALL = ['pages', 'concepts', 'scf', 'huckel', 'map', 'search', 'glossary', 'theme', 'jssize', 'shots'];
+const ALL = ['pages', 'concepts', 'scf', 'huckel', 'map', 'search', 'glossary', 'theme', 'jssize', 'guide', 'dark3d', 'shots'];
 const onlyIdx = argv.indexOf('--only');
 const only = onlyIdx >= 0 ? (argv[onlyIdx + 1] ?? '').split(',').filter(Boolean) : ALL;
 const unknown = only.filter((n) => !ALL.includes(n));
@@ -45,6 +45,10 @@ const published = readdirSync(join(ROOT, 'src/content/concepts'))
 const curriculum = parseYaml(readFileSync(join(ROOT, 'src/data/curriculum.yaml'), 'utf8'));
 const trackIds = curriculum.tracks.map((t) => t.id);
 const levelNums = curriculum.levels.map((l) => l.level);
+const pathIds = readdirSync(join(ROOT, 'src/content/paths'))
+  .filter((f) => f.endsWith('.yaml'))
+  .map((f) => f.replace(/\.yaml$/, ''))
+  .sort();
 const plannedAll = curriculum.concepts.map((c) => c.id).filter((id) => !published.includes(id)).sort();
 const plannedSample = Array.from({ length: 10 }, (_, i) => plannedAll[Math.floor((i * (plannedAll.length - 1)) / 9)]);
 const PIB = 'particle-in-a-box';
@@ -153,24 +157,36 @@ async function hydrated(locator, timeout = 30_000) {
   );
 }
 
-/** Wait until every .viz-frame inside .prose has a canvas or svg. Returns names of frames that never rendered. */
+/**
+ * A widget counts as rendered when its .viz-frame holds a canvas or svg, or when the frame declares
+ * data-viz-kind="html" (drawn with HTML controls only, e.g. JacobsLadder) and, after hydration, has at least one
+ * enabled control and enough body text. Source text so it can run inside the page (waitForFunction / evaluate).
+ */
+const FRAME_RENDERED_SRC = `(f) => {
+  if (f.querySelector('canvas, svg')) return true;
+  if (f.getAttribute('data-viz-kind') !== 'html') return false;
+  const isl = f.closest('astro-island');
+  if (isl && isl.hasAttribute('ssr')) return false;
+  const controls = f.querySelectorAll('input:not([disabled]), select:not([disabled]), button:not([disabled]), textarea:not([disabled])').length;
+  const text = (f.innerText || '').replace(/\\s+/g, '').length;
+  return controls >= 1 && text >= 200;
+}`;
+
+/** Wait until every .viz-frame inside .prose is rendered (see FRAME_RENDERED_SRC). Returns titles of frames that never rendered. */
 async function waitWidgets(page, timeout = 60_000) {
   // A page with no .viz-frame has nothing to wait for (frames are server-rendered); the result is the same empty list.
   if ((await page.locator('.prose .viz-frame').count()) === 0) return [];
   try {
     await page.waitForFunction(
-      () => {
-        const frames = [...document.querySelectorAll('.prose .viz-frame')];
-        return frames.length > 0 && frames.every((f) => f.querySelector('canvas, svg'));
-      },
+      `(() => { const ok = ${FRAME_RENDERED_SRC}; const frames = [...document.querySelectorAll('.prose .viz-frame')]; return frames.length > 0 && frames.every(ok); })()`,
       null,
       { timeout },
     );
   } catch {
     /* fall through to report */
   }
-  return page.evaluate(() =>
-    [...document.querySelectorAll('.prose .viz-frame')].filter((f) => !f.querySelector('canvas, svg')).map((f) => f.querySelector('.viz-title')?.textContent ?? '(untitled)'),
+  return page.evaluate(
+    `(() => { const ok = ${FRAME_RENDERED_SRC}; return [...document.querySelectorAll('.prose .viz-frame')].filter((f) => !ok(f)).map((f) => f.querySelector('.viz-title')?.textContent ?? '(untitled)'); })()`,
   );
 }
 
@@ -187,6 +203,7 @@ async function sectionPages(browser) {
   const S = 'pages';
   const paths = [
     '', 'concepts/', 'map/', 'glossary/', 'search/', 'about/', 'tracks/', 'levels/',
+    'paths/', ...pathIds.map((p) => `paths/${p}/`), 'placement/', 'progress/', 'guide/', 'guide/conventions/', 'guide/method-selection/',
     ...trackIds.map((t) => `tracks/${t}/`),
     ...levelNums.map((l) => `levels/${l}/`),
     ...published.map((c) => `concepts/${c}/`),
@@ -243,7 +260,7 @@ async function sectionConcepts(browser) {
       const frameCount = await page.locator('.prose .viz-frame').count();
       hasFrame = frameCount > 0;
       hasRunner = (await page.locator('.prose section.pyrunner').count()) > 0;
-      chk(`${tag} widgets render canvas/svg`, missing.length === 0, `${frameCount} .viz-frame${missing.length ? `, empty: ${missing.join(', ')}` : ''}`);
+      chk(`${tag} widgets render (canvas/svg, or html-only widget with controls and text)`, missing.length === 0, `${frameCount} .viz-frame${missing.length ? `, empty: ${missing.join(', ')}` : ''}`);
 
       // local graph canvas
       let lg = false;
@@ -620,6 +637,101 @@ async function sectionJsSize(browser) {
   for (const out of per) for (const [st, name, d] of out) rec(S, st, name, d);
 }
 
+// ---------- k. method selection guide ----------
+async function sectionGuide(browser) {
+  const S = 'guide';
+  const { ctx, page, log } = await newPage(browser);
+  try {
+    await page.goto(url('guide/method-selection/'), { waitUntil: 'load' });
+    await page.waitForSelector('.mg[data-ready]', { timeout: 30_000 });
+    const title = async () => (await page.locator('.mg-card[data-variant="primary"] .mg-card__title').first().innerText()).trim();
+    const first = await title();
+    // Change one answer at a time (every option of every question) until the primary recommendation changes.
+    const radios = page.locator('.mg-q input[type="radio"]');
+    const n = await radios.count();
+    let changed = null;
+    for (let i = 0; i < n && !changed; i++) {
+      await page.getByRole('button', { name: '처음부터 다시' }).click();
+      const base = await title();
+      const r = radios.nth(i);
+      if (await r.isChecked()) continue;
+      await r.check({ force: true });
+      await sleep(150);
+      const now = await title();
+      if (now !== base) changed = `${base} → ${now}`;
+    }
+    check(S, 'method guide: primary recommendation present', first.length > 0, `"${first}"`);
+    check(S, 'method guide: changing an answer changes the recommendation', !!changed, changed ?? `no change over ${n} options`);
+    const noise = [...log.console, ...log.pageerrors];
+    check(S, 'method guide: no console/page errors', noise.length === 0, noise.slice(0, 2).join(' | '));
+  } catch (e) {
+    fail(S, 'method guide exception', String(e.message).split('\n')[0]);
+  } finally {
+    await ctx.close();
+  }
+}
+
+// ---------- l. 3D viewers and Plotly follow the theme ----------
+/** Mean luminance (0-1) of the top-left corner of an element, read from a real screenshot (works for WebGL canvases). */
+async function cornerLuma(page, locator) {
+  const buf = await locator.screenshot({ timeout: 15_000 });
+  return page.evaluate(async (b64) => {
+    const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const c = document.createElement('canvas');
+    c.width = 12; c.height = 12;
+    const g = c.getContext('2d');
+    g.drawImage(bmp, 4, 4, 12, 12, 0, 0, 12, 12);
+    const d = g.getImageData(0, 0, 12, 12).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+    return sum / (d.length / 4);
+  }, buf.toString('base64'));
+}
+
+async function sectionDark3d(browser) {
+  const S = 'dark3d';
+  // [concept, widget title, kind]. 3D viewers draw on a WebGL canvas; PES3D uses Plotly (SVG axes over a WebGL scene).
+  const cases = [
+    ['huckel-theory', '분자 오비탈', '.mol3d-canvas', 'MOViewer'],
+    ['hydrogen-atom', '오비탈', '.mol3d-canvas', 'OrbitalViewer'],
+    ['molecular-symmetry', '대칭', '.mol3d-canvas', 'SymmetryViewer'],
+    ['vibrational-analysis', '정상 모드', '.mol3d-canvas', 'NormalModeViewer'],
+    ['potential-energy-surface', '', '.pes3d-plot', 'PES3D (Plotly)'],
+  ].filter(([id]) => published.includes(id));
+  await pool(cases, Math.min(WORKERS, 3), async ([id, , sel, name]) => {
+    const tag = `[${id}] ${name}`;
+    const { ctx, page, log } = await newPage(browser);
+    try {
+      await page.goto(url(`concepts/${id}/`), { waitUntil: 'load' });
+      const el = page.locator(sel).first();
+      await el.scrollIntoViewIfNeeded();
+      await el.locator(sel === '.pes3d-plot' ? '.main-svg, canvas' : 'canvas').first().waitFor({ state: 'attached', timeout: 60_000 });
+      await sleep(2500);
+      const light = await cornerLuma(page, el);
+      const lightText = sel === '.pes3d-plot' ? await page.evaluate(() => { const t = document.querySelector('.pes3d-plot .xtick text, .pes3d-plot .gtitle, .pes3d-plot text'); return t ? getComputedStyle(t).fill : ''; }) : '';
+      await page.locator('#theme-toggle').click(); // live switch: the viewer must follow without a reload
+      await sleep(2500);
+      await el.scrollIntoViewIfNeeded();
+      const dark = await cornerLuma(page, el);
+      const darkText = sel === '.pes3d-plot' ? await page.evaluate(() => { const t = document.querySelector('.pes3d-plot .xtick text, .pes3d-plot .gtitle, .pes3d-plot text'); return t ? getComputedStyle(t).fill : ''; }) : '';
+      const ok = light > 0.8 && dark < 0.3;
+      let detail = `corner luminance light=${light.toFixed(2)} dark=${dark.toFixed(2)}`;
+      let textOk = true;
+      if (sel === '.pes3d-plot') {
+        textOk = !!lightText && !!darkText && lightText !== darkText;
+        detail += `; axis text fill light=${lightText} dark=${darkText}`;
+      }
+      check(S, `${tag} background${sel === '.pes3d-plot' ? ' and text' : ''} follow the theme (live toggle)`, ok && textOk, detail);
+      const noise = [...log.console, ...log.pageerrors];
+      if (noise.length) fail(S, `${tag} console errors during theme switch`, noise.slice(0, 2).join(' | '));
+    } catch (e) {
+      fail(S, `${tag} exception`, String(e.message).split('\n')[0]);
+    } finally {
+      await ctx.close();
+    }
+  });
+}
+
 // ---------- 3. remaining screenshots ----------
 async function sectionShots(browser) {
   const S = 'shots';
@@ -690,7 +802,7 @@ try {
         if (!wants(n)) continue;
         const t = Date.now();
         try {
-          await { pages: sectionPages, concepts: sectionConcepts, scf: sectionScf, huckel: sectionHuckel, map: sectionMap, search: sectionSearch, glossary: sectionGlossary, theme: sectionTheme, jssize: sectionJsSize, shots: sectionShots }[n](browser);
+          await { pages: sectionPages, concepts: sectionConcepts, scf: sectionScf, huckel: sectionHuckel, map: sectionMap, search: sectionSearch, glossary: sectionGlossary, theme: sectionTheme, jssize: sectionJsSize, guide: sectionGuide, dark3d: sectionDark3d, shots: sectionShots }[n](browser);
         } catch (e) {
           fail(n, `section ${n} crashed`, String(e.stack ?? e).split('\n').slice(0, 2).join(' '));
         }
@@ -702,6 +814,7 @@ try {
   tasks.push(lane(['concepts']));
   tasks.push(lane(['scf']));
   tasks.push(lane(['huckel', 'map']));
+  tasks.push(lane(['guide', 'dark3d']));
   tasks.push(lane(['shots']));
   await Promise.all(tasks);
 } finally {

@@ -1,10 +1,10 @@
 ---
-import Base from '../../layouts/Base.astro';
+import DevLayout from './_DevLayout.astro';
 import PES3D from '../../components/viz/PES3D';
 ---
 
-<Base title="위젯 확인 (WP-203)" description="퍼텐셜 에너지 곡면 위젯 개발 확인용 페이지">
+<DevLayout title="위젯 확인 (WP-203)" description="퍼텐셜 에너지 곡면 위젯 개발 확인용 페이지">
   <h1>위젯 확인 (WP-203)</h1>
   <PES3D client:visible />
   <PES3D client:visible mode="surface" initialStart={[0.5, 0.2]} showOptimizer={false} />
-</Base>
+</DevLayout>

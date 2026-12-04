@@ -1,15 +1,15 @@
 ---
-import Base from '../../layouts/Base.astro';
+import DevLayout from './_DevLayout.astro';
 import ForceFieldTerms from '../../components/viz/ForceFieldTerms';
 import ButaneTorsion from '../../components/viz/ButaneTorsion';
 import DissociationCurve from '../../components/viz/DissociationCurve';
 import ReactionProfile from '../../components/viz/ReactionProfile';
 ---
 
-<Base title="위젯 확인 (WP-302b)" description="힘장 항, 부탄 비틀림, 해리 곡선, 반응 프로필 위젯 개발 확인용 페이지">
+<DevLayout title="위젯 확인 (WP-302b)" description="힘장 항, 부탄 비틀림, 해리 곡선, 반응 프로필 위젯 개발 확인용 페이지">
   <h1>위젯 확인 (WP-302b)</h1>
   <ForceFieldTerms client:visible />
   <ButaneTorsion client:visible />
   <DissociationCurve client:visible />
   <ReactionProfile client:visible />
-</Base>
+</DevLayout>

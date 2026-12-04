@@ -289,6 +289,9 @@
 /* WP-303: SymmetryViewer, NormalModeViewer, LJMolecularDynamics */
 .sym-top { margin: 0 0 0.75rem; }
 .sym-elements { margin-top: 0.75rem; }
+.sym-ops { margin: 0 0 0.75rem; max-height: 9.5rem; overflow-y: auto; }
+.sym-op-group { display: contents; }
+.sym-ops label { min-width: 2.75rem; justify-content: center; min-height: 2rem; }
 .sym-elements .viz-button { border-radius: 999px; padding: 0.2rem 0.7rem; }
 .sym-readout > div + div { margin-top: 0.2rem; }
 .sym-pg { font-size: 1.05rem; }
@@ -314,6 +317,8 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
+.ljmd-readout .ljmd-drift-note { flex: 1 1 100%; flex-wrap: wrap; }
+.ljmd-readout .ljmd-drift-note dd { flex: 1 1 14rem; min-width: 0; font-family: var(--font-body); font-size: 0.9rem; }
 .ljmd-buttons { justify-content: flex-end; gap: 0.4rem; }
 .ljmd-btnrow { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .ljmd-charts { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }

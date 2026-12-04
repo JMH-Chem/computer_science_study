@@ -40,6 +40,7 @@ import numpy as np
 import pyscf
 from pyscf import gto, scf
 from pyscf.geomopt import geometric_solver
+from pyscf.hessian import thermo
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "public" / "data" / "butane_torsion.json"
@@ -93,8 +94,8 @@ def rhf(mol):
     return mf
 
 
-def quiet_optimize(mf, constraint_text):
-    """Run geomeTRIC in a temporary directory (constraint file included) with its log silenced."""
+def quiet_optimize(mf, constraint_text=None):
+    """Run geomeTRIC in a temporary directory (optional constraint file) with its log silenced."""
     workdir = tempfile.mkdtemp(prefix="geomopt_")
     cwd = os.getcwd()
     sys.stdout.flush()
@@ -105,9 +106,11 @@ def quiet_optimize(mf, constraint_text):
     os.dup2(devnull, 2)
     os.chdir(workdir)
     try:
-        cons = os.path.join(workdir, "constraints.txt")
-        with open(cons, "w") as f:
-            f.write(constraint_text)
+        cons = None
+        if constraint_text:
+            cons = os.path.join(workdir, "constraints.txt")
+            with open(cons, "w") as f:
+                f.write(constraint_text)
         return geometric_solver.kernel(mf, maxsteps=200, constraints=cons, assert_convergence=False, **CONV_PARAMS)
     finally:
         sys.stdout.flush()
@@ -174,6 +177,24 @@ def constrained_opt(start, phi):
     return pos, float(e)
 
 
+def full_opt(start, with_freq):
+    """Unconstrained optimization (same criteria); optionally harmonic frequencies (cm^-1) at the result."""
+    conv, mol_opt = quiet_optimize(rhf(make_mol(start)))
+    if not conv:
+        raise RuntimeError("unconstrained optimization did not converge")
+    pos = standard_orientation(mol_opt.atom_coords() * BOHR_TO_ANG)
+    mf = rhf(make_mol(pos))
+    e = mf.kernel()
+    if not mf.converged:
+        raise RuntimeError("SCF did not converge after unconstrained optimization")
+    freqs = None
+    if with_freq:
+        hess = mf.Hessian().kernel()
+        f = np.asarray(thermo.harmonic_analysis(mf.mol, hess)["freq_wavenumber"], dtype=complex)
+        freqs = [(float(x.real), float(x.imag)) for x in f]
+    return pos, float(e), freqs
+
+
 def xyz_list(pos):
     return [[s, round(float(p[0]), 5) + 0.0, round(float(p[1]), 5) + 0.0, round(float(p[2]), 5) + 0.0]
             for s, p in zip(SYMBOLS, pos)]
@@ -204,6 +225,15 @@ def main():
             result[phi] = (p, e)
             log(f"dihedral {phi:3d}: E = {e:.8f} Ha  (mirror of {360 - phi} deg: "
                 f"{(e - result[360 - phi][1]) * HA_TO_KCAL:+.4f} kcal/mol)  ({time.time() - t0:.0f} s)")
+        # Unconstrained optimizations: the gauche minimum (from the 70-deg scan structure, with a
+        # frequency check) and anti (from the 180-deg scan structure, to check the reference point).
+        fut_g = pool.submit(full_opt, result[70][0], True)
+        fut_a = pool.submit(full_opt, result[180][0], False)
+        g_pos, g_e, g_freqs = fut_g.result()
+        a_pos, a_e, _ = fut_a.result()
+    log(f"gauche (unconstrained): dihedral = {dihedral(g_pos):.3f} deg, E = {g_e:.8f} Ha  ({time.time() - t0:.0f} s)")
+    log(f"anti (unconstrained): dihedral = {dihedral(a_pos):.3f} deg, E = {a_e:.8f} Ha, "
+        f"E - E(180 scan point) = {a_e - result[180][1]:+.2e} Ha")
 
     phis = list(range(0, 361, STEP))
     E = np.array([result[p][1] for p in phis])
@@ -225,6 +255,16 @@ def main():
     assert 0 < rel[i_g] < rel[i_b], "gauche minimum / anti-gauche barrier inconsistent"
 
     gap = float(rel[i_g])
+    # anti reference: the constrained 180-deg point must coincide with the unconstrained anti minimum
+    assert abs(dihedral(a_pos) - 180.0) < 0.05, dihedral(a_pos)
+    assert abs(a_e - e_anti) < 1e-6, ("180-deg scan point is not the anti minimum", a_e, e_anti)
+    g_dih = dihedral(g_pos)
+    g_rel = (g_e - e_anti) * HA_TO_KCAL
+    n_imag = sum(1 for re_, im in g_freqs if abs(im) > 1e-6)
+    assert n_imag == 0 and all(re_ > 0 for re_, im in g_freqs), ("gauche is not a minimum", g_freqs[:3])
+    assert 50.0 < g_dih < 80.0, g_dih
+    assert 0 < g_rel <= gap + 1e-6, ("optimized gauche above the grid value", g_rel, gap)
+    assert g_e <= result[phis[i_g]][1] + 1e-8 and g_e <= result[60][1] + 1e-8
     barrier_ag = float(rel[i_b])
     barrier_syn = float(rel[0])
     data = {
@@ -256,6 +296,17 @@ def main():
                 "note": "antiToGauche and syn are relative to anti; gaucheToAnti and synFromGauche relative "
                         "to the gauche minimum (kcal/mol)",
             },
+            "gaucheMinimum": {
+                "dihedral": round(g_dih, 2),
+                "energy": round(g_e, 8),
+                "relEnergy": round(g_rel, 4),
+                "lowestFrequency": round(min(re_ for re_, _ in g_freqs), 1),
+                "note": "unconstrained HF/6-31G(d) optimization started from the 70-deg scan structure; "
+                        "harmonic frequencies all real (no imaginary frequency); relEnergy relative to anti "
+                        "(kcal/mol). The 180-deg scan point equals the unconstrained anti minimum "
+                        "(energy difference below 1e-6 Ha).",
+            },
+            "antiGaucheGapNote": f"{STEP}-degree grid value; see gaucheMinimum for the fully optimized minimum",
         },
         "points": [{"dihedral": float(p), "energy": round(float(e), 8), "relEnergy": round(float(r), 4),
                     "xyz": xyz_list(result[p][0])} for p, e, r in zip(phis, E, rel)],
@@ -268,6 +319,9 @@ def main():
     print(f"  E(anti) = {e_anti:.8f} Ha")
     print(f"  gauche minima at {gauche} deg: {gap:.3f} kcal/mol above anti")
     print(f"  anti -> gauche barrier (at {phis[i_b]} deg): {barrier_ag:.3f} kcal/mol;  syn barrier: {barrier_syn:.3f} kcal/mol")
+    print(f"  gauche minimum (unconstrained): dihedral {g_dih:.2f} deg, {g_rel:.4f} kcal/mol above anti, "
+          f"lowest frequency {min(re_ for re_, _ in g_freqs):.1f} cm^-1, no imaginary frequency")
+    print(f"  anti: unconstrained - 180-deg scan point = {a_e - e_anti:+.2e} Ha")
     print(f"  wrote {OUT.relative_to(ROOT)} ({len(text.encode('utf-8'))} bytes) in {time.time() - t0:.1f} s")
 
 

@@ -38,7 +38,7 @@ export interface OrbitalViewerProps {
 
 /** Same phase colors as MOViewer. */
 const POS_COLOR = '#2f6fe0';
-const NEG_COLOR = '#e8832a';
+const NEG_COLOR = '#d96a12';
 /**
  * Surface opacity. 3Dmol primes the depth buffer with every transparent surface before blending, so only the
  * frontmost translucent layer is ever drawn: nested shells (2s, 3p, ...) are revealed with the octant cutaway.

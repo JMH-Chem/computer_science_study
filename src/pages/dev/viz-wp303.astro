@@ -1,11 +1,11 @@
 ---
-import Base from '../../layouts/Base.astro';
+import DevLayout from './_DevLayout.astro';
 import SymmetryViewer from '../../components/viz/SymmetryViewer';
 import NormalModeViewer from '../../components/viz/NormalModeViewer';
 import LJMolecularDynamics from '../../components/viz/LJMolecularDynamics';
 ---
 
-<Base title="위젯 확인 (WP-303)" description="대칭·정상 모드·분자동역학 위젯 개발 확인용 페이지">
+<DevLayout title="위젯 확인 (WP-303)" description="대칭·정상 모드·분자동역학 위젯 개발 확인용 페이지">
   <h1>위젯 확인 (WP-303)</h1>
   <h2>SymmetryViewer</h2>
   <SymmetryViewer client:visible />
@@ -13,4 +13,4 @@ import LJMolecularDynamics from '../../components/viz/LJMolecularDynamics';
   <NormalModeViewer client:visible />
   <h2>LJMolecularDynamics</h2>
   <LJMolecularDynamics client:visible />
-</Base>
+</DevLayout>

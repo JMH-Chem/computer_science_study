@@ -1,0 +1,36 @@
+---
+import DevLayout from './_DevLayout.astro';
+import { withBase } from '../../lib/paths';
+
+// Demo pages for developing widgets. Not part of the learning site: noindex, excluded from Pagefind and robots.txt.
+const demos = [
+  { path: '/dev/viz-wp107/', name: '상자 속 입자, 휘켈 풀이기', widgets: 'ParticleInBox, HuckelSolver' },
+  { path: '/dev/viz-wp109/', name: '3D 분자·분자 오비탈 뷰어', widgets: 'MoleculeViewer, MOViewer' },
+  { path: '/dev/viz-wp201/', name: '조화 진동자, 변분 원리, 기저 함수 근사', widgets: 'HarmonicOscillator, VariationalDemo, BasisSetFit' },
+  { path: '/dev/viz-wp202/', name: '수소 원자 오비탈 뷰어', widgets: 'OrbitalViewer' },
+  { path: '/dev/viz-wp203/', name: '퍼텐셜 에너지 곡면', widgets: 'PES3D' },
+  { path: '/dev/viz-wp302a/', name: '결정장 분리, 볼츠만 분포, 야곱의 사다리, 계산 비용', widgets: 'CrystalField, BoltzmannPopulation, JacobsLadder, ScalingChart' },
+  { path: '/dev/viz-wp302b/', name: '힘장 항, 부탄 비틀림, 해리 곡선, 반응 프로필', widgets: 'ForceFieldTerms, ButaneTorsion, DissociationCurve, ReactionProfile' },
+  { path: '/dev/viz-wp303/', name: '대칭, 정상 모드, 분자동역학', widgets: 'SymmetryViewer, NormalModeViewer, LJMolecularDynamics' },
+  { path: '/dev/graph-wp106/', name: '로컬 그래프', widgets: 'LocalGraphMount' },
+  { path: '/dev/py-wp108/', name: 'Python 실습 실행기', widgets: 'PyRunner' },
+  { path: '/dev/links-wp103/', name: '위키링크와 호버 카드', widgets: 'remark-concept-links, ConceptHoverCard' },
+  { path: '/dev/math-sample/', name: '수식 렌더링 샘플', widgets: 'KaTeX' },
+];
+---
+
+<DevLayout title="개발용 데모 목록" description="위젯 개발 확인용 페이지 목록(색인 제외)">
+  <h1>개발용 데모 목록</h1>
+  <p>
+    위젯을 단독으로 확인하는 페이지입니다. 학습 내용이 아니므로 검색 엔진과 사이트 검색 색인에서 제외되어 있습니다(noindex, robots.txt, Pagefind 제외).
+  </p>
+  <ul>
+    {
+      demos.map((d) => (
+        <li>
+          <a href={withBase(d.path)}>{d.name}</a> — <span class="muted">{d.widgets}</span>
+        </li>
+      ))
+    }
+  </ul>
+</DevLayout>

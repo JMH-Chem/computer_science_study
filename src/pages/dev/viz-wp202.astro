@@ -1,9 +1,9 @@
 ---
-import Base from '../../layouts/Base.astro';
+import DevLayout from './_DevLayout.astro';
 import OrbitalViewer from '../../components/viz/OrbitalViewer';
 ---
 
-<Base title="WP-202 수소 원자 오비탈 뷰어 (개발용)">
+<DevLayout title="WP-202 수소 원자 오비탈 뷰어 (개발용)">
   <h1>WP-202 수소 원자 오비탈 뷰어</h1>
   <p>개발 확인용 페이지입니다.</p>
   <h2>기본 (2p<sub>z</sub>)</h2>
@@ -12,4 +12,4 @@ import OrbitalViewer from '../../components/viz/OrbitalViewer';
   <OrbitalViewer client:visible n={3} l={2} m={0} />
   <h2>1s (n=1, l=0)</h2>
   <OrbitalViewer client:visible n={1} l={0} />
-</Base>
+</DevLayout>
