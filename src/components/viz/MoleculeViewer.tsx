@@ -13,14 +13,14 @@ export interface MoleculeViewerProps {
   title?: string;
   hint?: string;
   question?: string;
-  /** Extra magnification applied after the automatic fit (1 = molecule fills about 55% of the viewport). */
+  /** Extra magnification applied after the automatic fit (1 = molecule fills about 60% of the viewport). */
   zoom?: number;
 }
 
 const DEFAULT_SRC = 'xyz/benzene.xyz';
 
 /** Fraction of the viewport's limiting dimension that the molecule should occupy after the automatic fit. */
-const FIT_FRACTION = 0.55;
+const FIT_FRACTION = 0.6;
 /** Extra margin (Å) for the atom spheres around the outermost nuclei. */
 const ATOM_PAD = 1.0;
 

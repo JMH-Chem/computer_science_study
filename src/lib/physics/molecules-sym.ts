@@ -48,7 +48,7 @@ const atom = (el: string, x: number, y: number, z: number): Atom => ({ el, x, y,
 
 /** Bonds between atoms closer than `factor` times the sum of the display radii below. */
 const COVALENT: Record<string, number> = { H: 0.32, B: 0.84, C: 0.76, N: 0.71, O: 0.66, F: 0.57, S: 1.05, Cl: 1.02 };
-function autoBonds(atoms: Atom[], factor = 1.25): [number, number][] {
+export function autoBonds(atoms: readonly Atom[], factor = 1.25): [number, number][] {
   const out: [number, number][] = [];
   for (let i = 0; i < atoms.length; i++)
     for (let j = i + 1; j < atoms.length; j++) {

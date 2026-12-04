@@ -12,6 +12,7 @@
  * A small section at the end ("vibrational modes") holds helpers used by the normal-mode viewer to describe
  * a displacement pattern in terms of bond-stretch and angle-bend internal coordinates.
  */
+import { convertEnergy } from '../units';
 
 export type Vec3 = [number, number, number];
 /** Row-major 3x3 matrix. */
@@ -499,4 +500,23 @@ export function classifyTriatomicMode(atoms: readonly Atom[], disp: readonly Vec
   const bend = rBar * Math.abs(q.dtheta);
   if (bend > stretch) return 'bend';
   return q.dr[0] * q.dr[1] > 0 ? 'sym-stretch' : 'asym-stretch';
+}
+
+/** Harmonic quantum hbar*omega of a mode given as a wavenumber (cm⁻¹), in kcal/mol (via src/lib/units.ts). */
+export function quantumKcalPerMol(wavenumber: number): number {
+  return convertEnergy(wavenumber, 'cm-1', 'kcal/mol');
+}
+
+/**
+ * Harmonic zero-point energy (1/2) sum hbar*omega_k in kcal/mol. Imaginary modes (given as negative
+ * wavenumbers) are not vibrations and are skipped.
+ */
+export function zeroPointEnergyKcalPerMol(wavenumbers: readonly number[]): number {
+  return quantumKcalPerMol(0.5 * wavenumbers.filter((w) => w > 0).reduce((a, b) => a + b, 0));
+}
+
+/** Atoms displaced along a mode: r_i + amplitude * sin(phase) * d_i (amplitude in Å, |d|max = 1). */
+export function displacedAtoms(atoms: readonly Atom[], disp: readonly Vec3[], amplitude: number, phase: number): Atom[] {
+  const f = amplitude * Math.sin(phase);
+  return atoms.map((a, i) => ({ el: a.el, x: a.x + f * disp[i][0], y: a.y + f * disp[i][1], z: a.z + f * disp[i][2] }));
 }

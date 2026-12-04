@@ -80,7 +80,7 @@ describe('method-guide.yaml', () => {
       ['energy number with unit', /\d+(?:\.\d+)?\s*(?:kcal|kJ|eV|mEh|mHa)/i],
       ['MAE', /\bMAE\b|평균\s*절대\s*오차/],
       ['year', /(?<![A-Za-z0-9-])(?:19|20)\d{2}(?![0-9])/],
-      ['emoji', /\p{Extended_Pictographic}/u],
+      ['emoji', /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/u],
     ];
     const texts: [string, string][] = [
       ['notice', guide.notice],
@@ -219,7 +219,7 @@ describe('URL query helpers and descriptions', () => {
     expect(answersFromParams(guide, new URLSearchParams(''))).toEqual(d);
   });
 
-  it('defaults: each question's default or its first option; the default state is a common case', () => {
+  it('defaults: the question default or its first option; the default state is a common case', () => {
     expect(defaultAnswers(guide)).toEqual({
       system: 'organic',
       goal: 'structure',

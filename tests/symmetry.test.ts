@@ -7,6 +7,9 @@ import {
   classifyTriatomicMode,
   conjugacyClasses,
   det3,
+  displacedAtoms,
+  quantumKcalPerMol,
+  zeroPointEnergyKcalPerMol,
   elementOperations,
   groupOperations,
   interpolateOp,
@@ -242,5 +245,21 @@ describe('triatomic mode description', () => {
     };
     const h = 1e-6;
     expect(triatomicInternal(w, d)?.dtheta).toBeCloseTo((ang(h) - ang(-h)) / (2 * h), 6);
+  });
+});
+
+describe('harmonic quanta and zero-point energy', () => {
+  it('1 cm⁻¹ = 0.0028591 kcal/mol (from units.ts)', () => {
+    expect(quantumKcalPerMol(1)).toBeCloseTo(0.0028591, 7);
+  });
+  it('ZPE is half the sum of the quanta and skips imaginary modes', () => {
+    const w = [1000, 2000, 3000];
+    expect(zeroPointEnergyKcalPerMol(w)).toBeCloseTo(0.5 * (quantumKcalPerMol(1000) + quantumKcalPerMol(2000) + quantumKcalPerMol(3000)), 12);
+    expect(zeroPointEnergyKcalPerMol([...w, -400])).toBeCloseTo(zeroPointEnergyKcalPerMol(w), 12);
+  });
+  it('displacedAtoms: phase 0 is the equilibrium, phase pi/2 is the full amplitude', () => {
+    const a: Atom[] = [{ el: 'H', x: 1, y: 2, z: 3 }];
+    expect(displacedAtoms(a, [[1, 0, 0]], 0.3, 0)[0].x).toBe(1);
+    expect(displacedAtoms(a, [[1, 0, 0]], 0.3, Math.PI / 2)[0].x).toBeCloseTo(1.3, 12);
   });
 });
