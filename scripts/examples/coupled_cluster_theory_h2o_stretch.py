@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""CCSD, CCSD(T) and FCI for H2O at three O-H bond lengths, 6-31G(d), frozen O 1s (PySCF).
+"""CCSD, CCSD(T) and FCI for H2O at three O-H bond lengths, 6-31G, frozen O 1s (PySCF).
 
 Evidence for the coupled-cluster-theory page.
 Run without arguments:  python scripts/examples/coupled_cluster_theory_h2o_stretch.py
 Output -> python/expected/coupled_cluster_theory_h2o_stretch.txt
 
-Same molecule, basis and frozen core as scripts/examples/posthf_h2o_hierarchy.py; the 1.0 x
-row reproduces that file. Both O-H bonds are scaled by 1.0, 1.5 and 2.0 from 0.958 A
-(H-O-H 104.5 deg kept). All methods use the RHF reference. FCI = CASCI over all 17
+Same molecule, geometry and frozen core as scripts/examples/posthf_h2o_hierarchy.py, but the
+smaller 6-31G basis (no d functions) so that three FCI calculations take minutes, and the same
+basis as scripts/examples/moller_plesset_perturbation_theory_series.py. Both O-H bonds are scaled by 1.0, 1.5 and 2.0 from 0.958 A
+(H-O-H 104.5 deg kept). All methods use the RHF reference. FCI = CASCI over all 12
 non-core orbitals with 8 electrons (frozen-core FCI, exact in this basis).
 T1 diagnostic = ||t1|| / sqrt(N_corr), N_corr = number of correlated electrons (here 8).
 """
@@ -20,7 +21,7 @@ from pyscf import cc, gto, lib, mcscf, scf  # noqa: E402
 
 lib.num_threads(1)
 
-BASIS = "6-31G(d)"
+BASIS = "6-31G"
 NCORE = 1
 R0_OH = 0.958
 THETA = np.deg2rad(104.5)

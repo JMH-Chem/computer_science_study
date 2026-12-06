@@ -1,0 +1,17 @@
+H2O, 6-31G, PySCF 2.15.1; FCI with O 1s frozen (occupation 2 not listed)
+
+R(O-H) = 0.958 A, basis functions = 13, electrons = 10
+  RHF: E = -75.98397885 Ha,  Tr(D S) = 10.0000000000,  max|D S D - 2D| = 0.0e+00,  max|D D - 2D| = 0.5407
+  FCI: E = -76.11998037 Ha,  E from (h, gamma, (pq|rs), Gamma) = -76.11998037 Ha,  c0^2 = 0.9551
+  FCI active-space 1-RDM: Tr(gamma) = 8.000000 (= 8),  sum_pq Gamma_ppqq = 56.000000 (= N(N-1) = 56)
+  natural orbital occupation numbers n_i (active, largest first):
+   1.9883 1.9807 1.9717 1.9683 0.0279 0.0264 0.0181 0.0122 0.0031 0.0022 0.0006 0.0005
+  sum_i n_i (2 - n_i): RHF = 0 (all n_i = 2 or 0),  FCI = 0.3600
+
+R(O-H) = 1.916 A, basis functions = 13, electrons = 10
+  RHF: E = -75.58819909 Ha,  Tr(D S) = 10.0000000000,  max|D S D - 2D| = 0.0e+00,  max|D D - 2D| = 0.5898
+  FCI: E = -75.87943883 Ha,  E from (h, gamma, (pq|rs), Gamma) = -75.87943883 Ha,  c0^2 = 0.6252
+  FCI active-space 1-RDM: Tr(gamma) = 8.000000 (= 8),  sum_pq Gamma_ppqq = 56.000000 (= N(N-1) = 56)
+  natural orbital occupation numbers n_i (active, largest first):
+   1.9881 1.9811 1.6401 1.5921 0.4056 0.3545 0.0175 0.0096 0.0056 0.0054 0.0002 0.0002
+  sum_i n_i (2 - n_i): RHF = 0 (all n_i = 2 or 0),  FCI = 2.6072

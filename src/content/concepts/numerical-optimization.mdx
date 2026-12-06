@@ -136,7 +136,10 @@ for k in [1.0, 0.01]:
 [[multivariable-calculus|다변수 함수]] $f(\mathbf{x})$의 극소에서는 기울기 $\mathbf{g} = \nabla f$가 $\mathbf{0}$이고, 헤시안 $\mathbf{H}$(이차 도함수를 모은 [[vector-and-matrix|행렬]])의 고유값이 모두 양수입니다. 반복 알고리즘의 한 걸음은 방향 $\mathbf{p}_k$와 보폭 $\alpha_k$로 정해집니다.
 
 $$
-\mathbf{x}_{k+1} = \mathbf{x}_k + \alpha_k\mathbf{p}_k, \qquad
+\mathbf{x}_{k+1} = \mathbf{x}_k + \alpha_k\mathbf{p}_k
+$$
+
+$$
 \mathbf{p}_k =
 \begin{cases}
 -\mathbf{g}_k & \text{steepest descent}\\
@@ -186,13 +189,14 @@ $$
 
 $$
 \begin{gathered}
-\mathbf{M}_{k+1} = (\mathbf{1} - \rho_k\mathbf{s}_k\mathbf{y}_k^{\mathsf T})\,\mathbf{M}_k\,(\mathbf{1} - \rho_k\mathbf{y}_k\mathbf{s}_k^{\mathsf T}) + \rho_k\mathbf{s}_k\mathbf{s}_k^{\mathsf T}\\
+\mathbf{M}_{k+1} = \mathbf{V}_k^{\mathsf T}\,\mathbf{M}_k\,\mathbf{V}_k + \rho_k\mathbf{s}_k\mathbf{s}_k^{\mathsf T}\\
+\mathbf{V}_k = \mathbf{1} - \rho_k\mathbf{y}_k\mathbf{s}_k^{\mathsf T}\\
 \rho_k = 1/(\mathbf{y}_k^{\mathsf T}\mathbf{s}_k)
 \end{gathered}
 $$
 
 1. 갱신된 행렬은 할선 조건 $\mathbf{M}_{k+1}\mathbf{y}_k = \mathbf{s}_k$를 만족합니다. 방금 걸은 방향의 곡률을 실제 기울기 변화에 맞춘다는 뜻입니다.
-2. 임의의 벡터 $\mathbf{z}$에 대해 $\mathbf{w} = (\mathbf{1} - \rho_k\mathbf{y}_k\mathbf{s}_k^{\mathsf T})\mathbf{z}$로 두면 $\mathbf{z}^{\mathsf T}\mathbf{M}_{k+1}\mathbf{z} = \mathbf{w}^{\mathsf T}\mathbf{M}_k\mathbf{w} + \rho_k(\mathbf{s}_k^{\mathsf T}\mathbf{z})^2$입니다. 따라서 $\mathbf{M}_k$가 양의 정부호이고 $\mathbf{y}_k^{\mathsf T}\mathbf{s}_k > 0$이면 $\mathbf{M}_{k+1}$도 양의 정부호입니다.
+2. 임의의 벡터 $\mathbf{z}$에 대해 $\mathbf{w} = \mathbf{V}_k\mathbf{z}$로 두면 $\mathbf{z}^{\mathsf T}\mathbf{M}_{k+1}\mathbf{z} = \mathbf{w}^{\mathsf T}\mathbf{M}_k\mathbf{w} + \rho_k(\mathbf{s}_k^{\mathsf T}\mathbf{z})^2$입니다. 따라서 $\mathbf{M}_k$가 양의 정부호이고 $\mathbf{y}_k^{\mathsf T}\mathbf{s}_k > 0$이면 $\mathbf{M}_{k+1}$도 양의 정부호입니다.
 3. 울프 조건의 둘째 줄이 $\mathbf{y}_k^{\mathsf T}\mathbf{s}_k > 0$을 보장합니다. 그래서 BFGS는 언제나 내리막 방향을 내놓고, 안장점보다 극소 쪽으로 갑니다.
 4. 변수가 많으면 $\mathbf{M}$을 저장하지 않고 최근 몇 쌍의 $\mathbf{s}, \mathbf{y}$만 기억하는 L-BFGS를 씁니다.
 

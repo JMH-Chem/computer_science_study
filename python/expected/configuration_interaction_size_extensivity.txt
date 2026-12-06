@@ -1,0 +1,1 @@
+N non-interacting H2 (R = 0.75 A, 100 A apart), cc-pVDZ, all electrons, PySCF 2.15.1

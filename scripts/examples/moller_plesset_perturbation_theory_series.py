@@ -5,9 +5,10 @@ Evidence for the moller-plesset-perturbation-theory page.
 Run without arguments:  python scripts/examples/moller_plesset_perturbation_theory_series.py
 Output -> python/expected/moller_plesset_perturbation_theory_series.txt
 
-Same molecule, basis and frozen core as scripts/examples/posthf_h2o_hierarchy.py
-(H2O, 6-31G(d), O 1s frozen, H-O-H 104.5 deg). Both O-H bonds are scaled by
-1.0, 1.5 and 2.0 from 0.958 A (symmetric stretch).
+Same molecule, geometry and frozen core as scripts/examples/posthf_h2o_hierarchy.py
+(H2O, O 1s frozen, H-O-H 104.5 deg) but the smaller 6-31G basis (no d functions), so that
+the frozen-core FCI space (12 orbitals, 8 electrons) stays small enough for a high-order series.
+Both O-H bonds are scaled by 1.0, 1.5 and 2.0 from 0.958 A (symmetric stretch).
 
 Method (Rayleigh-Schrodinger perturbation theory in the frozen-core FCI space):
   H0 = sum of canonical RHF orbital energies (Moller-Plesset partitioning), diagonal in the
@@ -29,7 +30,7 @@ from pyscf.fci import cistring  # noqa: E402
 
 lib.num_threads(1)
 
-BASIS = "6-31G(d)"
+BASIS = "6-31G"
 NCORE = 1  # frozen O 1s
 R0_OH = 0.958  # Angstrom
 THETA = np.deg2rad(104.5)
