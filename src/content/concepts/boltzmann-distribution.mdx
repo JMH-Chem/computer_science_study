@@ -1,0 +1,228 @@
+---
+title: 볼츠만 분포
+titleEn: Boltzmann distribution
+aliases: [볼츠만 인자, 볼츠만 가중, 볼츠만 확률, 열 점유, Boltzmann factor, Boltzmann weighting, Boltzmann population, thermal population]
+level: 1
+tracks: [physical-chemistry]
+summary: 열평형에서 에너지 준위의 점유 확률이 에너지와 온도로 결정되는 분포.
+prerequisites: [probability-and-statistics, law-of-thermodynamics]
+related: [chemical-equilibrium, rigid-rotor, harmonic-oscillator]
+applications: [statistical-thermochemistry, monte-carlo-simulation]
+contrasts: []
+estimatedMinutes: 30
+references:
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach, 17장 (볼츠만 인자와 분배함수)"
+  - text: "McQuarrie, Statistical Mechanics (볼츠만 분포와 분배함수의 유도)"
+  - text: "볼츠만 분율 계산 예제: 이 사이트의 python/expected/boltzmann_populations.txt, 위젯 수치의 근거 tests/boltzmann.test.ts"
+status: published
+reviewed: false
+---
+
+import BoltzmannPopulation from '../../components/viz/BoltzmannPopulation';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import boltzExpected from '../../../python/expected/boltzmann_populations.txt?raw';
+
+export const boltzCode = `import numpy as np
+
+# src/lib/units.ts 의 상수 (CODATA 2018)
+HA_IN_CM = 219474.6313632
+HA_IN_KCAL = 627.5094740631
+HA_IN_KJ = 2625.4996394799
+HA_IN_EV = 27.211386245988
+KB_HA = 3.166811563e-6             # k_B, Ha/K
+
+def kT(T):
+    return KB_HA * T               # Ha
+
+print("   T/K    kT/kcal/mol   kT/kJ/mol    kT/cm^-1     kT/eV")
+for T in (100.0, 298.15, 1000.0):
+    k = kT(T)
+    print(f"{T:7.2f}   {k * HA_IN_KCAL:9.4f}   {k * HA_IN_KJ:9.3f}   {k * HA_IN_CM:9.1f}   {k * HA_IN_EV:8.5f}")
+
+# 두 상태: 아래 상태 1 개, 위 상태 g 개, 에너지 차 dE
+def upper_fraction(dE, T, g=1):
+    w = g * np.exp(-dE / (kT(T) * HA_IN_KCAL))
+    return w / (1.0 + w)
+
+print()
+print("dE/kcal/mol   위 상태 분율(g=1)   위 상태 분율(g=3)   N2/N1 (g=1)")
+for dE in (0.5, 1.0, 2.0, 3.0, 5.0):
+    r = np.exp(-dE / (kT(298.15) * HA_IN_KCAL))
+    print(f"   {dE:4.1f}          {upper_fraction(dE, 298.15):.4f}            {upper_fraction(dE, 298.15, 3):.4f}          {r:.4f}")
+
+print()
+for T in (100.0, 298.15, 1000.0, 1.0e5):
+    print(f"dE = 1.0 kcal/mol, T = {T:9.2f} K: 위 상태 분율 = {upper_fraction(1.0, T):.4f}")
+
+# 축퇴도가 있는 준위: 회전 준위 E_J = B J (J + 1), g_J = 2J + 1, B = 2 cm^-1
+B = 2.0
+T = 298.15
+J = np.arange(0, 60)
+w = (2 * J + 1) * np.exp(-B * J * (J + 1) / (kT(T) * HA_IN_CM))
+p = w / w.sum()
+print()
+print(f"B = {B} cm^-1, T = {T} K 에서 준위 J 의 분율 (g_J = 2J+1 포함)")
+for j in range(0, 12, 2):
+    print(f"  J = {j:2d}: {p[j]:.4f}")
+print(f"가장 많은 준위: J = {int(np.argmax(p))},  J = 0 의 분율 = {p[0]:.4f}")
+
+# 바꿔 보기
+#   dE = kT ln 10 = 1.364 kcal/mol 일 때 N2/N1 이 정확히 1/10 이 되나요?
+#   B = 0.5 로 바꾸면 가장 많은 준위 J 는 커지나요, 작아지나요?
+`;
+
+## 왜 중요한가
+
+볼츠만 분포(Boltzmann distribution)는 온도 T에서 열평형에 놓인 분자가 에너지 준위를 얼마씩 차지하는지 알려 줍니다. 계산화학에서는 [[conformational-analysis|형태 이성질체]]의 비율을 에너지 차이로 어림하고, 회전·진동 준위의 점유를 구하며, [[statistical-thermochemistry|열화학 계산]]과 몬테카를로 표본 추출의 바탕으로 쓰입니다. 계산한 에너지 차이 1 kcal/mol가 실제 비율로 몇 배인지 알려 주는 환산 공식이기도 합니다. 이 공식은 [[law-of-thermodynamics|열역학 법칙]]이 말하는 평형과 [[probability-and-statistics|확률]]의 언어를 하나로 묶습니다.
+
+## 직관으로 이해하기
+
+높은 산 위의 공기는 왜 희박할까요. 공기 분자는 높이 올라갈수록 위치 에너지가 커지고, 높은 곳은 그만큼 드물게 찾아집니다. 날씨가 따뜻할수록 분자가 가진 열 에너지가 늘어서 더 높은 곳까지 퍼집니다. 분자의 에너지 준위도 같은 원리로 점유됩니다. 비유와 달리 분자 준위는 연속이 아니라 띄엄띄엄 놓여 있습니다.
+
+- **낮은 준위일수록 더 많이 점유됩니다.** 점유 확률은 에너지가 커질수록 지수 함수로 줄어듭니다.
+- **비교의 자는 열 에너지 kT입니다.** 준위 간격이 kT보다 훨씬 작으면 여러 준위에 고루 퍼지고, kT보다 훨씬 크면 거의 모두 바닥에 있습니다. 298.15 K에서 kT는 0.5925 kcal/mol입니다{/* src: python/expected/boltzmann_populations.txt (kT/kcal/mol, 298.15 K) */}.
+- **온도가 오르면 위쪽 준위가 더 채워지지만, 위쪽이 더 많아지지는 않습니다.** 상태 하나씩만 비교하면 아무리 높은 온도에서도 낮은 쪽이 같거나 더 많습니다.
+- **에너지가 같은 상태가 여럿이면 그 준위의 몫이 커집니다.** 상태 수를 축퇴도(degeneracy)라 하고, 이 때문에 가장 낮은 준위가 가장 많이 점유된 준위가 아닐 수도 있습니다.
+- **에너지 차이가 kT ln 10만큼 커질 때마다 점유 비율은 10분의 1이 됩니다.** 298.15 K에서 그 크기는 1.364 kcal/mol입니다{/* src: 유도 — 0.5925 × ln 10 = 1.364 (python/expected/ts_eyring.txt 의 RT ln 10 과 같음) */}.
+
+## 수식으로 보기
+
+상태 $i$의 에너지가 $E_i$이고 축퇴도가 $g_i$일 때, 온도 $T$의 열평형에서 준위 $i$에 있을 확률은 다음과 같습니다.
+
+$$
+p_i = \frac{g_i\, e^{-E_i/k_BT}}{q}, \qquad q = \sum_j g_j\, e^{-E_j/k_BT}
+$$
+
+- $k_B$: 볼츠만 상수. $k_BT$는 에너지 단위이고, 몰 단위로는 $RT$입니다.
+- $e^{-E_i/k_BT}$: 볼츠만 인자(Boltzmann factor).
+- $q$: 분배함수(partition function). 모든 확률의 합이 1이 되도록 하는 규격화 인자이며, 열역학 함수의 출발점입니다.
+
+두 준위만 비교하면 $q$가 사라지고 에너지 차이 $\Delta E$만 남습니다. 축퇴도가 1이면 이 식은 [[chemical-equilibrium|화학 평형]]의 평형 상수 $K = e^{-\Delta G^\circ/RT}$와 같은 꼴입니다.
+
+$$
+\frac{N_2}{N_1} = \frac{g_2}{g_1}\, e^{-\Delta E/k_BT}
+$$
+
+298.15 K에서 $g_1 = g_2 = 1$인 두 상태의 결과입니다.
+
+| $\Delta E$ (kcal/mol) | $N_2/N_1$ | 위 상태의 분율 |
+|---|---|---|
+| 0.5 | 0.4300 | 0.3007 |
+| 1.0 | 0.1849 | 0.1561 |
+| 2.0 | 0.0342 | 0.0331 |
+| 3.0 | 0.0063 | 0.0063 |
+| 5.0 | 0.0002 | 0.0002 |
+
+{/* src: python/expected/boltzmann_populations.txt (dE 표, g = 1 열과 N2/N1 열) */}
+
+식에서 읽히는 결론은 셋입니다. $\Delta E$가 2배가 되면 $N_2/N_1$은 제곱으로 줄어서 $0.1849^2 = 0.0342$입니다{/* src: 유도 — 0.1849^2 = 0.03419, python/expected/boltzmann_populations.txt 의 2.0 행 0.0342 와 일치 */}. 위 상태가 3중 축퇴이면 같은 $\Delta E$에서도 분율이 커져서 1.0 kcal/mol일 때 0.1561이 0.3568이 됩니다{/* src: python/expected/boltzmann_populations.txt (g=3 열) */}. 에너지 단위는 어느 것을 써도 되고, 298.15 K의 $k_BT$는 0.5925 kcal/mol = 2.479 kJ/mol = 207.2 cm⁻¹ = 0.02569 eV입니다{/* src: python/expected/boltzmann_populations.txt (kT 표) */}.
+
+<Deeper level={2} title="볼츠만 인자가 지수 함수인 이유">
+
+1. 서로 영향을 주지 않는 두 계 A와 B를 합치면 확률은 곱이 되고 에너지는 합이 됩니다. 확률이 에너지의 함수 $f(E)$이면 $f(E_A + E_B) = f(E_A)\, f(E_B)$입니다.
+2. 이 조건을 만족하는 연속 함수는 지수 함수뿐이므로 $f(E) = e^{-\beta E}$이고, 에너지가 높을수록 줄어들어야 하므로 $\beta > 0$입니다.
+3. $\beta$를 이상 기체의 압력·온도 관계와 맞추면 $\beta = 1/k_BT$가 됩니다.
+4. 이 논증은 지수 꼴만 설명합니다. $\beta$와 $T$의 관계를 포함한 엄밀한 유도는 [[statistical-ensemble|통계 앙상블]]에서 다룹니다.
+
+</Deeper>
+
+<Deeper level={3} title="분배함수에서 평균 에너지까지: 등간격 준위의 예">
+
+간격 $\Delta E$인 등간격 준위(조화 진동자)는 바닥 준위를 0으로 잡으면 $x = \Delta E / k_BT$에서 $q = 1/(1 - e^{-x})$입니다. 평균 에너지는 $\langle E \rangle = \sum_i p_i E_i$이고 다음과 같이 닫힌 꼴이 나옵니다.
+
+$$
+\langle E \rangle = \frac{\Delta E}{e^{x} - 1}
+$$
+
+$x \ll 1$이면 $\langle E \rangle \to k_BT$로, 준위 간격이 열 에너지보다 훨씬 작은 고전적인 극한입니다{/* src: tests/boltzmann.test.ts ("harmonic ground fraction = 1/q and mean energy is analytic") */}.
+
+</Deeper>
+
+## 직접 해 보기
+
+위젯은 처음에 두 상태 모드(ΔE = 1.0 kcal/mol)로 열립니다.
+
+1. 298.15 K에서 N₂/N₁ = 0.1849이고 **상태 2의 백분율**이 15.61 %로 읽힙니다{/* src: tests/boltzmann.test.ts ("two states: dE = 1 kcal/mol at 298.15 K gives 0.1849"), 분율 0.1849/1.1849 = 0.1561 */}.
+2. **에너지 차 ΔE** 슬라이더를 0으로 내리면 두 상태가 50.00 %씩이 됩니다. 에너지가 같으면 점유도 같습니다.
+3. ΔE를 1.0으로 되돌리고 **온도** 슬라이더를 1000 K으로 올리면 상태 2가 37.68 %로 늘지만 50 %를 넘지 못합니다{/* src: python/expected/boltzmann_populations.txt (T = 1000 K 줄, 0.3768) */}.
+4. **계의 종류**를 강체 회전자로 바꾸고 **회전 상수 B**를 2.0으로 두면 최빈 J가 7이고 J = 0의 분율은 0.96 %입니다{/* src: python/expected/boltzmann_populations.txt (B = 2 cm^-1, 298.15 K) */}.
+
+<BoltzmannPopulation client:visible initialMode="two" initialDE={1} />
+
+## 코드로 확인하기
+
+온도 세 개에서 kT를 여러 단위로 계산하고, 에너지 차이별 위 상태의 분율과 회전 준위의 점유를 구합니다. 출력의 둘째 표에서 ΔE = 1.0 kcal/mol이면 위 상태 분율이 축퇴도 1일 때 0.1561, 축퇴도 3일 때 0.3568입니다{/* src: python/expected/boltzmann_populations.txt */}. 온도를 10⁵ K까지 올려도 위 상태 분율은 0.4987로 0.5에 다가갈 뿐입니다{/* src: python/expected/boltzmann_populations.txt */}. 마지막 부분은 축퇴도 2J+1을 포함한 회전 준위로, 가장 많은 준위가 J = 7이고 J = 0은 0.0096입니다{/* src: python/expected/boltzmann_populations.txt */}. 주석대로 값을 바꿔 보세요.
+
+<PyRunner client:visible code={boltzCode} expected={boltzExpected} title="볼츠만 분율과 kT 크기 감각" />
+
+## 계산화학 실무에서는
+
+가장 흔한 쓰임은 계산한 형태·이성질체의 에너지 차이로 열평형 비율을 구하는 것입니다. 에너지가 낮은 몇 가지 형태를 찾아 볼츠만 가중으로 합치면, 형태 평균한 성질(NMR 이동, 에너지)을 실험과 비교할 수 있습니다. 에너지 오차가 지수로 증폭되므로 1 kcal/mol가 비율에서는 5.41배입니다{/* src: 유도 — exp(1/0.5925) = 5.41 */}.
+
+이 분포가 틀리거나 조심해서 써야 할 경우는 다음과 같습니다.
+
+- **열평형이 아닌 경우**: 형태 사이의 장벽이 높거나 반응이 빠르면 분포가 평형에 이르지 못합니다. 이때는 반응 속도가 정하는 비율을 써야 하고 [[chemical-kinetics]]에서 다룹니다.
+- **전자 에너지만 쓴 경우**: 상태가 여러 개인 형태나 진동수가 낮은 형태는 엔트로피 때문에 자유 에너지 기준으로 비교해야 합니다. 영점 에너지와 열 보정은 분배함수와 열화학 본문에서 다룹니다.
+- **계산 에너지의 오차**: 비율은 에너지 오차의 지수 함수이므로 방법·기저 집합이 결과를 크게 바꿉니다.
+- **상호작용이 큰 계**: 이 장의 식은 분자 하나가 자기 준위를 독립적으로 채울 때의 식입니다. 용액처럼 분자끼리 강하게 얽힌 계는 앙상블 전체의 분포로 다뤄야 합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="에너지가 가장 낮은 준위가 항상 가장 많이 점유된다">
+준위 하나의 분율은 축퇴도에 비례하므로, 에너지가 같은 상태가 많은 준위가 앞설 수 있습니다. B = 2 cm⁻¹ 회전자는 298.15 K에서 J = 7이 가장 많고 J = 0은 0.0096에 불과합니다{/* src: python/expected/boltzmann_populations.txt */}. 상태 하나당 점유는 여전히 바닥 상태가 가장 큽니다.
+</Callout>
+
+<Callout type="misconception" title="온도를 충분히 올리면 위쪽 상태가 아래쪽보다 더 많아진다">
+상태 수가 같다면 온도가 아무리 높아도 점유는 같아질 뿐 뒤집히지 않습니다. 에너지 차 1.0 kcal/mol인 두 상태의 위 상태 분율은 100 K에서 0.0065, 1000 K에서 0.3768, 10⁵ K에서 0.4987로 0.5에 다가갑니다{/* src: python/expected/boltzmann_populations.txt */}.
+</Callout>
+
+<Callout type="misconception" title="에너지 차이가 2배가 되면 위 상태의 점유도 절반이 된다">
+점유는 에너지에 지수로 의존합니다. 0.5 kcal/mol 간격(0.4300)을 2배로 넓혀 1.0이 되면 비율은 0.1849로, 절반이 아니라 제곱이 됩니다{/* src: 유도 — 0.4300^2 = 0.1849 */}. 1.0에서 2.0이 되면 위 상태 분율은 0.1561에서 0.0331로 내려갑니다{/* src: python/expected/boltzmann_populations.txt */}.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="298.15 K에서 두 상태의 에너지 차가 1.364 kcal/mol이고 둘 다 축퇴도 1입니다. 위 상태와 아래 상태의 개수 비 N₂/N₁은? (kT = 0.5925 kcal/mol)"
+  options={['1/2', '1/e', '1/10', '1/100']}
+  answer={2}
+  explanation="ΔE/kT = 1.364/0.5925 = 2.302 = ln 10이므로 N₂/N₁ = e^(−ln 10) = 1/10입니다. 1/e은 ΔE = kT일 때의 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="에너지가 같은 두 준위 중 하나는 상태가 1개, 다른 하나는 3개입니다. 열평형에서 상태가 3개인 준위에 있는 분자의 분율은?"
+  options={['25 %', '33 %', '50 %', '75 %']}
+  answer={3}
+  explanation="에너지가 같으므로 볼츠만 인자가 같고, 분율은 축퇴도의 비 3 : 1에서 3/4 = 75 %입니다. 50 %는 축퇴도를 무시한 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="실행 결과에서 B = 2 cm⁻¹ 회전자의 가장 많은 준위가 J = 7이고 J = 0은 0.0096입니다. 가장 낮은 J = 0이 가장 많지 않은 이유는?"
+  options={[
+    '298.15 K에서는 J = 0이 에너지가 가장 높기 때문이다',
+    '회전 준위는 볼츠만 분포를 따르지 않기 때문이다',
+    'J가 클수록 같은 에너지의 상태 수 2J+1이 늘어 그 효과가 에너지 항을 이기기 때문이다',
+    '온도가 낮을수록 높은 준위가 더 채워지기 때문이다',
+  ]}
+  answer={2}
+  explanation="준위의 분율은 (2J+1)에 지수 감소 인자를 곱한 값입니다. J가 작을 때는 2J+1의 증가가 더 빨라 분율이 늘고, 그 뒤에 지수 감소가 이깁니다. 온도가 높을수록 높은 준위가 더 채워지는 것은 맞지만, J = 0이 덜 채워지는 이유는 축퇴도입니다."
+/>
+
+<Quiz
+  client:visible
+  question="두 상태의 에너지 차가 1 kcal/mol인 계에서 온도를 100 K, 298.15 K, 1000 K로 올립니다. 위 상태의 분율은 어떻게 변하나요?"
+  options={[
+    '0.0065에서 0.1561을 거쳐 0.3768로 커진다',
+    '모두 같다',
+    '0.5에서 시작해 점점 줄어든다',
+    '1000 K에서 0.5를 넘어선다',
+  ]}
+  answer={0}
+  explanation="출력에서 위 상태 분율은 100 K에서 0.0065, 298.15 K에서 0.1561, 1000 K에서 0.3768입니다. 상태 수가 같으므로 매우 높은 온도에서도 0.5에 다가갈 뿐 넘지 않습니다."
+/>

@@ -1,0 +1,21 @@
+[He] E(zeta) = zeta^2 - 2 Z zeta + 5/8 zeta, Z = 2, in Ha
+  E(zeta = 2, no screening)  = -2.750000
+  minimum: zeta = 1.6875 (Z - 5/16 = 1.6875),  E = -2.847656
+  RHF/cc-pV5Z  E = -2.861625   orbital energy 1s = -0.917919 Ha
+  FCI/cc-pV5Z  E = -2.903152
+
+[Z_eff] RHF/cc-pVQZ orbital energies e (Ha) and Z_eff = n sqrt(-2 e)
+  atom  Z   orbital   e / Ha      Z_eff
+  Ne   10   1s        -32.7715    8.096
+  Ne   10   2s         -1.9293    3.929
+  Ne   10   2p         -0.8490    2.606
+  Ar   18   1s       -118.6101   15.402
+  Ar   18   2s        -12.3219    9.929
+  Ar   18   2p         -9.5712    8.750
+  Ar   18   3s         -1.2772    4.795
+  Ar   18   3p         -0.5909    3.261
+
+[aufbau] Z = 1..36: Madelung filling vs PySCF ground-state table (electrons in s, p, d, f)
+  elements with the same s/p/d/f counts: 34 of 36
+  differs: Z = 24 Cr   Madelung [8, 12, 4, 0]   table [7, 12, 5, 0]
+  differs: Z = 29 Cu   Madelung [8, 12, 9, 0]   table [7, 12, 10, 0]

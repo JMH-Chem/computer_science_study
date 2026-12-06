@@ -1,0 +1,240 @@
+---
+title: 반응 속도론 기초
+titleEn: Introduction to chemical kinetics
+aliases: [화학 반응 속도론, 속도 법칙, 반응 차수, 아레니우스 식, 활성화 에너지, 속도 결정 단계, chemical kinetics, rate law, reaction order, Arrhenius equation, activation energy, rate-determining step]
+level: 1
+tracks: [physical-chemistry]
+summary: 속도 법칙, 반응 차수, 활성화 에너지로 반응이 얼마나 빨리 일어나는지 기술한다.
+prerequisites: [chemical-equilibrium]
+related: [boltzmann-distribution, potential-energy-surface]
+applications: [transition-state-theory, catalytic-cycle-energy-span]
+contrasts: []
+estimatedMinutes: 35
+references:
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach, 26–27장 (화학 반응 속도론: 속도 법칙, 적분형, 아레니우스 식, 반응 메커니즘)"
+  - text: "Cramer, Essentials of Computational Chemistry (활성화 에너지와 전이상태 이론의 속도 상수)"
+  - text: "속도론 계산 예제: 이 사이트의 python/expected/chemical_kinetics_rates.txt. 아이링 식 수치는 python/expected/ts_eyring.txt, HCN 이성질화 장벽은 public/data/hcn_isomerization.json (HF/6-31G(d))"
+status: published
+reviewed: false
+---
+
+import ReactionProfile from '../../components/viz/ReactionProfile';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import kineticsExpected from '../../../python/expected/chemical_kinetics_rates.txt?raw';
+
+export const kineticsCode = `import numpy as np
+
+R = 3.166811563e-6 * 627.5094740631     # kcal/(mol K), src/lib/units.ts (CODATA 2018)
+
+# 1) 차수 판별: 가상의 반응 A -> P 에서 시간별 농도를 만들고 직선이 되는 그래프를 찾습니다.
+t = np.array([0.0, 20.0, 40.0, 60.0, 80.0, 100.0])      # s
+k = 0.0200                                               # s^-1
+A1 = 1.0 * np.exp(-k * t)                                # 1차 반응의 [A] (mol/L)
+A2 = 1.0 / (1.0 + k * t)                                 # 2차 반응의 [A], k = 0.0200 L/(mol s)
+
+def r2(x, y):
+    return np.corrcoef(x, y)[0, 1] ** 2
+
+print("자료      ln[A] 대 t 의 r^2   1/[A] 대 t 의 r^2   -> 직선 쪽이 반응 차수")
+print(f"1차 반응    {r2(t, np.log(A1)):.6f}          {r2(t, 1.0 / A1):.6f}")
+print(f"2차 반응    {r2(t, np.log(A2)):.6f}          {r2(t, 1.0 / A2):.6f}")
+print(f"1차 반응 반감기 ln2/k = {np.log(2) / k:.2f} s,  100 s 뒤 [A] = {A1[-1]:.4f} mol/L")
+
+# 2) 아레니우스 식: k = A exp(-Ea / RT), 가상의 반응 (A = 1e13 s^-1)
+def arrhenius(T, Ea, A=1.0e13):
+    return A * np.exp(-Ea / (R * T))
+
+print()
+print(f"RT(298.15 K) = {R * 298.15:.4f} kcal/mol")
+print("Ea/kcal/mol   k(298.15 K)/s^-1   k(308.15 K)/k(298.15 K)")
+for Ea in (5.0, 10.0, 20.0, 30.0):
+    print(f"   {Ea:4.1f}        {arrhenius(298.15, Ea):11.3e}          {arrhenius(308.15, Ea) / arrhenius(298.15, Ea):6.3f}")
+
+# ln k 대 1/T 의 기울기는 -Ea/R 입니다.
+T = np.array([280.0, 300.0, 320.0, 340.0])
+slope = np.polyfit(1.0 / T, np.log(arrhenius(T, 20.0)), 1)[0]
+print(f"ln k 대 1/T 의 기울기로 구한 Ea = {-slope * R:.3f} kcal/mol (입력 20.0)")
+
+# 3) 속도 결정 단계: A -k1-> B -k2-> C, 처음에 A 만 1 mol/L
+def B_of_t(t, k1, k2):
+    return k1 * (np.exp(-k1 * t) - np.exp(-k2 * t)) / (k2 - k1)
+
+def C_of_t(t, k1, k2):
+    return 1.0 - (k2 * np.exp(-k1 * t) - k1 * np.exp(-k2 * t)) / (k2 - k1)
+
+print()
+print("  k1 (A->B)   k2 (B->C)   C 가 절반 되는 시간   느린 단계의 ln2/k   [B] 의 최댓값")
+for k1, k2 in [(0.1, 10.0), (10.0, 0.1), (0.5, 0.2)]:
+    ts = np.linspace(0.0, 100.0, 1000001)
+    t50 = ts[np.argmax(C_of_t(ts, k1, k2) >= 0.5)]
+    print(f"   {k1:5.1f}      {k2:6.1f}        {t50:8.3f} s           {np.log(2) / min(k1, k2):8.3f} s         {B_of_t(ts, k1, k2).max():.4f}")
+
+# 바꿔 보기
+#   Ea = 20.0 의 온도 상승 효과를 Ea = 5.0 과 비교하세요. 10 K 오를 때 몇 배가 되나요?
+#   (k1, k2) = (0.1, 10.0) 에서 k2 를 100.0 으로 올리면 C 가 절반 되는 시간이 달라지나요?
+`;
+
+## 왜 중요한가
+
+반응 속도론(chemical kinetics)은 반응에서 농도가 시간에 따라 어떻게 변하는지, 곧 반응이 얼마나 빨리 일어나는지를 다룹니다. [[chemical-equilibrium|화학 평형]]과 [[law-of-thermodynamics|열역학 법칙]]이 반응이 어디까지 가는지를 말한다면, 속도론은 거기까지 가는 데 얼마나 걸리는지를 말합니다. 계산화학에서 장벽 높이로 속도를 어림하는 모든 작업, 곧 [[transition-state|전이상태]] 탐색과 촉매 메커니즘 비교가 이 장의 용어(속도 법칙, 활성화 에너지, 속도 결정 단계)를 그대로 씁니다.
+
+## 직관으로 이해하기
+
+물탱크 두 개를 파이프 두 개로 이어 위에서 아래로 물을 흘려보내는 장치를 떠올려 보세요. 위 탱크에 물이 많을수록 파이프로 더 빨리 흘러 나가고, 두 파이프 중 가는 쪽이 전체 유량을 정합니다. 반응 속도도 반응물 농도가 높을수록 빠르고, 여러 단계를 거치는 반응은 가장 느린 단계가 전체를 좌우합니다([[reaction-mechanism-basics|반응 메커니즘]]). 비유와 달리 화학 반응은 온도에 지수로 민감합니다. 분자가 장벽을 넘을 만큼의 열 에너지를 모아야 하고, 그 확률이 [[boltzmann-distribution|볼츠만 분포]]의 지수 꼴이기 때문입니다.
+
+- **속도는 농도에 의존합니다.** 얼마나 의존하는지는 속도 법칙(rate law)이 정하고, 그 지수를 반응 차수(reaction order)라 합니다.
+- **차수는 실험으로 정합니다.** 반응식의 계수에서 그냥 읽을 수 없습니다.
+- **1차 반응의 반감기는 농도와 무관합니다.** 시작 농도가 얼마든 절반이 되는 시간이 같습니다.
+- **온도를 올리면 속도가 지수로 빨라집니다.** 장벽이 높을수록 온도 변화에 더 민감합니다.
+- **속도 결정 단계가 병목입니다.** 단계가 이어진 반응은 가장 느린 단계가 전체 속도를 사실상 정합니다.
+- **열역학과 속도론은 별개입니다.** 에너지가 크게 내려가는 반응도 장벽이 높으면 느립니다.
+
+## 수식으로 보기
+
+### 속도 법칙과 적분형
+
+반응 A + B → 생성물의 속도는 반응물 농도의 거듭제곱에 비례합니다.
+
+$$
+v = k\,[\text{A}]^m\,[\text{B}]^n
+$$
+
+- $k$: 속도 상수(rate constant). 온도에만 의존하고 농도에는 의존하지 않습니다.
+- $m$, $n$: 각 반응물에 대한 차수. 합 $m + n$이 전체 차수입니다.
+
+A만 관여하는 1차와 2차 반응의 농도는 시간에 대해 다음과 같습니다.
+
+$$
+\begin{gathered}
+[\text{A}] = [\text{A}]_0\, e^{-kt}, \qquad t_{1/2} = \frac{\ln 2}{k} \quad (\text{1차}) \\
+\frac{1}{[\text{A}]} = \frac{1}{[\text{A}]_0} + kt \quad (\text{2차})
+\end{gathered}
+$$
+
+1차 반응이면 $\ln[\text{A}]$ 대 $t$가, 2차 반응이면 $1/[\text{A}]$ 대 $t$가 직선입니다. 이것이 실험 자료에서 차수를 판별하는 방법입니다. 1차 반응에서 $k$ = 0.0200 s⁻¹이면 반감기는 34.66 s이고 100 s 뒤에는 처음의 $e^{-2}$ = 0.1353이 남습니다{/* src: python/expected/chemical_kinetics_rates.txt */}.
+
+### 아레니우스 식
+
+속도 상수의 온도 의존은 아레니우스 식(Arrhenius equation)으로 쓰입니다.
+
+$$
+k = A\,e^{-E_a/RT}, \qquad \ln k = \ln A - \frac{E_a}{R}\,\frac{1}{T}
+$$
+
+- $E_a$: 활성화 에너지(activation energy). $\ln k$ 대 $1/T$ 직선의 기울기가 $-E_a/R$입니다.
+- $A$: 앞 인자(pre-exponential factor). 장벽을 향해 시도하는 빈도에 해당합니다. 참고로 아이링 식의 $k_BT/h$는 298.15 K에서 6.2124×10¹² s⁻¹이고{/* src: python/expected/ts_eyring.txt (k_B T / h) */}, 코드의 가상 반응은 $A$ = 1×10¹³ s⁻¹를 씁니다.
+
+활성화 에너지가 클수록 같은 온도 상승에 속도가 더 크게 변합니다. 298.15 K에서 308.15 K로 10 K 올릴 때 $E_a$가 5, 10, 20, 30 kcal/mol이면 속도 상수가 1.315, 1.729, 2.991, 5.172배가 됩니다{/* src: python/expected/chemical_kinetics_rates.txt (가상의 반응, A = 1e13 s^-1) */}. "10 K 오르면 2배"는 이 사이의 한 값일 뿐입니다.
+
+### 연속 반응과 속도 결정 단계
+
+A가 B로, B가 C로 가는 연속 반응에서 각 단계의 속도 상수가 $k_1$, $k_2$이고 한쪽이 훨씬 작으면, 그 단계가 속도 결정 단계(rate-determining step)입니다. 그러면 생성물 C가 절반이 되는 시간은 느린 단계의 반감기 $\ln 2/k$에 가깝습니다. 두 상수가 비슷하면 이 어림이 성립하지 않습니다.
+
+<Deeper level={2} title="1차 반응의 적분형 유도">
+
+1. 1차 반응의 속도식은 $-d[\text{A}]/dt = k[\text{A}]$이고, 변수를 나누면 $d[\text{A}]/[\text{A}] = -k\,dt$입니다.
+2. 양변을 적분하면 $\ln[\text{A}] - \ln[\text{A}]_0 = -kt$이므로 $[\text{A}] = [\text{A}]_0\, e^{-kt}$입니다.
+3. 절반이 되는 시간은 $[\text{A}] = [\text{A}]_0/2$에서 $kt_{1/2} = \ln 2$입니다. 시작 농도가 식에 남아 있지 않으므로 반감기는 농도와 무관합니다.
+
+</Deeper>
+
+<Deeper level={3} title="정상 상태 근사와 속도 결정 단계">
+
+연속 반응 A → B → C의 중간체 B는 $d[\text{B}]/dt = k_1[\text{A}] - k_2[\text{B}]$를 따릅니다. $k_2 \gg k_1$이면 B가 생기는 즉시 소비되어 $d[\text{B}]/dt \approx 0$으로 둘 수 있고(정상 상태 근사), 다음 결과가 나옵니다.
+
+$$
+[\text{B}] \approx \frac{k_1}{k_2}\,[\text{A}], \qquad \frac{d[\text{C}]}{dt} \approx k_1[\text{A}]
+$$
+
+$k_1 = 0.1$, $k_2 = 10$이면 $k_1/k_2 = 0.01$이고 정확한 해에서 B의 최댓값은 0.0095입니다{/* src: python/expected/chemical_kinetics_rates.txt (k1 = 0.1, k2 = 10 줄의 [B] 최댓값) */}. 반대로 $k_1 \gg k_2$이면 B가 쌓이고 C의 생성은 $k_2[\text{B}]$가 정합니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 위젯은 HCN이 HNC로 바뀌는 이성질화의 에너지 곡선입니다. 반응물에서 생성물로 가는 [[potential-energy-surface|퍼텐셜 에너지 곡면]] 위 길의 에너지 장벽이 활성화 에너지의 출처이며, 여기서는 전자 에너지(HF/6-31G(d))만 보여 줍니다.
+
+1. **H–C–N 각도**를 75.0°로 옮기세요. 상대 에너지가 52.02 kcal/mol이고, 이것이 정방향(HCN → HNC)의 장벽입니다{/* src: public/data/hcn_isomerization.json (meta.maxPoint: 75°, 52.0236) */}.
+2. 판독 상자에서 반응 에너지가 12.59 kcal/mol, 곧 HNC가 HCN보다 높은 것을 확인하세요{/* src: public/data/hcn_isomerization.json (meta.product.relEnergy = 12.5944) */}. 역방향(HNC → HCN)의 장벽은 52.02 − 12.59 = 39.43 kcal/mol입니다{/* src: 유도 — 52.0236 − 12.5944 = 39.4292 */}.
+3. 두 장벽의 차이 12.59 kcal/mol는 298.15 K에서 속도 상수 비로 1.7×10⁹배에 해당합니다{/* src: 유도 — exp(12.5944 / 0.5925) = 1.705e9, 전자 에너지 차이만 쓴 크기 감각 */}. 열 보정을 하지 않은 값이므로 속도의 예측이 아니라 지수 의존의 크기 감각입니다.
+
+<ReactionProfile client:visible />
+
+## 코드로 확인하기
+
+코드는 세 가지를 계산합니다. 첫째, 1차와 2차 반응의 자료에서 직선성($r^2$)을 비교해 차수를 판별합니다. 1차 자료는 $\ln[\text{A}]$ 대 $t$에서 $r^2$ = 1.000000, 2차 자료는 $1/[\text{A}]$ 대 $t$에서 1.000000이고 나머지 그래프는 0.925316과 0.974900으로 휩니다. 둘째, 아레니우스 식의 온도 의존과 직선 기울기에서 되찾은 $E_a$ = 20.000 kcal/mol을 보여 줍니다. 셋째, 연속 반응 세 경우에서 C가 절반이 되는 시간과 중간체 B의 최댓값을 구합니다{/* src: python/expected/chemical_kinetics_rates.txt */}. $k_1 = 0.1$, $k_2 = 10$과 $k_1 = 10$, $k_2 = 0.1$에서 C가 절반이 되는 시간이 7.032 s로 같지만, B의 최댓값은 0.0095와 0.9545로 크게 다릅니다. 주석대로 $E_a$와 $k_2$를 바꿔 보세요.
+
+<PyRunner client:visible code={kineticsCode} expected={kineticsExpected} title="반응 차수 판별, 아레니우스 식, 속도 결정 단계" />
+
+## 계산화학 실무에서는
+
+계산으로 속도를 다루는 흐름은 단순합니다. 반응물과 전이상태의 자유 에너지 차이 $\Delta G^\ddagger$를 구하고, 전이상태 이론으로 속도 상수를 얻어, 단계마다 비교해 속도 결정 단계를 찾습니다. 같은 눈금에서 장벽이 1.364 kcal/mol 높아질 때마다 298.15 K의 속도는 10분의 1이 되고, 장벽 20 kcal/mol의 반감기가 51 s, 25 kcal/mol이 2.73일입니다{/* src: python/expected/ts_eyring.txt */}. 실험에서 얻은 $E_a$는 계산한 장벽과 [[statistical-thermochemistry|열 보정]]을 거쳐 비교하고, 촉매 순환에서는 [[catalytic-cycle-energy-span|에너지 스팬]]으로 속도 결정 단계를 찾습니다.
+
+속도론 어림이 틀리거나 조심할 경우는 다음과 같습니다.
+
+- **차수를 반응식에서 읽는 경우**: 전체 반응식의 계수는 차수를 정하지 않습니다. 소단계의 분자도만 계수와 같습니다.
+- **속도 결정 단계가 하나로 정해지지 않을 때**: $k_1 = 0.5$, $k_2 = 0.2$에서는 C가 절반이 되는 시간이 5.637 s이고 느린 단계의 $\ln 2/k_2$ 3.466 s와 어긋납니다{/* src: python/expected/chemical_kinetics_rates.txt (0.5, 0.2 줄) */}. 두 단계를 함께 풀어야 합니다.
+- **아레니우스 직선이 휘는 경우**: 온도 범위가 넓거나 가벼운 수소가 [[quantum-tunneling|터널링]]하면 $E_a$와 $A$가 온도에 따라 달라집니다. 보정은 [[transition-state-theory]]에서 다룹니다.
+- **계산 장벽의 오차**: 장벽 오차가 지수로 증폭되므로 1.364 kcal/mol의 오차가 속도에서는 10배입니다. 모든 단계의 상대 순서를 보는 것이 절댓값보다 안전합니다.
+- **확산이 속도를 정하는 경우**: 장벽이 거의 없는 용액 반응은 분자가 만나는 속도가 한계라서 이 장의 장벽 모형이 적용되지 않습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="반응 차수는 균형 맞춘 반응식의 계수와 같다">
+차수는 속도 법칙의 지수이고 실험이나 메커니즘으로 정해집니다. 같은 모양의 반응식이어도 0차, 1차, 2차가 모두 가능합니다. 계수가 차수와 같아지는 것은 반응이 한 번의 충돌로 일어나는 소단계(elementary step)일 때뿐입니다. 전체 반응식은 여러 소단계를 합친 결과입니다.
+</Callout>
+
+<Callout type="misconception" title="생성물이 나오는 속도만 보면 어느 단계가 느린지 알 수 있다">
+연속 반응 A → B → C에서 $k_1 = 0.1$, $k_2 = 10$과 $k_1 = 10$, $k_2 = 0.1$은 C가 절반이 되는 시간이 모두 7.032 s로 같습니다. 어느 단계가 느린지는 중간체 B가 쌓이는지로 구별합니다. B의 최댓값은 앞의 경우 0.0095, 뒤의 경우 0.9545입니다{/* src: python/expected/chemical_kinetics_rates.txt */}.
+</Callout>
+
+<Callout type="misconception" title="에너지가 내려가는 반응이면 빠르게 일어난다">
+반응 에너지(열역학)와 장벽(속도론)은 따로 정해집니다. 앞의 위젯에서 HNC → HCN은 12.59 kcal/mol 내려가는 반응이지만 장벽이 39.43 kcal/mol이어서 에너지가 내려간다는 사실만으로는 속도를 알 수 없습니다. 같은 눈금에서 25 kcal/mol 장벽의 반감기가 2.73일이므로 39.43 kcal/mol 장벽은 훨씬 깁니다{/* src: python/expected/ts_eyring.txt (25.0 kcal/mol, 2.73 day), 장벽 39.43은 유도 — 52.0236 − 12.5944 */}.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="1차 반응의 속도 상수가 k = 0.0200 s⁻¹입니다. 반감기는? (ln 2 = 0.6931)"
+  options={['50.0 s', '34.7 s', '69.3 s', '100 s']}
+  answer={1}
+  explanation="1차 반응의 반감기는 ln 2/k = 0.6931/0.0200 = 34.66 s입니다. 50.0 s는 0.5/k처럼 ln 2를 쓰지 않은 값이고, 69.3 s는 k를 0.0100으로 잘못 나눈 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="어떤 반응 자료에서 1/[A]를 시간에 대해 그렸더니 직선이었습니다. 이 반응의 차수는? (A만 관여)"
+  options={['0차', '1차', '2차', '판단할 수 없다']}
+  answer={2}
+  explanation="2차 반응의 적분형은 1/[A] = 1/[A]₀ + kt이므로 1/[A] 대 t가 직선입니다. 1차는 ln[A] 대 t가 직선입니다. 실행 결과에서도 2차 자료의 1/[A] 그래프만 r² = 1.000000입니다."
+/>
+
+<Quiz
+  client:visible
+  question="실행 결과에서 활성화 에너지 5.0, 20.0, 30.0 kcal/mol의 10 K 상승 효과는 1.315, 2.991, 5.172배입니다. 이 결과가 보여 주는 것은?"
+  options={[
+    '10 K 오르면 속도는 항상 2배가 된다',
+    '활성화 에너지가 클수록 온도 변화에 더 민감하다',
+    '활성화 에너지가 작을수록 온도 변화에 더 민감하다',
+    '속도 상수는 온도와 무관하다',
+  ]}
+  answer={1}
+  explanation="k = A·exp(−Ea/RT)에서 온도가 바뀔 때의 변화율은 Ea가 클수록 큽니다. 2배라는 값은 이 사이 어딘가의 한 점일 뿐 일반 법칙이 아닙니다."
+/>
+
+<Quiz
+  client:visible
+  question="A → B → C에서 k₁ = 0.1, k₂ = 10일 때 중간체 B의 최댓값이 0.0095로 작습니다. 이 결과의 해석으로 알맞은 것은?"
+  options={[
+    'B가 생기는 즉시 소비되므로 첫 단계(A → B)가 속도 결정 단계다',
+    'B가 쌓이지 않으므로 둘째 단계가 속도 결정 단계다',
+    'B의 양은 속도 결정 단계와 무관하다',
+    '두 단계의 속도가 같다',
+  ]}
+  answer={0}
+  explanation="k₂가 k₁의 100배라서 B는 생기자마자 C로 바뀌고 최댓값이 k₁/k₂ = 0.01 근처에 머뭅니다. 느린 쪽은 A → B이고 C가 절반이 되는 시간 7.032 s가 A의 반감기 ln2/0.1 = 6.931 s에 가깝습니다. 둘째 단계가 느리다면 B가 0.9545까지 쌓입니다."
+/>

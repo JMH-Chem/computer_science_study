@@ -1,0 +1,227 @@
+---
+title: 양자 터널링
+titleEn: Quantum tunneling
+aliases: [터널링, 터널 효과, 장벽 투과, 투과 확률, quantum tunnelling, barrier penetration, tunneling effect, transmission probability]
+level: 1
+tracks: [quantum-basics]
+summary: 고전적으로 넘을 수 없는 에너지 장벽을 파동함수가 투과하는 현상.
+prerequisites: [particle-in-a-box]
+related: [harmonic-oscillator, potential-energy-surface, transition-state]
+applications: [kinetic-isotope-effect, transition-state-theory]
+contrasts: [classical-mechanics]
+estimatedMinutes: 30
+references:
+  - text: "Griffiths & Schroeter, Introduction to Quantum Mechanics, 2장 (시간 비의존 슈뢰딩거 방정식: 산란 상태, 장벽의 투과와 터널링)"
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach (사각 장벽의 터널링과 투과 확률)"
+status: published
+reviewed: false
+---
+
+import HarmonicOscillator from '../../components/viz/HarmonicOscillator';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import barrierExpected from '../../../python/expected/quantum_tunneling_barrier.txt?raw';
+
+export const barrierCode = `import numpy as np
+
+# 상수 (CODATA 2022)
+hbar = 1.054571817e-34   # J s
+eV = 1.602176634e-19     # J
+NA = 6.02214076e23       # 1/mol
+me = 9.1093837139e-31    # kg, 전자
+mp = 1.67262192595e-27   # kg, 양성자(H 핵)
+md = 3.3435837768e-27    # kg, 중양성자(D 핵)
+
+
+def kappa(E, V0, m):
+    """장벽 안에서 파동함수가 exp(-kappa x)로 줄어드는 정도 (1/m)."""
+    return np.sqrt(2.0 * m * (V0 - E)) / hbar
+
+
+def transmission(E, V0, a, m):
+    """E < V0 인 사각 장벽의 투과 확률(정확한 식). 에너지는 J, 폭은 m, 질량은 kg."""
+    k = kappa(E, V0, m)
+    return 1.0 / (1.0 + V0**2 * np.sinh(k * a) ** 2 / (4.0 * E * (V0 - E)))
+
+
+def wide_barrier(E, V0, a, m):
+    """kappa a >> 1 일 때의 근사식 16 (E/V0)(1 - E/V0) exp(-2 kappa a)."""
+    return 16.0 * (E / V0) * (1.0 - E / V0) * np.exp(-2.0 * kappa(E, V0, m) * a)
+
+
+# (1) 전자: E = 1 eV, V0 = 2 eV 일 때 폭 a에 따른 투과 확률
+print("전자, E = 1 eV, V0 = 2 eV      정확한 식    넓은 장벽 근사")
+for a_A in [1.0, 2.0, 4.0, 8.0]:
+    a = a_A * 1e-10
+    print(f"  a = {a_A:3.1f} Å   T = {transmission(1 * eV, 2 * eV, a, me):.3e}   "
+          f"{wide_barrier(1 * eV, 2 * eV, a, me):.3e}")
+
+# (2) 같은 장벽(E = 0.5 eV, V0 = 1.0 eV, 폭 0.5 Å)을 질량이 다른 입자가 만날 때
+V0, E, a = 1.0 * eV, 0.5 * eV, 0.5e-10
+print(f"장벽 높이 V0 - E = {(V0 - E) * NA / 4184:.2f} kcal/mol, 폭 0.5 Å")
+T = {}
+for name, m in [("전자", me), ("H 핵", mp), ("D 핵", md)]:
+    T[name] = transmission(E, V0, a, m)
+    print(f"  {name}   T = {T[name]:.3e}")
+print(f"  T(H)/T(D) = {T['H 핵'] / T['D 핵']:.1f}")
+
+# (3) 폭 의존성: H 핵의 폭을 0.3 Å 에서 0.6 Å 로 두 배 늘리면
+for a_A in [0.3, 0.6]:
+    print(f"  H 핵, a = {a_A} Å   T = {transmission(E, V0, a_A * 1e-10, mp):.3e}")
+
+# 바꿔 보기
+#   E = 0.9 * eV      → 장벽 꼭대기에 가까워지면 H 핵의 T는 어떻게 되나요?
+#   a = 1.0e-10       → 폭이 두 배가 되면 T(H)/T(D)는 커지나요, 작아지나요?
+#   m 에 2 * mp 를 넣기 → 질량이 두 배일 때 log T 는 몇 배가 되나요? (넓은 장벽 근사로 예상)
+`;
+
+## 왜 중요한가
+
+양자 터널링(quantum tunneling)은 에너지가 장벽의 높이보다 낮은 입자도 장벽 반대편에서 발견될 수 있는 현상입니다. [[particle-in-a-box|상자 속 입자]]에서는 벽이 무한히 높아서 파동함수가 벽에서 딱 0이지만, 벽이 유한하면 파동함수가 벽 속으로 스며듭니다. 계산화학에서는 수소 이동 반응이 터널링으로 고전적인 예측보다 빨라질 수 있고, 이것이 [[kinetic-isotope-effect|동위원소 효과]]와 반응 속도 보정([[tunneling-correction]])의 바탕입니다. 그 길목에 있는 장벽은 [[potential-energy-surface|퍼텐셜 에너지 곡면]] 위의 전이상태입니다.
+
+## 직관으로 이해하기
+
+두꺼운 벽 너머에서 음악이 희미하게 들리는 경우를 생각해 보세요. 소리는 벽에 완전히 막히지 않고, 벽 속에서 빠르게 약해지면서 반대편까지 일부가 도달합니다. 벽이 두꺼울수록 반대편 소리는 급격히 작아집니다. 이 비유가 틀리는 곳은 에너지입니다. 소리는 벽에 에너지를 잃지만, 입자는 장벽을 지나면서 에너지를 잃지 않습니다. 입자는 쪼개져 일부만 건너가는 것이 아니라, 반대편에서 발견될 확률이 있을 뿐입니다.
+
+고전적으로 공은 언덕을 넘을 에너지가 모자라면 중간에서 되돌아옵니다. [[wave-particle-duality|파동으로 기술되는]] 입자는 이 규칙을 따르지 않습니다. 에너지가 퍼텐셜보다 큰 허용 영역에서 파동함수는 물결처럼 진동하고, 에너지가 퍼텐셜보다 작은 금지 영역에서는 0으로 곧바로 떨어지지 않고 지수 함수로 감쇠합니다. 장벽이 얇으면 감쇠가 끝나기 전에 반대편에 도달해서 다시 물결이 됩니다. 그 물결의 크기의 제곱이 투과 확률입니다.
+
+- 투과 확률은 장벽이 두꺼워지면 지수적으로 줄어듭니다. 폭이 조금만 늘어도 확률이 크게 줄어듭니다.
+- 입자가 무거울수록, 장벽이 높을수록 확률이 급격히 줄어듭니다. 질량에 대한 의존이 가장 중요합니다.
+- 전자는 터널링이 쉽고, 수소 핵은 어렵지만 가능하며, 무거운 원자핵은 훨씬 어렵습니다.
+- 입자가 장벽을 넘는 것이 아니고 에너지는 그대로입니다.
+
+## 수식으로 보기
+
+높이 $V_0$인 장벽 안에서 에너지 $E$가 $V_0$보다 작으면, [[schrodinger-equation|시간 비의존 슈뢰딩거 방정식]] $-\frac{\hbar^2}{2m}\psi'' + V_0\psi = E\psi$는 $\psi'' = \kappa^2\psi$가 되고 해는 지수 함수입니다. 이는 [[differential-equation|미분방정식]]에서 본 진동하는 해의 지수 버전입니다.
+
+$$
+\psi(x) \propto e^{-\kappa x}, \qquad \kappa = \frac{\sqrt{2m(V_0 - E)}}{\hbar}
+$$
+
+폭 $a$, 높이 $V_0$인 사각 장벽에 에너지 $E < V_0$인 입자가 왼쪽에서 입사할 때의 투과 확률은 다음과 같습니다{/* src: 해석식 — scripts/examples/quantum_tunneling_check.py 가 슈뢰딩거 방정식의 수치 적분과 비교해 4개 경우에서 10자리까지 일치를 확인 (python/expected/quantum_tunneling_check.txt) */}.
+
+$$
+T = \left[\,1 + \frac{V_0^2\,\sinh^2(\kappa a)}{4E\,(V_0 - E)}\,\right]^{-1}
+$$
+
+$\kappa a \gg 1$인 두꺼운 장벽에서는 $\sinh(\kappa a) \approx e^{\kappa a}/2$를 쓰면 다음과 같이 간단해집니다.
+
+$$
+T \approx 16\,\frac{E}{V_0}\left(1 - \frac{E}{V_0}\right) e^{-2\kappa a}
+$$
+
+- $a$: 장벽의 폭
+- $m$: 입자의 질량
+- $V_0 - E$: 에너지가 장벽에 모자란 만큼
+
+지수의 $2\kappa a = 2a\sqrt{2m(V_0 - E)}/\hbar$가 폭 $a$, 질량의 제곱근 $\sqrt{m}$, 모자란 에너지의 제곱근에 비례한다는 것이 이 식의 핵심입니다. 전자의 $E = 1$ eV, $V_0 = 2$ eV일 때 폭이 1, 2, 4, 8 Å로 늘면 $T$는 0.7775, 0.4044, 0.06424, $1.101\times10^{-3}$으로 줄어듭니다{/* src: python/expected/quantum_tunneling_barrier.txt */}. 근사식은 8 Å에서 $1.102\times10^{-3}$으로 거의 일치하지만 1 Å에서는 1.436으로 확률이 1을 넘어 쓸 수 없습니다. 근사는 $\kappa a$가 충분히 클 때만 맞습니다.
+
+질량 의존성은 더 극적입니다. $V_0 - E = 0.5$ eV(11.53 kcal/mol), 폭 0.5 Å인 장벽을 만나면 $T$는 전자에서 0.9679, H 핵에서 $7.252\times10^{-7}$, D 핵에서 $1.176\times10^{-9}$입니다. 질량이 2배일 뿐인 H와 D의 $T$ 비는 616.7배입니다{/* src: python/expected/quantum_tunneling_barrier.txt (교육용 모형의 값이며 실제 반응의 속도가 아님) */}. 폭을 0.3 Å에서 0.6 Å로 두 배 늘리면 H 핵의 $T$는 $3.606\times10^{-4}$에서 $3.252\times10^{-8}$로 약 $1.1\times10^{4}$배 줄어듭니다{/* src: 유도 — python/expected/quantum_tunneling_barrier.txt 의 두 값의 비 */}.
+
+이 $T$는 에너지가 정확히 $E$인 입자 하나가 장벽을 한 번 만났을 때의 확률입니다. 실제 반응 속도는 에너지의 분포에 걸쳐 평균해야 하므로, 위 숫자를 속도 상수로 읽으면 안 됩니다.
+
+<Deeper level={2} title="사각 장벽 투과식이 나오는 과정">
+
+장벽이 $0 \le x \le a$에서 $V_0$이고 그 밖에서 0이라고 하고, $k = \sqrt{2mE}/\hbar$로 둡니다.
+
+1. 영역마다 해를 씁니다. 왼쪽은 입사파와 반사파 $\psi_{\mathrm I} = e^{ikx} + r\,e^{-ikx}$, 장벽 안은 $\psi_{\mathrm{II}} = C\,e^{\kappa x} + D\,e^{-\kappa x}$, 오른쪽은 투과파만 있는 $\psi_{\mathrm{III}} = t\,e^{ikx}$입니다.
+2. 퍼텐셜이 유한하므로 $\psi$와 $\psi'$는 경계 $x = 0$과 $x = a$에서 연속이어야 합니다. 식 4개로 미지수 $r$, $C$, $D$, $t$를 풉니다.
+3. 투과 확률은 $T = \lvert t\rvert^2$이고, 대수를 정리하면 위의 $\sinh$ 식이 됩니다.
+4. 검산으로 scripts/examples/quantum_tunneling_check.py는 오른쪽에서 투과파로 시작해 슈뢰딩거 방정식을 장벽 안으로 수치 적분하고 입사파의 크기를 구해 $T$를 얻습니다. $E = 0.5$, $V_0 = 1$, $a = 1$ (원자 단위)에서 해석식과 수치 적분이 모두 0.41997434161로 같습니다{/* src: python/expected/quantum_tunneling_check.txt */}.
+
+</Deeper>
+
+<Deeper level={3} title="모양이 일정하지 않은 장벽: WKB 근사">
+
+실제 반응의 장벽은 사각형이 아니라 매끈한 언덕입니다. 퍼텐셜이 $V(x)$로 천천히 변하면, 투과 확률의 지수 부분은 위치마다의 감쇠율을 장벽 안에서 적분한 값으로 어림할 수 있습니다.
+
+$$
+T \sim \exp\!\left[-2\int_{x_1}^{x_2}\frac{\sqrt{2m\,(V(x) - E)}}{\hbar}\,dx\right]
+$$
+
+$x_1$, $x_2$는 $V(x) = E$인 두 전환점입니다. 사각 장벽이면 적분이 $\kappa a$가 되어 앞의 지수와 같습니다. 이는 지수 인자만 주는 근사이고 앞의 계수는 정하지 못합니다. 이 아이디어를 반응 경로의 장벽 모양에 적용하는 보정이 [[tunneling-correction]]의 출발점입니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+장벽이 없어도 파동함수가 고전적으로 갈 수 없는 곳까지 퍼지는 모습을 조화 진동자로 봅니다. 아래 위젯에서 **진동 양자수 v**를 0으로 놓고 **그래프 종류**를 |ψ|²로 바꾸세요. 준위 선분의 양 끝이 고전적 전환점입니다. v = 0의 전환점은 ±1.000이고{/* src: tests/ho.test.ts (classical turning point is sqrt(2v+1)) */}, 그 바깥에서도 곡선이 0이 아니라 서서히 줄어드는 꼬리가 보입니다. 이어서 v를 올리며 전환점이 바깥으로 이동하고($x_t = \sqrt{2v+1}$) 꼬리가 여전히 있는지 확인하세요. 꼬리가 있다는 것이 에너지가 퍼텐셜보다 낮은 곳에서도 입자가 발견될 수 있다는 터널링의 신호입니다.
+
+<HarmonicOscillator client:visible initialV={0} />
+
+## 코드로 확인하기
+
+코드는 사각 장벽의 투과 확률 식을 SI 단위로 계산합니다. 첫 번째 표에서 전자의 폭을 늘리며 정확한 식과 두꺼운 장벽 근사를 비교하세요. 두 번째 계산이 핵심입니다. 같은 장벽(높이 모자람 0.5 eV, 폭 0.5 Å)에서 전자는 0.9679로 거의 통과하는데 H 핵은 $7.252\times10^{-7}$, D 핵은 $1.176\times10^{-9}$입니다{/* src: python/expected/quantum_tunneling_barrier.txt */}. 마지막 비율 `T(H)/T(D) = 616.7`이 동위원소에 따라 터널링이 얼마나 달라지는지를 보여 줍니다. 코드 주석의 순서대로 폭을 1 Å로 늘려 이 비가 커지는지 작아지는지 예측해 보세요.
+
+<PyRunner client:visible code={barrierCode} expected={barrierExpected} title="사각 장벽의 투과 확률과 질량 의존성" />
+
+## 계산화학 실무에서는
+
+터널링이 실제로 문제가 되는 곳은 수소 이동입니다. 전이상태 이론으로 구한 속도는 장벽을 고전적으로 넘는 분자만 세므로, 수소가 옮겨 가는 반응이나 낮은 온도의 반응에서는 계산값이 실험보다 느리게 나올 수 있습니다. 이때 [[transition-state-theory]]로 얻은 속도에 터널링 보정 인자를 곱합니다. 질량이 달라지면 투과 확률이 달라지므로 H를 D로 바꾼 속도 비(동위원소 효과)도 터널링의 간접 증거로 쓰입니다. 같은 원리로 전자의 터널링은 주사 터널링 현미경의 신호가 됩니다.
+
+다음 한계를 기억해야 합니다.
+
+- **사각 장벽은 모형입니다.** 실제 장벽은 매끈한 언덕이고 모양에 따라 투과 확률이 달라집니다. 위 숫자는 질량과 폭의 의존성을 보여 주는 교육용 값이지 반응의 속도가 아닙니다.
+- **1차원 모형입니다.** 실제 반응은 많은 자유도를 가지며, 터널링 경로가 최소 에너지 경로를 질러가는 경우도 있습니다. 이를 다루려면 다차원 보정이 필요합니다.
+- **지수 의존성은 오차를 증폭합니다.** $T$가 $2\kappa a$의 지수이므로 장벽 높이와 폭의 작은 오차가 투과 확률에 큰 오차로 번집니다. 장벽 높이를 계산한 방법의 정확도가 그대로 영향을 줍니다.
+- **무거운 원자도 확률이 0은 아닙니다.** 질량이 클수록 확률이 급격히 줄 뿐이므로, 터널링을 무시해도 되는지는 장벽의 폭과 모양, 온도를 넣어 계산해 판단해야 합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="입자가 에너지를 빌려서 장벽을 넘는다">
+터널링 중에도 입자의 에너지는 $E$로 그대로입니다. 빌려 오거나 잃는 에너지는 없습니다. 장벽 안에서 파동함수가 감쇠하고, 반대편에 도달한 진폭이 남아 있어서 거기서 입자가 발견될 확률이 생기는 것입니다. 입자가 장벽을 "넘는" 것이 아닙니다.
+</Callout>
+
+<Callout type="misconception" title="터널링은 전자에만 일어나고 원자핵은 고전 입자다">
+$\kappa$는 질량에 따라 커질 뿐 0이 되지 않습니다. 이 페이지의 모형에서 H 핵의 투과 확률은 $7.252\times10^{-7}$로 작지만 0이 아니고, 이것이 수소 이동 반응에서 터널링을 보정해야 하는 이유입니다. 핵을 고전 입자로 보는 가정이 가벼운 수소에서 가장 먼저 깨집니다.
+</Callout>
+
+<Callout type="misconception" title="장벽이 두 배 두꺼워지면 투과 확률이 절반이 된다">
+투과 확률은 폭에 지수적으로 의존합니다. 폭이 두 배가 되면 지수 $2\kappa a$가 두 배가 되어 확률이 대략 제곱으로 줄어듭니다. H 핵의 폭을 0.3 Å에서 0.6 Å로 두 배 늘렸을 때 약 $1.1\times10^{4}$배 줄었다는 결과가 그 예입니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="사각 장벽에서 폭 a를 두 배로 늘리면 투과 확률 T는 대략 어떻게 변하나요? (두꺼운 장벽 근사)"
+  options={['절반이 된다', '제곱에 가까운 값으로 줄어든다', '변하지 않는다', '2배가 된다']}
+  answer={1}
+  explanation="T는 exp(−2κa)에 비례하므로 a가 두 배이면 지수가 두 배가 되어 T는 대략 제곱이 됩니다. 절반이 되는 것은 폭에 반비례할 때의 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="같은 장벽에서 질량이 2배인 입자의 κ는 몇 배가 되나요?"
+  options={['2배', '4배', '1/2배', '√2배']}
+  answer={3}
+  explanation="κ = √(2m(V₀ − E))/ħ이므로 질량에 대한 의존성은 √m입니다. 질량이 2배이면 κ는 √2배이고, 지수 2κa도 √2배가 됩니다. 4배는 질량이 아니라 에너지 모자람이 4배일 때의 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="터널링에 대한 설명으로 옳은 것은?"
+  options={[
+    '입자가 에너지를 빌려 장벽을 넘고 갚는다',
+    '입자가 장벽에서 일부 쪼개져 반만 통과한다',
+    '장벽 안에서 파동함수가 지수적으로 감쇠하고, 반대편에 남은 진폭이 투과 확률을 정한다',
+    '장벽이 아무리 높아도 질량과 무관하게 투과 확률이 같다',
+  ]}
+  answer={2}
+  explanation="금지 영역의 파동함수는 e^(−κx) 꼴로 줄어들고, 반대편의 진폭의 제곱이 T입니다. 에너지는 그대로이고 입자는 쪼개지지 않으며, T는 질량의 제곱근을 포함한 κ를 통해 질량에 강하게 의존합니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드의 출력에서 T(H)/T(D) = 616.7이었습니다. 이 결과가 뜻하는 것은?"
+  options={[
+    '질량이 두 배인 D 핵은 같은 장벽에서 H 핵보다 약 600배 투과하기 어렵다',
+    'H 핵이 D 핵보다 투과가 약 600배 어렵다',
+    '두 핵의 투과 확률은 질량과 무관하다',
+    'D 핵의 투과 확률이 616.7이다',
+  ]}
+  answer={0}
+  explanation="T(H)가 T(D)보다 616.7배 크므로 무거운 D가 훨씬 투과하기 어렵습니다. 질량이 2배일 뿐이지만 κ가 √2배가 되어 지수에서 큰 차이가 납니다. 616.7은 두 확률의 비이고 확률 자체는 1을 넘을 수 없습니다. 이 값은 교육용 모형의 값이며 실제 동위원소 효과의 크기가 아닙니다."
+/>

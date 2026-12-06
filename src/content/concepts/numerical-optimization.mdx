@@ -1,0 +1,291 @@
+---
+title: 수치 최적화
+titleEn: Numerical optimization
+aliases: [최적화 알고리즘, 무제약 최적화, 함수 최소화, optimization algorithm, unconstrained optimization, function minimization]
+level: 2
+tracks: [math]
+summary: 최급강하법, 곡률 정보를 쓰는 방법과 그 근사 등 함수의 극소를 반복적으로 찾는 알고리즘.
+prerequisites: [multivariable-calculus, vector-and-matrix]
+related: [potential-energy-surface, eigenvalue-problem, scf-procedure]
+applications: [transition-state, casscf, conformational-analysis]
+contrasts: []
+estimatedMinutes: 40
+references:
+  - text: "Nocedal & Wright, Numerical Optimization, 2판, 2장 (무제약 최적화의 기초: 극소의 조건, 수렴 속도)"
+  - text: "Nocedal & Wright, Numerical Optimization, 2판, 3장 (선탐색: 아르미호·울프 조건, 최급강하법의 수렴률, 뉴턴 방법)"
+  - text: "Nocedal & Wright, Numerical Optimization, 2판, 4장 (신뢰 영역 방법)과 6장 (준뉴턴 방법: BFGS 갱신과 초선형 수렴)"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import rosenExpected from '../../../python/expected/numerical_optimization_rosenbrock.txt?raw';
+import condExpected from '../../../python/expected/numerical_optimization_condition.txt?raw';
+
+export const rosenCode = `import numpy as np
+
+# 로젠브록 함수: 휘어진 좁은 골짜기, 극소는 (1, 1)에서 f = 0
+def f(x):
+    return (1 - x[0])**2 + 100 * (x[1] - x[0]**2)**2
+
+def grad(x):
+    return np.array([-2 * (1 - x[0]) - 400 * x[0] * (x[1] - x[0]**2),
+                     200 * (x[1] - x[0]**2)])
+
+def hess(x):
+    return np.array([[2 - 400 * (x[1] - 3 * x[0]**2), -400 * x[0]],
+                     [-400 * x[0], 200.0]])
+
+def backtrack(x, p, g, a=1.0, c=1e-4):
+    # 아르미호 조건: 에너지가 "충분히" 내려갈 때까지 보폭을 반으로
+    while f(x + a * p) > f(x) + c * a * (g @ p):
+        a *= 0.5
+    return a
+
+def minimize(method, x, tol=1e-8, max_iter=20000):
+    Hinv = np.eye(2)                     # BFGS의 역헤시안 근사, 처음엔 단위 행렬
+    gnorms = []
+    g = grad(x)
+    for k in range(max_iter):
+        gnorms.append(np.linalg.norm(g))
+        if gnorms[-1] < tol:
+            break
+        if method == "SD":
+            p = -g
+        elif method == "Newton":
+            p = -np.linalg.solve(hess(x), g)
+        else:
+            p = -Hinv @ g
+        a = backtrack(x, p, g)
+        x_new = x + a * p
+        g_new = grad(x_new)
+        if method == "BFGS":
+            s, y = x_new - x, g_new - g
+            if y @ s > 1e-12:            # 곡률 조건이 맞을 때만 갱신 (양의 정부호 유지)
+                r = 1.0 / (y @ s)
+                I = np.eye(2)
+                Hinv = (I - r * np.outer(s, y)) @ Hinv @ (I - r * np.outer(y, s)) + r * np.outer(s, s)
+        x, g = x_new, g_new
+    return x, k, gnorms
+
+start = np.array([-1.2, 1.0])
+for method in ["SD", "Newton", "BFGS"]:
+    x, k, gn = minimize(method, start.copy())
+    print(f"{method:6s}: {k:5d}회 반복, 도착 ({x[0]:.6f}, {x[1]:.6f})")
+    print("        마지막 다섯 번의 |g|: " + "  ".join(f"{v:.1e}" for v in gn[-5:]))
+
+lam = np.linalg.eigvalsh(hess(np.array([1.0, 1.0])))
+print(f"극소 (1, 1)의 헤시안 고유값: {lam[0]:.4f}, {lam[1]:.4f}  (조건수 {lam[1] / lam[0]:.0f})")
+
+# 바꿔 보기
+#   start = np.array([2.0, 2.0])     → 반복 수의 순서가 그대로인가요?
+#   tol=1e-4 로 느슨하게             → 최급강하법의 반복 수는 얼마나 줄어드나요? 도착점은?
+`;
+
+export const condCode = `import numpy as np
+
+# 이차 함수 E(x) = ½ xᵀHx, H = diag(1, kappa). 조건수(가장 큰 곡률 / 가장 작은 곡률) = kappa
+# 최급강하법에 "정확한 선탐색"(그 방향의 최저점까지 이동)을 붙여도 반복 수는 kappa에 따라 늘어납니다.
+def sd_exact(kappa, tol=1e-6, max_iter=100000):
+    H = np.diag([1.0, kappa])
+    x = np.array([kappa, 1.0])          # 지그재그가 가장 심한 출발점
+    g0 = np.linalg.norm(H @ x)
+    for k in range(max_iter):
+        g = H @ x
+        if np.linalg.norm(g) < tol * g0:
+            return k, x
+        a = (g @ g) / (g @ H @ g)       # 이차 함수에서 정확한 선탐색의 보폭
+        x = x - a * g
+    return max_iter, x
+
+print(" kappa   SD 반복 수   이론 수렴비 (kappa-1)/(kappa+1)")
+for kappa in [1, 10, 100, 1000]:
+    n, x = sd_exact(kappa)
+    print(f"{kappa:6d}   {n:8d}     {(kappa - 1) / (kappa + 1):.4f}")
+
+# 수렴 기준: 기울기가 작다고 위치가 정확한 것은 아닙니다.
+# 곡률 k인 방향에서 남은 기울기 g는 위치 오차 g/k에 해당합니다.
+for k in [1.0, 0.01]:
+    g = 1e-4                            # 기울기 문턱의 예 (Ha/bohr)
+    print(f"곡률 {k:5.2f}: |g| = {g:.0e} 이면 위치 오차 {g / k:.0e} bohr")
+
+# 바꿔 보기
+#   kappa 목록에 10000 을 넣기          → 반복 수는 대략 몇 배가 되나요?
+#   x = np.array([1.0, 1.0]) 로 출발     → 반복 수가 줄어드나요? 출발점이 왜 중요할까요?
+`;
+
+## 왜 중요한가
+
+수치 최적화(numerical optimization)는 함수의 극소를 공식 한 번으로 구할 수 없을 때, 기울기 같은 국소 정보로 조금씩 나아가며 극소를 찾는 알고리즘의 총칭입니다. 계산화학에서는 [[geometry-optimization|구조 최적화]]가 가장 흔한 사용처이고, SCF의 오비탈 최적화, [[casscf|CASSCF]]의 오비탈 회전, 힘장 매개변수 맞추기도 같은 문제입니다. 알고리즘마다 필요한 정보와 수렴 속도가 다르므로, 그 차이를 알면 계산이 느리거나 멈추는 이유를 진단할 수 있습니다.
+
+## 직관으로 이해하기
+
+눈을 가린 채 공원의 움푹한 곳을 찾는다고 해 보세요. 발로 느낄 수 있는 것은 지금 서 있는 땅의 기울기뿐입니다. 기울기를 따라 걷는 방법은 언제나 쓸 수 있지만 느릴 수 있습니다. 땅이 어느 쪽으로 얼마나 휘었는지까지 안다면 바닥 위치를 짐작해 크게 건너뛸 수 있습니다. 휘어진 정도를 매번 재기는 힘드니, 지금까지 걸으며 기울기가 어떻게 바뀌었는지로 휘어짐을 추정하는 절충도 있습니다. 비유에서는 땅이 2차원이지만 분자에서는 좌표가 수십에서 수천 개입니다.
+
+이 비유에서 알고리즘을 고르는 세 가지 질문이 나옵니다.
+
+- **한 걸음에 무엇을 아는가**: 함수값만, 기울기까지, 곡률까지. 정보가 많을수록 한 걸음이 비쌉니다.
+- **얼마나 빨리 다가가는가**: 남은 오차가 걸음마다 일정한 비율로 줄어드는지, 제곱으로 줄어드는지가 반복 수를 크게 바꿉니다.
+- **언제 멈추는가**: 바닥에 정확히 닿는 일은 없으므로 "충분히 가깝다"는 기준이 필요합니다.
+
+## 수식으로 보기
+
+[[multivariable-calculus|다변수 함수]] $f(\mathbf{x})$의 극소에서는 기울기 $\mathbf{g} = \nabla f$가 $\mathbf{0}$이고, 헤시안 $\mathbf{H}$(이차 도함수 행렬)의 고유값이 모두 양수입니다. 반복 알고리즘의 한 걸음은 방향 $\mathbf{p}_k$와 보폭 $\alpha_k$로 정해집니다.
+
+$$
+\mathbf{x}_{k+1} = \mathbf{x}_k + \alpha_k\mathbf{p}_k, \qquad
+\mathbf{p}_k =
+\begin{cases}
+-\mathbf{g}_k & \text{steepest descent}\\
+-\mathbf{H}_k^{-1}\mathbf{g}_k & \text{Newton}\\
+-\mathbf{B}_k^{-1}\mathbf{g}_k & \text{quasi-Newton}
+\end{cases}
+$$
+
+$\mathbf{B}_k$는 헤시안의 근사입니다. 최급강하법은 기울기만, 뉴턴법은 정확한 헤시안을, 준뉴턴 방법(quasi-Newton method)은 기울기의 변화로 고쳐 쓰는 근사 헤시안을 씁니다. 세 방법이 분자 구조에서 움직이는 모습은 구조 최적화 본문의 위젯에서 볼 수 있으므로, 여기서는 수렴 속도와 보폭 선택을 봅니다.
+
+### 수렴 속도와 조건수
+
+극소까지 남은 오차를 $e_k$라 하면 방법마다 줄어드는 꼴이 다릅니다.
+
+$$
+\begin{aligned}
+\text{linear:}\quad & e_{k+1} \approx r\,e_k \quad (0 < r < 1)\\
+\text{superlinear:}\quad & e_{k+1}/e_k \to 0\\
+\text{quadratic:}\quad & e_{k+1} \approx C\,e_k^2
+\end{aligned}
+$$
+
+최급강하법(steepest descent)은 1차 수렴, BFGS 방법(Broyden–Fletcher–Goldfarb–Shanno algorithm)은 극소 근처에서 초선형 수렴, 뉴턴법(Newton's method)은 극소 근처에서 2차 수렴입니다{/* src: Nocedal & Wright 3장(최급강하법·뉴턴 방법의 수렴률), 6장(BFGS의 초선형 수렴) */}. 최급강하법의 비율 $r$은 헤시안의 조건수(condition number) $\kappa = \lambda_\text{max}/\lambda_\text{min}$이 정합니다. 그 방향의 최저점까지 가는 정확한 선탐색을 붙여도 이차 함수에서 한 걸음의 오차 감소율은 최악의 경우 다음과 같습니다.
+
+$$
+r = \frac{\kappa - 1}{\kappa + 1}
+$$
+
+$\kappa$가 크면 $r$이 1에 가까워져 반복 수가 대략 $\kappa$에 비례해 늘어납니다. 곡률이 방향마다 크게 다른 길쭉한 골짜기가 최급강하법에 불리한 이유입니다. [[eigenvalue-problem|헤시안의 고유값]]을 보면 문제가 얼마나 어려운지 미리 알 수 있습니다.
+
+### 보폭 고르기: 선탐색과 신뢰 영역
+
+방향이 정해져도 얼마나 갈지가 남습니다. **선탐색**(line search)은 그 방향을 따라 보폭을 고릅니다. 정확한 최저점을 찾는 대신 보통 두 조건을 만족하면 받아들입니다.
+
+$$
+\begin{aligned}
+f(\mathbf{x}_k + \alpha\mathbf{p}_k) &\le f(\mathbf{x}_k) + c_1\,\alpha\,\mathbf{g}_k^{\mathsf T}\mathbf{p}_k\\
+\nabla f(\mathbf{x}_k + \alpha\mathbf{p}_k)^{\mathsf T}\mathbf{p}_k &\ge c_2\,\mathbf{g}_k^{\mathsf T}\mathbf{p}_k
+\end{aligned}
+$$
+
+첫 줄(아르미호 조건, Armijo condition)은 "기울기로 예상한 만큼은 아니어도 충분히 내려갔는가"를, 둘째 줄(곡률 조건)은 "보폭이 너무 짧지 않은가"를 봅니다. 상수는 $0 < c_1 < c_2 < 1$이고, 둘을 합쳐 울프 조건(Wolfe conditions)이라 부릅니다{/* src: Nocedal & Wright 3장 (3.1절 Wolfe 조건) */}. **신뢰 영역**(trust region) 방법은 순서를 바꿉니다. 먼저 반지름 안에서만 믿을 수 있는 이차 모형을 세우고, 그 안의 최저점으로 갑니다. 실제 감소가 모형의 예측과 잘 맞으면 반지름을 넓히고, 어긋나면 좁힙니다.
+
+<Deeper level={3} title="BFGS가 양의 정부호를 유지하는 조건">
+
+걸음 $\mathbf{s}_k = \mathbf{x}_{k+1} - \mathbf{x}_k$와 기울기 변화 $\mathbf{y}_k = \mathbf{g}_{k+1} - \mathbf{g}_k$로 역헤시안 근사 $\mathbf{M}_k \approx \mathbf{H}^{-1}$을 다음처럼 고칩니다. 아래 코드가 쓰는 꼴입니다.
+
+$$
+\begin{gathered}
+\mathbf{M}_{k+1} = (\mathbf{1} - \rho_k\mathbf{s}_k\mathbf{y}_k^{\mathsf T})\,\mathbf{M}_k\,(\mathbf{1} - \rho_k\mathbf{y}_k\mathbf{s}_k^{\mathsf T}) + \rho_k\mathbf{s}_k\mathbf{s}_k^{\mathsf T}\\
+\rho_k = 1/(\mathbf{y}_k^{\mathsf T}\mathbf{s}_k)
+\end{gathered}
+$$
+
+1. 갱신된 행렬은 할선 조건 $\mathbf{M}_{k+1}\mathbf{y}_k = \mathbf{s}_k$를 만족합니다. 방금 걸은 방향의 곡률을 실제 기울기 변화에 맞춘다는 뜻입니다.
+2. 임의의 벡터 $\mathbf{z}$에 대해 $\mathbf{w} = (\mathbf{1} - \rho_k\mathbf{y}_k\mathbf{s}_k^{\mathsf T})\mathbf{z}$로 두면 $\mathbf{z}^{\mathsf T}\mathbf{M}_{k+1}\mathbf{z} = \mathbf{w}^{\mathsf T}\mathbf{M}_k\mathbf{w} + \rho_k(\mathbf{s}_k^{\mathsf T}\mathbf{z})^2$입니다. 따라서 $\mathbf{M}_k$가 양의 정부호이고 $\mathbf{y}_k^{\mathsf T}\mathbf{s}_k > 0$이면 $\mathbf{M}_{k+1}$도 양의 정부호입니다.
+3. 울프 조건의 둘째 줄이 $\mathbf{y}_k^{\mathsf T}\mathbf{s}_k > 0$을 보장합니다. 그래서 BFGS는 언제나 내리막 방향을 내놓고, 안장점보다 극소 쪽으로 갑니다.
+4. 변수가 많으면 $\mathbf{M}$을 저장하지 않고 최근 몇 쌍의 $\mathbf{s}, \mathbf{y}$만 기억하는 L-BFGS를 씁니다.
+
+</Deeper>
+
+### 수렴 기준
+
+수렴 기준(convergence criterion)은 보통 기울기 크기, 걸음 크기, 함수값 변화를 함께 봅니다. 기울기 하나만으로 부족한 이유는 식에서 바로 보입니다. 곡률 $k$인 방향에서 남은 기울기 $g$는 극소까지의 거리 $g/k$에 해당합니다{/* src: 유도 — 이차 근사 f = ½k(x − x*)²에서 g = k(x − x*) */}. 곡률이 작은 무른 방향에서는 기울기가 작아도 위치가 아직 멀 수 있습니다.
+
+## 직접 해 보기
+
+아래 코드는 로젠브록 함수(Rosenbrock function)에서 세 방법을 같은 시작점 (−1.2, 1)과 같은 선탐색(아르미호 조건, 보폭 반으로 줄이기)으로 비교합니다. 극소는 (1, 1)이고 휘어진 좁은 골짜기를 따라가야 합니다. **실행**을 누르고 다음을 보세요.
+
+1. 반복 수는 최급강하법 19435회, 뉴턴법 21회, BFGS 35회입니다{/* src: python/expected/numerical_optimization_rosenbrock.txt */}.
+2. 마지막 다섯 번의 기울기 크기에서 수렴 속도가 보입니다. 최급강하법은 1.1×10⁻⁸에서 1.0×10⁻⁸로 거의 줄지 않고, 뉴턴법은 1.2×10⁻⁴에서 4.5×10⁻¹⁰으로 한 걸음에 지수가 두 배 넘게 커지며, BFGS는 그 중간입니다{/* src: python/expected/numerical_optimization_rosenbrock.txt */}.
+3. 마지막 줄의 극소 헤시안 고유값 0.3994와 1001.6006, 곧 조건수 2508이 최급강하법이 느린 이유입니다{/* src: python/expected/numerical_optimization_rosenbrock.txt */}.
+
+주석대로 `tol`을 느슨하게 했을 때 최급강하법의 도착점이 (1, 1)에서 얼마나 떨어지는지도 확인해 보세요.
+
+<PyRunner client:visible code={rosenCode} expected={rosenExpected} title="로젠브록 함수 — 최급강하법, 뉴턴법, BFGS" />
+
+## 코드로 확인하기
+
+조건수의 효과만 떼어 봅니다. 곡률이 1과 $\kappa$인 이차 함수에서, 정확한 선탐색을 붙인 최급강하법이 기울기를 처음의 10⁻⁶배로 줄이는 데 걸리는 반복 수를 셉니다. $\kappa$가 10, 100, 1000일 때 반복 수는 69, 691, 6908로 $\kappa$에 비례하고, 이론 수렴비는 0.8182, 0.9802, 0.9980입니다{/* src: python/expected/numerical_optimization_condition.txt */}. $\kappa$ = 1인 둥근 그릇에서는 1회 만에 끝납니다. 마지막 두 줄은 같은 기울기 10⁻⁴에서 곡률이 1이면 위치 오차가 10⁻⁴ bohr, 곡률이 0.01이면 10⁻² bohr임을 보여 줍니다{/* src: python/expected/numerical_optimization_condition.txt */}.
+
+<PyRunner client:visible code={condCode} expected={condExpected} title="조건수와 최급강하법의 반복 수, 기울기 기준의 의미" />
+
+## 계산화학 실무에서는
+
+구조 최적화에서 비용을 정하는 것은 반복 수보다 에너지와 [[potential-energy-surface|퍼텐셜 에너지 곡면]]의 기울기를 몇 번 계산하는가입니다. 한 번마다 SCF를 풀어야 하므로, 헤시안을 매번 계산하는 뉴턴법보다 기울기만 쓰는 준뉴턴 방법이 표준이 되었습니다. 힘장 최소화처럼 함수 계산이 싸고 변수가 수만 개인 문제에는 L-BFGS나 켤레 기울기법(conjugate gradient method)이 쓰입니다.
+
+다음과 같은 경우 알고리즘이 느려지거나 엉뚱한 답을 냅니다.
+
+- **나쁜 조건수**: 단단한 결합 신축과 무른 비틀림이 섞인 직교 좌표에서는 $\kappa$가 커서 기울기만 쓰는 방법이 느립니다. 내부 좌표나 좋은 초기 헤시안으로 조건수를 줄입니다.
+- **음의 곡률**: 헤시안이 양의 정부호가 아닌 곳에서 순수한 뉴턴 걸음은 극소가 아니라 안장점을 향할 수 있습니다. 헤시안 고유값을 고치거나 신뢰 영역으로 걸음을 제한합니다. 안장점이 목표라면 [[transition-state|전이상태]] 탐색 알고리즘을 씁니다.
+- **국소 극소**: 모든 방법이 시작점 근처의 극소를 찾을 뿐입니다. 여러 극소 중 가장 낮은 것은 [[conformational-analysis|형태 분석]] 같은 전역 탐색이 필요합니다.
+- **잡음이 섞인 함수**: SCF 수렴이 느슨하거나 적분 격자가 거칠면 에너지와 기울기에 잡음이 생겨 선탐색이 실패하고 BFGS 갱신이 망가집니다. 최적화 기준보다 SCF 기준을 충분히 엄격하게 둡니다.
+- **느슨한 수렴 기준**: 평평한 방향에서는 기울기 기준을 통과해도 구조가 덜 최적화되어 있을 수 있습니다. 걸음 크기 기준을 함께 봅니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="반복 수가 적은 방법이 언제나 더 빠르다">
+걸음 하나의 비용이 다릅니다. 직접 해 보기에서 뉴턴법은 BFGS보다 반복이 적지만, 분자에서는 헤시안 한 번이 기울기 여러 번보다 비쌉니다. 비교해야 할 것은 반복 수가 아니라 총 계산 시간, 곧 에너지·기울기·헤시안 계산 횟수와 그 비용의 곱입니다.
+</Callout>
+
+<Callout type="misconception" title="기울기가 수렴 기준보다 작으면 극소에 도착한 것이다">
+기울기가 작다는 것은 정류점 근처라는 뜻일 뿐입니다. 곡률이 작은 방향에서는 위치가 아직 멀 수 있고(코드로 확인하기의 10⁻² bohr), 안장점도 기울기가 0입니다. 걸음 크기 기준과 헤시안 고유값의 부호를 함께 확인합니다.
+</Callout>
+
+<Callout type="misconception" title="선탐색으로 그 방향의 최저점을 정확히 찾을수록 좋다">
+정확한 선탐색에는 함수 계산이 많이 들고, 그래도 최급강하법의 1차 수렴은 그대로입니다. 코드로 확인하기의 반복 수는 정확한 선탐색을 쓴 결과입니다. 실무 알고리즘은 울프 조건처럼 "충분히 좋은" 보폭을 받아들이고 방향 선택에 공을 들입니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="헤시안 고유값이 2와 200인 이차 함수에서 정확한 선탐색을 붙인 최급강하법의 최악의 경우 한 걸음 오차 감소율 (κ − 1)/(κ + 1)은?"
+  options={['0.99', '0.98', '0.50', '0.01']}
+  answer={1}
+  explanation="κ = 200/2 = 100이므로 (100 − 1)/(100 + 1) = 99/101 = 0.98입니다. 코드 출력의 κ = 100 행(0.9802)과 같습니다. 0.99는 κ를 200으로 잘못 계산했을 때와 가깝습니다."
+/>
+
+<Quiz
+  client:visible
+  question="기울기 크기가 10⁻², 10⁻⁴, 10⁻⁸ 순으로 줄었습니다. 이 수렴 속도에 가장 가까운 것은?"
+  options={['1차(선형) 수렴', '2차 수렴', '수렴하지 않음', '아무 결론도 낼 수 없음']}
+  answer={1}
+  explanation="매 걸음 오차의 지수가 두 배가 되므로(e_(k+1) ≈ e_k²) 2차 수렴이며, 극소 근처의 뉴턴법에서 볼 수 있습니다. 1차 수렴이라면 매 걸음 같은 비율, 예를 들어 10⁻², 10⁻³, 10⁻⁴처럼 줄어듭니다."
+/>
+
+<Quiz
+  client:visible
+  question="BFGS 갱신에서 yᵀs > 0 조건이 중요한 이유는?"
+  options={[
+    '함수값이 반드시 0이 되게 하려고',
+    '근사 헤시안이 양의 정부호로 유지되어 다음 방향이 내리막이 되도록',
+    '헤시안을 정확히 계산하기 위해',
+    '보폭을 항상 1로 고정하기 위해',
+  ]}
+  answer={1}
+  explanation="이 조건이 성립하면 갱신된 근사가 양의 정부호를 유지해 −Mg가 항상 내리막 방향입니다. 울프 조건의 곡률 조건이 이를 보장합니다. BFGS는 헤시안을 계산하지 않고 근사합니다."
+/>
+
+<Quiz
+  client:visible
+  question="직접 해 보기에서 최급강하법이 로젠브록 함수에 19435회나 걸린 가장 중요한 이유는?"
+  options={[
+    '선탐색이 잘못 구현되었기 때문',
+    '시작점이 극소에서 너무 멀기 때문',
+    '극소 근처 헤시안의 조건수가 약 2500으로 커서 1차 수렴의 비율이 1에 가깝기 때문',
+    '로젠브록 함수에는 극소가 여러 개 있기 때문',
+  ]}
+  answer={2}
+  explanation="같은 시작점과 선탐색으로 뉴턴법과 BFGS는 수십 회 만에 수렴했습니다. 최급강하법은 곡률 정보를 쓰지 않아, 고유값 0.3994와 1001.6006이 만드는 좁은 골짜기에서 오차가 걸음마다 아주 조금씩만 줄어듭니다. 로젠브록 함수의 극소는 (1, 1) 하나입니다."
+/>

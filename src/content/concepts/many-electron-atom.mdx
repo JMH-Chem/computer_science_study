@@ -1,0 +1,225 @@
+---
+title: 다전자 원자와 전자 배치
+titleEn: Many-electron atoms and electron configurations
+aliases: [다전자 원자, 전자 배치, 쌓음 원리, 훈트 규칙, 가려막기, 유효 핵전하, many-electron atom, electron configuration, aufbau principle, Hund's rule, effective nuclear charge, shielding]
+level: 1
+tracks: [quantum-basics]
+summary: 가려막기와 쌓음 원리로 다전자 원자의 전자 배치와 주기성을 이해한다.
+prerequisites: [electron-spin]
+related: [angular-momentum, variational-principle]
+applications: [effective-core-potential, basis-sets]
+contrasts: [hydrogen-atom]
+estimatedMinutes: 35
+references:
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach, 8장 (다전자 원자, 헬륨 원자의 변분 계산, 전자 배치)"
+  - text: "Atkins & Friedman, Molecular Quantum Mechanics (다전자 원자: 가려막기와 침투, 쌓음 원리, 훈트 규칙)"
+  - text: "He, Ne, Ar의 RHF·FCI 계산과 쌓음 순서 점검(PySCF): 이 사이트의 scripts/examples/many_electron_atom.py, 출력 python/expected/many_electron_atom.txt"
+  - text: "수소 원자 방사 분포 수치: 이 사이트의 python/expected/hydrogen_atom_radial.txt"
+status: published
+reviewed: false
+---
+
+import OrbitalViewer from '../../components/viz/OrbitalViewer';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import aufbauExpected from '../../../python/expected/many_electron_aufbau.txt?raw';
+
+export const aufbauCode = `# 쌓음 원리(Madelung 순서) + 훈트 규칙으로 바닥 상태 전자 배치를 만듭니다.
+L_NAME = "spdf"
+SYMBOLS = {2: "He", 6: "C", 7: "N", 8: "O", 10: "Ne", 11: "Na", 21: "Sc",
+           24: "Cr", 25: "Mn", 26: "Fe", 29: "Cu", 30: "Zn"}
+
+# 부분 껍질을 (n + l) 이 작은 순, 같으면 n 이 작은 순으로 채웁니다.
+order = sorted(((n, l) for n in range(1, 6) for l in range(n) if l <= 3),
+               key=lambda t: (t[0] + t[1], t[0]))
+print("채우는 순서:", " ".join(f"{n}{L_NAME[l]}" for n, l in order[:9]))
+
+def fill(z):
+    occ = {}
+    left = z
+    for n, l in order:
+        k = min(left, 2 * (2 * l + 1))
+        if k:
+            occ[(n, l)] = k
+        left -= k
+        if left == 0:
+            break
+    return occ
+
+def unpaired(occ):
+    # 훈트 규칙: 부분 껍질의 오비탈 (2l+1)개에 스핀을 맞춰 하나씩 먼저 넣습니다.
+    total = 0
+    for (n, l), k in occ.items():
+        total += k if k <= 2 * l + 1 else 2 * (2 * l + 1) - k
+    return total
+
+def text(occ):
+    return " ".join(f"{n}{L_NAME[l]}{k}" for (n, l), k in sorted(occ.items()))
+
+print()
+print(" Z  원소  쌓음 원리가 주는 배치                   홀전자  스핀 다중도")
+for z, sym in SYMBOLS.items():
+    occ = fill(z)
+    u = unpaired(occ)
+    print(f"{z:2d}  {sym:<3}   {text(occ):<36} {u:3d}     {u + 1}")
+
+# 실제 바닥 상태 (python/expected/many_electron_atom.txt 의 PySCF 표와 같음)
+actual = {24: {(1, 0): 2, (2, 0): 2, (2, 1): 6, (3, 0): 2, (3, 1): 6, (4, 0): 1, (3, 2): 5},
+          29: {(1, 0): 2, (2, 0): 2, (2, 1): 6, (3, 0): 2, (3, 1): 6, (4, 0): 1, (3, 2): 10}}
+print()
+for z, occ in actual.items():
+    u = unpaired(occ)
+    print(f"실제 {SYMBOLS[z]}: {text(occ)}   홀전자 {u}   스핀 다중도 {u + 1}")
+
+# 바꿔 보기
+#   SYMBOLS 에 33: "As" 를 넣으면 홀전자는 몇 개인가요? (4p 가 반쯤 찬 경우)
+#   SYMBOLS 에 22: "Ti" 를 넣고 3d 와 4s 중 어느 쪽이 먼저 채워지는지 보세요.
+`;
+
+## 왜 중요한가
+
+다전자 원자(many-electron atom)는 전자가 둘 이상이라 전자끼리 서로 밀어내고, 그 때문에 수소 원자와 달리 정확한 해가 없습니다. 그래도 전자마다 자기 오비탈이 있다고 보는 오비탈 근사로 전자 배치(electron configuration)를 정할 수 있고, 이 배치가 [[periodic-trend|주기율표의 경향]]과 원자가 전자의 개념을 낳습니다. 분자 계산에서 쓰는 [[slater-determinant|슬레이터 행렬식]]과 [[hartree-fock|하트리–폭]] 방법도 같은 근사 위에 서 있습니다.
+
+## 직관으로 이해하기
+
+안개 속에 등불이 하나 있고, 사람들이 그 둘레에 겹겹이 서 있다고 해 보세요. 안쪽 사람들은 등불이 밝게 보이지만, 바깥 사람들에게는 안쪽 사람들이 불빛을 일부 가려서 희미하게 보입니다. 다전자 원자의 바깥 전자도 핵의 전하를 안쪽 전자들이 가린 만큼 약하게 느낍니다. 비유와 달리 안쪽 전자는 벽처럼 서 있지 않고 확률 구름으로 퍼져 있어서, 가려지는 정도가 오비탈 모양에 따라 달라집니다.
+
+- **유효 핵전하**: 바깥 전자가 실제로 느끼는 핵 전하는 Z보다 작고, 이 값을 유효 핵전하(effective nuclear charge)라 합니다. 안쪽 전자가 많을수록 더 작아집니다.
+- **오비탈의 모양**: s는 공 모양이고 p는 아령 모양이라는 식의 각도 부분은 수소 원자와 마찬가지로 [[rigid-rotor|구면 조화 함수]]가 정합니다.
+- **침투**: 같은 껍질에서 s 오비탈은 핵 가까이에도 확률이 있어 덜 가려지고, p, d 순서로 더 가려집니다. 그래서 [[hydrogen-atom|수소 원자]]에서는 같았던 2s와 2p의 에너지가 갈라져 2s가 낮아집니다{/* src: python/expected/many_electron_atom.txt (Ne 2s −1.9293 Ha < 2p −0.8490 Ha) */}.
+- **쌓음 원리**: 전자는 에너지가 낮은 오비탈부터 채웁니다.
+- **파울리 배타 원리**: 한 오비탈에는 [[electron-spin|스핀]]이 반대인 전자 두 개까지만 들어갑니다.
+- **훈트 규칙**: 에너지가 같은 오비탈 여럿에는 스핀을 나란히 하여 하나씩 먼저 넣습니다.
+
+## 수식으로 보기
+
+원자 단위에서 핵 전하 Z인 원자의 전자 N개를 다루는 해밀토니안은 다음과 같습니다(핵은 고정).
+
+$$
+\hat H = \sum_{i=1}^{N}\left(-\frac{1}{2}\nabla_i^2 - \frac{Z}{r_i}\right) + \sum_{i<j}\frac{1}{r_{ij}}
+$$
+
+마지막 항은 전자 쌍의 반발이고, 이 항이 두 전자 이상에서 정확한 해를 막습니다. 오비탈 근사는 한 전자가 핵과 나머지 전자의 평균 반발을 함께 느낀다고 보고, 그 퍼텐셜을 핵 전하가 줄어든 쿨롱 퍼텐셜로 어림합니다.
+
+$$
+Z_\text{eff} = Z - \sigma, \qquad \epsilon_{nl} \approx -\frac{Z_\text{eff}^2}{2n^2}
+$$
+
+- $\sigma$: 가려막기 상수(screening constant). 안쪽 전자가 가리는 전하의 양입니다.
+- $\epsilon_{nl}$: 오비탈 에너지(Ha). 같은 $n$이라도 $l$마다 $Z_\text{eff}$가 달라서 에너지가 갈라집니다.
+
+$Z_\text{eff}$는 정의에 따라 값이 달라집니다. 아래 표는 오비탈 에너지가 수소꼴 식과 같다고 놓고 $Z_\text{eff} = n\sqrt{-2\epsilon}$로 정의한 값이며, RHF/cc-pVQZ 오비탈 에너지에서 구했습니다.
+
+| 원자 | 오비탈 | $\epsilon$ (Ha) | $Z_\text{eff}$ |
+|---|---|---|---|
+| Ne ($Z = 10$) | 1s | −32.7715 | 8.096 |
+| Ne | 2s | −1.9293 | 3.929 |
+| Ne | 2p | −0.8490 | 2.606 |
+| Ar ($Z = 18$) | 2p | −9.5712 | 8.750 |
+| Ar | 3s | −1.2772 | 4.795 |
+| Ar | 3p | −0.5909 | 3.261 |
+
+{/* src: python/expected/many_electron_atom.txt ([Z_eff] 표에서 Ne 1s, 2s, 2p와 Ar 2p, 3s, 3p 발췌) */}
+
+같은 원자에서 안쪽 오비탈일수록 $Z_\text{eff}$가 $Z$에 가깝고, 같은 껍질에서는 s가 p보다 큽니다. 채우는 순서는 부분 껍질을 $n + l$이 작은 것부터, 같으면 $n$이 작은 것부터 세우는 경험칙으로 어림합니다(마델룽 규칙). 부분 껍질 s, p, d, f에는 각각 2, 6, 10, 14개까지 들어갑니다.
+
+<Deeper level={2} title="헬륨 원자의 변분 계산으로 본 가려막기">
+
+1. 시도함수로 두 전자가 모두 지수 $\zeta$인 1s 꼴 함수를 씁니다. 이 함수로 계산한 에너지는 운동 에너지 $\zeta^2$, 핵 인력 $-2Z\zeta$, 전자 반발 $\tfrac{5}{8}\zeta$의 합입니다.
+
+$$
+E(\zeta) = \zeta^2 - 2Z\zeta + \frac{5}{8}\zeta
+$$
+
+2. $dE/d\zeta = 0$에서 $\zeta = Z - 5/16$입니다. 헬륨($Z = 2$)에서는 $\zeta = 1.6875$이고, 두 전자는 서로 5/16의 핵 전하를 가립니다.
+3. 가림을 무시하고 $\zeta = Z = 2$로 두면 $E = -2.7500$ Ha이고, $\zeta$를 최적화하면 $E = -2.8477$ Ha로 내려갑니다{/* src: python/expected/many_electron_atom.txt ([He]) */}.
+4. 같은 문제를 더 자유로운 오비탈로 푼 RHF/cc-pV5Z는 −2.8616 Ha이고, 전자 상관까지 넣은 FCI/cc-pV5Z는 −2.9032 Ha입니다{/* src: python/expected/many_electron_atom.txt ([He]) */}. 변분 원리에 따라 시도함수를 풍부하게 할수록 에너지가 내려갑니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 위젯은 수소꼴 오비탈이라 다전자 원자의 오비탈 모양을 정확히 주지는 않지만, 침투가 왜 생기는지는 보여 줍니다.
+
+1. **주 양자수 n**을 2, **각운동량 양자수 l**을 0(2s)으로 두고 **방사 그래프**를 보세요. 큰 바깥 봉우리 안쪽에 작은 봉우리가 하나 더 있고, 둘 사이의 방사상 마디는 r = 2.000 bohr입니다{/* src: python/expected/hydrogen_atom_radial.txt (2s 마디) */}.
+2. **l**을 1(2p)로 바꾸면 안쪽 봉우리가 사라지고 가장 큰 봉우리가 r = 4.000 bohr에 옵니다. 2s의 가장 큰 봉우리는 5.236 bohr입니다{/* src: python/expected/hydrogen_atom_radial.txt (가장 있을 법한 r) */}.
+3. 2s의 안쪽 봉우리가 핵 가까이 침투하는 부분이고, 표에서 Ne의 2s가 2p보다 $Z_\text{eff}$가 큰 이유입니다.
+
+<OrbitalViewer client:visible n={2} l={0} m={0} />
+
+## 코드로 확인하기
+
+쌓음 원리와 훈트 규칙을 그대로 코드로 옮겨 원소 열두 개의 전자 배치를 만듭니다. C는 홀전자 2개, N은 3개, O는 2개로 나오고, 질소의 스핀 다중도 4는 2p 오비탈 세 개에 스핀이 나란한 전자가 하나씩 들어간 결과입니다{/* src: python/expected/many_electron_aufbau.txt */}. 규칙이 틀리는 곳도 보세요. 이 순서는 Cr에 3d⁴4s²(홀전자 4개)를 주지만 실제 바닥 상태는 3d⁵4s¹(홀전자 6개)이고, Cu도 3d⁹4s² 대신 3d¹⁰4s¹입니다{/* src: python/expected/many_electron_aufbau.txt; 실제 배치는 python/expected/many_electron_atom.txt ([aufbau], PySCF 표) */}. Z = 1부터 36까지 서른여섯 원소 중 이 두 원소만 PySCF의 바닥 상태 표와 다릅니다{/* src: python/expected/many_electron_atom.txt ([aufbau], 34 of 36) */}.
+
+<PyRunner client:visible code={aufbauCode} expected={aufbauExpected} title="쌓음 원리와 훈트 규칙으로 전자 배치 만들기" />
+
+## 계산화학 실무에서는
+
+원자나 분자 계산을 시작할 때 입력하는 전하와 스핀 다중도는 이 장의 규칙으로 정합니다. 중성 탄소 원자라면 훈트 규칙에 따라 홀전자 2개, 스핀 다중도 3으로 시작합니다. 각 원자에 어떤 [[basis-sets|기저 집합]]이 필요한지도 원자의 부분 껍질 구성에서 나오고, 무거운 원소에서는 안쪽 전자를 퍼텐셜로 대신하는 [[effective-core-potential|유효 코어 퍼텐셜]]을 씁니다.
+
+규칙이 어긋나는 경우는 다음과 같습니다.
+
+- **쌓음 순서의 예외**: Cr과 Cu에서 3d와 4s의 에너지가 가까워 규칙이 뒤집힙니다. 전이금속은 규칙으로 정한 스핀 다중도를 그대로 믿지 말고 여러 값을 시험합니다.
+- **채우는 순서와 떼어 내는 순서**: 전이금속 양이온은 4s 전자를 먼저 잃어서 3dⁿ 배치를 갖는 것이 일반적입니다. 중성 원자의 채움 순서를 이온에 그대로 쓰지 않습니다.
+- **오비탈 근사의 오차**: 헬륨에서 RHF와 FCI의 에너지 차이는 0.0415 Ha, 곧 26.1 kcal/mol입니다{/* src: 유도 — −2.861625 − (−2.903152) = 0.041527 Ha, × 627.5095 (python/expected/many_electron_atom.txt) */}. 이 상관 에너지는 [[electron-correlation]]에서 다룹니다.
+- **배치 하나로 정해지지 않는 상태**: 같은 배치에서도 에너지가 다른 여러 상태가 나옵니다. 훈트 규칙은 그중 바닥 상태를 고르는 경험칙이며, 정확한 구분은 [[term-symbol|항 기호]]로 합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="전자는 에너지 순서대로 채워지고, 채운 뒤에도 그 순서가 그대로다">
+쌓음 원리의 순서는 전자를 넣어 가는 과정의 규칙이지, 완성된 원자의 오비탈 에너지 순서가 아닙니다. 전자가 들어가면 가려막기가 바뀌어 오비탈 에너지가 달라집니다. 3d와 4s처럼 에너지가 가까운 경우에는 Cr, Cu처럼 규칙의 예외가 나타납니다.
+</Callout>
+
+<Callout type="misconception" title="훈트 규칙은 같은 스핀의 전자가 서로 끌어당기기 때문이다">
+같은 스핀의 전자 사이에 끌어당기는 힘은 없습니다. 스핀이 나란하면 파동함수가 반대칭이어야 하는 조건 때문에 두 전자가 같은 곳에 있을 확률이 줄어들고(교환 구멍), 전자 반발 에너지가 낮아집니다. 이 내용은 슬레이터 행렬식의 반대칭성에서 나옵니다.
+</Callout>
+
+<Callout type="misconception" title="유효 핵전하는 원소마다 정해진 하나의 값이다">
+표의 Ne에서 1s는 8.096, 2s는 3.929, 2p는 2.606으로 같은 원자 안에서도 오비탈마다 다릅니다. 정의(오비탈 에너지, 변분 지수, 경험 규칙)에 따라서도 값이 달라지므로, 다른 자료의 값과 비교할 때는 정의를 먼저 확인합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="질소 원자(Z = 7)의 바닥 상태 2p 부분 껍질에서 홀전자는 몇 개인가요?"
+  options={['1개', '2개', '3개', '0개']}
+  answer={2}
+  explanation="2p 오비탈은 셋이고 전자는 3개입니다. 훈트 규칙에 따라 스핀을 나란히 하여 하나씩 들어가므로 홀전자가 3개이고 스핀 다중도는 4입니다. 2개는 산소(2p⁴)의 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="Ne에서 2s의 Z_eff(3.929)가 2p의 Z_eff(2.606)보다 큰 이유로 알맞은 것은?"
+  options={[
+    '2s 전자는 핵에서 멀리 있어 가려막기를 덜 받기 때문이다',
+    '2s 오비탈이 핵 가까이 침투해 덜 가려지기 때문이다',
+    '2p 전자는 스핀이 나란해서 서로 밀어내기 때문이다',
+    '2s는 안쪽 껍질에 속하기 때문이다',
+  ]}
+  answer={1}
+  explanation="2s는 핵 가까이에도 확률이 있어(안쪽 봉우리) 안쪽 전자의 가림을 덜 받습니다. 2s와 2p는 같은 n = 2 껍질이므로 안쪽 껍질이 아닙니다. 핵에서 멀리 있는 쪽이 가려막기를 더 받습니다."
+/>
+
+<Quiz
+  client:visible
+  question="실행 결과에서 Cr은 쌓음 원리가 홀전자 4개를 주지만 실제 배치는 6개입니다. 이 결과가 뜻하는 것은?"
+  options={[
+    '쌓음 원리는 모든 원소에서 틀린다',
+    '훈트 규칙이 Cr에서만 성립하지 않는다',
+    '3d와 4s의 에너지가 가까워 쌓음 순서가 단순히 적용되지 않는다',
+    '전자 6개가 한 오비탈에 들어간다',
+  ]}
+  answer={2}
+  explanation="Z = 1부터 36까지 34개 원소에서는 쌓음 원리가 맞고, Cr과 Cu만 3d와 4s의 에너지가 가까워 예외가 됩니다. 실제 Cr은 3d⁵4s¹로, 오히려 스핀을 나란히 한 홀전자가 더 많아집니다. 한 오비탈에는 두 개까지만 들어갑니다."
+/>
+
+<Quiz
+  client:visible
+  question="헬륨 원자의 시도함수 에너지 E(ζ) = ζ² − 4ζ + (5/8)ζ를 최소로 만드는 ζ는?"
+  options={['2', '27/16 = 1.6875', '5/16', '1']}
+  answer={1}
+  explanation="E(ζ) = ζ² − (27/8)ζ이므로 dE/dζ = 2ζ − 27/8 = 0에서 ζ = 27/16 = 1.6875입니다. 이는 Z − 5/16이며, 2는 가림을 무시한 값입니다."
+/>

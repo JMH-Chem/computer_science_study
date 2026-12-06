@@ -1,0 +1,7 @@
+B3LYP/6-31G(d), 12C16O
+optimization converged = True
+r_e = 1.1377 A = 2.1500 bohr
+masses = 12.0 amu, 15.994915 amu (pyscf.data.elements.COMMON_ISOTOPE_MASSES)
+mu = 6.856209 amu = 12498.104 m_e
+I = 57772.58 m_e bohr^2
+B = 8.6546e-06 Ha = 1.8995 cm^-1

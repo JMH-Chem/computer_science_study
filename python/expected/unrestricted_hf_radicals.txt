@@ -1,0 +1,11 @@
+open-shell molecules, basis 6-31G(d), PySCF 2.15.1, fixed geometries
+mol  2S+1 S(S+1)     E(ROHF)/Ha      E(UHF)/Ha  dE(U-RO) <S2>ROHF  <S2>UHF <S2>UB3LYP  stable(UHF,UKS)
+CH3     2   0.75   -39.55431329   -39.55862673     -2.71   0.7500   0.7618     0.7537  True,True
+NH2     2   0.75   -55.55255519   -55.55684639     -2.69   0.7500   0.7579     0.7527  True,True
+O2      3   2.00  -149.59141903  -149.61192713    -12.87   2.0000   2.0347     2.0065  True,True
+CN      2   0.75   -92.18699333   -92.20424315    -10.82   0.7500   1.1585     0.7573  True,True
+dE(U-RO) in kcal/mol; <S2> of the single determinant (UB3LYP: Kohn-Sham determinant)
+  CH3: methyl radical, planar, C-H 1.080 A
+  NH2: amino radical, N-H 1.020 A, H-N-H 103.3 deg
+  O2: dioxygen, triplet ground state, O-O 1.210 A
+  CN: cyano radical, C-N 1.170 A

@@ -1,0 +1,219 @@
+---
+title: 통계 앙상블
+titleEn: Statistical ensembles
+aliases: [앙상블, statistical ensemble, NVE, NVT, NPT, 미시 정준 앙상블, 정준 앙상블, 등온등압 앙상블, microcanonical ensemble, canonical ensemble, isothermal–isobaric ensemble]
+level: 2
+tracks: [physical-chemistry]
+summary: 미시 정준, 정준, 등온등압 앙상블과 분배함수로 거시 성질을 계산하는 틀.
+prerequisites: [boltzmann-distribution]
+related: [thermostat-barostat, chemical-equilibrium, conformational-analysis]
+applications: [free-energy-perturbation, replica-exchange]
+contrasts: []
+estimatedMinutes: 40
+references:
+  - text: "McQuarrie, Statistical Mechanics, 2장 (정준 앙상블: 분배함수와 열역학 함수의 관계)"
+  - text: "McQuarrie, Statistical Mechanics, 3장 (미시 정준·등온등압·대정준 앙상블과 요동)"
+  - text: "Frenkel & Smit, Understanding Molecular Simulation, 2장 (통계역학 복습: 앙상블, 에르고딕 가정)"
+  - text: "2차원 레너드–존스 유체 위젯: 이 사이트의 src/lib/physics/lj.ts, tests/lj.test.ts"
+status: published
+reviewed: false
+---
+
+import LJMolecularDynamics from '../../components/viz/LJMolecularDynamics';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import twoLevelExpected from '../../../python/expected/statistical_ensemble_two_level.txt?raw';
+
+export const twoLevelCode = `import numpy as np
+from math import lgamma
+
+# 서로 독립인 두 준위 입자 N개 (준위 에너지 0과 1, k_B = 1인 환산 단위).
+# 정준 앙상블: 계 전체의 상태는 "들뜬 입자 수 n"으로 정해지고 E = n, 축퇴도 Ω(n) = C(N, n).
+def ln_omega(N, n):
+    return lgamma(N + 1) - lgamma(n + 1) - lgamma(N - n + 1)
+
+def canonical(N, T):
+    n = np.arange(N + 1)
+    lnw = np.array([ln_omega(N, k) for k in n]) - n / T   # ln[Ω(n) e^(-E/T)]
+    p = np.exp(lnw - lnw.max())
+    p /= p.sum()                                          # P(n) = Ω e^(-E/T) / Q
+    E = p @ n
+    var = p @ (n - E) ** 2
+    return E, var
+
+T = 1.0
+print("    N     <E>/N      σ_E/<E>     σ_E/<E> × √N")
+for N in [10, 100, 1000, 10000]:
+    E, var = canonical(N, T)
+    rel = np.sqrt(var) / E
+    print(f"{N:6d}   {E / N:.6f}   {rel:.6f}     {rel * np.sqrt(N):.6f}")
+
+# 요동과 응답: 열용량 C_V = d<E>/dT 와 <(ΔE)^2>/T^2 비교 (N = 100)
+N, h = 100, 1e-4
+E_p, _ = canonical(N, T + h)
+E_m, _ = canonical(N, T - h)
+_, var = canonical(N, T)
+print(f"C_V (미분)   = {(E_p - E_m) / (2 * h):.6f}")
+print(f"C_V (요동)   = {var / T**2:.6f}")
+
+# 미시 정준 앙상블: 에너지를 n으로 고정. 온도는 1/T = dS/dE, S = ln Ω
+print("    N    고정한 E = n    미시 정준 T")
+for N in [10, 100, 1000, 10000]:
+    n = round(canonical(N, T)[0])
+    dS = (ln_omega(N, n + 1) - ln_omega(N, n - 1)) / 2.0
+    print(f"{N:6d}   {n:8d}       {1.0 / dS:.6f}")
+
+# 바꿔 보기
+#   T = 0.5 또는 3.0             → σ_E/<E> × √N 은 여전히 N과 무관한가요?
+#   canonical(N, T) 의 P(n) 을 출력  → N이 커질수록 분포의 봉우리가 얼마나 좁아지나요?
+`;
+
+## 왜 중요한가
+
+통계 앙상블(statistical ensemble)은 같은 거시 조건을 만족하는 계의 가능한 미시 상태 전체와 그 확률 분포입니다. 측정되는 거시 성질은 이 분포에 대한 평균으로 계산합니다. [[boltzmann-distribution|볼츠만 분포]]는 온도가 고정된 앙상블에서 나오는 분포이고, 양자화학 결과를 자유 에너지로 바꾸는 [[statistical-thermochemistry|열화학 계산]]과 [[molecular-dynamics|분자동역학]]·몬테카를로 시뮬레이션이 모두 어떤 앙상블을 쓰는지 먼저 정하고 시작합니다.
+
+## 직관으로 이해하기
+
+같은 방법으로 준비한 물 한 컵을 아주 많이 복사해 한순간에 모두 들여다본다고 상상해 보세요. 컵마다 분자의 위치와 속도는 제각각이지만, 온도계와 압력계가 가리키는 값은 모든 컵에서 거의 같습니다. 이 상상 속 복사본들의 모음이 앙상블이고, 거시 성질은 복사본들에 대한 평균입니다.
+
+복사본을 어떤 조건으로 준비하느냐에 따라 앙상블이 달라집니다. 열이 드나들지 않는 단열 용기에 넣으면 에너지가 고정됩니다. 큰 수조에 담가 두면 온도가 고정되는 대신 에너지가 수조와 오가며 조금씩 달라집니다. 피스톤까지 달면 압력이 고정되고 부피가 흔들립니다. 비유와 달리 실제 실험은 컵 하나를 오래 지켜보는 것이고, 그 시간 평균이 복사본 평균과 같다는 것은 따로 세운 가정입니다.
+
+- 무엇을 고정하느냐로 앙상블이 정해지고, 고정하지 않은 양은 요동(fluctuation)합니다.
+- 분자가 아주 많으면 요동은 평균에 비해 매우 작아져, 어느 앙상블로 계산해도 평균은 같아집니다.
+- 요동의 크기 자체가 열용량 같은 물리량을 알려 줍니다.
+
+## 수식으로 보기
+
+### 세 가지 앙상블과 분배함수
+
+계의 미시 상태 $i$의 에너지를 $E_i$, $\beta = 1/k_BT$라 하겠습니다. 앙상블마다 미시 상태의 확률, 그 규격화 상수인 분배함수(partition function), 그리고 분배함수에서 바로 나오는 열역학 함수가 다릅니다.
+
+| 앙상블 | 고정하는 양 | 미시 상태의 확률 | 분배함수 | 열역학 함수 |
+|---|---|---|---|---|
+| 미시 정준(microcanonical, NVE) | $N, V, E$ | $1/\Omega$ | $\Omega(N,V,E)$ | $S = k_B\ln\Omega$ |
+| 정준(canonical, NVT) | $N, V, T$ | $e^{-\beta E_i}/Q$ | $Q = \sum_i e^{-\beta E_i}$ | $A = -k_BT\ln Q$ |
+| 등온등압(isothermal–isobaric, NPT) | $N, P, T$ | $e^{-\beta(E_i + PV)}/\Delta$ | $\Delta = \sum_V\sum_i e^{-\beta(E_i + PV)}$ | $G = -k_BT\ln\Delta$ |
+
+{/* src: McQuarrie, Statistical Mechanics 2–3장 (앙상블별 분배함수와 특성 열역학 함수) */}
+
+- $\Omega$: 에너지 $E$를 갖는 미시 상태의 수, $A$: 헬름홀츠 자유 에너지, $G$: 깁스 자유 에너지
+- 미시 정준 앙상블에서는 허용된 미시 상태가 모두 같은 확률을 갖습니다. 정준 앙상블의 볼츠만 인자는 이 가정에서 큰 열욕과 접한 작은 계를 떼어 보면 유도됩니다.
+
+평균은 $\langle X\rangle = \sum_i P_i X_i$이고, 정준 앙상블의 평균 에너지는 $\langle E\rangle = -\partial\ln Q/\partial\beta$입니다. 계가 서로 독립인 입자 $N$개로 이루어지면 $Q$는 분자 분배함수 $q$의 곱이 됩니다. 구별되는 입자(결정 속 자리)는 $Q = q^N$, 구별되지 않는 기체 분자는 $Q = q^N/N!$입니다. 열화학 계산이 분자 하나의 $q$로 몰 단위 성질을 얻는 근거가 이 식입니다. 입자 수까지 드나드는 열린 계에는 대정준 앙상블(grand canonical ensemble, μVT)을 씁니다.
+
+### 요동과 응답
+
+정준 앙상블에서 에너지는 고정되지 않으므로 평균 주위로 퍼집니다. 그 퍼짐이 정적 부피 열용량 $C_V$를 정합니다.
+
+$$
+\langle(\Delta E)^2\rangle = \langle E^2\rangle - \langle E\rangle^2 = k_BT^2\,C_V
+$$
+
+$\langle E\rangle$과 $C_V$는 모두 $N$에 비례하므로 상대 요동은 다음처럼 줄어듭니다.
+
+$$
+\frac{\sqrt{\langle(\Delta E)^2\rangle}}{\langle E\rangle} \propto \frac{1}{\sqrt{N}}
+$$
+
+분자가 $10^{20}$개를 넘는 거시 계에서는 이 값이 $10^{-10}$보다 작아{/* src: 유도 — 1/√(10^20) = 10^-10 */}, 에너지를 고정하든 온도를 고정하든 평균은 구별할 수 없습니다. 이것을 앙상블의 동등성이라 합니다. 등온등압 앙상블에서는 부피가 같은 방식으로 요동하고, 그 크기가 등온 압축률 $\kappa_T$를 줍니다: $\langle(\Delta V)^2\rangle = k_BTV\kappa_T${/* src: McQuarrie, Statistical Mechanics 3장 (등온등압 앙상블의 부피 요동) */}.
+
+<Deeper level={2} title="에너지 요동이 열용량이 되는 과정">
+
+1. $Q = \sum_i e^{-\beta E_i}$를 $\beta$로 한 번 미분하면 $\partial\ln Q/\partial\beta = -\langle E\rangle$입니다.
+2. 한 번 더 미분합니다. $\langle E\rangle = \sum_i E_i e^{-\beta E_i}/Q$이므로 몫의 미분에서 두 항이 나옵니다.
+
+$$
+\frac{\partial\langle E\rangle}{\partial\beta} = -\langle E^2\rangle + \langle E\rangle^2 = -\langle(\Delta E)^2\rangle
+$$
+
+3. $\partial\beta/\partial T = -1/k_BT^2$이므로 $C_V = \partial\langle E\rangle/\partial T = \langle(\Delta E)^2\rangle/k_BT^2$입니다.
+4. 열용량은 음수가 될 수 없다는 결과도 따라 나옵니다. 분산은 0 이상이기 때문입니다.
+
+</Deeper>
+
+### 에르고딕 가정
+
+시뮬레이션은 복사본을 만들지 않고 계 하나를 오래 따라갑니다. 분자동역학에서 얻는 시간 평균이 앙상블 평균과 같다고 보는 것이 에르고딕 가정(ergodic hypothesis)입니다. 운동 방정식만 적분하면 에너지가 보존되므로 미시 정준 앙상블이 되고, 정준·등온등압 앙상블은 온도·압력 조절 장치를 붙여 만듭니다([[thermostat-barostat]]). 몬테카를로 시뮬레이션은 시간 없이 볼츠만 확률에 따라 상태를 직접 뽑습니다. 어느 쪽이든 시뮬레이션 길이 안에 중요한 상태를 고루 방문해야 평균이 의미가 있습니다.
+
+## 직접 해 보기
+
+아래 위젯은 2차원 레너드–존스 유체의 분자동역학입니다. 열욕이 꺼진 상태(NVE)로 시작합니다.
+
+1. **열욕** 상자가 꺼진 채로 몇 초 지켜보세요. "총 에너지/N"은 거의 변하지 않는데 "순간 온도 T\*"는 계속 오르내립니다. 미시 정준 앙상블에서는 에너지가 고정되고 온도에 해당하는 운동 에너지가 요동합니다.
+2. **입자 수 N**을 36과 100으로 바꿔 가며 T\* 그래프의 흔들림 폭을 비교하세요. 입자가 많을수록 흔들림이 좁아지는지 확인합니다.
+3. **열욕**을 켜세요. 이제 T\*가 목표 온도 근처로 끌려가고 "총 에너지/N"이 변하기 시작합니다. 위젯의 열욕은 Berendsen 방식이라 온도를 목표로 끌어당기지만 정준 분포의 에너지 요동을 정확히 재현하지는 않습니다{/* src: src/lib/physics/lj.ts (berendsenRescale 주석: does not sample the canonical ensemble exactly) */}.
+
+<LJMolecularDynamics client:visible thermostat={false} question="열욕을 끈 상태와 켠 상태에서 각각 고정되는 양과 요동하는 양은 무엇인가요? 입자 수를 늘리면 순간 온도의 흔들림은 어떻게 되나요?" />
+
+## 코드로 확인하기
+
+에너지 0과 1의 두 준위만 갖는 독립 입자 $N$개(환산 단위 $k_B = 1$)로 위 식들을 정확히 계산합니다. $T = 1$에서 입자당 평균 에너지는 $N$과 무관하게 0.268941이고, 상대 요동은 $N$ = 10, 100, 1000, 10000에서 0.521371, 0.164872, 0.052137, 0.016487로 줄어 $\sqrt{N}$을 곱하면 모두 1.648721입니다{/* src: python/expected/statistical_ensemble_two_level.txt; 유도 — ⟨E⟩/N = 1/(1+e), √N·σ/⟨E⟩ = e^(1/2) */}. $N = 100$에서 $\langle E\rangle$을 온도로 미분한 열용량과 요동으로 구한 열용량은 둘 다 19.661193입니다. 마지막 표는 에너지를 고정한 미시 정준 앙상블에서 $1/T = \partial S/\partial E$로 구한 온도이며, $N = 10$에서는 1.298326으로 정준 앙상블의 1과 다르지만 $N = 10000$에서는 0.999907로 다가갑니다{/* src: python/expected/statistical_ensemble_two_level.txt */}.
+
+<PyRunner client:visible code={twoLevelCode} expected={twoLevelExpected} title="두 준위 입자계의 요동, 열용량, 앙상블의 동등성" />
+
+## 계산화학 실무에서는
+
+분자 시뮬레이션은 실험 조건에 맞춰 앙상블을 고릅니다. 용액이나 생체 분자는 대개 일정한 온도와 압력의 실험에 대응해 등온등압 앙상블에서 밀도를 맞추고, 그 뒤 정준 앙상블이나 미시 정준 앙상블에서 데이터를 모읍니다. 양자화학의 열화학 보정은 이상 기체 분자의 정준 분배함수에 압력 항을 더해 표준 상태의 깁스 자유 에너지를 얻습니다.
+
+앙상블을 다룰 때 다음에서 틀어집니다.
+
+- **에르고딕 가정의 실패**: 장벽이 $k_BT$보다 훨씬 높으면 시뮬레이션이 한 골짜기에 갇혀 시간 평균이 앙상블 평균과 달라집니다. [[replica-exchange|복제 교환]] 같은 향상된 샘플링 방법이 필요합니다.
+- **작은 계에서의 앙상블 차이**: 코드로 확인하기의 $N = 10$처럼 계가 작으면 앙상블마다 평균이 다릅니다. 기체상 분자 하나나 작은 클러스터를 다룰 때 어떤 앙상블인지 밝혀야 합니다.
+- **요동 공식의 앙상블 의존성**: $\langle(\Delta E)^2\rangle = k_BT^2C_V$는 정준 앙상블의 식입니다. 미시 정준 시뮬레이션의 총 에너지 요동으로 열용량을 구하면 0이 나오므로, 그 앙상블에 맞는 다른 공식을 써야 합니다.
+- **열욕이 만든 앙상블**: 온도 평균이 맞아도 분포가 정준 분포라는 보장은 없습니다. 요동을 계산할 때는 정준 분포를 주는 방법인지 확인합니다.
+- **분배함수의 독립 입자 근사**: $Q = q^N/N!$은 분자 사이 상호작용을 무시한 이상 기체의 식입니다. 액체나 용액의 자유 에너지는 [[free-energy-perturbation|자유 에너지 섭동]] 같은 시뮬레이션 방법으로 구합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="정준 앙상블에서는 온도가 고정되니 에너지도 일정하다">
+정준 앙상블에서 고정되는 것은 열욕의 온도이고, 계의 에너지는 열욕과 오가며 요동합니다. 그 요동의 크기가 $k_BT^2C_V$이므로 요동은 오차가 아니라 물리량입니다. 직접 해 보기에서 열욕을 켠 뒤 총 에너지가 변하는 것이 그 모습입니다.
+</Callout>
+
+<Callout type="misconception" title="어떤 앙상블로 계산해도 결과는 언제나 같다">
+분자가 아주 많을 때의 평균값은 같지만, 요동은 앙상블마다 다릅니다. 미시 정준 앙상블에서는 에너지 요동이 0입니다. 계가 작으면 평균도 달라져, 코드로 확인하기의 $N = 10$에서 미시 정준 앙상블의 온도는 1.298326으로 정준 앙상블의 1과 다릅니다.
+</Callout>
+
+<Callout type="misconception" title="앙상블은 시뮬레이션 상자 속 분자들의 모임이다">
+앙상블의 구성원은 분자 하나하나가 아니라 계 전체의 복사본, 곧 미시 상태입니다. 상자 속 분자 64개는 계 하나를 이루고, 앙상블은 그 64개 분자의 가능한 배치 전체에 대한 확률 분포입니다. 분자 분배함수 $q$와 계의 분배함수 $Q$를 구별해야 하는 이유입니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="서로 독립인 같은 입자로 된 계에서 입자 수를 100개에서 10000개로 늘리면 에너지의 상대 요동 σ_E/⟨E⟩는 어떻게 되나요?"
+  options={['1/100로 줄어든다', '1/10로 줄어든다', '그대로이다', '10배로 커진다']}
+  answer={1}
+  explanation="상대 요동은 1/√N에 비례하므로 N이 100배가 되면 1/√100 = 1/10이 됩니다. 코드 출력에서도 0.164872가 0.016487로 줄었습니다. 1/100은 요동이 1/N에 비례한다고 착각한 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="등온등압 앙상블에서 고정되지 않고 요동하는 양 두 가지는?"
+  options={['온도와 압력', '입자 수와 온도', '에너지와 부피', '압력과 입자 수']}
+  answer={2}
+  explanation="등온등압 앙상블은 N, P, T를 고정합니다. 에너지는 열욕과, 부피는 압력 조절 장치와 오가며 요동합니다. 부피 요동의 크기는 등온 압축률을 줍니다."
+/>
+
+<Quiz
+  client:visible
+  question="정준 앙상블의 분배함수 Q에서 A = −k_BT ln Q로 바로 얻어지는 열역학 함수는?"
+  options={['깁스 자유 에너지', '헬름홀츠 자유 에너지', '엔탈피', '엔트로피']}
+  answer={1}
+  explanation="N, V, T가 고정된 정준 앙상블의 특성 함수는 헬름홀츠 자유 에너지 A입니다. 깁스 자유 에너지는 N, P, T를 고정한 등온등압 앙상블의 분배함수에서 G = −k_BT ln Δ로 나옵니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력에서 ⟨E⟩를 온도로 미분한 열용량과 에너지 분산을 T²로 나눈 값이 모두 19.661193으로 같습니다. 이것이 보여 주는 것은?"
+  options={[
+    '정준 앙상블에서 에너지 요동의 크기가 열용량을 정한다',
+    '두 준위 계에서는 열용량이 온도에 무관하다',
+    '미시 정준 앙상블과 정준 앙상블의 열용량 공식이 같다',
+    '수치 미분은 항상 정확하다',
+  ]}
+  answer={0}
+  explanation="⟨(ΔE)²⟩ = k_BT²C_V라는 요동–응답 관계를 확인한 것입니다. 두 준위 계의 열용량은 온도에 따라 변하며, 미시 정준 앙상블에서는 에너지 요동이 0이라 이 공식을 그대로 쓸 수 없습니다."
+/>

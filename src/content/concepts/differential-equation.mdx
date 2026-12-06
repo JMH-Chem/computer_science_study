@@ -1,0 +1,223 @@
+---
+title: 미분방정식
+titleEn: Differential equations
+aliases: [상미분방정식, 편미분방정식, 경계값 문제, 초기값 문제, 변수 분리, ODE, PDE, ordinary differential equation, partial differential equation, boundary value problem, separation of variables]
+level: 1
+tracks: [math]
+summary: 상미분·편미분방정식과 경계조건, 고유값 형태의 방정식을 푸는 기본 기법.
+prerequisites: [multivariable-calculus]
+related: [numerical-integration, vector-and-matrix]
+applications: [particle-in-a-box, harmonic-oscillator, chemical-kinetics]
+contrasts: [eigenvalue-problem]
+estimatedMinutes: 30
+references:
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach, 2장 (고전 파동 방정식: 변수 분리, 경계 조건, 정상파)"
+  - text: "Boas, Mathematical Methods in the Physical Sciences (상미분방정식과 편미분방정식의 변수 분리)"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import boundaryExpected from '../../../python/expected/differential_equation_boundary.txt?raw';
+import numericExpected from '../../../python/expected/differential_equation_numeric.txt?raw';
+
+export const boundaryCode = `import numpy as np
+
+# y'' = -k² y, y(0) = 0, y'(0) = 1 에서 출발한 해는 y(x) = sin(kx)/k 입니다.
+# 오른쪽 끝 x = L 에서 y(L) = 0 이어야 하는 경계 조건을 k마다 확인합니다.
+L = 1.0
+print("   k        y(L)      y(L) = 0 ?")
+for k in [2.0, 3.0, np.pi, 4.0, 2 * np.pi, 7.0]:
+    y = np.sin(k * L) / k
+    zero = abs(y) < 1e-12
+    print(f"{k:7.4f}  {0.0 if zero else y:+9.6f}   {zero}")
+
+n = np.arange(1, 4)
+print("경계 조건을 만족하는 k = nπ/L:", np.round(n * np.pi / L, 4))
+print("대응하는 λ = k²              :", np.round((n * np.pi / L) ** 2, 4))
+
+# 바꿔 보기
+#   L = 2.0               → 허용되는 k는 어떻게 달라지나요? (L이 두 배면 몇 배?)
+#   k 목록에 3 * np.pi 추가 → y(L) = 0 이 또 되나요?
+#   k 목록에 0.5 추가       → k가 작으면 y(L)은 어떤 부호인가요? 처음 0이 되는 k는?
+`;
+
+export const numericCode = `import numpy as np
+
+# (1) 초기값 문제: dy/dt = -k y, y(0) = 1. 정확한 해는 exp(-k t)입니다.
+k, t_end = 1.0, 1.0
+for steps in [10, 100, 1000]:
+    h = t_end / steps
+    y = 1.0
+    for _ in range(steps):
+        y = y + h * (-k * y)             # 오일러 방법: 현재 기울기를 따라 한 걸음
+    print(f"걸음 수 {steps:5d}   y(1) = {y:.6f}   오차 = {y - np.exp(-k * t_end):+.6f}")
+print(f"정확한 해 exp(-1) = {np.exp(-1.0):.6f}")
+
+# (2) 경계값 문제: -y'' = λ y, y(0) = y(L) = 0.
+#     내부 격자점 n개의 y 값을 벡터로 보면 -y''가 삼중대각 행렬이 됩니다.
+L, n = 1.0, 50
+h = L / (n + 1)
+D = (np.diag(np.full(n, 2.0)) - np.diag(np.ones(n - 1), 1) - np.diag(np.ones(n - 1), -1)) / h**2
+lam = np.linalg.eigvalsh(D)[:4]          # 가장 낮은 고유값 4개
+exact = (np.arange(1, 5) * np.pi / L) ** 2
+print(" n     λ(행렬)      λ(정확)    상대 오차")
+for i in range(4):
+    print(f"{i + 1:2d}  {lam[i]:10.4f}  {exact[i]:10.4f}  {(lam[i] - exact[i]) / exact[i]:+.2e}")
+
+# 바꿔 보기
+#   steps 목록에 10000 추가 → 오차는 걸음 수에 어떻게 비례해 줄어드나요?
+#   n = 100                → λ(행렬)의 상대 오차는 몇 분의 일이 되나요?
+#   D[0, 0] = 1.0 / h**2   → 왼쪽 끝의 조건을 바꾸면 가장 낮은 λ는 어떻게 되나요?
+`;
+
+## 왜 중요한가
+
+미분방정식(differential equation)은 어떤 양의 변화율과 그 양 사이의 관계를 적은 식이고, 푼 답은 숫자가 아니라 함수입니다. [[schrodinger-equation|슈뢰딩거 방정식]]이 바로 미분방정식이어서, 허용되는 에너지와 파동함수는 이 방정식을 푼 결과입니다. 반응물이 줄어드는 속도를 적는 [[chemical-kinetics|반응 속도식]], 원자의 운동을 적는 [[classical-mechanics|뉴턴 운동 방정식]]도 미분방정식입니다. 선수 개념인 [[multivariable-calculus|다변수 미적분]]의 편미분이 이 식들의 재료입니다.
+
+## 직관으로 이해하기
+
+용액에서 A가 B로 변하는 1차 반응을 떠올려 보세요. A가 많이 남아 있을 때는 빨리 줄어들고, 적어지면 줄어드는 속도도 느려집니다. 곧 줄어드는 속도가 지금 남은 양에 비례합니다. 이 관계가 미분방정식이고, 풀면 시간에 따라 줄어드는 곡선이 나옵니다. 방정식은 "다음 순간에 어떻게 변하는가"라는 규칙이고, 출발점을 알려 주는 초기 조건(initial condition)이 있어야 곡선 하나가 정해집니다.
+
+이제 규칙은 같은데 조건을 다르게 주는 경우를 보겠습니다. 기타 줄은 양 끝이 고정되어 있습니다. 줄의 움직임을 지배하는 방정식에는 온갖 떨림이 해로 들어 있지만, 양 끝이 움직이지 않아야 한다는 조건을 만족하는 떨림만 남습니다. 이처럼 양쪽 끝에서 주는 조건을 경계 조건(boundary condition)이라고 합니다. 줄의 떨림은 실제 물질의 변위이고 양자 계의 파동함수는 확률을 기술한다는 점에서 이 비유는 틀립니다. 그러나 "방정식은 많은 해를 허용하고, 경계 조건이 그중 일부만 남긴다"는 구조는 같습니다.
+
+- 미분방정식의 답은 함수이고, 방정식의 계(미분 차수)가 정해야 할 상수의 개수를 정합니다.
+- 한 점에서 모든 조건을 주면 초기값 문제이고, 시간에 따른 변화를 따라갑니다.
+- 양 끝에서 조건을 나눠 주면 경계값 문제이고, 특정한 값에서만 해가 존재합니다. 양자화는 여기서 나옵니다.
+- 편미분방정식은 변수 분리로 변수 하나짜리 방정식 여러 개로 쪼갤 수 있습니다.
+
+## 수식으로 보기
+
+가장 단순한 1계 방정식은 변화율이 양에 비례하는 식입니다. 대입해 보면 해가 지수 함수임을 확인할 수 있습니다.
+
+$$
+\frac{dy}{dt} = -k\,y \quad\Longrightarrow\quad y(t) = y_0\, e^{-kt}
+$$
+
+미분을 한 번만 하므로 상수가 $y_0$ 하나이고 초기 조건 하나가 필요합니다. 2계 방정식에는 상수가 둘 들어갑니다.
+
+$$
+\frac{d^2y}{dx^2} = -k^2\, y \quad\Longrightarrow\quad y(x) = A\sin kx + B\cos kx
+$$
+
+여기에 상자 양 끝에서 $y = 0$이라는 경계 조건 $y(0) = y(L) = 0$을 겁니다.
+
+1. $x = 0$에서 $B = 0$이 되어 $y = A\sin kx$가 남습니다.
+2. $x = L$에서 $\sin kL = 0$이어야 하므로 $kL$은 $\pi$의 정수배입니다.
+3. 따라서 허용되는 $k$는 $k_n = n\pi/L$ ($n = 1, 2, 3, \dots$)이고, $n = 0$은 $y$가 어디서나 0인 자명한 해라서 뺍니다.
+
+$k$가 아무 값이나 될 수 없다는 점이 핵심입니다. 방정식 $-y'' = k^2 y$는 $\lambda = k^2$을 고유값으로 하는 [[eigenvalue-problem|고유값 문제]]와 같은 꼴이고, 행렬 대신 미분 연산자 $-d^2/dx^2$가 있고 벡터 대신 함수가 있을 뿐입니다. 허용되는 값은 $\lambda_n = (n\pi/L)^2$입니다. 슈뢰딩거 방정식 $-\frac{\hbar^2}{2m}\psi'' = E\psi$에 적용하면 $k^2 = 2mE/\hbar^2$이므로 $E_n = n^2\pi^2\hbar^2/(2mL^2) = n^2h^2/(8mL^2)$이고, 이것이 [[particle-in-a-box|상자 속 입자]]의 에너지 공식입니다{/* src: 유도 — k_n = nπ/L 에서 E = ħ²k²/2m, ħ = h/2π */}.
+
+시간까지 변수인 편미분방정식도 같은 방법으로 풉니다. 줄의 변위 $u(x,t)$가 따르는 파동 방정식에서 $u = X(x)\,T(t)$로 놓으면 $x$만의 방정식과 $t$만의 방정식이 따로 나옵니다.
+
+$$
+\frac{\partial^2 u}{\partial x^2} = \frac{1}{v^2}\frac{\partial^2 u}{\partial t^2} \quad\Longrightarrow\quad X'' = -k^2 X, \qquad T'' = -k^2 v^2\, T
+$$
+
+<Deeper level={2} title="파동 방정식의 변수 분리와 줄의 진동수">
+
+1. $u = X(x)\,T(t)$를 대입하면 $T\,X'' = \dfrac{1}{v^2}\,X\,T''$입니다.
+2. 양변을 $X\,T$로 나누면 $\dfrac{X''}{X} = \dfrac{T''}{v^2\,T}$입니다.
+3. 왼쪽은 $x$만의 함수이고 오른쪽은 $t$만의 함수인데 둘이 항상 같으므로 둘 다 상수여야 합니다. 이 상수를 $-k^2$이라고 쓰면 위의 두 상미분방정식이 나옵니다.
+4. 줄의 양 끝이 고정되어 있으므로 $X(0) = X(L) = 0$이고, 앞에서 본 대로 $k_n = n\pi/L$입니다.
+5. 시간 방정식의 해는 $\sin(k_n v t)$와 $\cos(k_n v t)$이고, 각진동수 $\omega_n = k_n v$에서 진동수는 $\nu_n = \omega_n/2\pi = nv/2L$입니다. 진동수도 띄엄띄엄한 값만 허용됩니다.
+
+</Deeper>
+
+<Deeper level={3} title="경계값 문제가 행렬 고유값 문제로 바뀌는 과정(유한차분)">
+
+1. 구간 $[0, L]$을 간격 $h = L/(N+1)$로 나누고 내부 격자점 $N$개의 값 $y_i$를 벡터 $\mathbf{y}$로 모읍니다. 경계 조건은 양 끝 점이 0이라는 형태로 들어갑니다.
+2. 2계 도함수를 이웃한 세 점으로 근사하면 $-y''(x_i) \approx (-y_{i-1} + 2y_i - y_{i+1})/h^2$입니다.
+3. 모든 $i$에 대해 모으면 $\mathbf{D}\mathbf{y} = \lambda\mathbf{y}$ 꼴이 되고, $\mathbf{D}$는 대각이 $2/h^2$, 바로 옆 대각이 $-1/h^2$인 대칭 삼중대각 행렬입니다.
+4. 이 행렬의 고유값은 $\lambda_n = (2 - 2\cos(n\pi h/L))/h^2$이고, 테일러 전개하면 $\lambda_n \approx (n\pi/L)^2\,[\,1 - (n\pi h/L)^2/12\,]$입니다. 상대 오차는 $-(n\pi h/L)^2/12$이므로 $n^2$과 $h^2$에 비례합니다{/* src: 유도 — 코사인 테일러 전개; N = 50, n = 1 에서 −(π/51)²/12 = −3.16e-4, python/expected/differential_equation_numeric.txt 와 일치 */}.
+
+</Deeper>
+
+## 직접 해 보기
+
+경계 조건이 해를 고르는 모습을 숫자로 봅니다. 코드는 $y(0) = 0$, $y'(0) = 1$에서 출발한 해 $\sin(kx)/k$의 오른쪽 끝 값 $y(L)$을 여러 $k$에서 계산합니다. **실행**을 누르고 $k = 2.0$에서 $y(L) = +0.4546$, $k = 4.0$에서 $-0.1892$로 부호가 바뀌는 것을 보세요{/* src: python/expected/differential_equation_boundary.txt */}. 부호가 바뀌는 사이의 $k = \pi$에서 $y(L)$이 0이 되어 `True`가 찍힙니다. 출발 조건은 모든 $k$에서 해를 만들지만 오른쪽 끝의 조건은 $\pi$, $2\pi$ 같은 값에서만 만족됩니다. 코드 주석에 따라 `L`을 2.0으로 바꾸면 허용되는 $k$가 어떻게 달라지는지 예측하고 확인해 보세요.
+
+<PyRunner client:visible code={boundaryCode} expected={boundaryExpected} title="경계 조건이 k를 고른다" />
+
+## 코드로 확인하기
+
+두 가지 문제를 컴퓨터로 풉니다. 먼저 1계 방정식 $dy/dt = -y$를 오일러 방법(현재 기울기를 따라 한 걸음씩 가는 방법)으로 풉니다. 걸음 수가 10, 100, 1000일 때 오차가 $-0.0192$, $-0.0018$, $-0.0002$로 줄어, 걸음 수가 10배가 되면 오차가 대략 10분의 1이 됩니다{/* src: python/expected/differential_equation_numeric.txt */}. 다음으로 경계값 문제를 격자 50점의 행렬로 바꿔 대각화하면 가장 낮은 고유값이 9.8665로, 정확한 값 $\pi^2 = 9.8696$보다 조금 작습니다. 상대 오차는 $n$이 커질수록 $-3.16\times10^{-4}$에서 $-5.05\times10^{-3}$까지 커집니다. 파동이 많이 출렁일수록 격자가 거칠어지기 때문입니다.
+
+<PyRunner client:visible code={numericCode} expected={numericExpected} title="오일러 방법과 경계값 문제의 행렬화" />
+
+## 계산화학 실무에서는
+
+양자화학과 분자 시뮬레이션의 많은 계산이 미분방정식을 푸는 일입니다. 분자 동역학은 뉴턴 운동 방정식을 시간 간격마다 적분하고([[molecular-dynamics]]), 반응 속도 모형은 연립 상미분방정식을 풉니다. 전자 구조에서는 슈뢰딩거 방정식을 기저 함수로 전개해 행렬 고유값 문제로 바꿔 푸는데, 위 코드의 (2)가 그 가장 단순한 형태입니다([[finite-difference-method]]).
+
+다음 경우에는 조심해야 합니다.
+
+- **해석해는 드뭅니다.** 정확한 해가 있는 대표적인 계는 상자, 조화 진동자, 수소 원자이고 나머지는 수치해입니다. 수치해의 정확도는 걸음 크기나 격자 간격이 정합니다.
+- **오일러 방법은 불안정할 수 있습니다.** $dy/dt = -ky$에서 한 걸음마다 $y$에 $1 - hk$가 곱해지므로, 걸음 $h$가 $2/k$보다 크면 해가 줄어드는 대신 부호를 바꾸며 커집니다. 그래서 분자 동역학은 에너지가 잘 보존되는 velocity Verlet 같은 적분기를 씁니다.
+- **경계 조건이 물리를 바꿉니다.** 상자의 벽 위치와 조건에 따라 고유값 자체가 달라집니다. 계산 상자를 너무 작게 잡으면 경계의 영향이 결과에 섞입니다([[periodic-boundary-condition]]).
+- **시간 규모가 크게 다른 방정식은 어렵습니다.** 매우 빠른 반응과 매우 느린 반응이 한 식에 섞이면 가장 빠른 쪽에 맞춰 걸음을 작게 해야 하므로, 안정한 암시적 적분 방법을 따로 씁니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="미분방정식을 풀면 숫자 하나가 나온다">
+답은 함수입니다. 일반해에는 아직 정해지지 않은 상수가 남아 있고, 초기 조건이나 경계 조건을 넣어야 그 상수가 정해집니다. 1계 방정식은 상수 하나, 2계 방정식은 상수 둘이 필요합니다.
+</Callout>
+
+<Callout type="misconception" title="경계 조건은 해를 구한 뒤 맞춰 보는 부수적인 확인이다">
+경계 조건은 해 중 어떤 것이 살아남는지를 정합니다. 코드에서 방정식만 보면 모든 $k$가 해를 주지만, $y(L) = 0$을 요구하자 $k = n\pi/L$만 남았습니다. 이것이 에너지 양자화의 출처입니다.
+</Callout>
+
+<Callout type="misconception" title="초기 조건과 경계 조건은 이름만 다르다">
+초기 조건은 한 점에서 필요한 조건을 모두 주므로 어떤 $k$에서도 해가 하나 정해집니다. 경계 조건은 양 끝에서 나눠 주기 때문에 특정한 $k$에서만 해가 존재하고, 그 특별한 값들이 고유값입니다. 시간 변화를 따라가는 문제에는 초기 조건이, 정상 상태와 준위를 구하는 문제에는 경계 조건이 쓰입니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="−y″ = k²y, y(0) = y(L) = 0에서 L = 2일 때 가장 작은 양의 허용 k는?"
+  options={['π', '2π', 'π/2', 'π/4']}
+  answer={2}
+  explanation="sin(kL) = 0에서 kL = nπ이므로 k = nπ/L입니다. L = 2, n = 1이면 k = π/2입니다. π는 L = 1일 때의 값이고, 2π는 L = 1에서 n = 2인 경우입니다."
+/>
+
+<Quiz
+  client:visible
+  question="2계 상미분방정식 y″ = −k²y의 일반해 A sin kx + B cos kx에 대해 옳은 설명은?"
+  options={[
+    '상수 A, B 두 개를 정하는 조건이 두 개 필요하다',
+    '상수가 하나뿐이라 조건 하나면 충분하다',
+    '경계 조건이 없으면 해가 존재하지 않는다',
+    '조건과 상관없이 A와 B는 항상 1이다',
+  ]}
+  answer={0}
+  explanation="미분을 두 번 하므로 독립적인 상수가 둘이고, 초기 조건 둘 또는 양 끝의 경계 조건 둘로 정합니다. 조건이 없어도 해는 무수히 많이 존재하고, A와 B는 조건에 따라 달라집니다."
+/>
+
+<Quiz
+  client:visible
+  question="오일러 방법의 출력에서 걸음 수가 10, 100, 1000일 때 오차가 −0.019201, −0.001847, −0.000184였습니다. 이 결과가 뜻하는 것은?"
+  options={[
+    '걸음 수와 오차는 관계가 없다',
+    '오차가 걸음 수의 제곱에 반비례한다',
+    '오차가 걸음 수에 상관없이 일정한 비율로 커진다',
+    '걸음 수가 10배가 되면 오차가 대략 10분의 1이 되어, 오차가 걸음 크기에 비례한다',
+  ]}
+  answer={3}
+  explanation="걸음 수가 10배일 때 오차는 0.019201에서 0.001847로, 다시 0.000184로 대략 10분의 1씩 줄어듭니다. 이 비례 관계를 1차 정확도라고 하고, 제곱에 반비례하면 100분의 1씩 줄어야 합니다."
+/>
+
+<Quiz
+  client:visible
+  question="직접 해 보기에서 k = 3.0일 때 y(L) = +0.0470으로 0이 아니었습니다. 이 값이 의미하는 것은?"
+  options={[
+    '이 k는 방정식의 해가 아니다',
+    '이 k는 초기 조건은 만족하지만 y(L) = 0이라는 경계 조건을 만족하지 못해 허용되지 않는다',
+    '계산 오차이므로 무시해도 된다',
+    '이 k가 가장 낮은 에너지에 대응한다',
+  ]}
+  answer={1}
+  explanation="sin(kx)/k는 어떤 k에서도 방정식과 출발 조건을 만족하는 해입니다. 하지만 y(L) = 0은 k = nπ/L에서만 성립하므로 k = 3.0은 허용되지 않습니다. 가장 낮은 허용 k는 π = 3.1416이고, 0.0470은 계산 오차보다 훨씬 큽니다."
+/>
