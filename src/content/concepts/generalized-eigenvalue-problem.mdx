@@ -103,7 +103,7 @@ print(f"반올림 후 정준 직교화 : {lowest(S6, H6, threshold=1e-5)[0]:.6f}
 
 ## 왜 중요한가
 
-일반화 고유값 문제(generalized eigenvalue problem)는 $\mathbf{A}\mathbf{c} = \lambda\,\mathbf{B}\mathbf{c}$처럼 오른쪽에도 행렬이 곱해진 고유값 문제입니다. 양자화학에서는 원자 오비탈처럼 서로 겹치는 기저 함수로 파동함수를 전개하기 때문에 [[eigenvalue-problem|보통의 고유값 문제]] 대신 이 형태가 나옵니다. [[hartree-fock|하트리–폭]]과 콘–샴 DFT의 로타안 식 $\mathbf{F}\mathbf{C} = \mathbf{S}\mathbf{C}\boldsymbol{\varepsilon}$이 대표적이며, [[scf-procedure|SCF 반복]]은 매 회 이 문제를 한 번씩 풉니다.
+일반화 고유값 문제(generalized eigenvalue problem)는 $\mathbf{A}\mathbf{c} = \lambda\,\mathbf{B}\mathbf{c}$처럼 오른쪽에도 [[vector-and-matrix|행렬]]이 곱해진 고유값 문제입니다. 양자화학에서는 원자 오비탈처럼 서로 겹치는 기저 함수로 파동함수를 전개하기 때문에 [[eigenvalue-problem|보통의 고유값 문제]] 대신 이 형태가 나옵니다. [[hartree-fock|하트리–폭]]과 콘–샴 DFT의 로타안 식 $\mathbf{F}\mathbf{C} = \mathbf{S}\mathbf{C}\boldsymbol{\varepsilon}$이 대표적이며, [[scf-procedure|SCF 반복]]은 매 회 이 문제를 한 번씩 풉니다.
 
 ## 직관으로 이해하기
 
@@ -182,7 +182,7 @@ $$
 
 ## 직접 해 보기
 
-[[scf-procedure|SCF 절차]]에서 본 H₂ RHF/STO-3G 계산을 수렴시킨 뒤, 마지막 폭 행렬을 세 가지 방법으로 풀어 봅니다. **실행**을 누르고 다음을 확인하세요.
+SCF 절차 본문에서 본 H₂ RHF/STO-3G 계산을 수렴시킨 뒤, 마지막 폭 행렬을 세 가지 방법으로 풀어 봅니다. **실행**을 누르고 다음을 확인하세요.
 
 1. 겹침 $S_{12}$는 0.659319로 두 1s 함수가 크게 겹칩니다{/* src: python/expected/generalized_eigenvalue_h2.txt */}. $S_{11}$이 1.000001로 1에서 조금 벗어나는 것은 STO-3G 축약 계수를 여섯 자리로 반올림해 썼기 때문입니다.
 2. $\mathbf{S}$를 무시하고 $\mathbf{F}$만 대각화하면 −0.959424, 0.228348 Ha가 나옵니다. 직교화한 뒤 풀면 −0.578203, 0.670267 Ha로, SCF 출력의 오비탈 에너지와 같습니다{/* src: python/expected/generalized_eigenvalue_h2.txt, python/expected/hf_h2_sto3g.txt (orbital energies −0.578203, 0.670267) */}.
