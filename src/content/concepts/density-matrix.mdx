@@ -1,0 +1,254 @@
+---
+title: 밀도 행렬
+titleEn: Density matrix
+aliases: [density matrix, 밀도 연산자, density operator, 축약 밀도 행렬, reduced density matrix, RDM, 1-RDM, 2-RDM, 1체 밀도 행렬, 2체 밀도 행렬, 자연 오비탈, natural orbital, NOON, 멱등성, idempotency]
+level: 3
+tracks: [quantum-basics, electronic-structure]
+summary: 파동함수의 정보를 축약한 밀도 행렬과 축약 밀도 행렬, 자연 오비탈의 개념.
+prerequisites: [slater-determinant]
+related: [statistical-ensemble, electron-correlation]
+applications: [population-analysis, density-matrix-renormalization-group]
+contrasts: [density-functional-theory]
+estimatedMinutes: 50
+references:
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 3장 (전하 밀도와 밀도 행렬 P, 로타안 방정식)"
+  - text: "Helgaker, Jørgensen & Olsen, Molecular Electronic-Structure Theory, 1장 (2차 양자화의 밀도 행렬), 10장 (하트리–폭 밀도 행렬)"
+  - text: "E. R. Davidson, Reduced Density Matrices in Quantum Chemistry (축약 밀도 행렬, 자연 오비탈)"
+  - text: "이 사이트의 계산 출력: python/expected/density_matrix_h2o.txt(scripts/examples/density_matrix_h2o.py, PySCF 2.15.1), python/expected/density_matrix_h2_idempotency.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import idemExpected from '../../../python/expected/density_matrix_h2_idempotency.txt?raw';
+
+export const idemCode = `import numpy as np
+import hf_h2_sto3g as m
+
+# 1) RHF 밀도 행렬(AO 기저): P = 2 Σ_occ C Cᵀ.  기저가 직교하지 않아 S가 끼어듭니다.
+rhf = m.run_scf(R=1.4, verbose=False)
+P, S = rhf["density"], rhf["S"]
+print("RHF/STO-3G H2, R = 1.4 bohr")
+print(f"  Tr(PS) = {np.trace(P @ S):.10f}")
+print(f"  max|PSP - 2P| = {round(np.abs(P @ S @ P - 2 * P).max(), 12) + 0.0:.1e}")
+print(f"  max|PP - 2P|  = {np.abs(P @ P - 2 * P).max():.6f}")
+
+# 2) 두 배치 CI의 1체 밀도 행렬(MO 기저): γ = diag(2c1², 2c2²), 고유값 = 자연 오비탈 점유수
+def ci_gamma(R):
+    r = m.run_scf(R=R, verbose=False)
+    C = r["coefficients"]
+    centers, _ = m.h2_geometry(R)
+    eri = m.two_electron_integrals(centers, [m.contracted_1s(1.24)] * 2)
+    h = C.T @ r["Hcore"] @ C
+    g = np.einsum("ap,bq,cr,ds,abcd->pqrs", C, C, C, C, eri)
+    H = np.array([[2 * h[0, 0] + g[0, 0, 0, 0], g[0, 1, 0, 1]],
+                  [g[0, 1, 0, 1], 2 * h[1, 1] + g[1, 1, 1, 1]]])
+    c = np.linalg.eigh(H)[1][:, 0]
+    return np.diag([2 * c[0] ** 2, 2 * c[1] ** 2])
+
+print("two-configuration CI: natural occupations n, idempotency of d = gamma/2")
+for R in [1.4, 4.0, 10.0]:
+    gam = ci_gamma(R)
+    n = np.sort(np.linalg.eigvalsh(gam))[::-1]
+    d = gam / 2
+    print(f"  R = {R:4.1f} bohr  n = {n[0]:.4f} {n[1]:.4f}  Tr(gamma) = {np.trace(gam):.4f}"
+          f"  max|dd - d| = {np.abs(d @ d - d).max():.4f}")
+
+# 3) 순수 상태와 혼합 상태: 대각 원소(점유)는 같아도 Tr(ρ²)가 다릅니다.
+psi = np.array([1.0, 1.0]) / np.sqrt(2)
+for name, rho in [("pure  |psi><psi|", np.outer(psi, psi)), ("mixed 50:50     ", np.diag([0.5, 0.5]))]:
+    print(f"  {name}  diag = {rho[0, 0]:.2f} {rho[1, 1]:.2f}  off-diag = {rho[0, 1]:.2f}"
+          f"  Tr(rho^2) = {np.trace(rho @ rho):.2f}")
+
+# 바꿔 보기
+#   P @ S @ P 대신 X = S^(1/2) 로 옮긴 P' = X P X 에서 P'P' = 2P' 인지 확인해 보세요.
+#   R 목록에 2.0, 3.0 을 넣어 n(σu)가 커지는 모습을 보세요.
+#   혼합 상태의 비율을 0.9:0.1 로 바꾸면 Tr(rho^2) 는?
+`;
+
+## 왜 중요한가
+
+밀도 행렬(density matrix)은 파동함수에서 계산에 필요한 정보만 남겨 축약한 행렬입니다. 전자 사이의 힘은 두 전자씩 작용하므로, $N$전자 파동함수 전체 대신 1체·2체 축약 밀도 행렬만 있으면 에너지를 정확히 계산할 수 있습니다. [[hartree-fock|하트리–폭]]의 [[scf-procedure|SCF]]는 밀도 행렬을 반복해서 고치는 절차이고, 상관 파동함수를 해석할 때 쓰는 자연 오비탈도 밀도 행렬에서 나옵니다.
+
+## 직관으로 이해하기
+
+학교의 학생 전원에 대해 "누가 어느 순간 어디에 있는지"를 모두 적은 기록이 파동함수라면, 밀도 행렬은 거기서 뽑은 통계표입니다. 1체 표는 "한 학생이 어디에 있는가", 2체 표는 "두 학생이 함께 어디에 있는가"를 적습니다. 학생 사이의 다툼(에너지)은 언제나 둘 사이에서 일어나므로 2체 표만 있으면 계산할 수 있습니다. 비유가 틀리는 곳은 표의 비대각 칸입니다. 비대각 원소는 확률이 아니라 두 위치 사이의 양자역학적 결맞음을 담습니다.
+
+- 1체 밀도 행렬의 대각 원소가 전자 밀도입니다. 비대각 원소에는 운동 에너지 계산에 필요한 정보가 있습니다.
+- 1체 밀도 행렬을 대각화한 오비탈이 자연 오비탈이고, 고유값이 그 오비탈의 전자 점유수입니다.
+- 행렬식 하나(HF)의 점유수는 0 또는 꽉 찬 값뿐입니다. 상관이 들어가면 중간 값이 나타납니다.
+- 하나의 상태를 나타내면 순수 상태, 여러 상태의 통계적 섞임을 나타내면 혼합 상태입니다.
+
+## 수식으로 보기
+
+### 밀도 연산자: 순수 상태와 혼합 상태
+
+[[dirac-notation|디랙 표기]]로 밀도 연산자(density operator)를 씁니다.
+
+$$
+\begin{gathered}
+\hat\rho = \sum_k w_k\,\lvert\Psi_k\rangle\langle\Psi_k\rvert, \qquad \sum_k w_k = 1 \\
+\langle\hat A\rangle = \mathrm{Tr}(\hat\rho\hat A)
+\end{gathered}
+$$
+
+상태 하나($w_1 = 1$)면 순수 상태(pure state)이고 $\hat\rho^2 = \hat\rho$, $\mathrm{Tr}\,\hat\rho^2 = 1$입니다. 혼합 상태(mixed state)는 $\mathrm{Tr}\,\hat\rho^2 < 1$입니다. 온도가 있는 [[statistical-ensemble|통계 앙상블]]은 $w_k$가 볼츠만 인자인 혼합 상태입니다.
+
+### 축약 밀도 행렬
+
+오비탈 기저에서 1체·2체 축약 밀도 행렬(reduced density matrix, RDM)을 [[second-quantization]]의 연산자 기댓값으로 정의합니다(스핀 오비탈 $p, q, r, s$).
+
+$$
+\begin{aligned}
+\gamma_{pq} &= \langle\Psi\vert\hat a_p^\dagger\hat a_q\vert\Psi\rangle \\
+\Gamma_{pqrs} &= \langle\Psi\vert\hat a_p^\dagger\hat a_q^\dagger\hat a_s\hat a_r\vert\Psi\rangle \\
+E &= \sum_{pq}h_{pq}\gamma_{pq} + \tfrac12\sum_{pqrs}\langle pq\vert rs\rangle\,\Gamma_{pqrs}
+\end{aligned}
+$$
+
+이 관례에서 $\mathrm{Tr}\,\gamma = N$, $\sum_{pq}\Gamma_{pqpq} = N(N-1)$입니다. 2-RDM을 $N(N-1)/2$로 규격화하는 교재도 있으므로 식을 옮길 때 확인합니다.
+
+### 자연 오비탈과 점유수
+
+$\gamma$는 에르미트 행렬이므로 $\gamma = \mathbf U\,\mathrm{diag}(n_i)\,\mathbf U^\dagger$로 대각화됩니다. $\mathbf U$의 열이 자연 오비탈(natural orbital), $n_i$가 자연 오비탈 점유수(natural orbital occupation number, NOON)입니다. 스핀 오비탈에서는 파울리 원리 때문에 $0 \le n_i \le 1$이고, 두 스핀을 더한 공간 오비탈에서는 $0 \le n_i \le 2$입니다. [[many-electron-atom|다전자 원자]]에서 쓰는 "오비탈마다 전자 0, 1, 2개"라는 그림은 점유수가 정수인 행렬식 하나에서만 정확합니다.
+
+### HF 밀도 행렬의 멱등성
+
+행렬식 하나의 1-RDM은 점유 오비탈 공간으로의 투영 연산자라 멱등(idempotent)합니다. 정규 직교 기저에서는 $\gamma^2 = \gamma$이고, 겹침 행렬 $\mathbf S$가 있는 원자 오비탈 기저에서는 $\mathbf S$가 끼어듭니다. 닫힌 껍질 RHF의 $\mathbf P = 2\mathbf C_{\text{occ}}\mathbf C_{\text{occ}}^{\mathsf T}$로 쓰면 다음과 같습니다.
+
+$$
+\mathbf P\mathbf S\mathbf P = 2\mathbf P, \qquad \mathrm{Tr}(\mathbf P\mathbf S) = N
+$$
+
+$\mathbf D = \mathbf P/2$로 쓰면 $\mathbf D\mathbf S\mathbf D = \mathbf D$입니다. 상관된 파동함수에서는 점유수가 0과 2 사이에 퍼지므로 $\sum_i n_i(2 - n_i)$가 0보다 커집니다. 이 값이 행렬식 하나에서 얼마나 벗어났는지의 척도입니다.
+
+<Deeper level={4} title="행렬식 하나의 1-RDM이 투영 연산자이고 S가 끼어드는 이유">
+
+1. 정규 직교 스핀 오비탈 $\chi_1, \dots, \chi_N$으로 만든 [[slater-determinant|슬레이터 행렬식]]의 1-RDM은 다음과 같습니다(1전자 슬레이터–콘던 규칙에서 바로 나옴).
+
+$$
+\gamma(x; x') = \sum_{i=1}^{N}\chi_i(x)\,\chi_i^*(x')
+$$
+
+2. 적분핵으로서의 곱을 계산합니다. 직교성 $\langle\chi_i\vert\chi_j\rangle = \delta_{ij}$를 씁니다.
+
+$$
+\int\gamma(x; x'')\,\gamma(x''; x')\,dx'' = \sum_{ij}\chi_i(x)\,\delta_{ij}\,\chi_j^*(x') = \gamma(x; x')
+$$
+
+고유값은 0 또는 1뿐이고, 점유수가 모두 0 또는 1인 1-RDM은 거꾸로 행렬식 하나에서만 나옵니다.
+
+3. 기저 함수로 전개합니다: $\chi_i = \sum_\mu\phi_\mu C_{\mu i}$. 그러면 $\gamma(x; x') = \sum_{\mu\nu}\phi_\mu(x)\,D_{\mu\nu}\,\phi_\nu^*(x')$, $\mathbf D = \mathbf C_{\text{occ}}\mathbf C_{\text{occ}}^\dagger$입니다.
+4. 2번의 적분에서 가운데 두 기저 함수의 적분이 $\int\phi_\nu^*(x'')\phi_\lambda(x'')\,dx'' = S_{\nu\lambda}$로 남으므로, 멱등 조건은 행렬로 $\mathbf D\mathbf S\mathbf D = \mathbf D$입니다. 같은 이유로 $N = \int\gamma(x; x)\,dx = \mathrm{Tr}(\mathbf D\mathbf S)$입니다. 오비탈 규격 직교 조건 $\mathbf C^\dagger\mathbf S\mathbf C = \mathbf 1$을 넣어도 같은 결과가 나옵니다.
+5. RHF는 두 스핀의 $\mathbf D$가 같으므로 $\mathbf P = 2\mathbf D$이고 $\mathbf P\mathbf S\mathbf P = 2\mathbf P$입니다. UHF는 $\mathbf P^\alpha$, $\mathbf P^\beta$가 각각 멱등입니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 코드는 H₂/STO-3G의 RHF 밀도 행렬과 두 배치 CI의 1-RDM을 만들고, 순수·혼합 상태를 비교합니다.
+
+1. `max|PSP - 2P|`가 0.0e+00이고 `max|PP - 2P|`가 0.478923인지 보세요. 겹침 행렬을 빼면 멱등성이 성립하지 않습니다{/* src: python/expected/density_matrix_h2_idempotency.txt */}.
+2. R을 1.4에서 10.0 bohr로 늘리면 점유수가 1.9746/0.0254에서 1.0003/0.9997로 바뀌고, `max|dd - d|`가 0.0125에서 0.2500으로 커집니다{/* src: python/expected/density_matrix_h2_idempotency.txt */}.
+3. 마지막 두 줄에서 대각 원소는 같고 `Tr(rho^2)`만 1.00과 0.50으로 다른지 확인하세요.
+
+<PyRunner client:visible module="hf_h2_sto3g" code={idemCode} expected={idemExpected} title="밀도 행렬의 멱등성과 자연 오비탈 점유수 (H₂/STO-3G)" />
+
+## 코드로 확인하기
+
+물 분자(6-31G)에서 RHF 밀도 행렬을 점검하고, 산소 1s를 동결한 FCI의 1·2-RDM으로 자연 오비탈 점유수와 에너지를 계산했습니다{/* src: scripts/examples/density_matrix_h2o.py */}.
+
+```python
+mf = scf.RHF(mol).run(conv_tol=1e-11)
+S, D = mf.get_ovlp(), mf.make_rdm1()           # D = 2 C_occ C_occ^T (PySCF)
+print(np.trace(D @ S), abs(D @ S @ D - 2 * D).max())
+cas = mcscf.CASCI(mf, mol.nao - 1, mol.nelectron - 2)   # 동결 코어 FCI
+cas.kernel()
+dm1, dm2 = cas.fcisolver.make_rdm12(cas.ci, cas.ncas, cas.nelecas)
+noon = np.linalg.eigvalsh(dm1)[::-1]           # 자연 오비탈 점유수
+```
+
+```text
+H2O, 6-31G, PySCF 2.15.1; FCI with O 1s frozen (occupation 2 not listed)
+
+R(O-H) = 0.958 A, basis functions = 13, electrons = 10
+  RHF: E = -75.98397885 Ha,  Tr(D S) = 10.0000000000,  max|D S D - 2D| = 0.0e+00,  max|D D - 2D| = 0.5407
+  FCI: E = -76.11998037 Ha,  E from (h, gamma, (pq|rs), Gamma) = -76.11998037 Ha,  c0^2 = 0.9551
+  FCI active-space 1-RDM: Tr(gamma) = 8.000000 (= 8),  sum_pq Gamma_ppqq = 56.000000 (= N(N-1) = 56)
+  natural orbital occupation numbers n_i (active, largest first):
+   1.9883 1.9807 1.9717 1.9683 0.0279 0.0264 0.0181 0.0122 0.0031 0.0022 0.0006 0.0005
+  sum_i n_i (2 - n_i): RHF = 0 (all n_i = 2 or 0),  FCI = 0.3600
+
+R(O-H) = 1.916 A, basis functions = 13, electrons = 10
+  RHF: E = -75.58819909 Ha,  Tr(D S) = 10.0000000000,  max|D S D - 2D| = 0.0e+00,  max|D D - 2D| = 0.5898
+  FCI: E = -75.87943883 Ha,  E from (h, gamma, (pq|rs), Gamma) = -75.87943883 Ha,  c0^2 = 0.6252
+  FCI active-space 1-RDM: Tr(gamma) = 8.000000 (= 8),  sum_pq Gamma_ppqq = 56.000000 (= N(N-1) = 56)
+  natural orbital occupation numbers n_i (active, largest first):
+   1.9881 1.9811 1.6401 1.5921 0.4056 0.3545 0.0175 0.0096 0.0056 0.0054 0.0002 0.0002
+  sum_i n_i (2 - n_i): RHF = 0 (all n_i = 2 or 0),  FCI = 2.6072
+```
+
+{/* src: python/expected/density_matrix_h2o.txt */}
+
+RDM으로 다시 계산한 에너지가 FCI 에너지 −76.11998037 Ha와 같고, 2-RDM의 대각합은 활성 전자 8개의 $8\times7 = 56$입니다. 평형에서 점유수는 1.97–1.99와 0.03 이하로 2와 0에 가깝습니다. 결합을 1.916 Å로 늘이면 1.6401, 1.5921, 0.4056, 0.3545가 나타나고, $\sum_i n_i(2 - n_i)$가 0.3600에서 2.6072로 커집니다{/* src: python/expected/density_matrix_h2o.txt */}.
+
+## 계산화학 실무에서는
+
+자연 오비탈 점유수는 다참조 성격을 진단하고 [[casscf]]의 활성 공간을 고르는 데 쓰입니다. [[population-analysis|전하 분포 분석]]은 $\mathbf P\mathbf S$에서 원자별 전하를 나누고, 선형 스케일링 SCF는 멱등성을 회복시키는 정화(purification)로 대각화를 피합니다. MP2·CC 같은 비변분 방법은 성질 계산을 위해 응답까지 넣은 이완 밀도 행렬을 따로 만듭니다.
+
+- **겹침 행렬 누락**: 원자 오비탈 기저에서 $\mathbf P^2$로 멱등성을 검사하거나 $\mathrm{Tr}\,\mathbf P$를 전자 수로 읽으면 틀립니다. 물에서 $\mathbf S$를 뺀 오차는 0.5407입니다{/* src: python/expected/density_matrix_h2o.txt (max|D D − 2D|, R = 0.958 Å) */}.
+- **관례 차이**: 1-RDM의 첨자 순서, 2-RDM의 규격화, 스핀 합 여부가 프로그램마다 다릅니다.
+- **N-표현 가능성**: 2-RDM만으로 에너지를 최소화하려면 그 행렬이 실제 $N$전자 파동함수에서 온 것이어야 합니다. 이 조건을 완전히 쓰는 방법은 알려져 있지 않아, 근사 조건만 쓰면 에너지가 지나치게 낮아질 수 있습니다.
+- **점유수의 방법 의존성**: 점유수는 기저 집합과 계산 방법에 따라 달라지므로, 다참조 판단은 한 값이 아니라 경향으로 봅니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="밀도 행렬과 전자 밀도는 같은 것이다">
+전자 밀도 $\rho(\mathbf r)$는 1-RDM의 대각 원소뿐입니다. 운동 에너지는 비대각 원소가 있어야 계산되고, 전자 반발은 2-RDM이 필요합니다. [[density-functional-theory|DFT]]가 밀도만으로 에너지를 쓰려면 이 빠진 정보를 범함수로 근사해야 합니다.
+</Callout>
+
+<Callout type="misconception" title="RHF 밀도 행렬은 어느 기저에서나 P² = 2P를 만족한다">
+그 식은 정규 직교 기저에서만 맞습니다. 원자 오비탈 기저에서는 $\mathbf P\mathbf S\mathbf P = 2\mathbf P$입니다. H₂/STO-3G에서 $\mathbf S$를 넣으면 오차가 0이지만, 빼면 0.478923입니다{/* src: python/expected/density_matrix_h2_idempotency.txt */}.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="공간 오비탈 두 개의 자연 오비탈 점유수가 1.6과 0.4입니다. Σ nᵢ(2 − nᵢ)는?"
+  options={['0', '0.64', '1.28', '2.0']}
+  answer={2}
+  explanation="1.6 × 0.4 + 0.4 × 1.6 = 1.28입니다. 행렬식 하나라면 점유수가 2와 0이라 0이 됩니다. 0.64는 한 오비탈만 센 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="밀도 연산자 ρ의 Tr(ρ²)가 0.5입니다. 이 상태는?"
+  options={['순수 상태', '바닥 상태', '규격화되지 않은 상태', '혼합 상태']}
+  answer={3}
+  explanation="순수 상태는 ρ² = ρ라 Tr(ρ²) = Tr ρ = 1입니다. 1보다 작으면 여러 상태의 통계적 섞임인 혼합 상태입니다. 대각 원소가 같아도 비대각 원소(결맞음)가 달라 이 값이 달라집니다."
+/>
+
+<Quiz
+  client:visible
+  question="원자 오비탈 기저의 닫힌 껍질 RHF 밀도 행렬 P(= 2C_occ C_occᵀ)가 만족하는 식은?"
+  options={['P² = P', 'PSP = 2P', 'P² = 2P', 'Tr P = N']}
+  answer={1}
+  explanation="오비탈의 규격 직교 조건이 CᵀSC = 1이라 겹침 행렬이 끼어 PSP = 2P, Tr(PS) = N입니다. P² = 2P와 Tr P = N은 기저가 정규 직교일 때만 맞습니다."
+/>
+
+<Quiz
+  client:visible
+  question="물 분자 FCI 출력에서 R(O–H) = 1.916 Å의 점유수가 1.64, 1.59, 0.41, 0.35를 포함합니다. 가장 알맞은 해석은?"
+  options={[
+    '두 O–H 결합이 늘어나 결합·반결합 오비탈 두 쌍이 준축퇴했고, 단일 참조가 나빠졌다',
+    '전자 수가 보존되지 않았다',
+    'FCI가 수렴하지 않았다',
+    'HF 밀도 행렬이 멱등성을 잃었다',
+  ]}
+  answer={0}
+  explanation="점유수 합은 여전히 8(동결 코어 제외)이고, 같은 출력에서 c₀²가 0.6252로 줄었습니다. 2와 0에서 크게 벗어난 오비탈이 두 쌍인 것은 늘어난 두 결합에 대응합니다. HF 밀도 행렬은 정의상 언제나 멱등입니다."
+/>

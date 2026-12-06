@@ -192,7 +192,7 @@ HeH⁺/STO-3G에는 일중항 배치가 셋뿐이라 3×3 CI가 곧 FCI입니다
 
 ## 계산화학 실무에서는
 
-바닥 상태 에너지에 CISD를 쓰는 일은 드뭅니다. CI가 실제로 쓰이는 곳은 작은 계의 FCI 기준값, 들뜬 상태의 출발점인 CIS, [[casscf]] 기준 위의 다참조 CI(MRCI)입니다. 큰 행렬의 바닥 고유값 몇 개만 필요하므로 [[iterative-diagonalization|반복 대각화]](데이비드슨 방법)로 풉니다.
+바닥 상태 에너지에 CISD를 쓰는 일은 드뭅니다. CI가 실제로 쓰이는 곳은 작은 계의 FCI 기준값, 들뜬 상태의 출발점인 CIS, CASSCF 기준 위의 다참조 CI(MRCI)입니다. 큰 행렬의 바닥 고유값 몇 개만 필요하므로 [[iterative-diagonalization|반복 대각화]](데이비드슨 방법)로 풉니다.
 
 - **크기 일관성 결여**: 위 표처럼 오차가 계 크기와 함께 커집니다. 데이비드슨 보정 $\Delta E_{\text{Q}} = (1 - c_0^2)E_{\text{corr}}$을 더하면 H₂ 10개에서 −0.34275388 Ha로 정확한 값에 다가가지만, H₂ 하나에서는 이미 정확한 CISD에 보정을 더해 −0.03544679 Ha로 지나칩니다{/* src: python/expected/configuration_interaction_size_extensivity.txt (E_corr(CISD+Q), N = 10 과 N = 1) */}. 보정은 근사 공식입니다.
 - **FCI의 비용**: 행렬식 수가 계승적으로 늘어 FCI는 작은 분자와 작은 기저에서만 가능합니다. 큰 활성 공간은 선택 CI나 [[density-matrix-renormalization-group|DMRG]]로 근사합니다.

@@ -104,8 +104,8 @@ for N in [1, 2, 3, 4, 6, 8]:
 $$
 \begin{aligned}
 \Psi_{\text{CC}} &= e^{\hat T}\Phi_0, \qquad \hat T = \hat T_1 + \hat T_2 + \cdots \\
-\hat T_1 &= \sum_{ia} t_i^a\,\hat a_a^\dagger\hat a_i, \qquad
-\hat T_2 = \tfrac14\sum_{ijab} t_{ij}^{ab}\,\hat a_a^\dagger\hat a_b^\dagger\hat a_j\hat a_i
+\hat T_1 &= \sum_{ia} t_i^a\,\hat a_a^\dagger\hat a_i \\
+\hat T_2 &= \tfrac14\sum_{ijab} t_{ij}^{ab}\,\hat a_a^\dagger\hat a_b^\dagger\hat a_j\hat a_i
 \end{aligned}
 $$
 
@@ -114,7 +114,8 @@ $$
 $$
 \begin{aligned}
 \hat C_2 &= \hat T_2 + \tfrac12\hat T_1^2 \\
-\hat C_4 &= \hat T_4 + \hat T_1\hat T_3 + \tfrac12\hat T_2^2 + \tfrac12\hat T_1^2\hat T_2 + \tfrac1{24}\hat T_1^4
+\hat C_4 &= \hat T_4 + \hat T_1\hat T_3 + \tfrac12\hat T_2^2 \\
+&\quad + \tfrac12\hat T_1^2\hat T_2 + \tfrac1{24}\hat T_1^4
 \end{aligned}
 $$
 
@@ -136,7 +137,10 @@ $$
 $\bar H$를 교환자로 전개하면($\bar H = \hat H + [\hat H, \hat T] + \tfrac12[[\hat H, \hat T], \hat T] + \cdots$) $\hat H$가 2체 연산자라 4중 교환자에서 끝납니다. 그래서 진폭 방정식은 진폭에 대한 4차 이하의 다항식이고, 에너지는 정확히 다음과 같습니다.
 
 $$
-E_{\text{CC}} - E_{\text{HF}} = \sum_{ia} f_{ia}t_i^a + \tfrac14\sum_{ijab}\langle ij\Vert ab\rangle t_{ij}^{ab} + \tfrac12\sum_{ijab}\langle ij\Vert ab\rangle t_i^a t_j^b
+\begin{aligned}
+E_{\text{CC}} - E_{\text{HF}} &= \sum_{ia} f_{ia}t_i^a + \tfrac14\sum_{ijab}\langle ij\Vert ab\rangle t_{ij}^{ab} \\
+&\quad + \tfrac12\sum_{ijab}\langle ij\Vert ab\rangle t_i^a t_j^b
+\end{aligned}
 $$
 
 HF 기준에서는 $f_{ia} = 0$입니다. 이중 들뜸 방정식에서 진폭의 1차 항 가운데 대각 부분만 남기면 $t_{ij}^{ab} = \langle ij\Vert ab\rangle/D_{ij}^{ab}$, $D_{ij}^{ab} = \varepsilon_i + \varepsilon_j - \varepsilon_a - \varepsilon_b$이고, 이를 에너지 식에 넣으면 MP2 에너지가 됩니다. CCSD 반복은 MP2 진폭에서 출발해 나머지 선형·비선형 항을 더해 가는 과정입니다.
@@ -208,7 +212,7 @@ $$
 
 ## 코드로 확인하기
 
-물 분자(6-31G, 산소 1s 동결)의 두 O–H 결합을 함께 늘이며 CCSD, CCSD(T)를 같은 공간의 FCI와 비교했습니다{/* src: scripts/examples/coupled_cluster_theory_h2o_stretch.py */}. 평형 구조는 [[post-hf-methods]]의 표와 같지만 d 함수가 없는 작은 기저라 값이 다릅니다.
+물 분자(6-31G, 산소 1s 동결)의 두 O–H 결합을 함께 늘이며 CCSD, CCSD(T)를 같은 공간의 FCI와 비교했습니다{/* src: scripts/examples/coupled_cluster_theory_h2o_stretch.py */}. 분자 구조는 [[post-hf-methods]]의 물 분자 표와 같지만, d 함수가 없는 작은 기저라 에너지 값은 다릅니다.
 
 ```python
 mf = scf.RHF(mol).run(conv_tol=1e-11)
@@ -243,7 +247,7 @@ CCSD(T)를 큰 기저로 계산하거나 기저 극한으로 외삽한 값은 [[
 
 - **다참조 성격**: 결합 절단과 다이라디칼에서는 단일 참조 전제가 깨집니다. 위 표에서 T1 진단과 $c_0^2$가 그 신호이고, [[casscf]] 계열로 출발해야 합니다.
 - **비변분성**: 에너지가 FCI보다 낮게 나올 수 있어, 더 낮다는 것이 더 정확하다는 뜻이 아닙니다.
-- **비용**: CCSD는 $N^6$, (T)는 $N^7$이고, 이중 진폭 $t_{ij}^{ab}$를 저장하는 메모리가 $o^2v^2$로 큽니다.
+- **비용**: CCSD는 $N^6$, (T)는 $N^7$이고, 이중 진폭 $t_{ij}^{ab}$를 저장하는 메모리가 $o^2v^2$로 큽니다. 진폭 방정식의 각 항은 [[tensor-contraction|텐서 축약]]으로 구현되며, 그 축약 순서가 비용을 정합니다.
 - **기저 집합**: 정확한 방법이라도 작은 기저의 오차는 그대로 남습니다.
 
 ## 흔한 오해
@@ -269,8 +273,8 @@ CC 에너지는 변분 원리의 상한이 아니므로 낮다고 더 정확한 
 <Quiz
   client:visible
   question="e^T 전개에서 떨어진 두 분자가 동시에 이중 들뜸한 배치를 만드는 항은?"
-  options={['T₁', '½T₂²', 'T₃', 'T₄']}
-  answer={1}
+  options={['T₁', 'T₃', 'T₄', '½T₂²']}
+  answer={3}
   explanation="두 분자에서 각각 일어난 이중 들뜸의 곱이 ½T₂²입니다. 이 비연결 항 덕분에 CCSD가 크기 일관적입니다. T₄는 네 전자가 한꺼번에 연결되어 들뜨는 독립 진폭으로 CCSD에는 없습니다."
 />
 
@@ -286,11 +290,11 @@ CC 에너지는 변분 원리의 상한이 아니므로 낮다고 더 정확한 
   client:visible
   question="물 분자 표에서 R(O–H) = 1.916 Å의 결과로 가장 알맞은 해석은?"
   options={[
-    'CCSD(T)가 FCI보다 낮으므로 이 구조에서 가장 정확한 방법이다',
     'T1 진단 0.0389와 c₀² 0.6252가 단일 참조 전제가 깨졌음을 보여 주고, (T)가 과하게 보정했다',
+    'CCSD(T)가 FCI보다 낮으므로 이 구조에서 가장 정확한 방법이다',
     'CCSD가 수렴하지 않았다',
     '기저 집합이 작아서 생긴 문제이므로 기저를 키우면 CCSD(T)가 FCI보다 높아진다',
   ]}
-  answer={1}
+  answer={0}
   explanation="같은 기저의 FCI와 비교했으므로 기저 크기는 원인이 아닙니다. 평형에서 0.0067이던 T1 진단이 0.0389로, c₀²가 0.9551에서 0.6252로 바뀌어 기준 행렬식 하나의 비중이 크게 줄었습니다. 그 영역에서 섭동 보정 (T)는 지나치게 커져 FCI 아래로 내려갑니다."
 />
