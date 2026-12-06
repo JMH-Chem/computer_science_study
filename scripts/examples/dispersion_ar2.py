@@ -54,18 +54,18 @@ def main():
         dimer = gto.M(atom=f"Ar 0 0 0; Ar 0 0 {r}", basis=BASIS, verbose=0)
         mono = gto.M(atom=f"Ar 0 0 0; ghost-Ar 0 0 {r}", basis=BASIS, verbose=0)
         ed, em = energies(dimer), energies(mono)
-        rows.append((r, {k: (ed[k] - 2 * em[k]) * 1e6 for k in METHODS}))
+        rows.append((r, {k: round((ed[k] - 2 * em[k]) * 1e6, 1) + 0.0 for k in METHODS}))
     print("dE(R) / uHa")
     print(f"{'R/A':>5} " + " ".join(f"{m:>15}" for m in METHODS))
     for r, d in rows:
         print(f"{r:5.2f} " + " ".join(f"{d[m]:15.1f}" for m in METHODS))
-    print("minimum on the grid (R / A, dE / uHa, dE / kcal/mol); 'none' if dE > 0 at every R")
+    print("lowest point on the grid (R / A, dE / uHa, dE / kcal/mol); 'none' if no dE < -1 uHa")
     for m in METHODS:
         r, d = min(rows, key=lambda x: x[1][m])
-        if d[m] < 0:
+        if d[m] < -1.0:
             print(f"  {m:16} R = {r:4.2f}  dE = {d[m]:8.1f} uHa = {d[m] * 1e-6 * HA_TO_KCAL:7.4f} kcal/mol")
         else:
-            print(f"  {m:16} none (repulsive at all R on the grid)")
+            print(f"  {m:16} none (no point below -1 uHa on the grid)")
     print("VV10 share at each R: dE(wB97M-V) - dE(wB97M-V without VV10) / uHa")
     print("  " + "  ".join(f"{r:.2f}:{d['wB97M-V'] - d['wB97M-V(noVV10)']:.1f}" for r, d in rows))
     print("long range: C6(eff) = -[dE_CCSD(T) - dE_HF] * R^6 (atomic units, R in bohr)")

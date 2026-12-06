@@ -1,0 +1,27 @@
+water dimer, PySCF 2.15.1
+geometry: MP2/aug-cc-pVDZ optimized (geomeTRIC), Angstrom
+  O     0.038409    -0.017374     0.000000
+  H     1.005370     0.085433    -0.000000
+  H    -0.297163     0.886704     0.000000
+  O     2.949312     0.002384    -0.000000
+  H     3.272509    -0.495267     0.762444
+  H     3.272509    -0.495267    -0.762444
+  R(O...O) = 2.9110 A, R(H...O) = 1.9457 A, angle O-H...O = 171.5 deg
+interaction energy (kcal/mol), monomers frozen at the dimer geometry
+basis        method        raw       CP    BSSE
+6-31G(d)     HF          -5.84    -4.80   -1.03
+6-31G(d)     MP2         -7.19    -5.33   -1.86
+6-31G(d)     PBE         -8.11    -6.21   -1.90
+6-31G(d)     B3LYP       -7.54    -5.76   -1.78
+aug-cc-pVDZ  HF          -3.90    -3.65   -0.24
+aug-cc-pVDZ  MP2         -5.38    -4.46   -0.92
+aug-cc-pVDZ  CCSD(T)     -5.40    -4.41   -0.99
+aug-cc-pVDZ  PBE         -5.20    -4.96   -0.23
+aug-cc-pVDZ  B3LYP       -4.73    -4.50   -0.23
+decomposition, aug-cc-pVDZ, dimer-centred basis (kcal/mol)
+  elst (frozen monomer densities)         -8.47
+  exch (first-order exchange)              7.17
+  ind  (HF orbital relaxation)            -2.35
+  = dE_HF(CP)                             -3.65
+  corr (MP2 - HF)                         -0.80
+  = dE_MP2(CP)                            -4.46
