@@ -429,3 +429,24 @@ toClientJson(g): { nodes: ConceptNode[]; edges: Edge[] }
   - `butane_torsion.json`: `{ meta, points: { dihedral (deg), energy (Ha), relEnergy (kcal/mol), xyz: [el,x,y,z][] }[] }`
 - **WP-301 승인 후(데이터 계약 보충)**: 실제 JSON은 계약 필드에 더해 `meta.equilibrium`, `meta.cfPoint {R,…}`(H₂), `modes[].kind`·`symmetry`, `meta.geometry`·`zpe`(H₂O), `meta.reactant`·`product`·`maxPoint`·`ts`(HCN), `meta.antiGaucheGap`·`barriers`·`gaucheDihedral`(부탄)을 갖는다. H₂의 `meta.method`는 문자열 배열. 최적화가 있는 생성 스크립트는 결정성을 위해 단일 스레드로 실행한다.
 - 표기 확정: "관측 가능량"(띄어 씀), "유효 코어 퍼텐셜", "보른–오펜하이머".
+
+---
+
+## 9. M4. 본문 확장 1차 (2026-12-06, 사용자 승인)
+
+목표: 이미 게시된 본문이 선수 개념으로 요구하거나 자주 링크하는데 "준비 중"인 개념 19개를 채운다. 규칙은 §4-1(완료 기준), §4-2(사실성), `docs/content-guide.md` 그대로. 새 위젯은 만들지 않는다 — 기존 위젯 카탈로그(content-guide (f))와 `Chart`, PyRunner만 쓴다. 위젯이 꼭 필요하면 보고서에 "변경 요청"으로 적는다.
+
+| WP | 등급 | 본문 | 반드시 다룰 것 |
+|---|---|---|---|
+| 401 | A | vector-and-matrix, differential-equation, wave-particle-duality, quantum-tunneling | 행렬 곱·전치·에르미트·유니터리와 양자화학에서의 쓰임 / 변수 분리, 경계 조건이 양자화를 낳는 과정 / 드브로이 파장 수치 예, 이중 슬릿 / 사각 장벽 투과 확률(질량·폭·높이 의존), 수소 이동 반응에서의 의미 |
+| 402 | A | rigid-rotor, many-electron-atom, boltzmann-distribution, chemical-kinetics | E_J=BJ(J+1), 축퇴도 2J+1, 회전 상수와 결합 길이 / 가림과 유효 핵전하, 쌓음 원리·훈트 규칙, 오비탈 근사의 한계 / 분율 식, kT 크기 감각(298 K에서 0.593 kcal/mol), 축퇴도 포함 / 속도 법칙·차수, 아레니우스 식, 속도 결정 단계, 전이상태 본문으로 연결 |
+| 403 | S | dirac-notation, generalized-eigenvalue-problem, numerical-optimization, statistical-ensemble | 브라·켓·완전성 관계, 행렬 원소와 기저 전개 / FC=SCε가 나오는 이유, 겹침 행렬, 대칭 직교화(S^-1/2)와 선형 종속 / 최급강하·뉴턴·준뉴턴(BFGS), 수렴 기준, 구조 최적화와의 관계 / NVE·NVT·NPT, 분배함수와의 관계, 에르고딕 가정, 요동 |
+| 404 | S | unrestricted-hartree-fock, noncovalent-interaction, dispersion-correction | RHF/UHF/ROHF 차이, 스핀 오염 ⟨S²⟩, 언제 무엇을 쓰는가 / 정전기·유도·분산·교환 반발 분해, 수소 결합·π 쌓임, BSSE와 카운터포이즈 / 준국소 범함수가 분산을 놓치는 이유, D3·D4·비국소(VV10) 개요, 감쇠 함수, 한계 |
+| 405 | S | configuration-interaction, moller-plesset-perturbation-theory, coupled-cluster-theory, density-matrix | 들뜸 행렬식 전개, 브릴루앙 정리, 절단 CI의 크기 일관성 문제, FCI 비용 / 분할 해밀토니안, E(0)+E(1)=E_HF, MP2 식, 발산 사례와 적용 한계 / 지수 가설, 크기 일관성, CCSD 방정식의 구조, (T), T1 진단 / 1-RDM·2-RDM, 자연 오비탈과 점유수, 순수·혼합 상태, HF의 멱등성 |
+| 406 | S(독립) | M4 본문 19개 사실 점검 | §6-2 양식 |
+
+공통 주의:
+- 수치는 레포 안 근거(테스트, `python/expected/*.txt`, `public/data/*.json`, `scripts/examples/*.py` 실행 결과)나 인용 교재에서만. 새 계산이 필요하면 `scripts/examples/<개념>_*.py`를 추가해 실제 실행하고 출력 파일을 `python/expected/`에 둔다(PySCF 2.15.1 설치됨).
+- `post-hf-methods`, `electron-correlation`, `casscf`, `xc-functionals`와 내용이 겹치는 개념은 그 본문을 먼저 읽고, 개요를 반복하지 말고 한 단계 깊이 들어간다. 수치가 겹치면 같은 근거 파일의 같은 값을 쓴다.
+- 표기는 `src/data/terms.yaml` 우선. 확정 표기: 전이금속(붙여 씀), 자유 에너지(띄어 씀), 묄러–플레세트, 용매화 모형, 스핀 다중도.
+- `curriculum.yaml`, `terms.yaml`, 공용 컴포넌트는 총괄 소유 — 바꿀 것이 있으면 보고서에 적는다.
