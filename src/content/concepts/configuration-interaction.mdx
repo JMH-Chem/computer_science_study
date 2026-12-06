@@ -1,0 +1,259 @@
+---
+title: 배치 상호작용
+titleEn: Configuration interaction
+aliases: [CI, CIS, CISD, CISDT, FCI, full CI, 전체 배치 상호작용, 절단 CI, truncated CI, 브릴루앙 정리, Brillouin theorem, 데이비드슨 보정, Davidson correction]
+level: 3
+tracks: [electronic-structure]
+summary: 들뜬 행렬식들의 선형 결합으로 파동함수를 확장하는 방법과 크기 일관성 문제.
+prerequisites: [post-hf-methods, iterative-diagonalization]
+related: [electron-correlation, density-matrix, density-matrix-renormalization-group]
+applications: [uv-vis-spectrum-calculation, multireference-perturbation-theory]
+contrasts: [moller-plesset-perturbation-theory]
+estimatedMinutes: 50
+references:
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 2장 (행렬식 사이의 행렬 원소, 슬레이터–콘던 규칙), 4장 (배치 상호작용, 브릴루앙 정리, 절단 CI와 크기 일관성)"
+  - text: "Helgaker, Jørgensen & Olsen, Molecular Electronic-Structure Theory, 11장 (배치 상호작용)"
+  - text: "이 사이트의 계산 출력: python/expected/configuration_interaction_size_extensivity.txt(scripts/examples/configuration_interaction_size_extensivity.py, PySCF 2.15.1), python/expected/configuration_interaction_heh_csf.txt, tests/scaling.test.ts"
+status: published
+reviewed: false
+---
+
+import ScalingChart from '../../components/viz/ScalingChart';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import hehExpected from '../../../python/expected/configuration_interaction_heh_csf.txt?raw';
+
+export const hehCode = `import numpy as np
+import hf_h2_sto3g as m
+
+# HeH⁺/STO-3G: 공간 오비탈 2개(1 = 점유, 2 = 가상), 전자 2개의 일중항 CI.
+# 배치 상태 함수(CSF) 세 개: Φ0 = 1², S = 1¹2¹(일중항 단일 들뜸), D = 2²(이중 들뜸)
+def csf_hamiltonian(C, Hcore, eri):
+    h = C.T @ Hcore @ C                                        # MO 1전자 적분 h_pq
+    g = np.einsum("ap,bq,cr,ds,abcd->pqrs", C, C, C, C, eri)   # MO 2전자 적분 (pq|rs)
+    H = np.zeros((3, 3))
+    H[0, 0] = 2 * h[0, 0] + g[0, 0, 0, 0]
+    H[1, 1] = h[0, 0] + h[1, 1] + g[0, 0, 1, 1] + g[0, 1, 1, 0]
+    H[2, 2] = 2 * h[1, 1] + g[1, 1, 1, 1]
+    H[0, 1] = H[1, 0] = np.sqrt(2) * (h[0, 1] + g[0, 0, 0, 1])  # √2 F_12 (폭 행렬 원소)
+    H[1, 2] = H[2, 1] = np.sqrt(2) * (h[0, 1] + g[0, 1, 1, 1])
+    H[0, 2] = H[2, 0] = g[0, 1, 0, 1]                          # (12|12)
+    return H
+
+rhf = m.run_scf_heh(verbose=False)                             # Szabo–Ostlund의 HeH⁺
+centers, _ = m.heh_geometry(1.4632)
+eri = m.two_electron_integrals(centers, [m.contracted_1s(2.0925), m.contracted_1s(1.24)])
+X = m.symmetric_orthogonalizer(rhf["S"])
+orbitals = [("RHF orbitals", rhf["coefficients"]),
+            ("core-guess orbitals", m.solve_roothaan(rhf["Hcore"], X)[1])]
+
+for label, C in orbitals:
+    H = csf_hamiltonian(C, rhf["Hcore"], eri)
+    E = lambda idx: np.linalg.eigvalsh(H[np.ix_(idx, idx)])[0] + rhf["E_nuc"]
+    c = np.linalg.eigh(H)[1][:, 0]
+    c = c * np.sign(c[0])
+    print(label)
+    print(f"  <Phi0|H|S> = {round(H[0, 1], 8) + 0.0:.8f}  <Phi0|H|D> = {H[0, 2]:.8f}  <S|H|D> = {H[1, 2]:.8f}")
+    print(f"  E(Phi0) = {E([0]):.8f}  E(Phi0+S) = {E([0, 1]):.8f}  E(Phi0+D) = {E([0, 2]):.8f}  E(FCI) = {E([0, 1, 2]):.8f}")
+    print(f"  FCI coefficients c0, cS, cD = {c[0]:.6f} {c[1]:.6f} {c[2]:.6f}")
+
+# 바꿔 보기
+#   두 오비탈 집합에서 E(FCI)가 같은 이유는? (FCI는 점유·가상 오비탈의 회전에 불변)
+#   H[1, 2] = H[2, 1] = 0 으로 두면 RHF 오비탈의 E(FCI)는 어느 값과 같아지나요?
+#   core-guess 오비탈에서 H[0, 1] = H[1, 0] = 0 으로 강제하면 E(Phi0+S)는?
+`;
+
+## 왜 중요한가
+
+배치 상호작용(configuration interaction, CI)은 [[hartree-fock|하트리–폭(HF)]] 행렬식과 들뜬 행렬식들의 선형 결합으로 파동함수를 쓰고, 계수를 해밀토니안 행렬의 고유벡터로 정하는 방법입니다. [[post-hf-methods|post-HF 방법]] 가운데 구조가 가장 단순해서, 전체 CI(FCI)는 다른 방법을 평가하는 기준값이 되고 [[casscf]]와 다참조 CI의 뼈대가 됩니다. 이 본문은 CI 행렬의 모양, 브릴루앙 정리, 그리고 절단 CI가 계의 크기에 따라 무너지는 방식을 다룹니다.
+
+## 직관으로 이해하기
+
+기본 요리법(HF 배치)에서 출발해 재료를 바꾼 변형 요리법들을 섞는다고 생각해 보세요. CI는 먼저 "허용할 변형의 목록"을 정하고, 목록 안에서 맛(에너지)이 가장 좋아지는 배합 비율을 한꺼번에 고릅니다. 목록을 "재료를 한두 개까지 바꾼 것"으로 자르면 CISD입니다. 비유가 틀리는 곳도 있습니다. 실제 계수는 부호를 가질 수 있어서 섞는다는 말은 확률이 아니라 진폭의 중첩입니다.
+
+이 그림에서 바로 몇 가지 결론이 나옵니다.
+
+- 목록에 모든 변형을 넣으면 FCI이고, 그 기저 안의 정확한 답입니다. 목록의 길이는 계승적으로 늘어납니다.
+- 비율을 에너지 최소로 고르므로 결과는 언제나 정확한 값보다 높습니다(변분적).
+- HF 오비탈을 쓰면 재료 하나만 바꾼 변형은 기본 요리법과 직접 섞이지 않습니다.
+- 서로 멀리 떨어진 두 부엌이 각각 재료 두 개를 바꾸면, 합친 요리법에서는 네 개가 바뀐 변형입니다. CISD 목록에는 이것이 없습니다. 부엌이 많아질수록 놓치는 몫이 커집니다.
+
+## 수식으로 보기
+
+여기서는 스핀 오비탈 관례를 씁니다. $i, j$는 점유, $a, b$는 가상 스핀 오비탈이고, 반대칭화 적분은 물리학자 표기 $\langle ij\Vert ab\rangle = \langle ij\vert ab\rangle - \langle ij\vert ba\rangle$입니다.
+
+### 들뜸 행렬식 전개와 CI 행렬
+
+$$
+\Psi = c_0\Phi_0 + \sum_{ia} c_i^a\Phi_i^a + \sum_{i<j,\,a<b} c_{ij}^{ab}\Phi_{ij}^{ab} + \cdots
+$$
+
+계수 벡터 $\mathbf c$는 [[variational-principle]]에서 나오는 행렬 고유값 문제 $\mathbf H\mathbf c = E\,\mathbf c$의 가장 낮은 해입니다. 슬레이터–콘던 규칙(Slater–Condon rules)에 따라 스핀 오비탈이 셋 이상 다른 두 행렬식 사이의 원소는 0입니다. 그래서 들뜸 수준별 블록(0, S, D, T, …)으로 나누면 행렬이 띠 모양이 됩니다.
+
+$$
+\mathbf H =
+\begin{pmatrix}
+E_{\text{HF}} & \mathbf 0 & \mathbf v^{\mathsf T} & \mathbf 0 \\
+\mathbf 0 & \mathbf H_{SS} & \mathbf H_{SD} & \mathbf H_{ST} \\
+\mathbf v & \mathbf H_{DS} & \mathbf H_{DD} & \mathbf H_{DT} \\
+\mathbf 0 & \mathbf H_{TS} & \mathbf H_{TD} & \mathbf H_{TT}
+\end{pmatrix}
+$$
+
+- $\mathbf v$: 원소가 $\langle\Phi_0\vert\hat H\vert\Phi_{ij}^{ab}\rangle = \langle ij\Vert ab\rangle$인 벡터
+- $\Phi_0$–T, $\Phi_0$–Q 블록은 슬레이터–콘던 규칙으로, $\Phi_0$–S 블록은 브릴루앙 정리로 0입니다.
+
+$c_0 = 1$로 둔 중간 규격화(intermediate normalization)에서 슈뢰딩거 방정식을 $\Phi_0$에 투영하면 에너지 식이 나옵니다.
+
+$$
+E_{\text{corr}} = E - E_{\text{HF}} = \sum_{i<j,\,a<b}\langle ij\Vert ab\rangle\,c_{ij}^{ab}
+$$
+
+상관 에너지를 직접 정하는 것은 이중 들뜸 계수뿐입니다. 단일·삼중·사중 들뜸은 이중 들뜸 계수를 바꾸는 간접 경로로만 기여합니다.
+
+### 브릴루앙 정리
+
+HF 오비탈에서는 $\langle\Phi_0\vert\hat H\vert\Phi_i^a\rangle = f_{ia} = 0$입니다. 이것이 브릴루앙 정리(Brillouin theorem)입니다([[second-quantization]]에 반교환 관계로 한 유도가 있습니다). 그 결과 $\Phi_0$와 단일 들뜸만 쓰는 CIS의 바닥 상태 에너지는 HF 에너지 그대로입니다. CIS는 대신 들뜬 상태의 가장 단순한 근사로 쓰입니다.
+
+<Deeper level={4} title="브릴루앙 정리: HF가 정류점이라는 조건과 같은 말">
+
+실수 오비탈을 가정합니다.
+
+1. 점유 스핀 오비탈 하나에 가상 오비탈을 조금 섞습니다: $\chi_i' = (\chi_i + \kappa\chi_a)/\sqrt{1+\kappa^2}$. 다른 오비탈과의 직교성은 유지됩니다.
+2. 행렬식은 각 열에 대해 선형이므로 새 행렬식은 다음과 같습니다.
+
+$$
+\Phi(\kappa) = \frac{\Phi_0 + \kappa\,\Phi_i^a}{\sqrt{1+\kappa^2}}
+$$
+
+3. 에너지 기댓값을 $\kappa$로 전개합니다.
+
+$$
+E(\kappa) = \frac{E_{\text{HF}} + 2\kappa\,\langle\Phi_0\vert\hat H\vert\Phi_i^a\rangle + \kappa^2\langle\Phi_i^a\vert\hat H\vert\Phi_i^a\rangle}{1+\kappa^2}
+$$
+
+4. $\kappa = 0$에서 기울기는 $2\langle\Phi_0\vert\hat H\vert\Phi_i^a\rangle$입니다. HF 해는 모든 점유–가상 회전에 대해 에너지가 정류하는 행렬식이므로 이 값이 모든 $(i, a)$에서 0입니다.
+5. 역도 성립합니다. 모든 $\langle\Phi_0\vert\hat H\vert\Phi_i^a\rangle$가 0이면 그 행렬식은 HF 방정식을 만족합니다. 정류 조건이라 캐노니컬 오비탈이 아닌 HF 오비탈에서도 성립합니다.
+
+</Deeper>
+
+### 절단 CI와 크기 일관성
+
+CISD는 이중 들뜸까지만 남깁니다. 서로 상호작용하지 않는 조각 $N$개의 정확한 파동함수에는 두 조각이 동시에 들뜬 사중 들뜸, 세 조각이 동시에 들뜬 육중 들뜸이 필요하므로 CISD는 크기 일관성(size consistency)을 잃습니다. 100 Å씩 떨어진 H₂ 분자 $N$개(cc-pVDZ)에서 CISD가 회수한 상관 에너지는 다음과 같습니다. 정확한 값은 분자 하나의 FCI 값의 $N$배입니다.
+
+| H₂ 수 N | 정확 (Ha) | CISD (Ha) | 회수율 (%) | CISD 오차 (kcal/mol) |
+|---|---|---|---|---|
+| 1 | −0.03485043 | −0.03485043 | 100.00 | 0.000 |
+| 2 | −0.06970085 | −0.06854740 | 98.35 | 0.724 |
+| 4 | −0.13940170 | −0.13293371 | 95.36 | 4.059 |
+| 10 | −0.34850426 | −0.30755069 | 88.25 | 25.699 |
+
+{/* src: python/expected/configuration_interaction_size_extensivity.txt (scripts/examples/configuration_interaction_size_extensivity.py; R(H–H) = 0.75 Å, 분자 사이 100 Å, PySCF 2.15.1) */}
+
+분자 하나의 RHF −1.12874313 Ha와 상관 에너지 −0.03485043 Ha는 [[electron-correlation]] 본문의 H₂/cc-pVDZ 값과 같습니다{/* src: python/expected/configuration_interaction_size_extensivity.txt; python/expected/correlation_h2_summary.txt (R = 0.75 Å) */}. 분자 수가 늘수록 분자당 회수율이 계속 떨어집니다.
+
+<Deeper level={4} title="조각 N개의 CID 에너지가 √N으로만 자라는 이유">
+
+전자 2개짜리 조각 하나의 CI 행렬을 HF 에너지 기준으로 $\begin{pmatrix}0 & K\\ K & \Delta\end{pmatrix}$라 둡니다. $K = \langle\Phi_0\vert\hat H\vert D\rangle$, $\Delta$는 이중 들뜸 배치의 에너지 차입니다.
+
+1. 조각 $N$개의 CID 공간은 $\Phi_0$와 "조각 $k$만 들뜬" 행렬식 $D_k$ $N$개입니다. 서로 다른 $D_k$, $D_l$은 스핀 오비탈 4개가 달라 행렬 원소가 0이고, $\langle D_k\vert\hat H - E_{\text{HF}}\vert D_k\rangle = \Delta$입니다.
+2. 대칭 조합 $\bar D = N^{-1/2}\sum_k D_k$만 $\Phi_0$와 결합하며 그 원소는 $\sqrt N K$입니다. 나머지 조합은 떨어져 나갑니다.
+3. 남은 2×2 문제를 풀면 다음과 같습니다.
+
+$$
+\begin{aligned}
+E_{\text{CID}}(N) &= \tfrac{\Delta}{2} - \sqrt{\tfrac{\Delta^2}{4} + N K^2} \\
+E_{\text{exact}}(N) &= N\Big(\tfrac{\Delta}{2} - \sqrt{\tfrac{\Delta^2}{4} + K^2}\Big)
+\end{aligned}
+$$
+
+4. $N$이 크면 $E_{\text{CID}} \approx -\sqrt N K$로 $\sqrt N$에 비례하고, 정확한 값은 $N$에 비례합니다. 조각당 상관 에너지는 $N \to \infty$에서 0으로 갑니다.
+5. 빠진 것은 $D_kD_l$ 같은 동시 들뜸입니다. 이 몫을 들뜸 연산자의 곱으로 담는 방법이 [[coupled-cluster-theory]]입니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+FCI 행렬식 수를 위젯 아래 계산기로 세어 보세요.
+
+1. **공간 오비탈 수 M**에 12, **전자 수 N**에 8을 넣으세요. 산소 1s를 동결한 H₂O/6-31G의 FCI 공간이고, 행렬식 수는 245,025입니다{/* src: python/expected/moller_plesset_perturbation_theory_series.txt (determinants = 245025) */}.
+2. M만 17로 바꾸면 같은 분자의 6-31G(d) 공간입니다. 기저 함수 5개를 더했을 뿐인데 행렬식 수가 23배 넘게 늘어나는지 보세요{/* src: 유도 — C(17,4)² = 2380² = 5,664,400; 5,664,400 / 245,025 = 23.1 */}.
+3. M = 10, N = 10의 63,504와 비교해 보세요{/* src: tests/scaling.test.ts (determinantCount(10, 5, 5) = 63504n) */}.
+
+<ScalingChart client:visible initialM={12} initialElectrons={8} />
+
+## 코드로 확인하기
+
+HeH⁺/STO-3G에는 일중항 배치가 셋뿐이라 3×3 CI가 곧 FCI입니다. RHF 오비탈에서는 `<Phi0|H|S>`가 0이고, 단일 들뜸을 더한 에너지 −2.86065872 Ha가 HF 에너지와 같습니다. 이중 들뜸을 더하면 −2.88001290 Ha, FCI는 −2.88070841 Ha이며, 단일 들뜸 계수 0.024198은 이중 들뜸을 거쳐 들어옵니다. HF가 아닌 core-guess 오비탈에서는 `<Phi0|H|S>`가 −0.32078183이지만 FCI 에너지는 같습니다{/* src: python/expected/configuration_interaction_heh_csf.txt */}.
+
+<PyRunner client:visible module="hf_h2_sto3g" code={hehCode} expected={hehExpected} title="HeH⁺ 3×3 CI — 브릴루앙 정리와 FCI의 오비탈 불변성" />
+
+## 계산화학 실무에서는
+
+바닥 상태 에너지에 CISD를 쓰는 일은 드뭅니다. CI가 실제로 쓰이는 곳은 작은 계의 FCI 기준값, 들뜬 상태의 출발점인 CIS, [[casscf]] 기준 위의 다참조 CI(MRCI)입니다. 큰 행렬의 바닥 고유값 몇 개만 필요하므로 [[iterative-diagonalization|반복 대각화]](데이비드슨 방법)로 풉니다.
+
+- **크기 일관성 결여**: 위 표처럼 오차가 계 크기와 함께 커집니다. 데이비드슨 보정 $\Delta E_{\text{Q}} = (1 - c_0^2)E_{\text{corr}}$을 더하면 H₂ 10개에서 −0.34275388 Ha로 정확한 값에 다가가지만, H₂ 하나에서는 이미 정확한 CISD에 보정을 더해 −0.03544679 Ha로 지나칩니다{/* src: python/expected/configuration_interaction_size_extensivity.txt (E_corr(CISD+Q), N = 10 과 N = 1) */}. 보정은 근사 공식입니다.
+- **FCI의 비용**: 행렬식 수가 계승적으로 늘어 FCI는 작은 분자와 작은 기저에서만 가능합니다. 큰 활성 공간은 선택 CI나 [[density-matrix-renormalization-group|DMRG]]로 근사합니다.
+- **CIS의 한계**: 바닥 상태 상관은 전혀 담지 않고, 들뜸 에너지도 정량적이지 않습니다.
+- **단일 참조의 붕괴**: 결합이 끊어지면 $c_0$가 작아져 단일·이중 들뜸만으로 부족합니다. 다참조 CI나 CASSCF에서 출발합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="CISD는 변분적이므로 크기가 다른 계의 에너지를 비교해도 안전하다">
+변분성은 에너지가 정확한 값보다 높다는 보장일 뿐, 오차가 계마다 같다는 보장이 아닙니다. H₂ 1개에서 0인 CISD 오차가 10개에서는 25.699 kcal/mol입니다{/* src: python/expected/configuration_interaction_size_extensivity.txt */}. 결합 에너지나 반응 에너지처럼 크기가 다른 조각을 비교하면 이 차이가 그대로 오차가 됩니다.
+</Callout>
+
+<Callout type="misconception" title="브릴루앙 정리 때문에 단일 들뜸은 바닥 상태에 기여하지 않는다">
+정리가 말하는 것은 HF 행렬식과 단일 들뜸 사이의 행렬 원소가 0이라는 것뿐입니다. 단일 들뜸은 이중 들뜸과 결합하므로 FCI에서는 계수를 가집니다. HeH⁺ 예에서 그 계수가 0.024198입니다{/* src: python/expected/configuration_interaction_heh_csf.txt */}.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="공간 오비탈 6개에 전자 6개(α 3개, β 3개)를 넣는 FCI의 행렬식 수는?"
+  options={['20', '400', '720', '924']}
+  answer={1}
+  explanation="α 전자 배치는 C(6,3) = 20가지, β도 20가지이므로 20 × 20 = 400개입니다. 20은 한 스핀만 센 값이고, 924는 12개 스핀 오비탈에 전자 6개를 아무렇게나 넣는 C(12,6)로 Ms = 0 조건을 무시한 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="HF 오비탈로 CIS(기준 행렬식 + 단일 들뜸) 계산을 하면 바닥 상태 에너지는?"
+  options={[
+    'HF 에너지보다 상관 에너지의 절반만큼 낮아진다',
+    'FCI 에너지와 같아진다',
+    'HF 에너지와 같다',
+    'HF 에너지보다 높아진다',
+  ]}
+  answer={2}
+  explanation="브릴루앙 정리로 ⟨Φ₀|H|Φᵢᵃ⟩ = 0이라 CI 행렬에서 기준 행렬식이 단일 들뜸 블록과 떨어져 있습니다. 그래서 가장 낮은 고유값은 HF 에너지 그대로입니다. 변분 원리 때문에 HF보다 높아질 수도 없습니다."
+/>
+
+<Quiz
+  client:visible
+  question="100 Å씩 떨어진 H₂ N개의 CISD 계산에서 상관 에너지 회수율이 N = 1의 100 %에서 N = 10의 88.25 %로 떨어졌습니다. 가장 알맞은 설명은?"
+  options={[
+    '분자 사이 거리 100 Å이 부족해 분자들이 서로 밀어낸다',
+    '두 분자 이상이 동시에 들뜬 배치(사중 들뜸 이상)가 CISD 목록에 없다',
+    '분자가 많아지면 RHF가 수렴하지 않는다',
+    'cc-pVDZ 기저 집합이 분자 수에 비해 작아진다',
+  ]}
+  answer={1}
+  explanation="같은 계산에서 CCSD는 모든 N에서 정확한 값과 같습니다. 상호작용이나 기저의 문제라면 CCSD에도 나타나야 합니다. 정확한 파동함수에는 여러 분자가 동시에 들뜬 배치가 들어 있는데, CISD는 이중 들뜸까지만 남겨 이를 잘라 냅니다."
+/>
+
+<Quiz
+  client:visible
+  question="HeH⁺ 실습에서 core-guess 오비탈로 만든 E(Phi0+S)가 E(Phi0)보다 낮게 나온 이유는?"
+  options={[
+    'core-guess 오비탈은 HF 해가 아니어서 ⟨Φ₀|H|S⟩가 0이 아니기 때문',
+    '단일 들뜸이 동적 상관을 담기 때문',
+    'FCI 에너지가 오비탈에 따라 달라지기 때문',
+    '수치 오차 때문',
+  ]}
+  answer={0}
+  explanation="브릴루앙 정리는 HF 오비탈에서만 성립합니다. core-guess 오비탈에서는 ⟨Φ₀|H|S⟩ = −0.32이므로 단일 들뜸이 기준 행렬식을 HF 쪽으로 고쳐 에너지를 낮춥니다. FCI 에너지는 두 오비탈 집합에서 같습니다."
+/>

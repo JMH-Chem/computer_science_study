@@ -9,7 +9,8 @@ Output -> python/expected/noncovalent_benzene_dimer.txt
 Geometry (fixed, illustrative, not optimized): planar D6h benzene with C-C 1.39 A and
 C-H 1.08 A; the second ring is the first translated by R = 3.8 A along the sixfold axis
 (eclipsed "sandwich"). R = 3.8 A is a chosen value, not the minimum of any curve here.
-Basis aug-cc-pVDZ; all interaction energies are counterpoise corrected (the two monomers
+Basis cc-pVDZ (no diffuse functions, chosen to keep the run short; the values are not
+basis-set converged, so read signs and proportions); all interaction energies are counterpoise corrected (the two monomers
 are equivalent by symmetry, so one ghost-monomer calculation serves both).
 Decomposition exactly as in noncovalent_water_dimer.py:
   elst (frozen monomer densities), exch (first-order exchange, Heitler-London),
@@ -26,7 +27,7 @@ from pyscf import dft, gto, lib, mp, scf  # noqa: E402
 
 lib.num_threads(1)
 HA_TO_KCAL = 627.5094740631  # src/lib/units.ts (CODATA 2018)
-BASIS = "aug-cc-pVDZ"
+BASIS = "cc-pVDZ"
 R_CC, R_CH, R_STACK = 1.39, 1.08, 3.8
 
 
@@ -82,6 +83,7 @@ def main():
         for key, mol in (("ab", dim), ("a", ma)):
             ks = dft.RKS(mol).set(xc=xc, conv_tol=1e-10)
             ks.grids.level = 3
+            ks.nlcgrids.level = 1  # coarse grid for the VV10 term of wB97M-V
             e[key] = ks.run().e_tot
         print(f"  {label:8} {(e['ab'] - 2 * e['a']) * k:8.2f}")
 

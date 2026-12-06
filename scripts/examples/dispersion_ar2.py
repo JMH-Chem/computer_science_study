@@ -15,7 +15,7 @@ functional and only shows how much of the binding the VV10 term supplies.
 No D3/D4 numbers are given: the PySCF dispersion add-on (pyscf-dispersion / simple-dftd3 /
 dftd4) is not installed in this environment.
 Last block: long-range check of the R^-6 law, C6(eff) = -[dE_CCSD(T) - dE_HF] * R^6.
-Energies in micro-Hartree (uHa) unless marked; R in Angstrom.
+Energies in micro-Hartree (uHa) unless marked; R in Angstrom. DFT grid level 3 (VV10 grid level 1).
 """
 import os
 
@@ -27,7 +27,7 @@ lib.num_threads(1)
 HA_TO_KCAL = 627.5094740631  # src/lib/units.ts (CODATA 2018)
 ANG_TO_BOHR = 1.0 / 0.529177210903  # CODATA 2018 bohr radius
 BASIS = "aug-cc-pVDZ"
-R_GRID = [3.4, 3.6, 3.8, 4.0, 4.2, 4.5, 5.0, 6.0, 7.0]
+R_GRID = [3.4, 3.6, 3.8, 4.0, 4.3, 5.0, 6.0, 7.0]
 METHODS = ["HF", "PBE", "B3LYP", "wB97M-V", "wB97M-V(noVV10)", "MP2", "CCSD(T)"]
 
 
@@ -41,7 +41,8 @@ def energies(mol):
     for label, xc, nlc in (("PBE", "pbe", ""), ("B3LYP", "b3lyp", ""),
                            ("wB97M-V", "wb97m_v", ""), ("wB97M-V(noVV10)", "wb97m_v", False)):
         ks = dft.RKS(mol).set(xc=xc, nlc=nlc, conv_tol=1e-12)
-        ks.grids.level = 4
+        ks.grids.level = 3
+        ks.nlcgrids.level = 1  # coarse grid for the VV10 double integral (used only by wB97M-V)
         out[label] = ks.run().e_tot
     return out
 
@@ -69,7 +70,7 @@ def main():
     print("  " + "  ".join(f"{r:.2f}:{d['wB97M-V'] - d['wB97M-V(noVV10)']:.1f}" for r, d in rows))
     print("long range: C6(eff) = -[dE_CCSD(T) - dE_HF] * R^6 (atomic units, R in bohr)")
     for r, d in rows:
-        if r >= 4.5:
+        if r >= 5.0:
             rb = r * ANG_TO_BOHR
             print(f"  R = {r:4.2f} A ({rb:6.3f} bohr): C6(eff) = {-(d['CCSD(T)'] - d['HF']) * 1e-6 * rb ** 6:7.2f}")
 
