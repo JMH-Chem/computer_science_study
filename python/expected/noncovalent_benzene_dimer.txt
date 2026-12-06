@@ -1,0 +1,8 @@
+benzene dimer (sandwich, R = 3.8 A), cc-pVDZ, counterpoise corrected, PySCF 2.15.1
+decomposition (kcal/mol)
+  elst (frozen monomer densities)          0.28
+  exch (first-order exchange)              4.43
+  ind  (HF orbital relaxation)            -0.29
+  = dE_HF(CP)                              4.41
+  corr (MP2 - HF)                         -5.40
+  = dE_MP2(CP)                            -0.99

@@ -71,7 +71,7 @@ $$
 
 {/* src: python/expected/noncovalent_water_dimer.txt (aug-cc-pVDZ, MP2/aug-cc-pVDZ 최적 구조, CP), python/expected/noncovalent_benzene_dimer.txt (cc-pVDZ, 고리 간격 3.8 Å 고정 구조, CP) */}
 
-물 이합체는 HF만으로도 결합합니다. 정전기 인력이 교환 반발보다 크기 때문입니다. 벤젠 샌드위치는 HF에서 4.41 kcal/mol 반발이고, 상관 성분 −5.40 kcal/mol이 더해져야 결합합니다. 상관 성분의 대부분이 분산이므로, π 쌓임은 분산이 붙잡는 상호작용입니다. 두 계는 기저 집합과 구조 조건이 달라 행끼리의 크기 비교가 아니라 부호와 비중을 비교합니다.
+물 이합체는 HF만으로도 결합합니다. 정전기 인력이 교환 반발보다 크기 때문입니다. 벤젠 샌드위치는 HF에서 4.41 kcal/mol 반발이고, 상관 성분 −5.40 kcal/mol이 더해져야 결합합니다. 상관 성분의 대부분이 분산이므로, π 쌓임은 분산이 붙잡는 상호작용입니다. 두 계는 기저 집합과 구조 조건이 달라 부호와 비중만 비교합니다.
 
 <Deeper level={2} title="네 성분을 계산으로 나누는 방법">
 
@@ -101,7 +101,7 @@ $$
 
 ## 코드로 확인하기
 
-물 이합체의 구조를 MP2/aug-cc-pVDZ로 최적화하고(O···O 2.9110 Å{/* src: python/expected/noncovalent_water_dimer.txt (R(O...O)) */}), 그 구조에서 상호작용 에너지를 계산한 스크립트의 핵심입니다. `E`는 에너지를 돌려주는 함수입니다. 상대 단량체 자리에 핵과 전자 없이 기저 함수만 두는 유령 원자(ghost atom)가 [[basis-set-superposition-error|카운터포이즈 보정]]의 재료입니다.
+물 이합체의 구조를 MP2/aug-cc-pVDZ로 최적화하고(O···O 2.9110 Å{/* src: python/expected/noncovalent_water_dimer.txt (R(O...O)) */}), 그 구조에서 상호작용 에너지를 계산한 스크립트의 핵심입니다. `E`는 에너지를 돌려주는 함수입니다. 상대 단량체 자리에 핵과 전자 없이 기저 함수만 두는 유령 원자(ghost atom)가 카운터포이즈 보정(counterpoise correction, CP)의 재료입니다. 복합체 속 단량체가 상대의 기저 함수를 빌려 써서 생기는 [[basis-set-superposition-error|기저 집합 중첩 오차]](basis set superposition error, BSSE)를 덜어 냅니다.
 
 ```python
 def build(atoms, basis, ghost=()):                   # ghost: 유령 원자로 둘 원자 번호
@@ -124,7 +124,7 @@ cp  = E(build(atoms, bas)) - E(build(atoms, bas, ghost=B)) - E(build(atoms, bas,
 
 {/* src: python/expected/noncovalent_water_dimer.txt (kcal/mol; 차이 = 보정 전 − CP, 출력의 BSSE 열) */}
 
-보정 전 값은 언제나 더 큰 결합을 줍니다. 상관 방법(MP2)의 기저 집합 중첩 오차가 HF보다 크고, 기저 집합이 커지면 줄어듭니다.
+차이 열은 반올림 전 값의 차입니다. 보정 전 값은 모두 더 큰 결합을 줍니다. 상관 방법(MP2)의 중첩 오차가 HF보다 크고, 기저 집합이 커지면 줄어듭니다.
 
 ## 계산화학 실무에서는
 

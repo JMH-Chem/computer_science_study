@@ -78,7 +78,7 @@ print(f"2 x E(H) = {E_2H:.8f} Ha")
 
 - **RHF**: 모든 방에 α와 β를 한 쌍씩 넣습니다. 홀전자가 있으면 이 배정이 불가능합니다.
 - **ROHF**: 짝지은 전자는 같은 방을 함께 쓰고, 홀전자만 혼자 방을 씁니다. [[slater-determinant|슬레이터 행렬식]]을 만드는 방 배치도가 하나뿐이라 스핀 상태가 깔끔하게 유지됩니다.
-- **UHF**: α용 배치도와 β용 배치도를 따로 그립니다. 홀전자가 α라면 α 전자들은 같은 스핀끼리의 교환 덕분에 서로 조금 다른 자리를 원하고, UHF는 그 차이를 허용합니다.
+- **UHF**: α용 배치도와 β용 배치도를 따로 그립니다. 홀전자가 α라면, 짝지은 전자 가운데 α 전자만 홀전자와 교환으로 상호작용하므로 짝꿍 β 전자와 조금 다른 자리를 원합니다. UHF는 그 차이를 허용합니다.
 
 이 비유는 방의 모양이 바뀐다는 점을 잘 보여 주지만, 대가는 숨깁니다. 두 배치도가 달라지면 파동함수는 더 이상 한 가지 스핀 상태가 아니게 됩니다. 이중항에 사중항이 섞이는 식입니다. 이것이 스핀 오염(spin contamination)이고, 크기는 ⟨S²⟩라는 값 하나로 확인합니다.
 
@@ -95,8 +95,10 @@ print(f"2 x E(H) = {E_2H:.8f} Ha")
 UHF는 α와 β 전자에 각자의 계수 행렬을 둡니다. [[scf-procedure|로타안 방정식]]이 두 벌로 늘어난 것이 포플–네스벳 방정식(Pople–Nesbet equations)입니다.
 
 $$
-\mathbf{F}^{\alpha}\mathbf{C}^{\alpha} = \mathbf{S}\mathbf{C}^{\alpha}\boldsymbol{\varepsilon}^{\alpha}, \qquad
+\begin{gathered}
+\mathbf{F}^{\alpha}\mathbf{C}^{\alpha} = \mathbf{S}\mathbf{C}^{\alpha}\boldsymbol{\varepsilon}^{\alpha} \\
 \mathbf{F}^{\beta}\mathbf{C}^{\beta} = \mathbf{S}\mathbf{C}^{\beta}\boldsymbol{\varepsilon}^{\beta}
+\end{gathered}
 $$
 
 $$
@@ -114,10 +116,13 @@ $$
 ### 스핀 오염을 재는 식
 
 $$
-\langle\hat S^2\rangle = S_z(S_z+1) + N_\beta - \sum_{i}^{N_\alpha}\sum_{j}^{N_\beta}\lvert\langle\phi_i^{\alpha}\vert\phi_j^{\beta}\rangle\rvert^2
+\begin{aligned}
+\langle\hat S^2\rangle &= S_z(S_z+1) + N_\beta \\
+&\quad - \sum_{i}^{N_\alpha}\sum_{j}^{N_\beta}\lvert\langle\phi_i^{\alpha}\vert\phi_j^{\beta}\rangle\rvert^2
+\end{aligned}
 $$
 
-- $S_z = (N_\alpha - N_\beta)/2$, 순수한 스핀 상태라면 $\langle\hat S^2\rangle = S(S+1)$: 이중항 0.75, 삼중항 2.00
+- $S_z = (N_\alpha - N_\beta)/2$, 순수한 스핀 상태라면 $\langle\hat S^2\rangle = S(S+1)$: 이중항 0.75, 삼중항 2.00{/* src: 유도 — S = 1/2 → 0.75, S = 1 → 2 */}
 - 마지막 합: α 오비탈과 β 오비탈이 얼마나 겹치는지
 
 ROHF에서는 β 오비탈마다 똑같은 α 오비탈이 있어 합이 정확히 $N_\beta$이고, $\langle\hat S^2\rangle = S(S+1)$이 됩니다{/* src: 유도 — φ_j^β 가 모두 α 점유 오비탈과 같으면 겹침 제곱의 합이 N_β */}. UHF에서는 겹침이 1보다 작은 쌍이 생기는 만큼 값이 커집니다.
@@ -148,7 +153,7 @@ ROHF에서는 β 오비탈마다 똑같은 α 오비탈이 있어 합이 정확�
 
 <Deeper level={3} title="안정성 분석과 스핀 분극">
 
-1. SCF 수렴은 에너지의 기울기가 0이라는 뜻일 뿐이고, 극소인지는 오비탈 회전에 대한 2차 도함수(전자 헤세 행렬)의 고윳값으로 판정하며, 이것을 안정성 분석(stability analysis)이라고 합니다. 위 표의 UHF·UKS 해는 모두 이 점검을 통과했습니다{/* src: python/expected/unrestricted_hf_radicals.txt (stable 열 True,True) */}.
+1. SCF 수렴은 기울기가 0이라는 뜻일 뿐입니다. 극소인지는 오비탈 회전에 대한 2차 도함수의 고윳값으로 판정하며, 이를 안정성 분석(stability analysis)이라 합니다. 위 표의 UHF·UKS 해는 모두 이 점검을 통과했습니다{/* src: python/expected/unrestricted_hf_radicals.txt (stable 열 True,True) */}.
 2. 닫힌 껍질 RHF 해가 "α와 β를 다르게 하는" 방향으로 불안정해지는 구조가 쿨슨–피셔 점(Coulson–Fischer point)입니다. 그 너머에서는 더 낮은 UHF 해가 따로 생깁니다.
 3. UHF가 ROHF보다 낮아지는 몫에는 두 가지가 섞여 있습니다. 하나는 홀전자가 같은 스핀 전자를 끌어당겨 생기는 실제 스핀 분극(spin polarization)이고, 다른 하나는 더 높은 스핀 상태가 섞여 든 오염입니다. ΔE 하나로는 둘을 나눌 수 없습니다.
 4. ROHF의 스핀 밀도는 홀전자 오비탈의 밀도라서 어디서나 0 이상입니다. 그래서 라디칼에서 음의 스핀 밀도가 나타나는 자리를 ROHF는 원리적으로 그리지 못합니다.
@@ -159,7 +164,7 @@ ROHF에서는 β 오비탈마다 똑같은 α 오비탈이 있어 합이 정확�
 
 위젯에서 RHF, UHF, FCI 세 곡선만 켜고 H₂/cc-pVDZ를 보세요.
 
-1. 위젯은 **결합 길이 R** = 1.500 Å에서 시작합니다. 아래 **UHF ⟨S²⟩**는 0.5825이고, 표에서 UHF의 "E − E(FCI)"는 0.040157 Ha입니다{/* src: public/data/h2_dissociation.json (R = 1.50: uhfS2 0.582517, curves.UHF − curves.FCI = 0.040157) */}. RHF보다는 0.019185 Ha 낮지만{/* src: public/data/h2_dissociation.json (R = 1.50: curves.RHF − curves.UHF) */} 아직 FCI와 멉니다.
+1. 위젯은 **결합 길이 R** = 1.500 Å에서 시작합니다. 아래 **UHF ⟨S²⟩** 칸은 0.5825이고, 표에서 UHF의 "E − E(FCI)"는 0.040157 Ha입니다{/* src: public/data/h2_dissociation.json (R = 1.50: uhfS2 0.582517, curves.UHF − curves.FCI = 0.040157) */}. RHF보다는 0.019185 Ha 낮지만{/* src: public/data/h2_dissociation.json (R = 1.50: curves.RHF − curves.UHF) */} 아직 FCI와 멉니다.
 2. **R 범위**를 "전체"로 바꾸고 R을 3.000 Å로 옮기면 ⟨S²⟩는 0.9949, UHF의 FCI와의 차는 0.000829 Ha로 줄어듭니다{/* src: public/data/h2_dissociation.json (R = 3.00: uhfS2 0.994879, curves.UHF − curves.FCI = 0.000829) */}.
 3. UHF 곡선이 보라색 세로선(UHF 분기점)까지는 RHF 곡선과 포개져 있다가, 그 뒤로 떨어져 나와 수소 원자 2개의 수평선으로 다가가는 모양을 보세요. RHF 곡선은 그 수평선 위로 계속 멀어집니다.
 

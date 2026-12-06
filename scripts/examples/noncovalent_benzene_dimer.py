@@ -15,7 +15,8 @@ are equivalent by symmetry, so one ghost-monomer calculation serves both).
 Decomposition exactly as in noncovalent_water_dimer.py:
   elst (frozen monomer densities), exch (first-order exchange, Heitler-London),
   ind (HF orbital relaxation), corr (MP2 - HF).
-DFT rows: PBE, B3LYP and wB97M-V (which contains the VV10 nonlocal correlation term).
+DFT is not included here (24 atoms on a DFT grid took too long for a short example run);
+see scripts/examples/dispersion_ar2.py for DFT with and without nonlocal dispersion.
 Energies in kcal/mol. Single thread.
 """
 import os
@@ -23,7 +24,7 @@ import os
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 import numpy as np  # noqa: E402
-from pyscf import dft, gto, lib, mp, scf  # noqa: E402
+from pyscf import gto, lib, mp, scf  # noqa: E402
 
 lib.num_threads(1)
 HA_TO_KCAL = 627.5094740631  # src/lib/units.ts (CODATA 2018)
@@ -77,15 +78,6 @@ def main():
     print(f"  = dE_HF(CP)                          {d_hf * k:8.2f}")
     print(f"  corr (MP2 - HF)                      {(d_mp2 - d_hf) * k:8.2f}")
     print(f"  = dE_MP2(CP)                         {d_mp2 * k:8.2f}")
-    print("DFT, counterpoise corrected (kcal/mol)")
-    for label, xc in (("PBE", "pbe"), ("B3LYP", "b3lyp"), ("wB97M-V", "wb97m_v")):
-        e = {}
-        for key, mol in (("ab", dim), ("a", ma)):
-            ks = dft.RKS(mol).set(xc=xc, conv_tol=1e-10)
-            ks.grids.level = 3
-            ks.nlcgrids.level = 1  # coarse grid for the VV10 term of wB97M-V
-            e[key] = ks.run().e_tot
-        print(f"  {label:8} {(e['ab'] - 2 * e['a']) * k:8.2f}")
 
 
 if __name__ == "__main__":
