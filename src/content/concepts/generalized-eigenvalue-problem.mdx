@@ -91,8 +91,11 @@ for ratio in [3.0, 2.0, 1.6, 1.4]:
     e_can, kept = lowest(S, H, threshold=1e-5)
     print(f"{ratio:4.1f}   {n:5d}     {np.linalg.eigvalsh(S)[0]:.3e}     {e_sym:.6f}   {e_can:.6f} ({kept})")
 
+print(f"ratio 1.4에서 E(정준) - E(대칭) = {e_can - e_sym:.2e} Ha")
+
 # 적분값을 소수 6자리로 반올림해 작은 오차를 넣어 봅니다 (ratio = 1.4).
 S6, H6 = np.round(S, 6), np.round(H, 6)
+print(f"반올림한 S의 최소 고유값 : {np.linalg.eigvalsh(S6)[0]:.1e}")
 print(f"반올림 후 대칭 직교화 : {lowest(S6, H6)[0]:.6f} Ha")
 print(f"반올림 후 정준 직교화 : {lowest(S6, H6, threshold=1e-5)[0]:.6f} Ha")
 
@@ -134,7 +137,7 @@ $$
 \mathbf{H}\mathbf{c} = E\,\mathbf{S}\mathbf{c}
 $$
 
-[[variational-principle|변분 원리]]에 따라 가장 낮은 고유값은 정확한 바닥 상태 에너지보다 낮을 수 없습니다. 하트리–폭에서는 $\mathbf{H}$ 자리에 폭 행렬이 들어가 로타안 식이 됩니다. $\mathbf{S}$가 에르미트이고 양의 정부호(positive definite)이므로 고유값은 모두 실수이고, 고유벡터는 $\mathbf{C}^{\dagger}\mathbf{S}\mathbf{C} = \mathbf{1}$을 만족합니다. 보통의 직교성 $\mathbf{C}^{\dagger}\mathbf{C} = \mathbf{1}$이 아니라는 점이 중요합니다.
+[[variational-principle|변분 원리]]에 따라 가장 낮은 고유값은 정확한 바닥 상태 에너지보다 낮을 수 없습니다. 하트리–폭에서는 $\mathbf{H}$ 자리에 폭 행렬이 들어가 로타안 식이 됩니다. $\mathbf{H}$(또는 $\mathbf{F}$)가 에르미트이고 $\mathbf{S}$가 에르미트이면서 양의 정부호(positive definite)이므로 고유값은 모두 실수이고, 고유벡터는 $\mathbf{C}^{\dagger}\mathbf{S}\mathbf{C} = \mathbf{1}$을 만족합니다. 보통의 직교성 $\mathbf{C}^{\dagger}\mathbf{C} = \mathbf{1}$이 아니라는 점이 중요합니다.
 
 <Deeper level={2} title="에너지의 정류 조건에서 HC = ESC 얻기">
 
@@ -194,7 +197,7 @@ SCF 절차 본문에서 본 H₂ RHF/STO-3G 계산을 수렴시킨 뒤, 마지�
 
 ## 코드로 확인하기
 
-수소 원자를 지수가 0.02부터 50까지인 s형 가우스 함수로 전개하고, 지수 사이 비율을 3.0에서 1.4로 줄여 함수들이 서로 닮게 만듭니다. 함수가 24개인 1.4에서 $\mathbf{S}$의 최소 고유값은 2.244×10⁻¹⁰이고, 문턱 10⁻⁵의 정준 직교화는 15개 방향만 남기면서 에너지를 −0.499960 Ha로 줍니다{/* src: python/expected/generalized_eigenvalue_lindep.txt */}. 모든 방향을 쓴 대칭 직교화의 −0.499969 Ha와 9×10⁻⁶ Ha 차이입니다{/* src: 유도 — −0.499960 − (−0.499969) = 0.000009 Ha */}. 이어서 적분을 소수 여섯 자리로 반올림하면 대칭 직교화는 −1.396389 Ha를 냅니다{/* src: python/expected/generalized_eigenvalue_lindep.txt */}. 정확한 값 −0.5 Ha보다 낮으므로 변분 원리로 보아 불가능한 값이고, 반올림 오차가 작은 $s$로 부풀려진 결과입니다. 정준 직교화는 같은 반올림에서도 −0.499960 Ha를 유지합니다.
+수소 원자를 지수가 0.02부터 50까지인 s형 가우스 함수로 전개하고, 지수 사이 비율을 3.0에서 1.4로 줄여 함수들이 서로 닮게 만듭니다. 함수가 24개인 1.4에서 $\mathbf{S}$의 최소 고유값은 2.244×10⁻¹⁰이고, 문턱 10⁻⁵의 정준 직교화는 15개 방향만 남기면서 에너지를 −0.499960 Ha로 줍니다{/* src: python/expected/generalized_eigenvalue_lindep.txt */}. 모든 방향을 쓴 대칭 직교화의 −0.499969 Ha와는 9.87×10⁻⁶ Ha 차이입니다{/* src: python/expected/generalized_eigenvalue_lindep.txt (E(정준) - E(대칭) = 9.87e-06) */}. 이어서 적분을 소수 여섯 자리로 반올림하면 대칭 직교화는 −1.396389 Ha를 냅니다{/* src: python/expected/generalized_eigenvalue_lindep.txt */}. 정확한 값 −0.5 Ha보다 낮으므로 변분 원리로 보아 불가능한 값입니다. 반올림한 $\mathbf{S}$의 최소 고유값은 6.9×10⁻⁷로 반올림 전과 다른 행렬이 되었고{/* src: python/expected/generalized_eigenvalue_lindep.txt (반올림한 S의 최소 고유값) */}, 따로 반올림된 $\mathbf{S}$와 $\mathbf{H}$가 더 이상 같은 함수들을 나타내지 않습니다. 그 어긋남이 작은 $s$의 방향에서 $1/s$배로 커져 에너지가 무너진 것입니다. 정준 직교화는 같은 반올림에서도 −0.499960 Ha를 유지합니다.
 
 <PyRunner client:visible code={lindepCode} expected={lindepExpected} title="선형 의존: 대칭 직교화와 정준 직교화" />
 
@@ -230,7 +233,7 @@ SCF 절차 본문에서 본 H₂ RHF/STO-3G 계산을 수렴시킨 뒤, 마지�
   question="같은 원자 둘에 기저 함수가 하나씩 있고 H₁₁ = H₂₂ = −1.0, H₁₂ = −0.6, S₁₁ = S₂₂ = 1, S₁₂ = 0.5입니다. 낮은 쪽 고유값은? (단위 생략)"
   options={['−1.600', '−0.800', '−1.067', '−0.400']}
   answer={2}
-  explanation="E₋ = (H₁₁ + H₁₂)/(1 + S₁₂) = (−1.6)/(1.5) = −1.067입니다. −1.600은 겹침을 무시한 값(분모 1)이고, 높은 쪽 고유값은 (−1.0 + 0.6)/(1 − 0.5) = −0.800입니다."
+  explanation="낮은 쪽 고유값은 (H₁₁ + H₁₂)/(1 + S₁₂) = (−1.6)/(1.5) = −1.067입니다(H₁₂가 음수이므로 더한 쪽이 낮습니다). −1.600은 겹침을 무시한 값(분모 1)이고, 높은 쪽 고유값은 (−1.0 + 0.6)/(1 − 0.5) = −0.800입니다."
 />
 
 <Quiz
@@ -256,7 +259,7 @@ SCF 절차 본문에서 본 H₂ RHF/STO-3G 계산을 수렴시킨 뒤, 마지�
     '에너지가 변분 원리를 어기게 되었다',
   ]}
   answer={1}
-  explanation="버리는 것은 개별 함수가 아니라 S의 고유벡터, 곧 함수들의 선형 결합 방향입니다. 다른 함수들로 거의 표현되는 방향이라 출력에서 에너지 차이는 9×10⁻⁶ Ha입니다. 남은 공간 안의 변분 계산이므로 변분 원리는 지켜집니다."
+  explanation="버리는 것은 개별 함수가 아니라 S의 고유벡터, 곧 함수들의 선형 결합 방향입니다. 다른 함수들로 거의 표현되는 방향이라 출력에서 에너지 차이는 9.87×10⁻⁶ Ha입니다. 남은 공간 안의 변분 계산이므로 변분 원리는 지켜집니다."
 />
 
 <Quiz

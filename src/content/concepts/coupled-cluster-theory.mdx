@@ -1,0 +1,296 @@
+---
+title: 결합 클러스터 이론
+titleEn: Coupled-cluster theory
+aliases: [CC, CCD, CCSD, "CCSD(T)", CCSDT, coupled cluster, coupled-cluster theory, 결합 클러스터, T1 진단, T1 diagnostic, 황금 표준]
+level: 3
+tracks: [electronic-structure]
+summary: 지수형 여기 연산자로 크기 일관적인 상관 파동함수를 만드는 고정밀 방법.
+prerequisites: [configuration-interaction, moller-plesset-perturbation-theory]
+related: [second-quantization, electron-correlation, post-hf-methods]
+applications: [noncovalent-interaction, benchmarking, method-basis-selection]
+contrasts: [casscf]
+estimatedMinutes: 55
+references:
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 4장 (크기 일관성), 5장 (쌍 이론과 결합 클러스터 근사)"
+  - text: "Helgaker, Jørgensen & Olsen, Molecular Electronic-Structure Theory, 13장 (결합 클러스터 이론)"
+  - text: "K. Raghavachari, G. W. Trucks, J. A. Pople, M. Head-Gordon, Chemical Physics Letters 157, 479 (1989) (CCSD(T))"
+  - text: "T. J. Lee, P. R. Taylor, International Journal of Quantum Chemistry: Quantum Chemistry Symposium 23, 199 (1989) (T1 진단)"
+  - text: "이 사이트의 계산 출력: python/expected/coupled_cluster_theory_h2o_stretch.txt(scripts/examples/coupled_cluster_theory_h2o_stretch.py, PySCF 2.15.1), python/expected/coupled_cluster_theory_fragments.txt, python/expected/configuration_interaction_size_extensivity.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import fragExpected from '../../../python/expected/coupled_cluster_theory_fragments.txt?raw';
+
+export const fragCode = `import numpy as np
+import hf_h2_sto3g as m
+
+# H₂/STO-3G 한 분자의 2×2 CI 행렬(HF 에너지 기준): [[0, K], [K, Δ]]
+r = m.run_scf(R=1.4, verbose=False)
+C = r["coefficients"]
+centers, _ = m.h2_geometry(1.4)
+eri = m.two_electron_integrals(centers, [m.contracted_1s(1.24)] * 2)
+h = C.T @ r["Hcore"] @ C
+g = np.einsum("ap,bq,cr,ds,abcd->pqrs", C, C, C, C, eri)
+K = g[0, 1, 0, 1]
+Delta = (2 * h[1, 1] + g[1, 1, 1, 1]) - (2 * h[0, 0] + g[0, 0, 0, 0])
+hfrag = np.array([[0.0, K], [K, Delta]])
+print(f"one H2: K = {K:.6f} Ha, Delta = {Delta:.6f} Ha")
+
+def on_fragment(op, k, N):
+    # 조각 k에만 작용하는 2×2 연산자를 2^N 차원 곱공간으로 올립니다.
+    out = np.ones((1, 1))
+    for j in range(N):
+        out = np.kron(out, op if j == k else np.eye(2))
+    return out
+
+def energies(N):
+    H = sum(on_fragment(hfrag, k, N) for k in range(N))       # 상호작용 없는 H₂ N개
+    tau = [on_fragment(np.array([[0.0, 0.0], [1.0, 0.0]]), k, N) for k in range(N)]  # 조각 k의 이중 들뜸
+    ref = np.zeros(2**N)
+    ref[0] = 1.0
+    exact = np.linalg.eigvalsh(H)[0]
+    # CID: Φ0와 '조각 하나만 들뜬' 행렬식 N개로 이루어진 공간에서 대각화
+    B = np.array([ref] + [t @ ref for t in tau])
+    e_cid = np.linalg.eigvalsh(B @ H @ B.T)[0]
+    # CCD: Ψ = e^T Φ0, T = t Σ_k τ_k.  τ_k² = 0 이므로 e^T = Π_k (1 + t τ_k)
+    t = 0.0
+    for it in range(100):
+        psi = ref.copy()
+        for tk in tau:
+            psi = psi + t * (tk @ psi)
+        Hpsi = H @ psi
+        E = Hpsi[0]                                   # E = ⟨Φ0|H e^T|Φ0⟩
+        res = (tau[0] @ ref) @ Hpsi - E * t           # 투영 방정식 ⟨D_1|(H − E) e^T|Φ0⟩ = 0
+        if abs(res) < 1e-12:
+            break
+        t = t - res / Delta                           # 야코비 갱신
+    return exact, e_cid, E, t
+
+print(" N   E_exact    E_CID     E_CCD   CID/exact%  CCD-exact   t(CCD)")
+for N in [1, 2, 3, 4, 6, 8]:
+    ex, cid, ccd, t = energies(N)
+    print(f"{N:2d} {ex:9.6f} {cid:9.6f} {ccd:9.6f} {100 * cid / ex:9.2f} {round(ccd - ex, 10) + 0.0:10.1e} {t:9.6f}")
+
+# 바꿔 보기
+#   psi 를 만들 때 곱 대신 '1 + T'(선형)만 쓰면 E_CCD 는 무엇과 같아지나요?
+#   N = 8 에서 psi[-1](모든 조각이 들뜬 배치의 계수)을 출력해 t**8 과 비교해 보세요.
+#   R=1.4 를 4.0 으로 바꾸면 (run_scf 와 h2_geometry 둘 다) CID/exact% 는?
+`;
+
+## 왜 중요한가
+
+결합 클러스터(coupled cluster, CC) 이론은 HF 행렬식에 여기 연산자(excitation operator)의 지수 함수 $e^{\hat T}$를 작용시켜 상관 파동함수를 만드는 방법입니다. [[configuration-interaction|배치 상호작용]]이 잃는 크기 일관성을 되찾고, [[moller-plesset-perturbation-theory|MP 섭동 이론]]보다 체계적으로 정확합니다. 단일·이중 들뜸에 3중 들뜸을 섭동으로 더한 CCSD(T)는 작은 분자의 기준값을 만드는 표준 방법입니다.
+
+## 직관으로 이해하기
+
+서로 관계없는 두 사건이 함께 일어날 확률은 각 확률의 곱입니다. CISD는 "분자 A에서 들뜸"과 "분자 B에서 들뜸"을 따로 목록에 올리지만, 둘이 동시에 일어난 경우는 목록 밖이라 계수를 주지 못합니다. CC는 동시 사건의 진폭을 각 진폭의 곱으로 자동으로 채웁니다. 비유가 틀리는 곳도 있습니다. 진폭은 확률이 아니며, 한 분자 안의 전자쌍들은 완전히 독립이 아니어서 곱으로 쓸 수 없는 몫(연결된 3중 들뜸 등)이 따로 남습니다.
+
+- CCSD는 단일·이중 여기 연산자만 쓰지만, 그 곱을 통해 4중·6중 들뜸 배치도 파동함수에 들어 있습니다.
+- 곱 구조 덕분에 떨어진 조각의 에너지가 정확히 더해집니다(크기 일관성).
+- 계수를 변분이 아니라 투영 방정식으로 정하므로 에너지는 상한이 아닙니다.
+- 기준 행렬식이 바닥 상태를 잘 대표할 때만 잘 맞습니다. 진폭이 커지면 그 전제가 깨졌다는 신호입니다.
+
+## 수식으로 보기
+
+스핀 오비탈 관례를 씁니다($i, j, k$ 점유, $a, b, c$ 가상, $\langle ij\Vert ab\rangle$는 반대칭화 적분, 진폭 $t_{ij}^{ab}$는 첨자 교환에 반대칭).
+
+### 지수 가설
+
+$$
+\begin{aligned}
+\Psi_{\text{CC}} &= e^{\hat T}\Phi_0, \qquad \hat T = \hat T_1 + \hat T_2 + \cdots \\
+\hat T_1 &= \sum_{ia} t_i^a\,\hat a_a^\dagger\hat a_i, \qquad
+\hat T_2 = \tfrac14\sum_{ijab} t_{ij}^{ab}\,\hat a_a^\dagger\hat a_b^\dagger\hat a_j\hat a_i
+\end{aligned}
+$$
+
+지수를 전개해 들뜸 수준별로 모으면 CI 계수와의 관계가 보입니다([[second-quantization]]).
+
+$$
+\begin{aligned}
+\hat C_2 &= \hat T_2 + \tfrac12\hat T_1^2 \\
+\hat C_4 &= \hat T_4 + \hat T_1\hat T_3 + \tfrac12\hat T_2^2 + \tfrac12\hat T_1^2\hat T_2 + \tfrac1{24}\hat T_1^4
+\end{aligned}
+$$
+
+$\tfrac12\hat T_2^2$처럼 낮은 차수 연산자의 곱으로 생긴 항을 비연결(disconnected) 항이라 합니다. CCSD는 $\hat T_3 = \hat T_4 = 0$으로 두어도 이 항들을 갖습니다.
+
+### CCSD 방정식의 구조
+
+슈뢰딩거 방정식에 $e^{-\hat T}$를 곱하고 기준·단일·이중 들뜸 행렬식에 투영합니다.
+
+$$
+\begin{aligned}
+\bar H &= e^{-\hat T}\hat H e^{\hat T}, \quad
+E = \langle\Phi_0\vert\bar H\vert\Phi_0\rangle \\
+0 &= \langle\Phi_i^a\vert\bar H\vert\Phi_0\rangle, \quad
+0 = \langle\Phi_{ij}^{ab}\vert\bar H\vert\Phi_0\rangle
+\end{aligned}
+$$
+
+$\bar H$를 교환자로 전개하면($\bar H = \hat H + [\hat H, \hat T] + \tfrac12[[\hat H, \hat T], \hat T] + \cdots$) $\hat H$가 2체 연산자라 4중 교환자에서 끝납니다. 그래서 진폭 방정식은 진폭에 대한 4차 이하의 다항식이고, 에너지는 정확히 다음과 같습니다.
+
+$$
+E_{\text{CC}} - E_{\text{HF}} = \sum_{ia} f_{ia}t_i^a + \tfrac14\sum_{ijab}\langle ij\Vert ab\rangle t_{ij}^{ab} + \tfrac12\sum_{ijab}\langle ij\Vert ab\rangle t_i^a t_j^b
+$$
+
+HF 기준에서는 $f_{ia} = 0$입니다. 이중 들뜸 방정식에서 진폭의 1차 항 가운데 대각 부분만 남기면 $t_{ij}^{ab} = \langle ij\Vert ab\rangle/D_{ij}^{ab}$, $D_{ij}^{ab} = \varepsilon_i + \varepsilon_j - \varepsilon_a - \varepsilon_b$이고, 이를 에너지 식에 넣으면 MP2 에너지가 됩니다. CCSD 반복은 MP2 진폭에서 출발해 나머지 선형·비선형 항을 더해 가는 과정입니다.
+
+<Deeper level={4} title="곱 항이 크기 일관성을 만드는 과정: 떨어진 두 조각의 CCD">
+
+전자 2개짜리 조각 A, B가 상호작용하지 않는다고 합시다. 한 조각의 CI 행렬을 HF 에너지 기준으로 $\begin{pmatrix}0 & K\\ K & \Delta\end{pmatrix}$, 이중 들뜸 행렬식을 $D_A$, $D_B$라 둡니다.
+
+1. 조각 하나의 CCD 방정식은 $\langle D\vert(\hat H - E)e^{\hat T}\vert\Phi_0\rangle = 0$, $E - E_{\text{HF}} = Kt$에서 나옵니다. 전자가 2개라 $\hat T_2^2 = 0$입니다.
+
+$$
+K + \Delta t - Kt^2 = 0
+$$
+
+2. 두 조각에서는 $\hat T = t_A\hat\tau_A + t_B\hat\tau_B$이고 $e^{\hat T}\Phi_0 = \Phi_0 + t_AD_A + t_BD_B + t_At_BD_AD_B$입니다. 마지막 항이 $\tfrac12\hat T_2^2$에서 온 4중 들뜸입니다.
+3. 에너지는 $E - E_{\text{HF}} = K(t_A + t_B)$입니다. $D_A$에 투영합니다. $\langle D_A\vert\hat H - E_{\text{HF}}\vert D_AD_B\rangle = K$(B 쪽의 결합), $\langle D_A\vert\hat H\vert D_B\rangle = 0$입니다.
+
+$$
+K + \Delta t_A + K t_At_B = K(t_A + t_B)\,t_A
+$$
+
+4. 정리하면 $K + \Delta t_A - Kt_A^2 = 0$으로 1번과 같습니다. 각 조각의 진폭과 에너지가 혼자 있을 때와 같으므로 $E(A+B) = E(A) + E(B)$입니다.
+5. 같은 계산에서 $D_AD_B$를 빼면 3번 왼쪽의 $Kt_At_B$가 사라지고 CID가 됩니다. 이 항이 크기 일관성을 만드는 비연결 항입니다.
+
+</Deeper>
+
+### 3중 들뜸 보정 (T)과 T1 진단
+
+CCSD(T)는 수렴한 CCSD 진폭으로 3중 들뜸의 효과를 섭동으로 한 번만 계산합니다. 반복이 없는 $N^7$ 단계입니다. CCSD가 단일 참조로 믿을 만한지는 T1 진단(T1 diagnostic)으로 가늠합니다.
+
+$$
+\mathcal T_1 = \frac{\lVert\mathbf t_1\rVert}{\sqrt{N_{\text{corr}}}}
+$$
+
+$N_{\text{corr}}$는 상관에 참여하는 전자 수입니다. 닫힌 껍질 분자에서는 0.02를 넘으면 다참조 성격을 의심하는 기준이 흔히 쓰입니다{/* src: Lee & Taylor (1989), references */}.
+
+<Deeper level={4} title="(T) 에너지 식의 구조">
+
+$D_{ijk}^{abc} = \varepsilon_i + \varepsilon_j + \varepsilon_k - \varepsilon_a - \varepsilon_b - \varepsilon_c$로 두고, 수렴한 CCSD 진폭으로 두 종류의 3중 진폭을 만듭니다.
+
+$$
+\begin{aligned}
+D_{ijk}^{abc}\,t_{ijk}^{abc}(c) &= \langle\Phi_{ijk}^{abc}\vert\hat V\hat T_2\vert\Phi_0\rangle_{\text{C}} \\
+D_{ijk}^{abc}\,t_{ijk}^{abc}(d) &= \langle\Phi_{ijk}^{abc}\vert\hat V\hat T_1\vert\Phi_0\rangle
+\end{aligned}
+$$
+
+C는 연결된 항만 남긴다는 뜻입니다. 이것으로 보정 에너지를 계산합니다.
+
+$$
+E_{(T)} = \frac1{36}\sum_{ijkabc} t_{ijk}^{abc}(c)^{*}\,D_{ijk}^{abc}\,\big[t_{ijk}^{abc}(c) + t_{ijk}^{abc}(d)\big]
+$$
+
+1. $\tfrac1{36} = (\tfrac1{3!})^2$은 점유 셋, 가상 셋의 순서를 중복해서 센 것을 되돌립니다.
+2. 첫째 항은 $\hat T_2$가 만든 3중 들뜸의 4차 섭동 에너지, 둘째 항은 단일 들뜸과 3중 들뜸의 5차 교차 항입니다.
+3. 점유 3개와 가상 3개에 대한 합에 가상 첨자 하나의 축약이 더해져 비용이 $o^3v^4$, 곧 $N^7$입니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 코드는 상호작용하지 않는 H₂/STO-3G 분자 N개를 곱공간에서 정확히 풀고, CID와 CCD를 비교합니다. CCD의 파동함수는 실제로 $\prod_k(1 + t\hat\tau_k)\Phi_0$로 만들어 투영 방정식을 풉니다.
+
+1. 출력에서 N = 8의 CID 회수율 92.40 %와 CCD − exact 0.0e+00을 확인하세요{/* src: python/expected/coupled_cluster_theory_fragments.txt */}.
+2. 모든 N에서 진폭 t가 −0.113439로 같은지 보세요. 조각 하나의 2×2 CI 계수 비 −0.112716/0.993627과 같은 값입니다{/* src: python/expected/coupled_cluster_theory_fragments.txt; python/expected/correlation_h2_two_config.txt (R = 1.400 행 c(σg²), c(σu²)); 유도 — −0.112716/0.993627 = −0.11344 */}.
+3. 첫 번째 "바꿔 보기"로 곱을 선형 합으로 바꾸면 무엇이 되는지 확인해 보세요.
+
+<PyRunner client:visible module="hf_h2_sto3g" code={fragCode} expected={fragExpected} title="떨어진 H₂ N개 — CID와 CCD" />
+
+## 코드로 확인하기
+
+물 분자(6-31G, 산소 1s 동결)의 두 O–H 결합을 함께 늘이며 CCSD, CCSD(T)를 같은 공간의 FCI와 비교했습니다{/* src: scripts/examples/coupled_cluster_theory_h2o_stretch.py */}. 평형 구조는 [[post-hf-methods]]의 표와 같지만 d 함수가 없는 작은 기저라 값이 다릅니다.
+
+```python
+mf = scf.RHF(mol).run(conv_tol=1e-11)
+mycc = cc.CCSD(mf, frozen=1).run(conv_tol=1e-10, conv_tol_normt=1e-8)
+e_t = mycc.ccsd_t()                                    # (T) 보정
+t1diag = np.linalg.norm(mycc.t1) / np.sqrt(2 * mycc.nocc)
+cas = mcscf.CASCI(mf, mol.nao - 1, mol.nelectron - 2)  # 동결 코어 FCI
+e_fci = cas.kernel()[0]
+```
+
+```text
+H2O symmetric O-H stretch, 6-31G, frozen O 1s, RHF reference, PySCF 2.15.1
+R(O-H)/A      E(RHF)/Ha     E(CCSD)/Ha  E(CCSD(T))/Ha      E(FCI)/Ha      (T)/Ha
+   0.958   -75.98397885   -76.11846997   -76.11945558   -76.11998037 -0.00098561
+   1.437   -75.79595760   -75.98607677   -75.99051563   -75.99161348 -0.00443886
+   1.916   -75.58819909   -75.86957928   -75.88431853   -75.87943883 -0.01473925
+
+errors relative to FCI (kcal/mol) and single-reference diagnostics
+R(O-H)/A       RHF      CCSD   CCSD(T)  T1 diag  max|t1|  max|t2|  c0^2(FCI)
+   0.958     85.34      0.95      0.33   0.0067   0.0107   0.0534     0.9551
+   1.437    122.78      3.47      0.69   0.0211   0.0438   0.1347     0.8654
+   1.916    182.76      6.19     -3.06   0.0389   0.0745   0.3454     0.6252
+```
+
+{/* src: python/expected/coupled_cluster_theory_h2o_stretch.txt */}
+
+평형에서 CCSD(T)는 FCI보다 0.33 kcal/mol 높고 T1 진단은 0.0067입니다. 1.916 Å에서는 T1 진단이 0.0389로 커지고 FCI 행렬식의 가중치 $c_0^2$가 0.6252로 줄어듭니다. 이때 CCSD(T)는 FCI보다 3.06 kcal/mol 낮아집니다{/* src: python/expected/coupled_cluster_theory_h2o_stretch.txt */}. 결합 길이를 바꾸며 (T) 보정이 −0.00098561 Ha에서 −0.01473925 Ha로 커지는 것도 보세요.
+
+## 계산화학 실무에서는
+
+CCSD(T)를 큰 기저로 계산하거나 기저 극한으로 외삽한 값은 [[noncovalent-interaction|비공유 상호작용]], 반응 에너지, DFT 벤치마크의 기준으로 쓰입니다. 큰 분자에는 [[local-correlation|국소 상관]] 근사(DLPNO 등)와 [[explicitly-correlated-method|F12]]를 함께 쓰고, 들뜬 상태는 [[equation-of-motion-coupled-cluster|EOM-CC]]로 다룹니다.
+
+- **다참조 성격**: 결합 절단과 다이라디칼에서는 단일 참조 전제가 깨집니다. 위 표에서 T1 진단과 $c_0^2$가 그 신호이고, [[casscf]] 계열로 출발해야 합니다.
+- **비변분성**: 에너지가 FCI보다 낮게 나올 수 있어, 더 낮다는 것이 더 정확하다는 뜻이 아닙니다.
+- **비용**: CCSD는 $N^6$, (T)는 $N^7$이고, 이중 진폭 $t_{ij}^{ab}$를 저장하는 메모리가 $o^2v^2$로 큽니다.
+- **기저 집합**: 정확한 방법이라도 작은 기저의 오차는 그대로 남습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="CCSD는 단일·이중 들뜸 배치만 담는다">
+$e^{\hat T}$를 전개하면 $\tfrac12\hat T_2^2$ 같은 곱 항이 4중 들뜸 배치를 만듭니다. 떨어진 H₂ 분자 10개에서 CISD는 상관 에너지의 88.25 %만 얻지만 CCSD는 정확한 값과 같습니다{/* src: python/expected/configuration_interaction_size_extensivity.txt (N = 10: CISD/exact %, CCSD − exact) */}. CCSD에 없는 것은 연결된 $\hat T_3$, $\hat T_4$의 독립 진폭입니다.
+</Callout>
+
+<Callout type="misconception" title="CCSD(T) 에너지가 FCI보다 낮으면 그만큼 상관을 더 잘 담은 것이다">
+CC 에너지는 변분 원리의 상한이 아니므로 낮다고 더 정확한 것이 아닙니다. 물 분자를 1.916 Å로 늘이면 CCSD(T)가 FCI보다 3.06 kcal/mol 낮아지는데, 이는 섭동 보정 (T)가 다참조 영역에서 지나치게 커진 결과입니다{/* src: python/expected/coupled_cluster_theory_h2o_stretch.txt */}.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="CCSD 계산에서 상관 전자 8개, 단일 진폭 벡터의 노름 ‖t₁‖ = 0.06입니다. T1 진단 값과 판단으로 알맞은 것은?"
+  options={['0.0075, 단일 참조로 충분', '0.0212, 다참조 성격을 의심', '0.06, 다참조 성격을 의심', '0.0075, 다참조 성격을 의심']}
+  answer={1}
+  explanation="T1 = ‖t₁‖/√N_corr = 0.06/√8 = 0.0212로 흔히 쓰는 기준 0.02를 넘습니다. 0.0075는 √8 대신 8로 나눈 값이고, 0.06은 전자 수로 나누지 않은 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="e^T 전개에서 떨어진 두 분자가 동시에 이중 들뜸한 배치를 만드는 항은?"
+  options={['T₁', '½T₂²', 'T₃', 'T₄']}
+  answer={1}
+  explanation="두 분자에서 각각 일어난 이중 들뜸의 곱이 ½T₂²입니다. 이 비연결 항 덕분에 CCSD가 크기 일관적입니다. T₄는 네 전자가 한꺼번에 연결되어 들뜨는 독립 진폭으로 CCSD에는 없습니다."
+/>
+
+<Quiz
+  client:visible
+  question="CCD의 이중 진폭 방정식에서 대각 항만 남겨 t = ⟨ij‖ab⟩/D로 첫 추정을 하고 에너지 식에 넣으면 무엇이 나오나요?"
+  options={['CISD 에너지', 'HF 에너지', 'MP2 에너지', 'FCI 에너지']}
+  answer={2}
+  explanation="E = ¼Σ⟨ij‖ab⟩t에 t = ⟨ij‖ab⟩/D를 넣으면 ¼Σ|⟨ij‖ab⟩|²/D, 곧 MP2 식입니다. 그래서 CCSD 반복은 흔히 MP2 진폭에서 출발합니다."
+/>
+
+<Quiz
+  client:visible
+  question="물 분자 표에서 R(O–H) = 1.916 Å의 결과로 가장 알맞은 해석은?"
+  options={[
+    'CCSD(T)가 FCI보다 낮으므로 이 구조에서 가장 정확한 방법이다',
+    'T1 진단 0.0389와 c₀² 0.6252가 단일 참조 전제가 깨졌음을 보여 주고, (T)가 과하게 보정했다',
+    'CCSD가 수렴하지 않았다',
+    '기저 집합이 작아서 생긴 문제이므로 기저를 키우면 CCSD(T)가 FCI보다 높아진다',
+  ]}
+  answer={1}
+  explanation="같은 기저의 FCI와 비교했으므로 기저 크기는 원인이 아닙니다. 평형에서 0.0067이던 T1 진단이 0.0389로, c₀²가 0.9551에서 0.6252로 바뀌어 기준 행렬식 하나의 비중이 크게 줄었습니다. 그 영역에서 섭동 보정 (T)는 지나치게 커져 FCI 아래로 내려갑니다."
+/>

@@ -148,7 +148,7 @@ $$
 \end{cases}
 $$
 
-$\mathbf{B}_k$는 헤시안의 근사입니다. 최급강하법은 기울기만, 뉴턴법은 정확한 헤시안을, 준뉴턴 방법(quasi-Newton method)은 기울기의 변화로 고쳐 쓰는 근사 헤시안을 씁니다. 세 방법이 분자 구조에서 움직이는 모습은 구조 최적화 본문의 위젯에서 볼 수 있으므로, 여기서는 수렴 속도와 보폭 선택을 봅니다.
+$\mathbf{B}_k$는 헤시안의 근사입니다. 최급강하법은 기울기만, 뉴턴법은 정확한 헤시안을, 준뉴턴 방법(quasi-Newton method)은 기울기의 변화로 고쳐 쓰는 근사 헤시안을 씁니다. 세 방법이 실제로 움직이는 경로는 구조 최적화 본문의 위젯(2차원 모형 곡면인 Müller–Brown 곡면)에서 볼 수 있으므로, 여기서는 수렴 속도와 보폭 선택을 봅니다.
 
 ### 수렴 속도와 조건수
 
@@ -162,7 +162,7 @@ $$
 \end{aligned}
 $$
 
-최급강하법(steepest descent)은 1차 수렴, BFGS 방법(Broyden–Fletcher–Goldfarb–Shanno algorithm)은 극소 근처에서 초선형 수렴, 뉴턴법(Newton's method)은 극소 근처에서 2차 수렴입니다{/* src: Nocedal & Wright 3장(최급강하법·뉴턴 방법의 수렴률), 6장(BFGS의 초선형 수렴) */}. 최급강하법의 비율 $r$은 헤시안의 조건수(condition number) $\kappa = \lambda_\text{max}/\lambda_\text{min}$이 정합니다. 그 방향의 최저점까지 가는 정확한 선탐색을 붙여도 이차 함수에서 한 걸음의 오차 감소율은 최악의 경우 다음과 같습니다.
+최급강하법(steepest descent)은 1차 수렴, BFGS 방법(Broyden–Fletcher–Goldfarb–Shanno algorithm)은 극소 근처에서 초선형 수렴, 뉴턴법(Newton's method)은 극소 근처에서 2차 수렴입니다{/* src: Nocedal & Wright 3장(최급강하법·뉴턴 방법의 수렴률), 6장(BFGS의 초선형 수렴) */}. 최급강하법의 비율 $r$은 헤시안의 조건수(condition number) $\kappa = \lambda_\text{max}/\lambda_\text{min}$이 정합니다. 그 방향의 최저점까지 가는 정확한 선탐색을 붙여도, 이차 함수에서 헤시안으로 가중한 노름 $\lVert\mathbf{e}\rVert_{\mathbf{H}} = \sqrt{\mathbf{e}^{\mathsf T}\mathbf{H}\mathbf{e}}$로 잰 위치 오차의 한 걸음 감소율은 최악의 경우 다음과 같습니다. 함숫값 오차는 걸음마다 $r^2$배가 됩니다.
 
 $$
 r = \frac{\kappa - 1}{\kappa + 1}
@@ -197,7 +197,7 @@ $$
 
 1. 갱신된 행렬은 할선 조건 $\mathbf{M}_{k+1}\mathbf{y}_k = \mathbf{s}_k$를 만족합니다. 방금 걸은 방향의 곡률을 실제 기울기 변화에 맞춘다는 뜻입니다.
 2. 임의의 벡터 $\mathbf{z}$에 대해 $\mathbf{w} = \mathbf{V}_k\mathbf{z}$로 두면 $\mathbf{z}^{\mathsf T}\mathbf{M}_{k+1}\mathbf{z} = \mathbf{w}^{\mathsf T}\mathbf{M}_k\mathbf{w} + \rho_k(\mathbf{s}_k^{\mathsf T}\mathbf{z})^2$입니다. 따라서 $\mathbf{M}_k$가 양의 정부호이고 $\mathbf{y}_k^{\mathsf T}\mathbf{s}_k > 0$이면 $\mathbf{M}_{k+1}$도 양의 정부호입니다.
-3. 울프 조건의 둘째 줄이 $\mathbf{y}_k^{\mathsf T}\mathbf{s}_k > 0$을 보장합니다. 그래서 BFGS는 언제나 내리막 방향을 내놓고, 안장점보다 극소 쪽으로 갑니다.
+3. 울프 조건의 둘째 줄이 $\mathbf{y}_k^{\mathsf T}\mathbf{s}_k > 0$을 보장합니다. 그래서 BFGS의 방향은 언제나 내리막입니다. 내리막만 보장할 뿐 극소 도착을 보장하지는 않습니다. 아래 코드는 아르미호 조건만 쓰므로 이 보장이 없어, $\mathbf{y}_k^{\mathsf T}\mathbf{s}_k$를 직접 검사해 양수가 아니면 갱신을 건너뜁니다.
 4. 변수가 많으면 $\mathbf{M}$을 저장하지 않고 최근 몇 쌍의 $\mathbf{s}, \mathbf{y}$만 기억하는 L-BFGS를 씁니다.
 
 </Deeper>
@@ -214,7 +214,7 @@ $$
 2. 마지막 다섯 번의 기울기 크기에서 수렴 속도가 보입니다. 최급강하법은 1.1×10⁻⁸에서 1.0×10⁻⁸로 거의 줄지 않고, 뉴턴법은 1.2×10⁻⁴에서 4.5×10⁻¹⁰으로 한 걸음에 지수가 두 배 넘게 커지며, BFGS는 그 중간입니다{/* src: python/expected/numerical_optimization_rosenbrock.txt */}.
 3. 마지막 줄의 극소 헤시안 고유값 0.3994와 1001.6006, 곧 조건수 2508이 최급강하법이 느린 이유입니다{/* src: python/expected/numerical_optimization_rosenbrock.txt */}.
 
-주석대로 `tol`을 느슨하게 했을 때 최급강하법의 도착점이 (1, 1)에서 얼마나 떨어지는지도 확인해 보세요.
+브라우저에서는 실행에 몇 초 걸리고, 반복 수 끝자리는 환경에 따라 ±1 달라질 수 있습니다. 주석대로 `tol`을 느슨하게 했을 때 최급강하법의 도착점이 (1, 1)에서 얼마나 떨어지는지도 확인해 보세요.
 
 <PyRunner client:visible code={rosenCode} expected={rosenExpected} title="로젠브록 함수 — 최급강하법, 뉴턴법, BFGS" />
 

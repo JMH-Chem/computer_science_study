@@ -99,7 +99,7 @@ E^{(0)} + E^{(1)} &= E_{\text{HF}}
 \end{aligned}
 $$
 
-물 분자(6-31G, 산소 1s 동결)에서 $E^{(0)}$는 −47.37635230 Ha로 HF 에너지 −75.98397885 Ha와 전혀 다르지만, $E^{(1)}$을 더하면 $3\times10^{-14}$ Ha 안에서 같아집니다{/* src: python/expected/moller_plesset_perturbation_theory_series.txt (R(O–H) = 0.958 Å: E(0), E(0)+E(1), difference = 2.8e-14; 핵 반발은 E(1)에 넣음) */}.
+물 분자(6-31G, 산소 1s 동결)에서 $E^{(0)}$는 −47.37635230 Ha로 HF 에너지 −75.98397885 Ha와 전혀 다르지만, $E^{(1)}$을 더하면 $3\times10^{-14}$ Ha 안에서 같아집니다. 이 계산에서는 핵 반발을 $E^{(1)}$에 넣었습니다{/* src: python/expected/moller_plesset_perturbation_theory_series.txt (R(O–H) = 0.958 Å: E(0), E(0)+E(1), difference = 2.8e-14; 핵 반발은 E(1)에 넣음) */}.
 
 ### MP2 에너지
 
@@ -173,24 +173,24 @@ $$
 
 위젯은 H₂/cc-pVDZ의 RHF, UHF, FCI 곡선입니다. MP2는 위젯에 없으므로 같은 R에서 계산한 MP2 오차를 옆에 적었습니다{/* src: python/expected/moller_plesset_perturbation_theory_h2_mp2.txt (RMP2−FCI, UMP2−FCI 열; RHF 값이 h2_dissociation.json 과 같음을 같은 파일에서 확인) */}.
 
-1. **결합 길이 R**을 0.750 Å에 두고 표의 RHF "E − E(FCI)" 0.034850 Ha를 읽으세요. RMP2는 이 오차를 0.008389 Ha로 줄입니다.
-2. R을 2.000 Å로 옮기면 RHF 오차가 0.095686 Ha, RMP2 오차가 0.046422 Ha입니다. 기준이 나빠지면 2차 보정으로는 메워지지 않습니다.
+1. **결합 길이 R**을 0.750 Å에 두고 표의 RHF "E − E(FCI)" 0.034850 Ha를 읽으세요{/* src: python/expected/correlation_h2_summary.txt (R = 0.75, RHF − FCI) */}. RMP2는 이 오차를 0.008389 Ha로 줄입니다{/* src: python/expected/moller_plesset_perturbation_theory_h2_mp2.txt (R = 0.75) */}.
+2. R을 2.000 Å로 옮기면 RHF 오차가 0.095686 Ha, RMP2 오차가 0.046422 Ha입니다{/* src: python/expected/correlation_h2_summary.txt (R = 2.00); python/expected/moller_plesset_perturbation_theory_h2_mp2.txt (R = 2.00) */}. 기준이 나빠지면 2차 보정으로는 메워지지 않습니다.
 3. R = 1.500 Å에서 **UHF ⟨S²⟩**가 0.5825입니다. 이 UHF를 기준으로 한 UMP2의 오차 0.030733 Ha는 RMP2의 0.023699 Ha보다 큽니다{/* src: python/expected/moller_plesset_perturbation_theory_h2_mp2.txt (R = 1.50 행); public/data/h2_dissociation.json (uhfS2) */}.
 
 <DissociationCurve client:visible curves={['RHF', 'UHF', 'FCI']} />
 
 ## 코드로 확인하기
 
-최소 기저 집합 H₂는 배치가 둘뿐이라 MP 급수를 손쉽게 고차까지 계산할 수 있습니다. R = 1.4 bohr에서 $E^{(2)}$는 −0.01316 Ha이고, MP8에서 FCI와 같아집니다. 간격이 0.1827 Ha로 좁은 R = 6.0 bohr에서는 MP12 오차가 8.56388 Ha로 커집니다. 마지막 열 $\lvert\lambda_b\rvert$가 1보다 작은 4.0 bohr부터 급수가 진동합니다{/* src: python/expected/moller_plesset_perturbation_theory_h2_series.txt */}.
+최소 기저 집합 H₂는 배치가 둘뿐이라 MP 급수를 손쉽게 고차까지 계산할 수 있습니다. R = 1.4 bohr에서 $E^{(2)}$는 −0.01316 Ha이고, MP8에서 FCI와 소수 다섯째 자리까지 같아집니다. 마지막 열 $\lvert\lambda_b\rvert$가 1보다 작은 4.0 bohr 이상에서는 MP4 오차가 MP3보다 커지고, 간격이 0.1827 Ha인 6.0 bohr에서는 MP12 오차가 8.56388 Ha에 이릅니다{/* src: python/expected/moller_plesset_perturbation_theory_h2_series.txt */}.
 
 <PyRunner client:visible module="hf_h2_sto3g" code={seriesCode} expected={seriesExpected} title="H₂/STO-3G의 MP 급수 — 수렴과 발산" />
 
 ## 계산화학 실무에서는
 
-MP2는 밀도 맞춤(RI)을 쓰면 큰 분자에도 적용할 수 있어, 구조 최적화, 상호작용 에너지, 이중 혼성 [[xc-functionals|범함수]]의 상관 항, 큰 기저 보정에 쓰입니다. MP3·MP4는 더 비싸지만 체계적으로 나아지지 않아 오늘날에는 CCSD(T)로 건너뛰는 경우가 많습니다.
+MP2는 밀도 맞춤(RI)을 쓰면 큰 분자에도 적용할 수 있어, 구조 최적화, 상호작용 에너지, 이중 혼성 [[xc-functionals|범함수]]의 상관 항, 큰 기저 보정에 쓰입니다. MP3·MP4는 더 비싸지만 위 표처럼 개선이 보장되지 않아, 더 높은 정확도가 필요하면 [[coupled-cluster-theory|CCSD(T)]]를 씁니다.
 
 - **좁은 간격과 결합 절단**: 분모가 작아지면 보정이 과해지고, 높은 차수의 급수는 진동하거나 발산합니다. 다참조 성격이 있으면 [[multireference-perturbation-theory|다참조 섭동 이론]]을 씁니다.
-- **스핀 오염된 기준**: UHF 기준의 UMP2는 섞인 다른 스핀 상태 때문에 급수 수렴이 느려집니다. 위 H₂에서 그 예를 보았습니다.
+- **스핀 오염된 기준**: UHF 기준의 UMP2는 섞여 들어온 다른 스핀 상태의 영향을 받습니다. 위 H₂의 1.500 Å에서 UMP2 오차가 RMP2보다 큰 것이 그 예입니다. 기준의 $\langle\hat S^2\rangle$를 먼저 확인합니다([[unrestricted-hartree-fock]]).
 - **비변분성**: MP2 에너지는 정확한 값보다 낮을 수도 있어 상한이 아닙니다.
 - **분산의 과대평가**: 쌓인 방향족 고리처럼 편극이 큰 계에서 MP2는 분산 인력을 지나치게 크게 주는 경향이 있습니다.
 - **느린 기저 수렴**: 상관 에너지 전반의 문제로, 외삽이나 [[explicitly-correlated-method|F12]]가 필요합니다.

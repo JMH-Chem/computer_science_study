@@ -185,7 +185,7 @@ $$
 \hat P = \sum_{\mu,\nu}\vert\mu\rangle\,(\mathbf{S}^{-1})_{\mu\nu}\,\langle\nu\vert
 $$
 
-$\hat P\vert\lambda\rangle = \sum_\mu\vert\mu\rangle(\mathbf{S}^{-1}\mathbf{S})_{\mu\lambda} = \vert\lambda\rangle$로 확인할 수 있습니다. 이 $\mathbf{S}^{-1}$이 일반화 고유값 문제에서 겹침 행렬이 등장하는 이유입니다.
+$\hat P\vert\lambda\rangle = \sum_\mu\vert\mu\rangle(\mathbf{S}^{-1}\mathbf{S})_{\mu\lambda} = \vert\lambda\rangle$로 확인할 수 있습니다. 이처럼 비직교 기저에서는 완전성 관계에 $\mathbf{S}^{-1}$이 끼어듭니다. 그래서 $\hat H\vert\psi\rangle = E\vert\psi\rangle$에 $\vert\psi\rangle = \sum_\nu c_\nu\vert\nu\rangle$을 넣고 $\langle\mu\vert$로 사영하면 $\sum_\nu H_{\mu\nu}c_\nu = E\sum_\nu S_{\mu\nu}c_\nu$, 곧 $\mathbf{H}\mathbf{c} = E\,\mathbf{S}\mathbf{c}$ 꼴의 일반화 고유값 문제가 됩니다.
 
 </Deeper>
 
@@ -221,7 +221,7 @@ $\hat P\vert\lambda\rangle = \sum_\mu\vert\mu\rangle(\mathbf{S}^{-1}\mathbf{S})_
 ## 흔한 오해
 
 <Callout type="misconception" title="⟨φ|ψ⟩와 ⟨ψ|φ⟩는 같은 값이다">
-두 값은 서로 켤레 복소수입니다. 실수 함수끼리의 내적에서만 같아집니다. 직접 해 보기의 출력에서 $\langle a\vert b\rangle$ = −0.5i, $\langle b\vert a\rangle$ = +0.5i로 부호가 다른 것이 그 예입니다. 브라는 켓을 단순히 거꾸로 쓴 것이 아니라 켤레 전치입니다.
+두 값은 서로 켤레 복소수입니다. 내적 값이 실수일 때(예: 실수 함수끼리의 내적)만 같아집니다. 직접 해 보기의 출력에서 $\langle a\vert b\rangle$ = −0.5i, $\langle b\vert a\rangle$ = +0.5i로 부호가 다른 것이 그 예입니다. 브라는 켓을 단순히 거꾸로 쓴 것이 아니라 켤레 전치입니다.
 </Callout>
 
 <Callout type="misconception" title="켓은 파동함수 ψ(x)를 달리 쓴 것일 뿐이다">
@@ -255,7 +255,7 @@ $\psi(x) = \langle x\vert\psi\rangle$은 같은 상태를 위치 기저에서 �
   question="물리학자 표기의 2전자 적분 ⟨12|12⟩를 화학자 표기로 바꾸면?"
   options={['(12|12)', '(12|21)', '(11|22)', '(21|21)']}
   answer={2}
-  explanation="⟨ij|kl⟩ = (ik|jl)이므로 ⟨12|12⟩ = (11|22)입니다. 전자 1이 오비탈 1, 전자 2가 오비탈 2에 있는 두 밀도 사이의 쿨롱 적분 J₁₂입니다. (12|12)는 교환 적분 K₁₂로, 표기를 섞으면 쿨롱과 교환이 뒤바뀝니다."
+  explanation="⟨ij|kl⟩ = (ik|jl)이므로 ⟨12|12⟩ = (11|22)입니다. 전자 1이 오비탈 1, 전자 2가 오비탈 2에 있는 두 밀도 사이의 쿨롱 적분 J₁₂입니다. (12|12)는 실수 오비탈에서 교환 적분 K₁₂로, 표기를 섞으면 쿨롱과 교환이 뒤바뀝니다."
 />
 
 <Quiz
