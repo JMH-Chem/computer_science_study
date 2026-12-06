@@ -157,7 +157,7 @@ _이 레벨에 개념이 없습니다._
 |---|---|---|---|
 | 기저 겹침 오차와 완전 기저 외삽 | Basis set superposition error and complete basis set extrapolation | MP2·CI·CC 개요, 비공유 상호작용 | 유한 기저 때문에 생기는 상호작용 에너지 오차의 보정과 완전 기저 극한으로의 외삽. |
 | 배치 상호작용 | Configuration interaction | MP2·CI·CC 개요, 반복 대각화와 데이비드슨 방법 | 들뜬 행렬식들의 선형 결합으로 파동함수를 확장하는 방법과 크기 일관성 문제. |
-| 결합 클러스터 이론 | Coupled-cluster theory | 배치 상호작용, 묄러–플레세트 섭동 이론 | 지수형 여기 연산자로 크기 일관적인 상관 파동함수를 만드는 고정밀 방법. |
+| 결합 클러스터 이론 | Coupled-cluster theory | 배치 상호작용, 묄러–플레세트 섭동 이론 | 지수형 들뜸 연산자로 크기 일관적인 상관 파동함수를 만드는 고정밀 방법. |
 | 밀도 맞춤과 RI 근사 | Density fitting (resolution of the identity) | 하트리–폭 방법, 행렬 분해 | 보조 기저로 전자 반발 적분을 분해해 계산 비용을 크게 줄이는 근사. |
 | DIIS 수렴 가속 | Direct inversion in the iterative subspace (DIIS) | SCF 반복과 수렴, 수치 최적화 | 이전 반복들의 오차 벡터를 외삽해 SCF 수렴을 빠르고 안정적으로 만드는 기법. |
 | 분산 보정 | Dispersion corrections | 교환–상관 범함수와 야곱의 사다리, 비공유 상호작용 | 범함수가 놓치는 장거리 분산 인력을 경험적 항이나 비국소 항으로 보완하는 방법. |

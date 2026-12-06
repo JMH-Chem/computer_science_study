@@ -455,7 +455,7 @@ concepts:
     level: 3
     tracks: [electronic-structure]
     prerequisites: [configuration-interaction, moller-plesset-perturbation-theory]
-    summary: "지수형 여기 연산자로 크기 일관적인 상관 파동함수를 만드는 고정밀 방법."
+    summary: "지수형 들뜸 연산자로 크기 일관적인 상관 파동함수를 만드는 고정밀 방법."
   - id: xc-functionals
     title: "교환–상관 범함수와 야곱의 사다리"
     titleEn: "Exchange–correlation functionals and Jacob's ladder"

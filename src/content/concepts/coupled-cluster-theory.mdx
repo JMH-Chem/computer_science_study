@@ -4,7 +4,7 @@ titleEn: Coupled-cluster theory
 aliases: [CC, CCD, CCSD, "CCSD(T)", CCSDT, coupled cluster, coupled-cluster theory, 결합 클러스터, T1 진단, T1 diagnostic, 황금 표준]
 level: 3
 tracks: [electronic-structure]
-summary: 지수형 여기 연산자로 크기 일관적인 상관 파동함수를 만드는 고정밀 방법.
+summary: 지수형 들뜸 연산자로 크기 일관적인 상관 파동함수를 만드는 고정밀 방법.
 prerequisites: [configuration-interaction, moller-plesset-perturbation-theory]
 related: [second-quantization, electron-correlation, post-hf-methods]
 applications: [noncovalent-interaction, benchmarking, method-basis-selection]
@@ -84,13 +84,13 @@ for N in [1, 2, 3, 4, 6, 8]:
 
 ## 왜 중요한가
 
-결합 클러스터(coupled cluster, CC) 이론은 HF 행렬식에 여기 연산자(excitation operator)의 지수 함수 $e^{\hat T}$를 작용시켜 상관 파동함수를 만드는 방법입니다. [[configuration-interaction|배치 상호작용]]이 잃는 크기 일관성을 되찾고, [[moller-plesset-perturbation-theory|MP 섭동 이론]]보다 체계적으로 정확합니다. 단일·이중 들뜸에 3중 들뜸을 섭동으로 더한 CCSD(T)는 작은 분자의 기준값을 만드는 표준 방법입니다.
+결합 클러스터(coupled cluster, CC) 이론은 HF 행렬식에 [[second-quantization|2차 양자화]]로 쓴 들뜸 연산자(excitation operator)의 지수 함수 $e^{\hat T}$를 작용시켜 상관 파동함수를 만드는 방법입니다. [[configuration-interaction|배치 상호작용]]이 잃는 크기 일관성을 되찾고, [[moller-plesset-perturbation-theory|MP 섭동 이론]]이 차수별로 잘라 더하는 특정 들뜸 등급의 항들을 무한 차수까지 모아 담습니다. 단일·이중 들뜸에 3중 들뜸을 섭동으로 더한 CCSD(T)는 작은 분자의 기준값을 만드는 표준 방법입니다.
 
 ## 직관으로 이해하기
 
 서로 관계없는 두 사건이 함께 일어날 확률은 각 확률의 곱입니다. CISD는 "분자 A에서 들뜸"과 "분자 B에서 들뜸"을 따로 목록에 올리지만, 둘이 동시에 일어난 경우는 목록 밖이라 계수를 주지 못합니다. CC는 동시 사건의 진폭을 각 진폭의 곱으로 자동으로 채웁니다. 비유가 틀리는 곳도 있습니다. 진폭은 확률이 아니며, 한 분자 안의 전자쌍들은 완전히 독립이 아니어서 곱으로 쓸 수 없는 몫(연결된 3중 들뜸 등)이 따로 남습니다.
 
-- CCSD는 단일·이중 여기 연산자만 쓰지만, 그 곱을 통해 4중·6중 들뜸 배치도 파동함수에 들어 있습니다.
+- CCSD는 단일·이중 들뜸 연산자만 쓰지만, 그 곱을 통해 4중·6중 들뜸 배치도 파동함수에 들어 있습니다.
 - 곱 구조 덕분에 떨어진 조각의 에너지가 정확히 더해집니다(크기 일관성).
 - 계수를 변분이 아니라 투영 방정식으로 정하므로 에너지는 상한이 아닙니다.
 - 기준 행렬식이 바닥 상태를 잘 대표할 때만 잘 맞습니다. 진폭이 커지면 그 전제가 깨졌다는 신호입니다.
@@ -109,7 +109,7 @@ $$
 \end{aligned}
 $$
 
-지수를 전개해 들뜸 수준별로 모으면 CI 계수와의 관계가 보입니다([[second-quantization]]).
+지수를 전개해 들뜸 수준별로 모으면 CI 계수와의 관계가 보입니다.
 
 $$
 \begin{aligned}
@@ -134,7 +134,7 @@ E = \langle\Phi_0\vert\bar H\vert\Phi_0\rangle \\
 \end{aligned}
 $$
 
-$\bar H$를 교환자로 전개하면($\bar H = \hat H + [\hat H, \hat T] + \tfrac12[[\hat H, \hat T], \hat T] + \cdots$) $\hat H$가 2체 연산자라 4중 교환자에서 끝납니다. 그래서 진폭 방정식은 진폭에 대한 4차 이하의 다항식이고, 에너지는 정확히 다음과 같습니다.
+$\bar H$를 교환자로 전개하면($\bar H = \hat H + [\hat H, \hat T] + \tfrac12[[\hat H, \hat T], \hat T] + \cdots$) 4중 교환자에서 끝납니다. 들뜸 연산자끼리는 서로 교환하므로 $\hat T$끼리는 축약되지 않고, 남는 교환자마다 $\hat T$가 $\hat H$와 적어도 한 번 축약되어야 합니다. 2체 연산자인 $\hat H$는 생성·소멸 연산자를 네 개까지만 가지므로 축약은 최대 네 번입니다. 그래서 진폭 방정식은 진폭에 대한 4차 이하의 다항식이고, 에너지는 정확히 다음과 같습니다.
 
 $$
 \begin{aligned}
@@ -175,7 +175,7 @@ $$
 \mathcal T_1 = \frac{\lVert\mathbf t_1\rVert}{\sqrt{N_{\text{corr}}}}
 $$
 
-$N_{\text{corr}}$는 상관에 참여하는 전자 수입니다. 닫힌 껍질 분자에서는 0.02를 넘으면 다참조 성격을 의심하는 기준이 흔히 쓰입니다{/* src: Lee & Taylor (1989), references */}.
+이 식은 닫힌 껍질 공간 오비탈 진폭 $t_i^a$ 기준이고, $N_{\text{corr}}$는 상관시킨 전자 수입니다. 스핀 오비탈 진폭으로 노름을 구하면 $\sqrt2$배가 되므로 $\lVert\mathbf t_1^{\text{spin}}\rVert/\sqrt{2N_{\text{corr}}}$로 씁니다. 아래 스크립트의 값도 공간 오비탈 진폭을 $\sqrt{2n_{\text{occ}}} = \sqrt{N_{\text{corr}}}$로 나눈 것입니다. 닫힌 껍질 분자에서는 0.02를 넘으면 다참조 성격을 의심하는 기준이 흔히 쓰입니다{/* src: Lee & Taylor (1989), references */}.
 
 <Deeper level={4} title="(T) 에너지 식의 구조">
 
@@ -264,7 +264,7 @@ CC 에너지는 변분 원리의 상한이 아니므로 낮다고 더 정확한 
 
 <Quiz
   client:visible
-  question="CCSD 계산에서 상관 전자 8개, 단일 진폭 벡터의 노름 ‖t₁‖ = 0.06입니다. T1 진단 값과 판단으로 알맞은 것은?"
+  question="CCSD 계산에서 상관 전자 8개, 닫힌 껍질 공간 오비탈 단일 진폭의 노름 ‖t₁‖ = 0.06입니다. T1 진단 값과 판단으로 알맞은 것은?"
   options={['0.0075, 단일 참조로 충분', '0.0212, 다참조 성격을 의심', '0.06, 다참조 성격을 의심', '0.0075, 다참조 성격을 의심']}
   answer={1}
   explanation="T1 = ‖t₁‖/√N_corr = 0.06/√8 = 0.0212로 흔히 쓰는 기준 0.02를 넘습니다. 0.0075는 √8 대신 8로 나눈 값이고, 0.06은 전자 수로 나누지 않은 값입니다."
