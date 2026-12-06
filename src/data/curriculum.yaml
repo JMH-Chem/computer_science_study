@@ -485,7 +485,7 @@ concepts:
     prerequisites: [hartree-fock, matrix-decomposition]
     summary: "보조 기저로 전자 반발 적분을 분해해 계산 비용을 크게 줄이는 근사."
   - id: basis-set-superposition-error
-    title: "기저 겹침 오차와 완전 기저 외삽"
+    title: "기저 집합 중첩 오차와 완전 기저 외삽"
     titleEn: "Basis set superposition error and complete basis set extrapolation"
     level: 3
     tracks: [electronic-structure]

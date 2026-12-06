@@ -155,7 +155,7 @@ _이 레벨에 개념이 없습니다._
 
 | 개념 | 영어 | 선수 개념 | 요약 |
 |---|---|---|---|
-| 기저 겹침 오차와 완전 기저 외삽 | Basis set superposition error and complete basis set extrapolation | MP2·CI·CC 개요, 비공유 상호작용 | 유한 기저 때문에 생기는 상호작용 에너지 오차의 보정과 완전 기저 극한으로의 외삽. |
+| 기저 집합 중첩 오차와 완전 기저 외삽 | Basis set superposition error and complete basis set extrapolation | MP2·CI·CC 개요, 비공유 상호작용 | 유한 기저 때문에 생기는 상호작용 에너지 오차의 보정과 완전 기저 극한으로의 외삽. |
 | 배치 상호작용 | Configuration interaction | MP2·CI·CC 개요, 반복 대각화와 데이비드슨 방법 | 들뜬 행렬식들의 선형 결합으로 파동함수를 확장하는 방법과 크기 일관성 문제. |
 | 결합 클러스터 이론 | Coupled-cluster theory | 배치 상호작용, 묄러–플레세트 섭동 이론 | 지수형 들뜸 연산자로 크기 일관적인 상관 파동함수를 만드는 고정밀 방법. |
 | 밀도 맞춤과 RI 근사 | Density fitting (resolution of the identity) | 하트리–폭 방법, 행렬 분해 | 보조 기저로 전자 반발 적분을 분해해 계산 비용을 크게 줄이는 근사. |
@@ -189,7 +189,7 @@ _이 레벨에 개념이 없습니다._
 |---|---|---|---|
 | 해석적 에너지 미분 | Analytic energy derivatives | 구조 최적화, 분자 적분 계산 알고리즘, 분자 성질: 쌍극자와 분극률 | 에너지의 핵 좌표 미분을 해석적으로 유도·구현해 최적화와 진동수 계산을 가능하게 한다. |
 | 밀도 행렬 재규격화군 | Density matrix renormalization group | 다참조 방법과 CASSCF, 텐서 분해와 저랭크 근사 | 행렬 곱 상태로 큰 활성 공간의 강한 상관을 다루는 방법. |
-| 명시적 상관 방법(F12) | Explicitly correlated (F12) methods | 결합 클러스터 이론, 기저 겹침 오차와 완전 기저 외삽 | 전자 간 거리를 파동함수에 직접 넣어 상관 에너지의 기저 수렴을 크게 가속하는 방법. |
+| 명시적 상관 방법(F12) | Explicitly correlated (F12) methods | 결합 클러스터 이론, 기저 집합 중첩 오차와 완전 기저 외삽 | 전자 간 거리를 파동함수에 직접 넣어 상관 에너지의 기저 수렴을 크게 가속하는 방법. |
 | 국소 상관 방법(DLPNO 등) | Local correlation methods (e.g., DLPNO) | 결합 클러스터 이론, 밀도 맞춤과 RI 근사 | 상관의 국소성을 이용해 쌍과 가상 공간을 압축하고 큰 분자의 상관 계산을 가능하게 한다. |
 | 다체 섭동 이론과 다이어그램 | Many-body perturbation theory and diagrams | 2차 양자화, 결합 클러스터 이론 | 다이어그램 기법으로 섭동 이론과 결합 클러스터 방정식을 체계적으로 유도하고 분류한다. |
 | 분자 적분 계산 알고리즘 | Molecular integral evaluation | 밀도 맞춤과 RI 근사, 수치 적분 | 기저 함수 사이의 전자 반발 적분을 점화식과 특수 함수로 효율적으로 계산하는 알고리즘. |
@@ -552,7 +552,7 @@ _이 레벨에 개념이 없습니다._
 | 계산 방법 벤치마킹 | Benchmarking computational methods | 교환–상관 범함수와 야곱의 사다리, MP2·CI·CC 개요, 확률과 통계 | 고정밀 기준값과 통계 지표로 방법과 기저 조합의 정확도를 체계적으로 평가한다. |
 | HPC와 작업 스케줄러 | HPC clusters and job schedulers | 양자화학 프로그램 사용 | 계산 클러스터의 구조와 작업 제출, 자원 요청, 모니터링 방법. |
 | MD 프로그램 사용 | Using molecular dynamics engines | 분자동역학, HPC와 작업 스케줄러 | 생체분자·재료용 MD 프로그램으로 계를 준비하고 시뮬레이션을 실행·분석한다. |
-| 방법·기저 선택 전략 | Choosing methods and basis sets | 계산 방법 벤치마킹, 기저 겹침 오차와 완전 기저 외삽 | 목표 성질, 계의 크기, 비용을 고려해 적절한 방법과 기저를 고르는 지침. |
+| 방법·기저 선택 전략 | Choosing methods and basis sets | 계산 방법 벤치마킹, 기저 집합 중첩 오차와 완전 기저 외삽 | 목표 성질, 계의 크기, 비용을 고려해 적절한 방법과 기저를 고르는 지침. |
 | 병렬 계산 기초 | Fundamentals of parallel computing | HPC와 작업 스케줄러 | 공유·분산 메모리 병렬화와 확장성, 계산 프로그램의 병렬 설정 요령. |
 | 주기계 프로그램 사용 | Using periodic DFT programs | 주기계 DFT 계산, HPC와 작업 스케줄러 | 평면파 코드의 입력 구성, 수렴 매개변수 점검, 결과 후처리 방법. |
 | 재현성과 데이터 관리 | Reproducibility and data management | 워크플로 자동화 | 입력, 출력, 소프트웨어 환경을 기록·보관해 계산을 재현 가능하고 공유 가능하게 만든다. |

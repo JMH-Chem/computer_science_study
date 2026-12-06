@@ -106,7 +106,7 @@ $\hat T_2$에서 자른 CCSD도 $\tfrac12\hat T_2^2$ 항을 통해 두 쌍 들�
 {/* src: python/expected/posthf_size_consistency.txt (scripts/examples/posthf_size_consistency.py, PySCF 2.15.1) */}
 
 1. 전자가 2개인 He 원자에서는 CISD가 곧 FCI이므로, 단량체의 CISD와 CCSD 에너지가 같습니다.
-2. 이량체의 정확한 파동함수에는 두 원자가 동시에 이중 들뜸한 배치, 곧 4중 들뜸이 필요합니다. CISD는 이를 잘라 버려 0.2910 kcal/mol 높게 나옵니다.
+2. 이합체의 정확한 파동함수에는 두 원자가 동시에 이중 들뜸한 배치, 곧 4중 들뜸이 필요합니다. CISD는 이를 잘라 버려 0.2910 kcal/mol 높게 나옵니다.
 3. CCSD는 $\tfrac12\hat T_2^2$가 그 배치를 두 이중 들뜸의 곱으로 담아 차이가 0입니다.
 
 </Deeper>
@@ -213,7 +213,7 @@ MP2 에너지는 어떤 시도 파동함수의 기댓값이 아니므로 변분 
   client:visible
   question="100 Å 떨어진 He 두 개의 CISD 에너지가 He 원자 하나의 2배보다 0.29 kcal/mol 높게 나왔습니다. 원인은?"
   options={[
-    '이량체의 SCF가 대칭이 깨진 다른 해로 수렴해 에너지가 높아졌다',
+    '이합체의 SCF가 대칭이 깨진 다른 해로 수렴해 에너지가 높아졌다',
     'CISD가 두 원자의 동시 이중 들뜸(4중 들뜸)을 빼기 때문',
     '100 Å에서도 두 He 원자가 서로 끌어당긴다',
     '두 원자의 기저 함수가 서로 겹쳐 기저 집합 중첩 오차가 생겼다',

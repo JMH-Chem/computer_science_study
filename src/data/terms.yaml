@@ -1308,3 +1308,112 @@ terms:
     avoid:
       - 영점에너지
     def: 양자 진동자가 바닥 상태에서도 갖는 최소 에너지.
+  - ko: 이합체
+    en: dimer
+    avoid:
+      - 이량체
+    def: 같은 종류의 두 분자나 원자가 약하게 또는 화학 결합으로 묶인 것.
+  - ko: 가려막기
+    en: screening
+    avoid:
+      - 가림
+    def: 안쪽 전자가 핵전하를 가려 바깥 전자가 느끼는 인력이 줄어드는 효과.
+  - ko: 유효 핵전하
+    en: effective nuclear charge
+    def: 다른 전자의 가려막기를 뺀 뒤 전자가 실제로 느끼는 핵전하.
+  - ko: 훈트 규칙
+    en: Hund's rule
+    def: 축퇴된 오비탈에는 스핀이 나란하도록 전자가 하나씩 먼저 들어간다는 규칙.
+  - ko: 속도 법칙
+    en: rate law
+    def: 반응 속도를 농도의 함수로 나타낸 식.
+  - ko: 반응 차수
+    en: reaction order
+    def: 속도 법칙에서 농도에 붙는 지수.
+  - ko: 활성화 에너지
+    en: activation energy
+    def: 아레니우스 식에서 속도 상수의 온도 의존을 정하는 에너지.
+  - ko: 아레니우스 식
+    en: Arrhenius equation
+    def: 속도 상수의 온도 의존을 지수 꼴로 나타낸 경험식.
+  - ko: 속도 결정 단계
+    en: rate-determining step
+    def: 여러 단계 반응에서 전체 속도를 좌우하는 가장 느린 단계.
+  - ko: 축퇴도
+    en: degeneracy
+    def: 같은 에너지를 갖는 상태의 수.
+  - ko: 회전 상수
+    en: rotational constant
+    def: 회전 준위 간격을 정하는 상수로 관성 모멘트에 반비례한다.
+  - ko: 드브로이 파장
+    en: de Broglie wavelength
+    def: 운동량 p인 입자에 대응하는 파장 h/p.
+  - ko: 유니터리 행렬
+    en: unitary matrix
+    def: 켤레 전치가 역행렬인 행렬.
+  - ko: 브라
+    en: bra
+    def: 켓에 대응하는 쌍대 벡터.
+  - ko: 켓
+    en: ket
+    def: 양자 상태를 나타내는 벡터.
+  - ko: 완전성 관계
+    en: completeness relation
+    def: 완전한 기저의 사영 연산자를 모두 더하면 항등 연산자가 된다는 관계.
+  - ko: 대칭 직교화
+    en: symmetric orthogonalization
+    def: 겹침 행렬의 역제곱근으로 기저를 직교화하는 방법.
+  - ko: 정준 직교화
+    en: canonical orthogonalization
+    def: 겹침 행렬의 고유벡터로 직교화하면서 작은 고유값 방향을 버리는 방법.
+  - ko: 조건수
+    en: condition number
+    def: 행렬의 가장 큰 고유값과 가장 작은 고유값의 비.
+  - ko: 신뢰 영역
+    en: trust region
+    def: 모형 함수를 믿을 수 있다고 보는 범위 안에서만 걸음을 정하는 최적화 방식.
+  - ko: 에르고딕 가정
+    en: ergodic hypothesis
+    def: 충분히 긴 시간 평균이 앙상블 평균과 같다는 가정.
+  - ko: 대정준 앙상블
+    en: grand canonical ensemble
+    def: 화학 퍼텐셜, 부피, 온도가 일정한 앙상블.
+  - ko: 브릴루앙 정리
+    en: Brillouin theorem
+    def: 하트리–폭 행렬식과 단일 들뜸 행렬식 사이의 해밀토니안 행렬 원소가 0이라는 정리.
+  - ko: 축약 밀도 행렬
+    en: reduced density matrix
+    def: 파동함수에서 일부 전자의 좌표만 남기고 적분해 얻는 밀도 행렬.
+  - ko: 자연 오비탈
+    en: natural orbital
+    def: 1체 축약 밀도 행렬을 대각화하는 오비탈.
+  - ko: 멱등성
+    en: idempotency
+    def: 두 번 곱해도 자기 자신이 되는 성질.
+  - ko: T1 진단
+    en: T1 diagnostic
+    def: 결합 클러스터 단일 진폭의 크기로 단일 참조 기술의 타당성을 가늠하는 지표.
+  - ko: 데이비드슨 보정
+    en: Davidson correction
+    def: CISD 에너지에 4중 들뜸의 기여를 어림해 더하는 보정.
+  - ko: 유령 원자
+    en: ghost atom
+    def: 기저 함수만 두고 핵과 전자는 없는 자리.
+  - ko: 교환 반발
+    en: exchange repulsion
+    def: 겹친 전자 구름 사이에서 파울리 원리 때문에 생기는 단거리 반발.
+  - ko: π 쌓임
+    en: π stacking
+    def: 방향족 고리가 면을 마주하거나 어긋나게 쌓이는 비공유 상호작용.
+  - ko: 수소 결합
+    en: hydrogen bond
+    def: 전기 음성 원자에 붙은 수소와 다른 전기 음성 원자 사이의 인력.
+  - ko: 스핀 분극
+    en: spin polarization
+    def: α와 β 전자의 공간 분포가 서로 달라지는 것.
+  - ko: 감쇠 함수
+    en: damping function
+    def: 짧은 거리에서 분산 보정을 줄여 발산과 이중 계산을 막는 함수.
+  - ko: 대칭 적응 섭동 이론
+    en: symmetry-adapted perturbation theory
+    def: 상호작용 에너지를 정전기, 교환, 유도, 분산 성분으로 직접 계산하는 섭동 이론.
