@@ -1,0 +1,8 @@
+RHF orbitals
+  <Phi0|H|S> = 0.00000000  <Phi0|H|D> = 0.21126896  <S|H|D> = 0.31497515
+  E(Phi0) = -2.86065872  E(Phi0+S) = -2.86065872  E(Phi0+D) = -2.88001290  E(FCI) = -2.88070841
+  FCI coefficients c0, cS, cD = 0.995236 0.024198 -0.094449
+core-guess orbitals
+  <Phi0|H|S> = -0.32078183  <Phi0|H|D> = 0.12052633  <S|H|D> = 0.04521512
+  E(Phi0) = -2.77499312  E(Phi0+S) = -2.87383627  E(Phi0+D) = -2.78129996  E(FCI) = -2.88070841
+  FCI coefficients c0, cS, cD = 0.954191 0.294393 -0.053405

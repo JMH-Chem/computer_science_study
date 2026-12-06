@@ -1,0 +1,10 @@
+RHF/STO-3G H2, R = 1.4 bohr
+  Tr(PS) = 2.0000000000
+  max|PSP - 2P| = 0.0e+00
+  max|PP - 2P|  = 0.478923
+two-configuration CI: natural occupations n, idempotency of d = gamma/2
+  R =  1.4 bohr  n = 1.9746 0.0254  Tr(gamma) = 2.0000  max|dd - d| = 0.0125
+  R =  4.0 bohr  n = 1.3561 0.6439  Tr(gamma) = 2.0000  max|dd - d| = 0.2183
+  R = 10.0 bohr  n = 1.0003 0.9997  Tr(gamma) = 2.0000  max|dd - d| = 0.2500
+  pure  |psi><psi|  diag = 0.50 0.50  off-diag = 0.50  Tr(rho^2) = 1.00
+  mixed 50:50       diag = 0.50 0.50  off-diag = 0.00  Tr(rho^2) = 0.50
