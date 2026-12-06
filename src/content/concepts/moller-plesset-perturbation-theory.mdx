@@ -1,0 +1,245 @@
+---
+title: 묄러–플레세트 섭동 이론
+titleEn: Møller–Plesset perturbation theory
+aliases: [MP, MPn, MP2, MP3, MP4, Moller-Plesset perturbation theory, Møller–Plesset, RMP2, UMP2, 2차 묄러–플레세트]
+level: 3
+tracks: [electronic-structure]
+summary: 평균장 연산자를 기준 해밀토니안으로 삼은 섭동 전개로 상관 에너지를 구하는 방법.
+prerequisites: [post-hf-methods, perturbation-theory]
+related: [electron-correlation, density-fitting, many-body-perturbation-theory]
+applications: [noncovalent-interaction, xc-functionals]
+contrasts: [configuration-interaction]
+estimatedMinutes: 50
+references:
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 6장 (레일리–슈뢰딩거 섭동 이론, 묄러–플레세트 분할, MP2의 스핀 오비탈·공간 오비탈 식)"
+  - text: "Helgaker, Jørgensen & Olsen, Molecular Electronic-Structure Theory, 14장 (섭동 이론, MP 급수의 수렴)"
+  - text: "C. Møller, M. S. Plesset, Physical Review 46, 618 (1934)"
+  - text: "이 사이트의 계산 출력: python/expected/moller_plesset_perturbation_theory_series.txt(scripts/examples/moller_plesset_perturbation_theory_series.py), python/expected/moller_plesset_perturbation_theory_h2_mp2.txt(scripts/examples/moller_plesset_perturbation_theory_h2_mp2.py), python/expected/moller_plesset_perturbation_theory_h2_series.txt, public/data/h2_dissociation.json"
+status: published
+reviewed: false
+---
+
+import DissociationCurve from '../../components/viz/DissociationCurve';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import seriesExpected from '../../../python/expected/moller_plesset_perturbation_theory_h2_series.txt?raw';
+
+export const seriesCode = `import numpy as np
+import hf_h2_sto3g as m
+
+# H₂/STO-3G의 두 배치 {Φ0 = σg², D = σu²}에서 MP 급수를 차수별로 계산합니다.
+# H0 = 폭 연산자의 합: Φ0와 D의 0차 에너지는 2ε_g, 2ε_u(대각).  V = H − H0.
+def mp_series(R, nmax=12):
+    rhf = m.run_scf(R=R, verbose=False)
+    C, eps = rhf["coefficients"], rhf["orbital_energies"]
+    centers, _ = m.h2_geometry(R)
+    eri = m.two_electron_integrals(centers, [m.contracted_1s(1.24)] * 2)
+    h = C.T @ rhf["Hcore"] @ C
+    g = np.einsum("ap,bq,cr,ds,abcd->pqrs", C, C, C, C, eri)
+    H = np.array([[2 * h[0, 0] + g[0, 0, 0, 0], g[0, 1, 0, 1]],
+                  [g[0, 1, 0, 1], 2 * h[1, 1] + g[1, 1, 1, 1]]])
+    H0 = np.diag([2 * eps[0], 2 * eps[1]])
+    V = H - H0
+    E = [H0[0, 0], V[0, 0]]                      # E(0), E(1): 합이 RHF 전자 에너지
+    psi = [np.array([1.0, 0.0])]
+    for n in range(1, nmax):                     # 레일리–슈뢰딩거 점화식(중간 규격화)
+        rhs = V @ psi[n - 1] - sum(E[k] * psi[n - k] for k in range(1, n + 1))
+        psi.append(np.array([0.0, rhs[1] / (E[0] - H0[1, 1])]))
+        E.append((V @ psi[n])[0])
+    exact = np.linalg.eigvalsh(H)[0]
+    # H0 + λV 의 두 고유값이 복소 λ에서 만나는 분기점까지의 거리 |λ_b| (1보다 작으면 발산)
+    d0, dv = H0[1, 1] - H0[0, 0], V[1, 1] - V[0, 0]
+    lam_b = abs(d0) / np.sqrt(dv**2 + 4 * V[0, 1] ** 2)
+    return np.cumsum(E) - exact, eps[1] - eps[0], E[2], exact - H[0, 0], lam_b
+
+print("R/bohr  gap/Ha    E(2)/Ha  Ecorr/Ha  MP2-FCI   MP3-FCI   MP4-FCI   MP8-FCI  MP12-FCI  |lam_b|")
+for R in [1.4, 2.0, 3.0, 4.0, 5.0, 6.0]:
+    err, gap, e2, ecorr, lam_b = mp_series(R)
+    print(f"{R:5.1f} {gap:8.4f} {e2:9.5f} {ecorr:9.5f}"
+          + "".join(f" {round(err[n], 5) + 0.0:9.5f}" for n in (2, 3, 4, 8, 12)) + f" {lam_b:8.3f}")
+
+# 바꿔 보기
+#   E(2) 를 손으로: K²/(2(ε_g − ε_u)), K = g[0, 1, 0, 1].  gap 이 작아지면 E(2) 는?
+#   R 목록에 8.0, 10.0 을 넣으면 MP12 − FCI 는 어떻게 되나요?
+#   nmax=30 으로 늘리면 R = 3.0 과 4.0 의 급수는? |lam_b| 와 맞춰 보세요.
+`;
+
+## 왜 중요한가
+
+묄러–플레세트 섭동 이론(Møller–Plesset perturbation theory, MP)은 [[hartree-fock|하트리–폭(HF)]]의 폭 연산자 합을 0차 해밀토니안으로 두고, 나머지 전자 반발을 [[perturbation-theory|섭동]]으로 더하는 방법입니다. 2차에서 자른 MP2는 상관을 넣는 가장 싼 파동함수 방법이라 [[noncovalent-interaction|비공유 상호작용]] 계산, 이중 혼성 범함수, 큰 기저의 보정에 널리 쓰입니다. 이 본문은 [[post-hf-methods]]에서 결과만 본 MP2 식이 어디서 나오는지와 급수가 언제 무너지는지를 다룹니다.
+
+## 직관으로 이해하기
+
+기차 시간표를 짜는 일에 비유해 보겠습니다. 먼저 모든 열차가 평균 속도로 달린다고 보고 시간표를 짭니다(HF). 실제 운행과의 차이는 작은 보정이라 보고, 1차·2차 보정을 차례로 더합니다. 이 방법은 기준 시간표가 실제와 가까울 때 빠르게 맞아 들어갑니다. 두 노선이 거의 같은 시각에 같은 선로를 쓰려는 경우처럼 기준이 애매하면, 보정을 더할수록 오히려 크게 흔들립니다. 비유가 틀리는 곳은 0차 시간표입니다. MP의 0차 에너지는 그 자체로 물리적 의미가 없고, 1차까지 더해야 HF 에너지가 됩니다.
+
+- 2차 보정이 상관 에너지의 첫 항이며, 전자 두 개가 함께 빈 오비탈로 옮겨 가는 이중 들뜸만 기여합니다.
+- 보정의 크기는 오비탈 에너지 간격에 반비례합니다. 간격이 좁으면 보정이 지나치게 커집니다.
+- 차수를 올린다고 언제나 나아지지는 않습니다. 급수는 진동하거나 발산할 수 있습니다.
+- 각 차수의 에너지는 크기 일관적이지만 변분적이지 않습니다.
+
+## 수식으로 보기
+
+스핀 오비탈 관례를 씁니다. $i, j$는 점유, $a, b$는 가상 스핀 오비탈, $\varepsilon$은 캐노니컬 HF 오비탈 에너지, $\langle ij\Vert ab\rangle = \langle ij\vert ab\rangle - \langle ij\vert ba\rangle$입니다.
+
+### 해밀토니안의 분할
+
+$$
+\hat H = \hat H_0 + \hat V, \qquad
+\hat H_0 = \sum_{k=1}^{N}\hat f(k)
+$$
+
+캐노니컬 HF 오비탈로 만든 모든 행렬식 $\Phi_K$는 $\hat H_0$의 고유함수이고, 고유값은 $\Phi_K$에 들어 있는 오비탈 에너지의 합입니다. 섭동 $\hat V$는 실제 전자 반발에서 평균장 퍼텐셜을 뺀 것입니다. 앞 두 차수를 더하면 HF 에너지가 됩니다.
+
+$$
+\begin{aligned}
+E^{(0)} &= \sum_i \varepsilon_i, \qquad E^{(1)} = -\tfrac12\sum_{ij}\langle ij\Vert ij\rangle \\
+E^{(0)} + E^{(1)} &= E_{\text{HF}}
+\end{aligned}
+$$
+
+물 분자(6-31G, 산소 1s 동결)에서 $E^{(0)}$는 −47.37635230 Ha로 HF 에너지 −75.98397885 Ha와 전혀 다르지만, $E^{(1)}$을 더하면 $3\times10^{-14}$ Ha 안에서 같아집니다{/* src: python/expected/moller_plesset_perturbation_theory_series.txt (R(O–H) = 0.958 Å: E(0), E(0)+E(1), difference = 2.8e-14; 핵 반발은 E(1)에 넣음) */}.
+
+### MP2 에너지
+
+$$
+E^{(2)} = \sum_{i<j,\,a<b}\frac{\lvert\langle ij\Vert ab\rangle\rvert^2}{\varepsilon_i + \varepsilon_j - \varepsilon_a - \varepsilon_b}
+= \frac14\sum_{ijab}\frac{\lvert\langle ij\Vert ab\rangle\rvert^2}{\varepsilon_i + \varepsilon_j - \varepsilon_a - \varepsilon_b}
+$$
+
+닫힌 껍질 RHF에서 스핀을 적분하면 공간 오비탈 $i, j, a, b$와 화학자 표기 $(ia\vert jb)$로 쓴 식이 됩니다.
+
+$$
+E^{(2)} = \sum_{ijab}\frac{(ia\vert jb)\big[2(ia\vert jb) - (ib\vert ja)\big]}{\varepsilon_i + \varepsilon_j - \varepsilon_a - \varepsilon_b}
+$$
+
+분모는 0차 들뜸 에너지의 음수라 언제나 음수이므로 $E^{(2)} \le 0$입니다. 물 분자(6-31G)에서 레일리–슈뢰딩거 점화식으로 구한 $E^{(2)}$와 PySCF의 MP2 상관 에너지는 모두 −0.12783304 Ha입니다{/* src: python/expected/moller_plesset_perturbation_theory_series.txt (R(O–H) = 0.958 Å, E(2) from recursion, pyscf MP2 e_corr) */}.
+
+<Deeper level={4} title="레일리–슈뢰딩거 2차 식에서 스핀 오비탈·공간 오비탈 MP2 식까지">
+
+1. 2차 에너지는 $E^{(2)} = \sum_{K\ne0}\lvert\langle\Phi_K\vert\hat V\vert\Phi_0\rangle\rvert^2/(E_0^{(0)} - E_K^{(0)})$입니다.
+2. $\hat H_0$가 행렬식 기저에서 대각이므로 $K \ne 0$이면 $\langle\Phi_K\vert\hat V\vert\Phi_0\rangle = \langle\Phi_K\vert\hat H\vert\Phi_0\rangle$입니다.
+3. 단일 들뜸은 브릴루앙 정리로 0입니다([[configuration-interaction]]). 삼중 이상은 슬레이터–콘던 규칙으로 0입니다. 남는 이중 들뜸의 원소는 $\langle\Phi_{ij}^{ab}\vert\hat H\vert\Phi_0\rangle = \langle ab\Vert ij\rangle$입니다.
+4. 분모는 $E_0^{(0)} - E_{ij}^{ab(0)} = \varepsilon_i + \varepsilon_j - \varepsilon_a - \varepsilon_b$입니다.
+5. 서로 다른 이중 들뜸은 $i<j$, $a<b$로 한 번씩 셉니다. 제한 없는 합으로 바꾸면 $(i, j)$와 $(a, b)$의 순서마다 같은 항이 네 번 나오므로 $\tfrac14$이 붙습니다.
+6. 스핀을 적분합니다. 반대 스핀 쌍($\alpha\beta\to\alpha\beta$)에서는 교환 적분이 스핀 직교로 사라져 $\langle ij\Vert ab\rangle = (ia\vert jb)$입니다. 이런 배정이 네 가지($\alpha\beta\alpha\beta$, $\beta\alpha\beta\alpha$는 $(ia\vert jb)$, $\alpha\beta\beta\alpha$, $\beta\alpha\alpha\beta$는 $-(ib\vert ja)$)라 $\tfrac14$과 합쳐 다음이 남습니다.
+
+$$
+E^{(2)}_{\uparrow\downarrow} = \sum_{ijab}\frac{(ia\vert jb)^2}{D_{ijab}}, \qquad D_{ijab} = \varepsilon_i + \varepsilon_j - \varepsilon_a - \varepsilon_b
+$$
+
+7. 같은 스핀 쌍은 $\alpha\alpha$, $\beta\beta$ 두 가지이고 $\langle ij\Vert ab\rangle = (ia\vert jb) - (ib\vert ja)$입니다.
+
+$$
+E^{(2)}_{\uparrow\uparrow} = \frac12\sum_{ijab}\frac{\big[(ia\vert jb) - (ib\vert ja)\big]^2}{D_{ijab}}
+= \sum_{ijab}\frac{(ia\vert jb)^2 - (ia\vert jb)(ib\vert ja)}{D_{ijab}}
+$$
+
+둘째 등호에서 $a \leftrightarrow b$를 바꿔도 분모가 같다는 것을 썼습니다. 6과 7을 더하면 공간 오비탈 식이 나옵니다.
+
+</Deeper>
+
+### 높은 차수와 급수의 발산
+
+같은 물 분자에서 두 O–H 결합을 함께 늘이며 MP 급수를 15차까지 계산해 같은 공간의 FCI와 비교했습니다. HOMO–LUMO 간격은 0.704940 Ha, 0.559333 Ha, 0.397728 Ha로 좁아집니다.
+
+| R(O–H) | MP2 | MP3 | MP4 | MP5 | MP10 | MP15 |
+|---|---|---|---|---|---|---|
+| 0.958 Å | 5.126 | 4.057 | 0.796 | 0.355 | 0.002 | 0.000 |
+| 1.437 Å | 11.965 | 14.599 | 3.351 | 2.598 | 0.041 | −0.002 |
+| 1.916 Å | 28.625 | 40.259 | 9.002 | 8.786 | −0.587 | −0.059 |
+
+{/* src: python/expected/moller_plesset_perturbation_theory_series.txt (MPn − FCI, kcal/mol; HOMO/LUMO gap 줄) */}
+
+값은 MPn − FCI(kcal/mol)입니다. 결합을 늘이면 MP3이 MP2보다 나빠지고, 1.916 Å에서는 부호를 바꾸며 진동합니다. 급수를 끝까지 더하면 수렴하더라도, 실제로 쓰는 낮은 차수에서는 차수를 올리는 것이 체계적인 개선이 아닙니다.
+
+<Deeper level={5} title="급수가 수렴하는 조건: 복소 λ 평면의 분기점">
+
+1. $\hat H(\lambda) = \hat H_0 + \lambda\hat V$의 바닥 에너지 $E(\lambda)$를 $\lambda$에 대해 테일러 전개한 것이 MP 급수이고, 물리적 답은 $\lambda = 1$입니다. 급수는 $\lambda = 0$에서 가장 가까운 특이점까지의 거리 $\lvert\lambda_b\rvert$가 1보다 클 때만 $\lambda = 1$에서 수렴합니다.
+2. 특이점은 두 고유값이 복소 $\lambda$에서 만나는 분기점입니다. 두 배치 모형에서 $\hat H_0 = \mathrm{diag}(a_0, a_1)$, $\hat V$의 대각 원소 $v_{00}$, $v_{11}$과 비대각 원소 $K$를 두고 $d_0 = a_1 - a_0$, $d_v = v_{11} - v_{00}$이라 하면, 고유값이 만나는 조건은 다음과 같습니다.
+
+$$
+(d_0 + \lambda d_v)^2 + 4\lambda^2K^2 = 0
+\;\Rightarrow\;
+\lvert\lambda_b\rvert = \frac{\lvert d_0\rvert}{\sqrt{d_v^2 + 4K^2}}
+$$
+
+3. 0차 간격 $d_0$가 줄거나 결합 $K$가 커지면 $\lvert\lambda_b\rvert$가 1 아래로 내려가 급수가 발산합니다. 아래 실습의 마지막 열이 이 값입니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+위젯은 H₂/cc-pVDZ의 RHF, UHF, FCI 곡선입니다. MP2는 위젯에 없으므로 같은 R에서 계산한 MP2 오차를 옆에 적었습니다{/* src: python/expected/moller_plesset_perturbation_theory_h2_mp2.txt (RMP2−FCI, UMP2−FCI 열; RHF 값이 h2_dissociation.json 과 같음을 같은 파일에서 확인) */}.
+
+1. **결합 길이 R**을 0.750 Å에 두고 표의 RHF "E − E(FCI)" 0.034850 Ha를 읽으세요. RMP2는 이 오차를 0.008389 Ha로 줄입니다.
+2. R을 2.000 Å로 옮기면 RHF 오차가 0.095686 Ha, RMP2 오차가 0.046422 Ha입니다. 기준이 나빠지면 2차 보정으로는 메워지지 않습니다.
+3. R = 1.500 Å에서 **UHF ⟨S²⟩**가 0.5825입니다. 이 UHF를 기준으로 한 UMP2의 오차 0.030733 Ha는 RMP2의 0.023699 Ha보다 큽니다{/* src: python/expected/moller_plesset_perturbation_theory_h2_mp2.txt (R = 1.50 행); public/data/h2_dissociation.json (uhfS2) */}.
+
+<DissociationCurve client:visible curves={['RHF', 'UHF', 'FCI']} />
+
+## 코드로 확인하기
+
+최소 기저 집합 H₂는 배치가 둘뿐이라 MP 급수를 손쉽게 고차까지 계산할 수 있습니다. R = 1.4 bohr에서 $E^{(2)}$는 −0.01316 Ha이고, MP8에서 FCI와 같아집니다. 간격이 0.1827 Ha로 좁은 R = 6.0 bohr에서는 MP12 오차가 8.56388 Ha로 커집니다. 마지막 열 $\lvert\lambda_b\rvert$가 1보다 작은 4.0 bohr부터 급수가 진동합니다{/* src: python/expected/moller_plesset_perturbation_theory_h2_series.txt */}.
+
+<PyRunner client:visible module="hf_h2_sto3g" code={seriesCode} expected={seriesExpected} title="H₂/STO-3G의 MP 급수 — 수렴과 발산" />
+
+## 계산화학 실무에서는
+
+MP2는 밀도 맞춤(RI)을 쓰면 큰 분자에도 적용할 수 있어, 구조 최적화, 상호작용 에너지, 이중 혼성 [[xc-functionals|범함수]]의 상관 항, 큰 기저 보정에 쓰입니다. MP3·MP4는 더 비싸지만 체계적으로 나아지지 않아 오늘날에는 CCSD(T)로 건너뛰는 경우가 많습니다.
+
+- **좁은 간격과 결합 절단**: 분모가 작아지면 보정이 과해지고, 높은 차수의 급수는 진동하거나 발산합니다. 다참조 성격이 있으면 [[multireference-perturbation-theory|다참조 섭동 이론]]을 씁니다.
+- **스핀 오염된 기준**: UHF 기준의 UMP2는 섞인 다른 스핀 상태 때문에 급수 수렴이 느려집니다. 위 H₂에서 그 예를 보았습니다.
+- **비변분성**: MP2 에너지는 정확한 값보다 낮을 수도 있어 상한이 아닙니다.
+- **분산의 과대평가**: 쌓인 방향족 고리처럼 편극이 큰 계에서 MP2는 분산 인력을 지나치게 크게 주는 경향이 있습니다.
+- **느린 기저 수렴**: 상관 에너지 전반의 문제로, 외삽이나 [[explicitly-correlated-method|F12]]가 필요합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="MP 급수는 차수를 올릴수록 정확한 답에 단조롭게 다가간다">
+물 분자를 1.437 Å로 늘이면 MP3 오차 14.599 kcal/mol이 MP2의 11.965 kcal/mol보다 큽니다{/* src: python/expected/moller_plesset_perturbation_theory_series.txt */}. 급수의 거동은 0차 간격과 섭동의 크기가 정하고, 수렴 반경이 1보다 작으면 발산합니다.
+</Callout>
+
+<Callout type="misconception" title="0차 에너지가 HF 에너지이고 1차 보정부터 상관이다">
+0차 에너지는 오비탈 에너지의 합이라 전자 반발을 두 번 셉니다. 물에서 −47.38 Ha로 HF 에너지와 28 Ha 넘게 다릅니다{/* src: python/expected/moller_plesset_perturbation_theory_series.txt (E(0) = −47.37635230, E(RHF) = −75.98397885) */}. 1차까지 더해야 HF 에너지이고, 상관은 2차부터입니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="두 배치 H₂에서 K = (σgσu|σgσu) = 0.1813 Ha, εu − εg = 1.2485 Ha입니다. E⁽²⁾ = K² / (2(εg − εu))는?"
+  options={['−0.0263 Ha', '−0.1452 Ha', '−0.0132 Ha', '+0.0132 Ha']}
+  answer={2}
+  explanation="K² = 0.03287, 분모 2 × (−1.2485) = −2.497이므로 E⁽²⁾ = −0.0132 Ha입니다(실습의 −0.01316 Ha). 분모의 2는 두 전자가 함께 들뜨기 때문이고, 이를 빼면 −0.0263 Ha가 됩니다. 분모가 음수라 부호는 언제나 음입니다."
+/>
+
+<Quiz
+  client:visible
+  question="MP 분할에서 E⁽⁰⁾ + E⁽¹⁾은 무엇과 같나요?"
+  options={['FCI 에너지', 'HF 에너지', '오비탈 에너지의 합', 'MP2 상관 에너지']}
+  answer={1}
+  explanation="E⁽⁰⁾는 점유 오비탈 에너지의 합으로 전자 반발을 두 번 셉니다. E⁽¹⁾ = ⟨Φ₀|V|Φ₀⟩가 그 중복을 빼 주어 합이 HF 에너지가 됩니다. 상관은 E⁽²⁾부터 들어갑니다."
+/>
+
+<Quiz
+  client:visible
+  question="MP2 에너지에 기여하는 들뜬 행렬식은?"
+  options={['단일 들뜸만', '단일과 이중 들뜸', '이중 들뜸만', '모든 들뜸']}
+  answer={2}
+  explanation="단일 들뜸은 브릴루앙 정리로 ⟨Φᵢᵃ|V|Φ₀⟩ = 0이고, 삼중 이상은 2체 연산자인 V와 원소가 0입니다. 단일·삼중 들뜸은 MP4부터 간접적으로 들어옵니다."
+/>
+
+<Quiz
+  client:visible
+  question="H₂/STO-3G 실습에서 R = 6.0 bohr의 |λ_b|가 0.527입니다. 이 값이 뜻하는 것은?"
+  options={[
+    'MP2가 FCI 상관 에너지의 52.7 %를 회수한다',
+    '수렴 반경이 1보다 작아 MP 급수가 λ = 1에서 발산한다',
+    'HOMO–LUMO 간격이 0.527 Ha이다',
+    '급수가 수렴하지만 느리게 수렴한다',
+  ]}
+  answer={1}
+  explanation="|λ_b|는 복소 λ 평면에서 가장 가까운 분기점까지의 거리이고, 이것이 1보다 작으면 λ = 1에서 급수가 수렴하지 않습니다. 같은 행의 MP12 − FCI가 8.56 Ha로 커진 것이 그 결과입니다. 간격은 0.1827 Ha입니다."
+/>
