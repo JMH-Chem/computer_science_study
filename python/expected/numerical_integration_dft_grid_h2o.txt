@@ -1,0 +1,16 @@
+H2O, fixed geometry (O-H 0.958 A, H-O-H 104.5 deg), RKS/B3LYP/6-31G(d), PySCF, 10 electrons
+reference: grid level 9, 489832 points, E_total = -76.4068169036 Ha
+
+level  O rad x ang  H rad x ang  points     E_total / Ha    dE / uHa  N_grid - 10
+    0      15 x 86      10 x 50    2328   -76.4180002957  -11183.392    5.751e-03
+    1     40 x 194     30 x 110   10128   -76.4068010847      15.819   -4.030e-05
+    2     60 x 302     40 x 194   21952   -76.4068156597       1.244   -1.073e-06
+    3     75 x 302     50 x 302   33704   -76.4068168609       0.043    3.751e-08
+    4     90 x 590     60 x 434   59680   -76.4068169308      -0.027    3.462e-08
+    5    105 x 770     70 x 590   90064   -76.4068169365      -0.033    1.367e-08
+    9   200 x 1454   200 x 1454  489832   -76.4068169036       0.000   -8.018e-11
+
+rotation test: E(rotated molecule) - E(original), same grid level (micro-Hartree)
+  level 0:     74.861
+  level 3:      0.023
+  level 5:      0.036

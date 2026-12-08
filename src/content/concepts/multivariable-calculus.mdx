@@ -1,0 +1,215 @@
+---
+title: 다변수 미적분
+titleEn: Multivariable calculus
+aliases: [편미분, 기울기, 헤시안, 다중 적분, 중적분, 이중 적분, 테일러 전개, partial derivative, gradient, Hessian, multiple integral, Taylor expansion, vector calculus]
+level: 1
+tracks: [math]
+summary: 편미분, 기울기, 다중 적분 등 에너지 곡면과 파동함수를 다루는 데 필요한 미적분.
+prerequisites: []
+related: [vector-and-matrix, eigenvalue-problem, finite-difference-method]
+applications: [potential-energy-surface, geometry-optimization, vibrational-analysis]
+contrasts: []
+estimatedMinutes: 30
+references:
+  - text: "Boas, Mathematical Methods in the Physical Sciences (편미분, 기울기, 다중 적분과 좌표 변환)"
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach (부록의 수학 장: 편미분과 다중 적분)"
+  - text: "정류점 분류의 수치: 이 사이트의 python/expected/pes_mullerbrown.txt, 위젯 수치의 근거 tests/mullerbrown.test.ts"
+status: published
+reviewed: false
+---
+
+import PES3D from '../../components/viz/PES3D';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import mvExpected from '../../../python/expected/multivariable_calculus_derivatives.txt?raw';
+
+export const mvCode = `import numpy as np
+
+# 가상의 이차원 에너지 곡면 V(x, y) = (x² − 1)² + 2y² + x y (무차원 단위)
+def V(x, y):
+    u = x * x - 1.0
+    return u * u + 2.0 * y * y + x * y
+
+def grad(x, y):                          # 해석적 편미분 (∂V/∂x, ∂V/∂y)
+    return np.array([4.0 * x * (x * x - 1.0) + y, 4.0 * y + x])
+
+def hess(x, y):                          # 2계 편미분을 모은 헤시안
+    return np.array([[12.0 * x * x - 4.0, 1.0], [1.0, 4.0]])
+
+# (1) 해석적 기울기와 중심 차분 기울기의 비교: (V(x+h) - V(x-h)) / 2h
+x0, y0 = 0.8, 0.5
+g = grad(x0, y0)
+print(f"점 ({x0}, {y0}): 해석적 기울기 = ({g[0]:+.6f}, {g[1]:+.6f})")
+print("      h        ∂V/∂x 의 오차")
+for h in [1e-1, 1e-2, 1e-3, 1e-4, 1e-6, 1e-8]:
+    fd = (V(x0 + h, y0) - V(x0 - h, y0)) / (2.0 * h)
+    print(f"  {h:7.0e}      {abs(fd - g[0]):.1e}")
+
+# (2) 기울기가 0인 점(정류점)에서 헤시안의 고유값으로 분류
+xs = np.sqrt(17.0 / 16.0)                # ∂V/∂y = 0 에서 y = -x/4, 이를 ∂V/∂x = 0 에 넣어 푼 값
+print()
+print("      x        y         V    기울기 = 0 ?   헤시안 고유값      분류")
+for x in [0.0, xs, -xs]:
+    y = -x / 4.0 + 0.0
+    zero = np.linalg.norm(grad(x, y)) < 1e-12
+    lam = np.linalg.eigvalsh(hess(x, y))
+    kind = "극소" if lam[0] > 0 else "1차 안장점"
+    print(f"{x + 0.0:+8.4f} {y:+8.4f} {V(x, y):+8.4f}     {str(zero):5s}      {lam[0]:+7.3f} {lam[1]:+7.3f}   {kind}")
+
+# (3) 이중 적분: 2차원 가우스 함수 exp(-(x² + y²))의 적분은 π 입니다 (격자 합)
+print()
+print("   격자 간격 h     이중 적분    π 와의 차이")
+for h in [1.0, 0.5, 0.25]:
+    x = np.arange(-8.0, 8.0 + h / 2, h)
+    X, Y = np.meshgrid(x, x)
+    I = np.sum(np.exp(-(X * X + Y * Y))) * h * h
+    err = abs(I - np.pi)
+    print(f"    {h:5.2f}        {I:.8f}    " + (f"{err:.1e}" if err > 1e-12 else "1e-12 미만"))
+
+# 바꿔 보기
+#   (x0, y0) = (0.0, 0.0)      → 기울기는 0 이 되나요? 이 점은 위 분류에서 무엇이었나요?
+#   h 목록에 1e-12 추가         → 오차가 줄다가 다시 커지나요? 왜 그럴까요?
+#   exp(-(X*X + 4*Y*Y))         → 적분값은 π 의 몇 분의 1 인가요?
+`;
+
+## 왜 중요한가
+
+다변수 미적분(multivariable calculus)은 변수가 둘 이상인 함수를 한 변수씩 미분하고, 여러 변수에 걸쳐 적분하는 방법입니다. 분자의 에너지는 원자 좌표 수십 개의 함수여서, [[potential-energy-surface|퍼텐셜 에너지 곡면]]의 기울기는 원자에 걸리는 힘이 되고 곡률은 [[geometry-optimization|구조 최적화]]와 [[vibrational-analysis|진동수 계산]]의 재료가 됩니다. 파동함수의 규격화(normalization)는 여러 좌표에 대한 적분이고, [[schrodinger-equation|슈뢰딩거 방정식]]의 편미분도 같은 도구로 읽습니다. 이 개념은 [[differential-equation|미분방정식]]과 [[numerical-optimization|수치 최적화]]의 선수 개념입니다.
+
+## 직관으로 이해하기
+
+등고선이 그려진 등산 지도를 떠올려 보세요. 지도 위 한 점의 위치는 (동서, 남북) 두 수로 정해지고, 그 점의 고도는 두 수의 함수입니다. 동쪽으로만 한 걸음 갈 때 고도가 얼마나 변하는지를 편미분(partial derivative)이라 하고, 남북 방향도 같은 식으로 잽니다. 두 값을 한 쌍으로 모은 것이 기울기(gradient)입니다. 기울기는 가장 가파르게 올라가는 방향을 가리키고 등고선과 수직입니다. 걷다가 평평한 곳에 서면 기울기가 0이고, 그 주변이 그릇인지 고개인지는 땅이 휜 정도, 곧 곡률이 알려 줍니다. 비유와 달리 분자의 곡면은 변수가 3N개라서 눈으로 볼 수 없고, 같은 일을 수식으로 합니다.
+
+- **편미분**은 나머지 변수를 상수로 붙들고 한 변수만 움직였을 때의 변화율입니다.
+- **기울기**는 가장 가파른 오르막 방향이고, 힘은 그 반대 방향입니다.
+- **헤시안**(Hessian)은 2계 편미분을 모은 행렬이고, 기울기가 0인 점 주변의 모양을 정합니다.
+- **다중 적분**은 여러 변수에 걸친 합이고, 규격화와 확률 계산이 이것입니다.
+
+## 수식으로 보기
+
+두 변수 함수 $f(x, y)$의 기울기는 편미분 두 개를 모은 벡터입니다. 예를 들어 $f = x^2 y$이면 $\partial f/\partial x = 2xy$, $\partial f/\partial y = x^2$입니다.
+
+$$
+\nabla f = \left(\frac{\partial f}{\partial x},\ \frac{\partial f}{\partial y}\right), \qquad \mathbf{F} = -\nabla V
+$$
+
+- $\nabla$: 변수마다 편미분을 하나씩 늘어놓는 연산입니다. $V$는 퍼텐셜 에너지, $\mathbf{F}$는 힘입니다.
+- 힘이 0인 점, 곧 $\nabla V = \mathbf{0}$인 점이 정류점입니다.
+
+정류점 $\mathbf{q}_0$ 근처에서 에너지는 헤시안 $H_{ij} = \partial^2 V/\partial q_i\,\partial q_j$로 근사됩니다.
+
+$$
+V(\mathbf{q}_0 + \Delta\mathbf{q}) \approx V_0 + \mathbf{g}^{\mathsf T}\Delta\mathbf{q} + \tfrac{1}{2}\,\Delta\mathbf{q}^{\mathsf T}\,\mathbf{H}\,\Delta\mathbf{q}
+$$
+
+- $\mathbf{g} = \nabla V$이므로 정류점에서는 1차 항이 사라지고 $\tfrac12\,\Delta\mathbf{q}^{\mathsf T}\mathbf{H}\,\Delta\mathbf{q}$만 남습니다.
+- 2계 도함수가 연속이면 $\mathbf{H}$는 대칭 행렬이고 [[eigenvalue-problem|고유값]]이 모두 실수입니다. 고유값이 모두 양이면 어느 방향으로 움직여도 에너지가 올라가는 극소이고, 하나만 음이면 1차 안장점입니다.
+
+적분은 여러 변수에 대해 겹쳐서 합니다. 규격화 조건과, 이것을 푸는 데 쓰는 가우스 적분은 다음과 같습니다.
+
+$$
+\iint \lvert\psi(x, y)\rvert^2\,dx\,dy = 1, \qquad \int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}
+$$
+
+$e^{-(x^2+y^2)} = e^{-x^2}\,e^{-y^2}$이므로 이 함수의 이중 적분은 $\sqrt\pi \cdot \sqrt\pi = \pi$입니다. 변수가 분리되면 다중 적분은 한 변수 적분의 곱이 됩니다.
+
+<Deeper level={2} title="기울기가 가장 가파른 방향인 이유">
+
+1. 단위 벡터 $\mathbf{u}$ 방향으로 한 걸음 가는 변화율(방향 도함수)은 연쇄 법칙으로 $\nabla f \cdot \mathbf{u}$입니다.
+2. 내적은 $\lVert\nabla f\rVert \cos\theta$이고, $\theta$는 $\mathbf{u}$와 $\nabla f$ 사이의 각입니다.
+3. 이 값은 $\theta = 0$, 곧 $\mathbf{u}$가 기울기와 같은 방향일 때 가장 크고 그 크기가 $\lVert\nabla f\rVert$입니다. $\theta = 90^\circ$이면 0이므로, 등고선(변화가 없는 방향)과 기울기는 수직입니다.
+4. 반대로 $-\nabla f$ 방향이 가장 가파른 내리막이고, 최급강하법이 이 방향으로 걷습니다([[numerical-optimization]]).
+
+</Deeper>
+
+<Deeper level={2} title="극좌표로 가우스 적분을 직접 구하기">
+
+1. $I = \int e^{-x^2}dx$라 하면 $I^2 = \iint e^{-(x^2+y^2)}\,dx\,dy$입니다.
+2. 극좌표 $x = r\cos\phi$, $y = r\sin\phi$에서 넓이 요소가 $dx\,dy = r\,dr\,d\phi$로 바뀝니다(좌표 변환의 야코비안 $r$).
+3. $I^2 = \int_0^{2\pi} d\phi \int_0^\infty e^{-r^2} r\,dr = 2\pi \cdot \tfrac12 = \pi$이므로 $I = \sqrt\pi$입니다.
+4. 3차원 구면 좌표에서는 부피 요소가 $r^2\sin\theta\,dr\,d\theta\,d\phi$이고, [[hydrogen-atom|수소 원자]] 오비탈의 규격화 적분이 이 형태입니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+[[potential-energy-surface|퍼텐셜 에너지 곡면]]의 한 모형(처음에는 곡면 (3D)으로 열립니다)을 보며 기울기와 곡률을 눈으로 확인합니다. **극소·안장점**을 켜 두고 ●가 세 개, ×가 두 개인지 세어 보세요. ● 옆의 숫자는 각 극소의 에너지로 −146.70, −108.17, −80.77입니다{/* src: tests/mullerbrown.test.ts, python/expected/pes_mullerbrown.txt (모형의 무차원 에너지) */}. 다음으로 **등고선 (2D)**을 눌러 ×를 하나 고르고, 가까운 두 ● 사이의 길을 따라가 보세요. ×는 그 길 위에서는 가장 높은 점이고 길과 수직인 방향으로는 가장 낮은 점이며, 헤시안 고유값 하나가 음수라는 뜻입니다.
+
+<PES3D client:visible mode="surface" showOptimizer={false} />
+
+## 코드로 확인하기
+
+위의 개념을 NumPy로 확인합니다. 점 (0.8, 0.5)에서 해석적 기울기는 (−0.652, +2.800)이고, 차분으로 구한 $\partial V/\partial x$의 오차는 $h$가 0.1에서 0.0001로 줄 때 3.2×10⁻²에서 3.2×10⁻⁸로 줄어듭니다{/* src: python/expected/multivariable_calculus_derivatives.txt */}. 정류점 세 곳에서는 기울기가 0이고, 원점의 고유값은 −4.123과 +4.123이라 1차 안장점입니다. 나머지 두 점은 고유값이 모두 양수인 극소입니다. 마지막 표에서 격자 간격 1.0의 이중 적분은 3.14224266으로 π보다 6.5×10⁻⁴ 크고, 간격 0.5에서는 π와 1×10⁻¹² 이내로 일치합니다.
+
+<PyRunner client:visible code={mvCode} expected={mvExpected} title="기울기, 헤시안, 이중 적분" />
+
+## 계산화학 실무에서는
+
+양자화학 프로그램은 구조 최적화에서 에너지의 기울기를 해석적으로 계산해 쓰고([[analytic-gradient|해석적 에너지 미분]]), 진동수 계산에서는 헤시안을 만듭니다. 위 코드의 차분은 해석적 기울기가 없을 때의 대안이며 좌표마다 에너지를 두 번 계산합니다. 물 분자의 직교 좌표는 9개이므로 18번의 에너지 계산이 필요합니다{/* src: 유도 — 3N = 9, 중심 차분은 좌표당 2회 */}. 이 개념이 뒷받침하는 수치 방법은 [[numerical-optimization|수치 최적화]], [[numerical-integration|수치 적분]]과 [[finite-difference-method|유한차분법]]입니다.
+
+다음 경우에는 조심해야 합니다.
+
+- **차분의 보폭을 잘못 고르면 오차가 커집니다.** 출력에서 오차는 $h$를 줄일수록 $h^2$로 줄다가 $h = 10^{-8}$에서 1.6×10⁻⁹로 다시 커집니다. 거의 같은 두 값을 빼는 반올림 오차 때문입니다.
+- **기울기가 0이라고 극소는 아닙니다.** 안장점과 극대도 정류점이므로 헤시안의 고유값 부호를 확인해야 합니다([[geometry-optimization]]).
+- **헤시안의 값은 좌표를 바꾸면 달라집니다.** 정류점이 아닌 곳에서는 고유값의 부호까지 직교 좌표와 내부 좌표에서 다를 수 있습니다.
+- **격자 합은 차원이 늘면 쓸 수 없습니다.** 축마다 10점씩 잡으면 2차원은 100점이지만 9차원은 10⁹점입니다{/* src: 유도 — 10^2, 10^9 */}. 고차원 적분은 [[monte-carlo-simulation|몬테카를로]] 방법으로 표본을 뽑아 근사합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="기울기는 에너지가 줄어드는 방향을 가리킨다">
+기울기는 오르막 방향을 가리킵니다. 에너지가 줄어드는 방향은 $-\nabla V$이고, 이것이 원자에 걸리는 힘입니다. 코드의 점 (0.8, 0.5)에서 기울기는 (−0.652, +2.800)이므로 힘은 (+0.652, −2.800)입니다.
+</Callout>
+
+<Callout type="misconception" title="기울기가 0인 점은 극소다">
+극소는 기울기가 0이면서 헤시안 고유값이 모두 양수인 점입니다. 코드의 원점은 기울기가 0이지만 고유값이 −4.123과 +4.123이어서 한 방향으로는 내려가는 안장점이었습니다.
+</Callout>
+
+<Callout type="misconception" title="편미분은 모든 변수가 함께 변할 때의 변화율이다">
+편미분은 한 변수만 움직이고 나머지를 고정한 변화율입니다. 변수가 함께 변할 때의 변화는 편미분들을 이동 방향으로 가중해 더한 것이고, 방향 도함수 $\nabla f\cdot\mathbf{u}$가 그 값입니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="f(x, y) = x²y의 점 (2, 3)에서 기울기 (∂f/∂x, ∂f/∂y)는?"
+  options={['(4, 12)', '(12, 12)', '(12, 4)', '(6, 4)']}
+  answer={2}
+  explanation="∂f/∂x = 2xy = 2·2·3 = 12이고 ∂f/∂y = x² = 4입니다. (4, 12)는 두 성분을 바꿔 쓴 값이고, (6, 4)는 2xy에서 y를 곱하지 않은 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="실습 출력에서 점 (0.8, 0.5)의 기울기가 (−0.652, +2.800)이었습니다. 이 점에서 입자가 받는 힘의 방향은?"
+  options={['(−0.652, +2.800)', '(0, 0)', '(+2.800, −0.652)', '(+0.652, −2.800)']}
+  answer={3}
+  explanation="힘은 F = −∇V이므로 기울기의 부호를 모두 바꾼 (+0.652, −2.800)입니다. 기울기 자체는 에너지가 오르는 방향이고, (0, 0)은 정류점에서만 맞습니다."
+/>
+
+<Quiz
+  client:visible
+  question="원점에서 기울기가 0이고 헤시안 고유값이 −4.123과 +4.123이었습니다. 이 점은?"
+  options={[
+    '극소: 어느 방향으로 가도 에너지가 올라간다',
+    '극대: 어느 방향으로 가도 에너지가 내려간다',
+    '1차 안장점: 한 방향으로는 올라가고 다른 방향으로는 내려간다',
+    '정류점이 아니다: 기울기가 0이면 고유값이 0이어야 한다',
+  ]}
+  answer={2}
+  explanation="고유값이 하나만 음수이므로 1차 안장점입니다. 모두 양수면 극소이고 모두 음수면 극대입니다. 기울기가 0인 것과 고유값이 0인 것은 서로 다른 조건입니다."
+/>
+
+<Quiz
+  client:visible
+  question="차분 기울기의 오차가 h = 0.1에서 3.2×10⁻², h = 10⁻³에서 3.2×10⁻⁶이었습니다. 이 결과가 뜻하는 것은?"
+  options={[
+    '오차가 h에 비례한다',
+    '오차가 h의 제곱에 비례한다',
+    '오차가 h에 상관없이 일정하다',
+    'h를 줄일수록 오차는 항상 줄어든다',
+  ]}
+  answer={1}
+  explanation="h가 100배 줄 때 오차는 10⁴배 줄었으므로 h²에 비례합니다. 비례라면 100배만 줄었을 것입니다. 마지막 선택지는 틀립니다. 출력에서 h = 10⁻⁸의 오차 1.6×10⁻⁹는 h = 10⁻⁶의 1.0×10⁻¹¹보다 커서, 반올림 오차 때문에 오차가 다시 늘어납니다."
+/>

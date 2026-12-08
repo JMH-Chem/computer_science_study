@@ -1,0 +1,12 @@
+[enantiomers] B3LYP/def2-TZVP, CHFClBr (atoms: C H F Cl Br)
+  E(optimized)        = -3173.00905933 Ha
+  C    -0.0060   -0.0010   -0.0091
+  H     0.6083    0.6193    0.6342
+  F     0.7789   -0.7791   -0.7796
+  Cl   -0.9981    1.0460   -1.0338
+  Br   -1.0940   -1.1373    1.1549
+  signed volume Br, Cl, F = +3.4698 A^3  ->  S
+  mirror image: E     = -3173.00905933 Ha   E(mirror) - E = 5.0e-12 Ha
+  signed volume Br, Cl, F = -3.4698 A^3  ->  R
+
+[diastereomers] B3LYP/def2-TZVP, 2-butene (atoms: C1 C2 C3 C4 H2 H3, then methyl H)

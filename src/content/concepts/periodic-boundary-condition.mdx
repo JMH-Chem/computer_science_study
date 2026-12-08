@@ -1,0 +1,159 @@
+---
+title: 주기 경계 조건
+titleEn: Periodic boundary conditions
+aliases: [PBC, 주기 경계, periodic boundary conditions, 최소 영상 규약, minimum image convention, 시뮬레이션 상자, simulation box, 주기 영상]
+level: 2
+tracks: [simulation]
+summary: 시뮬레이션 상자를 무한히 복제해 유한한 계로 벌크를 흉내 내는 방법과 최소 영상 규약.
+prerequisites: [classical-mechanics]
+related: [force-fields, monte-carlo-simulation, crystal-structure]
+applications: [water-model, protein-md-simulation, surface-slab-model]
+contrasts: [solvation-models]
+estimatedMinutes: 35
+references:
+  - text: "Allen & Tildesley, Computer Simulation of Liquids (주기 경계 조건, 최소 영상 규약, 퍼텐셜 절단과 꼬리 보정)"
+  - text: "Frenkel & Smit, Understanding Molecular Simulation (주기 경계와 유한 크기 효과)"
+  - text: "이 사이트의 2차원 레너드–존스 MD 모형: src/lib/physics/lj.ts, tests/lj.test.ts"
+status: published
+reviewed: false
+---
+
+import LJMolecularDynamics from '../../components/viz/LJMolecularDynamics';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import pbcExpected from '../../../python/expected/periodic_boundary_condition_minimum_image.txt?raw';
+
+export const pbcCode = `__PBC__`;
+
+## 왜 중요한가
+
+주기 경계 조건(periodic boundary conditions, PBC)은 시뮬레이션 상자 하나를 사방으로 똑같이 복제해, 몇백에서 몇만 개의 원자로 끝없이 넓은 액체나 결정을 흉내 내는 방법입니다. [[classical-mechanics|고전 역학]]의 운동 방정식을 적분하는 [[molecular-dynamics|분자 동역학]]과 몬테카를로 시뮬레이션의 기본 설정이고, 결정을 다루는 고체 계산도 같은 발상 위에 서 있습니다([[crystal-structure]]).
+
+## 직관으로 이해하기
+
+옛날 비디오 게임에서 화면 오른쪽 끝으로 나간 우주선이 왼쪽 끝에서 다시 나타나는 장면을 떠올려 보세요. 화면에는 벽이 없고, 우주선은 끝없이 날아갈 수 있습니다. 주기 경계 조건의 상자도 같습니다. 한쪽 면으로 나간 원자는 반대쪽 면으로 들어오고, 상자 안의 원자는 이웃 상자에 있는 자기 복사본들에 둘러싸입니다.
+
+왜 이렇게까지 할까요? 원자 1,000개를 한 변 10개씩 정육면체로 쌓으면 48.8%가 겉면에 있습니다{/* src: 유도 — 1 − 8³/10³ = 0.488 */}. 이런 덩어리는 물방울이지 바닷물이 아닙니다. 복사본으로 둘러싸면 겉면이 사라지고 모든 원자가 벌크 속에 있는 것처럼 느낍니다.
+
+- **원자 수는 일정합니다.** 나간 만큼 반대편에서 들어오므로 밀도가 유지됩니다.
+- **거리는 가장 가까운 복사본까지 잽니다.** 상자 양 끝에 있는 두 원자는 사실 이웃입니다.
+- **대가는 인공적인 주기성입니다.** 상자보다 긴 파장의 움직임은 담을 수 없고, 원자가 자기 복사본과 상호작용하지 않도록 상자를 충분히 크게 잡아야 합니다.
+
+비유가 틀리는 곳도 있습니다. 게임 화면에서는 우주선이 하나뿐이지만, 주기 경계에서는 모든 복사본이 동시에 존재하며 서로 힘을 주고받습니다.
+
+## 수식으로 보기
+
+한 변 $L$인 정육면체 상자에서 원자 $i$의 복사본은 $\mathbf{r}_i + L\mathbf{n}$($\mathbf{n}$은 정수 세 개로 된 벡터)에 있습니다. 쌍 퍼텐셜 $u(r)$로 쓴 상자당 퍼텐셜 에너지는 다음과 같습니다.
+
+$$
+U = \frac{1}{2}\sum_{\mathbf{n}}\;\sum_{i}\sum_{j}{}^{\prime}\; u\big(\lvert \mathbf{r}_j - \mathbf{r}_i + L\mathbf{n} \rvert\big)
+$$
+
+- 프라임은 $\mathbf{n} = \mathbf{0}$일 때 $j = i$를 빼라는 뜻이고, $\tfrac12$은 쌍을 두 번 센 것을 바로잡습니다.
+
+실제로는 무한합을 하지 않습니다. $u$를 절단 반경(cutoff radius) $r_c$ 밖에서 0으로 두고, 변위의 각 성분을 가장 가까운 복사본 쪽으로 옮기는 최소 영상 규약(minimum image convention)을 씁니다.
+
+$$
+d_x \;\rightarrow\; d_x - L\,\operatorname{round}(d_x/L)
+$$
+
+옮긴 성분은 $-L/2$에서 $L/2$ 사이에 있습니다. 쌍마다 복사본 하나만 보므로 $r_c \le L/2$일 때만 위의 무한합과 같은 답을 줍니다{/* src: 교재 — Allen & Tildesley (최소 영상 규약과 r_c ≤ L/2 조건); python/expected/periodic_boundary_condition_minimum_image.txt 로 확인 */}.
+
+<Deeper level={2} title="r_c가 L/2를 넘으면 무엇이 빠지는가">
+
+1. 최소 영상으로 옮긴 변위는 성분마다 $\lvert d_x\rvert \le L/2$이므로, 반지름 $L/2$인 원(3차원에서는 구) 안의 복사본은 하나뿐입니다.
+2. $r_c > L/2$이면 같은 원자의 복사본 둘 이상이 절단 구 안에 들어올 수 있습니다. 최소 영상은 그중 가장 가까운 하나만 세므로 나머지를 빠뜨립니다.
+3. 최소 영상 거리의 최댓값은 상자의 모서리 방향에서 나오며, 2차원에서 $L/\sqrt{2}$입니다{/* src: tests/lj.test.ts (minimum-image distance never exceeds L/sqrt(2)) */}. 그래서 $r_c$를 이보다 크게 잡으면 모든 쌍이 상호작용 목록에 들어가 버려, 쌍의 수가 $N(N-1)/2$에서 멈춥니다.
+4. $r_c > L$이면 원자가 자기 자신의 복사본과도 상호작용합니다. 이것을 담으려면 최소 영상 대신 복사본 목록을 직접 돌아야 합니다.
+
+</Deeper>
+
+### 절단이 남기는 오차
+
+절단 반경 밖의 상호작용을 버리면 에너지와 압력이 조금 틀립니다. $r^{-6}$으로 줄어드는 레너드–존스 인력은 밀도가 균일하다고 가정한 꼬리 보정(tail correction)으로 메울 수 있습니다. $1/r$로 느리게 줄어드는 정전기는 절단 오차가 커서 이 방식이 통하지 않고, 복사본 전체를 정확히 더하는 에발트(Ewald) 계열 방법이 필요합니다. 그 내용은 [[long-range-electrostatics|장거리 정전기]]에서 다룹니다.
+
+<Deeper level={3} title="유한 크기 효과">
+
+1. **긴 파장의 잘림**: 상자에 들어가는 가장 긴 파장은 $L$입니다. 음파, 용질 주위의 느린 재배열처럼 상자보다 큰 규모의 요동은 표현되지 않습니다.
+2. **구조의 범위**: 반지름 분포 함수 $g(r)$은 최소 영상이 모든 방향에서 뜻이 분명한 $r \le L/2$까지만 믿을 수 있습니다{/* src: src/lib/physics/lj.ts (createRdf: rMax at most L/2) */}.
+3. **동역학의 상자 의존**: 움직이는 입자가 만든 흐름이 복사본을 통해 자기에게 돌아와 확산 계수가 상자 크기에 따라 달라집니다. 상자 크기를 바꿔 가며 계산해 외삽합니다.
+4. **알짜 전하**: 상자의 알짜 전하가 0이 아니면 복사본 전체의 정전기 에너지가 발산하므로, 프로그램은 균일한 반대 전하 배경을 더해 중화합니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 위젯은 주기 경계 상자 안의 2차원 레너드–존스 유체이며, 거리를 최소 영상 규약으로 잽니다{/* src: src/lib/physics/lj.ts (minimumImage, computeForces) */}. **입자 수 N**을 36으로 두고 **시작**을 누른 뒤, 상자 오른쪽 끝으로 나가는 입자 하나를 눈으로 따라가 왼쪽 끝에서 다시 나타나는지 보세요. 상자 가장자리에 걸친 입자는 양쪽에 반씩 그려집니다{/* src: src/components/viz/LJMolecularDynamics.tsx (periodic copies near the edges) */}. 다음으로 **밀도 ρ\***를 0.8까지 올리세요. 상자가 가장 작은 이 설정에서도 한 변은 6.71 σ라 $L/2$ = 3.35 σ가 절단 반경 2.5 σ보다 큽니다{/* src: 유도 — L = √(N/ρ) = √(36/0.8) = 6.708; r_c = 2.5 는 src/lib/physics/lj.ts LJ_RC */}. 마지막으로 g(r) 그래프의 가로축이 어디서 끝나는지 확인하세요.
+
+<LJMolecularDynamics client:visible n={36} question="상자 가장자리를 지나는 입자는 어디로 가나요? 밀도를 올려 상자를 작게 하면 g(r) 그래프의 가로축 끝은 어떻게 바뀌나요?" />
+
+## 코드로 확인하기
+
+먼저 상자($L$ = 5) 양 끝의 두 입자는 단순 거리 4.5지만 최소 영상 거리는 0.5입니다. 그다음 입자 16개의 레너드–존스 에너지를 최소 영상과 "절단 반경 안의 모든 복사본"으로 계산해 비교합니다. $r_c$ = 2.4(L/2 아래)에서는 둘 다 상호작용 69개, $E$ = −25.6531로 같습니다. $r_c$ = 3.0에서는 112개 대 157개로 갈라지고, $r_c$ = 4.0에서 최소 영상은 가능한 쌍 120개에서 멈춥니다{/* src: python/expected/periodic_boundary_condition_minimum_image.txt; 120 = 16·15/2 (유도) */}. 주석대로 `L = 8.0`으로 바꿔 어느 $r_c$까지 두 값이 같은지 보세요.
+
+<PyRunner client:visible code={pbcCode} expected={pbcExpected} title="최소 영상 규약과 r_c > L/2의 문제" />
+
+## 계산화학 실무에서는
+
+용액, 액체, 생체 분자의 MD는 거의 언제나 주기 경계에서 돌립니다. 물 상자에 단백질을 넣을 때는 단백질과 상자 면 사이에 일정한 두께의 물층을 두어 단백질이 자기 복사본과 가까워지지 않게 하고, 절단 반경과 상자 크기를 함께 점검합니다. 결정의 [[periodic-dft|주기 DFT]] 계산은 단위 세포 자체가 주기 경계이며, 파동함수의 주기성은 [[bloch-theorem|블로흐 정리]]가 다룹니다.
+
+- **상자가 작음**: $r_c$ 조건을 지켜도 단백질이 접히거나 막이 휘는 것처럼 상자보다 큰 운동은 억눌립니다. 결과가 상자 크기에 의존하는지 확인합니다.
+- **기울어진 상자**: 삼사정계(triclinic) 상자에서는 성분별 반올림만으로 가장 가까운 복사본을 놓칠 수 있어, 프로그램은 상자 모양에 맞는 조건을 따로 둡니다.
+- **진짜 고립계**: 기체 분자 하나나 표면 하나처럼 주기성이 없는 계를 주기 코드로 계산하면, 복사본끼리 상호작용하지 않도록 진공층을 충분히 넣어야 합니다([[surface-slab-model|표면 슬랩 모형]]).
+- **용매를 원자로 다루지 않아도 될 때**: 용매 효과의 평균만 필요하면 상자 없이 연속체로 근사하는 [[solvation-models|용매화 모형]]이 훨씬 쌉니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="주기 경계를 쓰면 무한히 큰 계를 계산하는 것이다">
+계산하는 것은 상자 하나를 끝없이 되풀이한, 주기가 $L$인 계입니다. 상자 안의 원자 배치가 모든 복사본에서 똑같이 움직이므로 상자보다 긴 파장의 요동과 상관은 없습니다. 무한한 계에 가까워지는지는 상자를 키워 결과가 수렴하는지로 확인합니다.
+</Callout>
+
+<Callout type="misconception" title="절단 반경은 크게 잡을수록 항상 더 정확하다">
+최소 영상 규약을 쓰는 한 $r_c$는 $L/2$를 넘을 수 없습니다. 위 실습에서 $r_c$ = 3.0, 4.0은 복사본 상호작용을 빠뜨려 오히려 틀린 에너지를 줍니다{/* src: python/expected/periodic_boundary_condition_minimum_image.txt */}. $r_c$를 키우려면 상자도 함께 키워야 합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="위젯의 기본 설정(입자 64개, 밀도 ρ* = 0.5 σ⁻²)에서 정사각형 상자의 한 변은 L = √(N/ρ)입니다. 최소 영상 규약에서 쓸 수 있는 절단 반경의 상한 L/2는?"
+  options={['약 2.5 σ', '약 5.66 σ', '약 8.0 σ', '약 11.3 σ']}
+  answer={1}
+  explanation="L = √(64/0.5) = √128 = 11.31 σ이므로 L/2 = 5.66 σ입니다. 위젯이 쓰는 r꜀ = 2.5 σ는 이 상한 안에 있습니다. 11.3 σ는 L 자체입니다."
+/>
+
+<Quiz
+  client:visible
+  question="한 변 10 Å인 상자에서 두 원자의 x 좌표가 0.5 Å과 9.0 Å입니다. 최소 영상 규약으로 잰 x 방향 변위(두 번째 − 첫 번째)는?"
+  options={['8.5 Å', '−1.5 Å', '1.5 Å', '−8.5 Å']}
+  answer={1}
+  explanation="d = 9.0 − 0.5 = 8.5 Å이고 round(8.5/10) = 1이므로 d − 10 = −1.5 Å입니다. 두 번째 원자의 가장 가까운 복사본은 −1.0 Å에 있어 첫 번째 원자의 음의 방향 1.5 Å 거리에 있습니다."
+/>
+
+<Quiz
+  client:visible
+  question="실습 출력에서 r_c = 4.0일 때 최소 영상의 상호작용 수가 120에서 멈춘 이유는?"
+  options={[
+    '입자 16개로 만들 수 있는 쌍이 16 × 15 / 2 = 120개뿐이고, 최소 영상은 쌍마다 복사본 하나만 세기 때문',
+    '레너드–존스 퍼텐셜이 4 σ 밖에서 0이기 때문',
+    '상자 밖으로 나간 입자를 버렸기 때문',
+    '에너지가 수렴해 더 셀 필요가 없었기 때문',
+  ]}
+  answer={0}
+  explanation="최소 영상 거리는 2차원에서 L/√2 = 3.54보다 클 수 없어 r꜀ = 4.0이면 모든 쌍이 들어옵니다. 하지만 같은 쌍의 다른 복사본은 세지 않으므로 모든 복사본을 더한 264개보다 적습니다. 실습의 퍼텐셜은 절단 반경에서만 끊습니다."
+/>
+
+<Quiz
+  client:visible
+  question="물 상자에 Na⁺ 하나만 넣고 주기 경계에서 정전기를 계산하려 합니다. 먼저 생각해야 할 문제는?"
+  options={[
+    '이온은 최소 영상 규약을 쓸 수 없다',
+    '상자의 알짜 전하가 0이 아니어서 복사본 전체의 정전기 합이 발산하므로 중화 처리가 필요하다',
+    '레너드–존스 절단 반경을 L보다 크게 잡아야 한다',
+    '주기 경계에서는 이온의 운동량이 보존되지 않는다',
+  ]}
+  answer={1}
+  explanation="같은 부호의 전하가 끝없이 복제되면 정전기 에너지가 발산합니다. 프로그램은 균일한 반대 전하 배경을 더하거나 반대 이온을 넣어 중화합니다. 정전기를 복사본까지 정확히 더하는 방법은 장거리 정전기(에발트 합) 본문에서 다룹니다."
+/>

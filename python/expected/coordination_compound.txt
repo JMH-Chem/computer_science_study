@@ -1,0 +1,1 @@
+[complexes] B3LYP/def2-SVP (density fitting), IAO charges

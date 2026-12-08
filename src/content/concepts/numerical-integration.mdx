@@ -1,0 +1,256 @@
+---
+title: 수치 적분
+titleEn: Numerical integration (quadrature)
+aliases: [구적법, 수치 구적, quadrature, numerical quadrature, 적분 격자, integration grid, DFT grid, 가우스 구적, Gaussian quadrature]
+level: 2
+tracks: [math]
+summary: 구적법과 적분 격자로 해석적으로 풀 수 없는 적분을 근사하는 방법.
+prerequisites: [multivariable-calculus]
+related: [finite-difference-method, basis-sets]
+applications: [xc-functionals, dispersion-correction]
+contrasts: [monte-carlo-simulation]
+estimatedMinutes: 40
+references:
+  - text: "Press, Teukolsky, Vetterling & Flannery, Numerical Recipes (함수의 적분: 사다리꼴·심프슨 규칙, 가우스 구적)"
+  - text: "Becke, Journal of Chemical Physics, 1988 (분자 적분을 원자 중심 조각으로 나누는 다중 중심 수치 적분)"
+  - text: "Koch & Holthausen, A Chemist's Guide to Density Functional Theory (콘–샴 계산의 수치 적분 격자)"
+  - text: "이 사이트의 계산 출력: python/expected/numerical_integration_dft_grid_h2o.txt (scripts/examples/numerical_integration_dft_grid_h2o.py, PySCF 2.15.1)"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import rulesExpected from '../../../python/expected/numerical_integration_rules.txt?raw';
+import radialExpected from '../../../python/expected/numerical_integration_radial.txt?raw';
+
+export const rulesCode = `import numpy as np
+
+# 시험 적분: ∫_0^1 e^x dx = e - 1 (정확한 값을 알고 있어 오차를 잴 수 있습니다)
+f = np.exp
+a, b = 0.0, 1.0
+exact = np.e - 1.0
+
+def trapezoid(f, a, b, n):
+    """구간 n개(점 n+1개)의 사다리꼴 규칙."""
+    x = np.linspace(a, b, n + 1)
+    w = np.full(n + 1, (b - a) / n)
+    w[0] = w[-1] = (b - a) / (2 * n)
+    return np.dot(w, f(x))
+
+def simpson(f, a, b, n):
+    """구간 n개(n은 짝수)의 심프슨 규칙: 가중치 1, 4, 2, 4, ..., 4, 1 (× h/3)."""
+    x = np.linspace(a, b, n + 1)
+    w = np.ones(n + 1)
+    w[1:-1:2] = 4.0
+    w[2:-1:2] = 2.0
+    return np.dot(w, f(x)) * (b - a) / (3 * n)
+
+def gauss_legendre(f, a, b, n):
+    """점 n개의 가우스–르장드르 구적: [-1, 1]의 점과 가중치를 [a, b]로 옮깁니다."""
+    x, w = np.polynomial.legendre.leggauss(n)
+    xm = 0.5 * (b - a) * x + 0.5 * (b + a)
+    return 0.5 * (b - a) * np.dot(w, f(xm))
+
+print("구간 수 n   점 수   사다리꼴 오차   비율   심프슨 오차   비율")
+prev_t = prev_s = None
+for n in [2, 4, 8, 16, 32]:
+    et = abs(trapezoid(f, a, b, n) - exact)
+    es = abs(simpson(f, a, b, n) - exact)
+    rt = f"{prev_t / et:5.2f}" if prev_t else "    -"
+    rs = f"{prev_s / es:6.2f}" if prev_s else "     -"
+    print(f"{n:8d} {n + 1:7d}   {et:12.3e}  {rt}  {es:12.3e}  {rs}")
+    prev_t, prev_s = et, es
+
+print()
+print("가우스–르장드르: 점 수 n   오차")
+for n in [1, 2, 3, 4, 5]:
+    eg = abs(gauss_legendre(f, a, b, n) - exact)
+    print(f"{n:24d}   {eg:9.3e}")
+
+# 바꿔 보기
+#   f = lambda x: x**3 (exact = 0.25)   → 심프슨과 가우스 2점이 정확해지는 이유는?
+#   f = np.sqrt (exact = 2/3)           → x = 0에서 매끄럽지 않으면 비율이 4, 16에서 벗어나나요?
+`;
+
+export const radialCode = `import numpy as np
+
+# 수소 원자 1s 전자 밀도 rho(r) = exp(-2r)/pi (원자 단위).
+# 전자 수 N = ∫ 4π r² rho dr = 1, 핵 인력 에너지 V = ∫ 4π r² rho (-1/r) dr = -1 Ha.
+rho = lambda r: np.exp(-2.0 * r) / np.pi
+
+def uniform_grid(n, r_max=20.0):
+    """[0, r_max]를 같은 간격으로 나눈 사다리꼴 격자(점 n개)."""
+    r = np.linspace(0.0, r_max, n)
+    w = np.full(n, r_max / (n - 1))
+    w[0] = w[-1] = 0.5 * r_max / (n - 1)
+    return r, w
+
+def mapped_grid(n, R=1.0):
+    """가우스–르장드르 점 x를 r = R(1+x)/(1-x)로 옮긴 방사 격자(점 n개, r은 0에서 무한대)."""
+    x, wx = np.polynomial.legendre.leggauss(n)
+    r = R * (1 + x) / (1 - x)
+    w = wx * 2 * R / (1 - x) ** 2          # dr = 2R/(1-x)² dx
+    return r, w
+
+print("점 수 |  균일 격자  N-1     V+1  |  사상 격자  N-1     V+1")
+for n in [5, 10, 20, 30]:
+    out = []
+    for grid in (uniform_grid, mapped_grid):
+        r, w = grid(n)
+        w4 = 4 * np.pi * r**2 * w * rho(r)            # 각 점의 전자 수 기여
+        N = w4.sum()
+        V = -(w4[r > 0] / r[r > 0]).sum()           # 핵 인력 <-1/r>; r = 0 점의 기여는 0
+        out.append(f"{N - 1:10.2e} {V + 1:9.2e}")
+    print(f"{n:5d} | " + "  | ".join(out))
+
+# 바꿔 보기
+#   mapped_grid(n, R=0.3) 또는 R=5.0   → 사상의 크기 R이 밀도의 크기와 어긋나면?
+#   uniform_grid(n, r_max=5.0)        → 바깥을 잘라 내면 오차가 어디서 멈추나요?
+`;
+
+## 왜 중요한가
+
+수치 적분(numerical integration)은 적분을 몇몇 점에서 잰 함숫값의 가중합으로 바꾸는 방법이고, 점과 가중치의 묶음을 구적법(quadrature) 또는 적분 격자(integration grid)라고 부릅니다. [[multivariable-calculus|다중 적분]]이 닫힌 식으로 풀리지 않을 때 계산화학은 이 방법을 씁니다. 가장 큰 쓰임은 [[density-functional-theory|콘–샴 DFT]]의 교환–상관 에너지입니다. 물 분자 하나를 PySCF 기본 설정으로 계산할 때도 분자 주위에 33,704개의 점을 깔고 그 위에서 밀도를 더합니다{/* src: python/expected/numerical_integration_dft_grid_h2o.txt (level 3 points) */}.
+
+## 직관으로 이해하기
+
+호수의 넓이를 재고 싶은데 모양이 들쭉날쭉하다고 해 봅시다. 호수 위에 모눈을 긋고 물이 덮은 칸을 세면 넓이를 어림할 수 있습니다. 칸을 잘게 할수록 정확해지지만 셀 칸이 늘어납니다. 수치 적분도 같습니다. 정해진 점에서 함숫값을 재고, 점마다 그 점이 대표하는 몫(가중치)을 곱해 더합니다. 비유가 틀리는 곳도 있습니다. 좋은 구적법은 모눈처럼 점을 고르게 깔지 않고, 함수가 크게 변하는 곳에 점을 몰아 둡니다.
+
+- **점을 어디에 두느냐가 핵심입니다.** 같은 점 수라도 위치와 가중치를 잘 고르면 오차가 몇 자리씩 줄어듭니다.
+- **매끄러운 함수일수록 빨리 수렴합니다.** 뾰족한 곳(원자핵 위치의 밀도)이나 끝없이 뻗은 꼬리는 따로 손을 봐야 합니다.
+- **격자는 계산 조건의 일부입니다.** 격자를 바꾸면 결과 에너지가 바뀌므로, 비교하는 계산끼리는 같은 격자를 씁니다.
+
+## 수식으로 보기
+
+모든 구적법은 같은 꼴입니다.
+
+$$
+\int_a^b f(x)\,dx \approx \sum_{k=1}^{n} w_k\, f(x_k)
+$$
+
+- $x_k$: 구적점(quadrature point), $w_k$: 가중치(weight), $n$: 점의 수
+
+### 등간격 규칙과 가우스 구적
+
+간격 $h$로 점을 고르게 놓고 이웃한 점을 직선으로 이으면 사다리꼴 규칙(trapezoidal rule), 세 점마다 포물선으로 이으면 심프슨 규칙(Simpson's rule)입니다. 전체 오차는 사다리꼴이 $h^2$, 심프슨이 $h^4$에 비례합니다{/* src: 교재 — Numerical Recipes (사다리꼴·심프슨 규칙의 오차 차수); python/expected/numerical_integration_rules.txt 의 비율 4.00, 15.99 로 확인 */}. 그래서 점 간격을 반으로 줄이면 오차가 각각 4배, 16배 줄어듭니다.
+
+가우스 구적(Gaussian quadrature)은 점의 위치까지 자유 변수로 씁니다. 점 $n$개의 위치와 가중치, 모두 $2n$개를 고르면 $2n-1$차 이하의 다항식을 정확히 적분할 수 있습니다{/* src: 교재 — Numerical Recipes (가우스 구적의 정확도 차수) */}. 구간 $[-1,1]$에서 점은 르장드르 다항식의 근입니다(가우스–르장드르). 매끄러운 함수에서는 점을 하나 더할 때마다 오차가 일정한 비율 이상 줄어 등간격 규칙보다 훨씬 빠르게 수렴합니다.
+
+<Deeper level={2} title="가우스 2점 규칙이 3차 다항식까지 정확한 이유">
+
+1. $[-1,1]$에서 점 $\pm x_0$과 같은 가중치 $w$를 둡니다(대칭). 홀수 차 항 $x$, $x^3$은 양쪽이 지워져 정확히 0이 됩니다.
+2. 상수: $\int_{-1}^{1} 1\,dx = 2$이므로 $2w = 2$, 곧 $w = 1$입니다.
+3. 2차: $\int_{-1}^{1} x^2\,dx = 2/3$이므로 $2x_0^2 = 2/3$, 곧 $x_0 = 1/\sqrt{3}$입니다.
+4. 점 2개로 0–3차 네 항을 모두 맞췄습니다. 이 $\pm 1/\sqrt{3}$은 2차 르장드르 다항식 $(3x^2-1)/2$의 근입니다.
+
+</Deeper>
+
+### 분자의 적분 격자
+
+DFT의 교환–상관 에너지 $E_{\text{xc}} = \int f(\rho, \nabla\rho, \ldots)\,d\mathbf{r}$은 3차원 적분입니다. 밀도는 원자핵마다 뾰족하므로 분자 전체에 상자 모양 격자를 깔면 비효율적입니다. 베케(Becke)는 적분을 원자별 조각으로 나누었습니다.
+
+$$
+\int F(\mathbf{r})\,d\mathbf{r} = \sum_{A} \int w_A(\mathbf{r})\,F(\mathbf{r})\,d\mathbf{r},
+\qquad \sum_A w_A(\mathbf{r}) = 1
+$$
+
+- $w_A$: 원자 $A$ 근처에서 1, 다른 원자 근처에서 0으로 부드럽게 바뀌는 분할 함수(베케 분할, Becke partitioning)
+- 원자마다의 적분은 구면 좌표에서 방사 격자(radial grid) × 각도 격자(angular grid)로 계산합니다. 각도 쪽에는 구면 위의 레베데프 격자(Lebedev grid)를 흔히 씁니다.
+
+방사 방향은 $0$부터 무한대까지이므로 유한 구간의 가우스 점을 $r = R(1+x)/(1-x)$ 같은 변수 변환으로 옮겨 씁니다. 그러면 점이 원자핵 근처에 촘촘하고 바깥으로 갈수록 성기게 놓입니다.
+
+<Deeper level={3} title="PySCF 격자 수준이 정하는 것">
+
+PySCF의 `grids.level`은 원소별 방사 껍질 수와 가장 큰 각도 격자의 크기를 정합니다. 기본 설정은 Treutler–Ahlrichs 방사 격자, 레베데프 각도 격자, 베케 분할이고, 핵 근처와 먼 곳의 각도 점 수를 줄이는 가지치기(pruning)를 합니다{/* src: scripts/examples/numerical_integration_dft_grid_h2o.py (docstring; PySCF 2.15.1 gen_grid.Grids 기본값 radi_method=treutler_ahlrichs, becke_scheme=original_becke, prune=nwchem_prune 확인) */}. 물에서 level 0은 O에 방사 15 × 각도 86, H에 10 × 50이고 전체 2,328점입니다. level 3은 O 75 × 302, H 50 × 302로 33,704점이고, 기준으로 쓴 level 9는 489,832점입니다{/* src: python/expected/numerical_integration_dft_grid_h2o.txt */}.
+
+</Deeper>
+
+## 직접 해 보기
+
+위젯 대신 구적법 세 가지를 브라우저에서 바로 비교합니다. **실행**을 누른 뒤 사다리꼴 열의 "비율"이 4.00, 심프슨 열이 16에 가까운 값(15.99)으로 다가가는지 보세요{/* src: python/expected/numerical_integration_rules.txt */}. 그다음 가우스–르장드르 표에서 점 5개의 오차가 6.537×10⁻¹³인 것과, 점 33개 심프슨의 9.103×10⁻⁹를 비교하세요{/* src: python/expected/numerical_integration_rules.txt */}. 마지막으로 코드 주석대로 `f = np.sqrt`로 바꿔 비율이 4와 16에서 벗어나는지 확인해 보세요.
+
+<PyRunner client:visible code={rulesCode} expected={rulesExpected} title="사다리꼴·심프슨·가우스–르장드르의 수렴 차수" />
+
+## 코드로 확인하기
+
+수소 1s 밀도에서 전자 수(정확히 1)와 핵 인력 에너지(정확히 −1 Ha)를 두 가지 방사 격자로 적분합니다{/* src: 유도 — 수소 1s의 ⟨1⟩ = 1, ⟨−1/r⟩ = −1 Ha (hydrogen-atom 본문의 해석해) */}. 0–20 bohr를 고르게 나눈 격자는 점 30개에서도 전자 수 오차가 −1.30×10⁻²입니다. 가우스 점을 변수 변환으로 옮긴 격자는 점 20개에서 1.13×10⁻⁶, 30개에서 2.00×10⁻⁹입니다{/* src: python/expected/numerical_integration_radial.txt */}. 균일 격자는 밀도가 몰린 1 bohr 안쪽에 점이 거의 없습니다. 주석대로 `R` 값을 바꿔 변환의 크기가 밀도와 어긋나면 어떻게 되는지도 보세요.
+
+<PyRunner client:visible code={radialCode} expected={radialExpected} title="수소 1s 밀도를 방사 격자로 적분하기" />
+
+## 계산화학 실무에서는
+
+PySCF로 물의 B3LYP/6-31G(d) 에너지를 격자 수준만 바꿔 계산하면 다음과 같습니다(기준: level 9).
+
+| level | 점 수 | $E - E_{\text{ref}}$ (µHa) | 적분한 전자 수 − 10 |
+|---|---|---|---|
+| 0 | 2,328 | −11183.392 | 5.751×10⁻³ |
+| 1 | 10,128 | 15.819 | −4.030×10⁻⁵ |
+| 2 | 21,952 | 1.244 | −1.073×10⁻⁶ |
+| 3 | 33,704 | 0.043 | 3.751×10⁻⁸ |
+| 5 | 90,064 | −0.033 | 1.367×10⁻⁸ |
+
+{/* src: python/expected/numerical_integration_dft_grid_h2o.txt (level 4 행은 생략) */}
+
+level 0의 오차 11.18 mHa는 7.0 kcal/mol이라 화학적 비교에 쓸 수 없습니다{/* src: 유도 — 11183.392 µHa × 627.5095 kcal/mol/Ha = 7.02 kcal/mol (src/lib/units.ts HARTREE_IN_KCAL_PER_MOL) */}. level 3(PySCF 기본값)부터는 1 µHa보다 작습니다{/* src: python/expected/numerical_integration_dft_grid_h2o.txt */}.
+
+- **회전에 따라 에너지가 바뀜**: 격자는 원자에 붙어 있지만 각도 격자의 방향은 고정이라, 분자를 돌리면 에너지가 달라집니다. 같은 물을 돌렸을 때 level 0에서 74.861 µHa, level 3에서 0.023 µHa 바뀌었습니다{/* src: python/expected/numerical_integration_dft_grid_h2o.txt (rotation test) */}. 성긴 격자의 [[vibrational-analysis|진동수 계산]]에서 낮은 진동수가 흔들리는 원인 중 하나입니다.
+- **범함수마다 민감도가 다름**: SCAN 같은 메타 GGA는 같은 격자 변화에도 에너지가 크게 움직입니다([[xc-functionals]]). 범함수를 바꾸면 격자도 다시 점검합니다.
+- **차원이 높으면 격자가 폭발함**: 축마다 점 $n$개를 두면 $d$차원에 $n^d$개가 필요합니다. 고차원 적분(배치 공간의 평균, 자유 에너지)에는 [[monte-carlo-simulation|몬테카를로]] 표본 추출을 씁니다.
+- **해석 적분이 가능하면 그쪽이 낫습니다**: 가우스형 [[basis-sets|기저 함수]]끼리의 겹침·2전자 적분은 닫힌 식이 있어 격자를 쓰지 않습니다([[molecular-integral-evaluation]]). 수치 적분은 교환–상관처럼 닫힌 식이 없는 항에 씁니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="격자를 촘촘하게 하면 에너지는 항상 내려간다">
+격자 오차는 변분 원리를 따르지 않습니다. 위 표에서 level 0의 에너지는 기준보다 11 mHa 낮고, level 1은 기준보다 높습니다{/* src: python/expected/numerical_integration_dft_grid_h2o.txt */}. 격자가 성기면 에너지가 어느 쪽으로든 틀릴 수 있으므로, "더 낮으니 더 좋다"로 격자를 고르면 안 됩니다.
+</Callout>
+
+<Callout type="misconception" title="적분한 전자 수가 정확하면 에너지도 정확하다">
+전자 수는 매끄러운 밀도의 적분이라 비교적 쉽습니다. 교환–상관 에너지 밀도는 밀도의 비정수 거듭제곱과 기울기를 포함해 더 까다롭습니다. 전자 수 검사는 격자의 최소 점검일 뿐이고, 판단은 격자를 바꿨을 때 관심 있는 에너지 차가 움직이는지로 합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="심프슨 규칙으로 적분했더니 오차가 3.2×10⁻⁶이었습니다. 점 간격을 절반으로 줄이면 오차는 대략 얼마가 될까요?"
+  options={['1.6×10⁻⁶', '8.0×10⁻⁷', '2.0×10⁻⁷', '3.2×10⁻⁸']}
+  answer={2}
+  explanation="심프슨 규칙의 오차는 h⁴에 비례하므로 h를 반으로 줄이면 2⁴ = 16배 줄어 3.2×10⁻⁶ / 16 = 2.0×10⁻⁷입니다. 8.0×10⁻⁷은 h²에 비례하는 사다리꼴 규칙의 답입니다."
+/>
+
+<Quiz
+  client:visible
+  question="가우스–르장드르 구적에서 점 3개로 정확히 적분할 수 있는 다항식의 최고 차수는?"
+  options={['2차', '3차', '6차', '5차']}
+  answer={3}
+  explanation="점 n개의 위치와 가중치 2n개를 자유롭게 고르므로 2n − 1차까지 정확합니다. n = 3이면 5차입니다. 2차는 점 3개로 2차 다항식을 맞춘다는 생각에서 나온 오답이고, 3차는 등간격 3점을 쓰는 심프슨 규칙의 정확도입니다."
+/>
+
+<Quiz
+  client:visible
+  question="방사 격자 실습에서 균일 격자(0–20 bohr)가 점 30개에서도 전자 수 오차가 1%를 넘는 주된 이유는?"
+  options={[
+    '사다리꼴 규칙은 지수 함수를 적분할 수 없기 때문',
+    '밀도가 몰린 원자핵 근처에 점이 너무 적기 때문',
+    '20 bohr 바깥의 밀도를 잘라 냈기 때문',
+    '수소 1s 밀도의 전자 수가 1이 아니기 때문',
+  ]}
+  answer={1}
+  explanation="점 30개면 간격이 약 0.69 bohr라 밀도가 대부분 놓인 1 bohr 안쪽에 점이 한두 개뿐입니다. 20 bohr 바깥에 있는 전자 수는 10⁻¹⁴보다 작아 오차에 영향이 없습니다. 변수 변환 격자는 같은 점 수로 핵 근처에 점을 몰아 오차가 10⁻⁹까지 줄어듭니다."
+/>
+
+<Quiz
+  client:visible
+  question="두 분자의 DFT 반응 에너지를 비교하려고 합니다. 격자에 대한 바른 습관은?"
+  options={[
+    '에너지가 더 낮게 나오는 격자를 고른다',
+    '전자 수 적분이 10⁻³ 안에 맞으면 어떤 격자든 된다',
+    '모든 계산에 같은 격자를 쓰고, 한 단계 촘촘한 격자에서 에너지 차가 바뀌지 않는지 확인한다',
+    '격자는 SCF 수렴에만 영향을 주므로 신경 쓰지 않는다',
+  ]}
+  answer={2}
+  explanation="격자 오차는 위아래 어느 쪽으로도 나므로 낮은 에너지가 좋은 격자라는 뜻이 아닙니다. 같은 격자로 계산하고 격자를 키웠을 때 관심 있는 차이가 안정한지 봅니다. 물 예제의 level 0처럼 전자 수 오차가 5.8×10⁻³이어도 에너지는 7 kcal/mol 틀릴 수 있습니다."
+/>

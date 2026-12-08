@@ -1,0 +1,238 @@
+---
+title: 반복 대각화와 데이비드슨 방법
+titleEn: Iterative diagonalization and the Davidson method
+aliases: [반복 대각화, 데이비드슨 방법, Davidson method, Davidson algorithm, 란초스 방법, Lanczos method, 멱법, power iteration, Krylov subspace, 크릴로프 부분공간, iterative diagonalization]
+level: 3
+tracks: [math]
+summary: 큰 행렬의 일부 고유값만 부분공간 확장으로 구하는 방법으로, CI와 여기상태 계산에 쓰인다.
+prerequisites: [eigenvalue-problem]
+related: [generalized-eigenvalue-problem, matrix-decomposition, direct-inversion-in-iterative-subspace]
+applications: [casscf, time-dependent-dft, equation-of-motion-coupled-cluster]
+contrasts: []
+estimatedMinutes: 50
+references:
+  - text: "Davidson, Journal of Computational Physics, 1975 (큰 실대칭 행렬의 낮은 고유값 몇 개를 구하는 반복법)"
+  - text: "Saad, Numerical Methods for Large Eigenvalue Problems (멱법, 란초스, 데이비드슨형 부분공간 방법과 선조건)"
+  - text: "Helgaker, Jørgensen & Olsen, Molecular Electronic-Structure Theory (CI 고유값 문제의 직접 풀이와 반복 대각화)"
+status: published
+reviewed: false
+---
+
+import ScalingChart from '../../components/viz/ScalingChart';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import davidsonExpected from '../../../python/expected/iterative_diagonalization_davidson.txt?raw';
+
+export const davidsonCode = `import numpy as np
+
+# CI 행렬을 흉내 낸 대각 우세 대칭 행렬 (N = 400):
+# 대각 원소는 1, 1.5, 2, ... 로 커지고, 비대각 원소는 크기 0.05 이하의 작은 값입니다.
+N = 400
+rng = np.random.default_rng(7)
+A = 0.05 * rng.uniform(-1.0, 1.0, size=(N, N))
+A = 0.5 * (A + A.T)
+A[np.diag_indices(N)] = 1.0 + 0.5 * np.arange(N)
+
+exact = np.linalg.eigh(A)[0][0]            # 비교용: 완전 대각화의 최저 고유값
+print(f"완전 대각화 최저 고유값: {exact:.10f}")
+
+def power_lowest(A, n_matvec):
+    """멱법: (s·1 - A)를 거듭 곱하면 A의 최저 고유벡터 방향이 남습니다."""
+    s = A.diagonal().max() + 1.0           # 모든 고유값보다 큰 이동값(게르시고린 원 바깥)
+    v = np.ones(len(A)) / np.sqrt(len(A))
+    for _ in range(n_matvec):
+        Av = A @ v                         # 행렬-벡터 곱 한 번
+        theta = v @ Av                     # 현재 벡터의 레일리 몫(에너지 추정)
+        v = s * v - Av
+        v /= np.linalg.norm(v)
+    return theta
+
+def lanczos_lowest(A, n_matvec):
+    """란초스: 크릴로프 부분공간 span(v, Av, A²v, ...)에서 A를 대각화(완전 재직교화)."""
+    V, AV = [np.ones(len(A)) / np.sqrt(len(A))], []
+    for k in range(n_matvec):
+        AV.append(A @ V[k])                # 행렬-벡터 곱 한 번
+        if k == n_matvec - 1:
+            break
+        w = AV[k].copy()
+        for u in V:                        # 앞의 모든 벡터와 직교화
+            w -= (u @ w) * u
+        V.append(w / np.linalg.norm(w))
+    Q, AQ = np.array(V).T, np.array(AV).T
+    return np.linalg.eigvalsh(Q.T @ AQ)[0]  # 작은 행렬(삼중대각)의 최저 고유값
+
+def davidson_lowest(A, tol=1e-8, max_iter=50):
+    """데이비드슨: 잔차를 대각 선조건자 1/(theta - A_ii)로 고쳐 부분공간에 더합니다."""
+    d = A.diagonal()
+    V = np.zeros((len(A), 0))
+    AV = np.zeros((len(A), 0))             # A @ V 를 모아 두어 반복마다 행렬-벡터 곱은 한 번
+    t = np.zeros(len(A)); t[np.argmin(d)] = 1.0   # 출발: 가장 작은 대각 원소의 단위 벡터
+    for it in range(1, max_iter + 1):
+        t -= V @ (V.T @ t)                 # 부분공간과 직교화
+        v = t / np.linalg.norm(t)
+        V, AV = np.column_stack([V, v]), np.column_stack([AV, A @ v])
+        theta, s = np.linalg.eigh(V.T @ AV)
+        theta, x = theta[0], V @ s[:, 0]   # 리츠 값과 리츠 벡터
+        r = AV @ s[:, 0] - theta * x       # 잔차 r = A x - theta x
+        print(f"  반복 {it:2d}: 부분공간 {V.shape[1]:2d}차원, 리츠 값 {theta:.10f}, |r| = {np.linalg.norm(r):.1e}")
+        if np.linalg.norm(r) < tol:
+            return theta, it
+        den = theta - d
+        den[np.abs(den) < 1e-12] = 1e-12   # 0으로 나누기 방지
+        t = r / den                        # 대각 선조건자
+    print(f"  {max_iter}회 안에 수렴하지 않음")
+    return theta, max_iter
+
+print()
+print("행렬-벡터 곱 횟수   멱법 오차   란초스 오차")
+for m in [10, 20, 40]:
+    print(f"{m:16d}   {power_lowest(A, m) - exact:9.2e}   {lanczos_lowest(A, m) - exact:9.2e}")
+
+print()
+print("데이비드슨(대각 선조건자):")
+theta, it = davidson_lowest(A)
+print(f"결과: {it}회 반복(행렬-벡터 곱 {it}번), 완전 대각화와 1e-10 안에서 일치: {abs(theta - exact) < 1e-10}")
+
+# 바꿔 보기
+#   t = r                       (선조건자 없이 잔차를 그대로 더하기) → 반복 수는?
+#   A[np.diag_indices(N)] = 1.0 + 0.01 * np.arange(N)  → 대각 원소가 촘촘하면?
+#   power_lowest(A, 1000)       → 멱법은 1000번 곱하면 충분한가요?
+`;
+
+## 왜 중요한가
+
+반복 대각화(iterative diagonalization)는 행렬 전체를 대각화하지 않고, 작은 부분공간을 조금씩 넓혀 가며 필요한 고유값 몇 개만 구하는 방법입니다. [[configuration-interaction|배치 상호작용(CI)]]의 해밀토니안 행렬은 차원이 물 분자의 작은 기저 FCI에서 이미 245,025이고{/* src: python/expected/moller_plesset_perturbation_theory_series.txt (determinants = 245025) */} (18,18) 활성 공간에서는 2,363,904,400이지만{/* src: python/expected/casscf_h2_ci.txt (determinants 열) */}, 필요한 것은 바닥 상태와 낮은 들뜬 상태 몇 개뿐입니다. [[casscf|CASSCF]]의 CI 단계, [[time-dependent-dft|TDDFT]]의 들뜸 에너지, 평면파 DFT의 띠 계산도 이 방법으로 풉니다. 바탕은 [[eigenvalue-problem|고유값 문제]]입니다.
+
+## 직관으로 이해하기
+
+넓은 산맥에서 가장 낮은 골짜기 하나를 찾는다고 해 봅시다. 지도 전체를 그리는 일(완전 대각화)은 산맥이 크면 불가능합니다. 대신 지금 서 있는 곳에서 "어느 쪽이 내리막인가"를 물어 한 걸음씩 옮기면, 지도 없이도 골짜기에 닿습니다. 반복 대각화에서 이 질문에 해당하는 것이 행렬을 벡터 하나에 곱하는 일(행렬–벡터 곱)입니다. 비유가 틀리는 곳은, 반복 대각화는 지나온 길을 모두 기억해 그 길들이 펼치는 공간 안에서 가장 좋은 답을 다시 고른다는 점입니다.
+
+- **멱법**: 행렬을 거듭 곱하면 가장 큰 고유값 쪽 성분만 살아남습니다. 단순하지만 고유값끼리 가까우면 매우 느립니다.
+- **란초스**: 곱해서 나온 벡터들을 버리지 않고 모아 부분공간을 만들고, 그 안에서 가장 좋은 근사를 고릅니다.
+- **데이비드슨**: 다음 방향을 정할 때 행렬의 대각 원소로 "얼마나 가야 하는지"를 어림해 고칩니다. CI 행렬처럼 대각 원소가 큰 행렬에서 특히 빠릅니다.
+
+## 수식으로 보기
+
+$\mathbf{H}$를 $N \times N$ 실대칭 행렬이라 하겠습니다. 세 방법 모두 $\mathbf{H}$를 직접 저장하지 않아도 되고, 벡터 $\mathbf{v}$를 주면 $\mathbf{H}\mathbf{v}$를 돌려주는 계산만 있으면 됩니다.
+
+**멱법**(power iteration)은 다음을 반복합니다.
+
+$$
+\mathbf{v}_{k+1} = \frac{\mathbf{H}\mathbf{v}_k}{\lVert \mathbf{H}\mathbf{v}_k \rVert}
+$$
+
+고유벡터 오차는 반복마다 $\lvert\lambda_2/\lambda_1\rvert$배 줄어듭니다($\lambda_1$은 절댓값이 가장 큰 고유값). 최저 고유값이 필요하면 $s\mathbf{1} - \mathbf{H}$($s$는 모든 고유값보다 큰 수)에 멱법을 씁니다. 그러면 비율이 $(s-\lambda_2)/(s-\lambda_1)$이 되어 1에 매우 가까워지므로 수렴이 느립니다.
+
+**부분공간 방법**은 지금까지 만든 정규 직교 벡터 $\mathbf{V} = [\mathbf{v}_1, \ldots, \mathbf{v}_m]$ 안에서 고유값 문제를 풉니다(레일리–리츠, Rayleigh–Ritz).
+
+$$
+(\mathbf{V}^{\mathsf T}\mathbf{H}\mathbf{V})\,\mathbf{y} = \theta\,\mathbf{y},
+\qquad
+\mathbf{x} = \mathbf{V}\mathbf{y},
+\qquad
+\mathbf{r} = \mathbf{H}\mathbf{x} - \theta\,\mathbf{x}
+$$
+
+- $\theta$: 리츠 값(Ritz value, 고유값 근사), $\mathbf{x}$: 리츠 벡터, $\mathbf{r}$: 잔차(residual). $\lVert\mathbf{r}\rVert$가 기준보다 작으면 멈춥니다.
+- $\mathbf{V}^{\mathsf T}\mathbf{H}\mathbf{V}$는 $m \times m$이라 $m$이 수십이면 완전 대각화해도 값쌉니다.
+
+란초스 방법(Lanczos method)은 $\mathbf{v}, \mathbf{H}\mathbf{v}, \mathbf{H}^2\mathbf{v}, \ldots$이 펼치는 크릴로프 부분공간(Krylov subspace)을 씁니다. 이 공간에서 $\mathbf{V}^{\mathsf T}\mathbf{H}\mathbf{V}$는 삼중대각 행렬이 됩니다. 데이비드슨 방법(Davidson method)은 다음에 더할 벡터를 잔차에 선조건자(preconditioner)를 곱해 만듭니다.
+
+$$
+t_i = \frac{r_i}{\theta - H_{ii}}
+$$
+
+<Deeper level={3} title="대각 선조건자가 나오는 과정">
+
+1. 정확한 고유벡터를 $\mathbf{x} + \boldsymbol{\delta}$, 고유값을 $\theta$로 근사하면 $(\mathbf{H} - \theta)(\mathbf{x} + \boldsymbol{\delta}) = \mathbf{0}$입니다.
+2. 정리하면 $(\mathbf{H} - \theta)\boldsymbol{\delta} = -\mathbf{r}$입니다. 이 식을 정확히 푸는 것은 원래 문제만큼 어렵습니다.
+3. $\mathbf{H}$를 대각 부분 $\mathbf{D}$로만 근사하면 $\boldsymbol{\delta} \approx (\theta - \mathbf{D})^{-1}\mathbf{r}$이 되어 위의 $t_i$가 나옵니다.
+4. CI 행렬은 대각 원소(배치 에너지)가 비대각 원소보다 훨씬 커서 이 근사가 잘 맞습니다. 선조건자 없이 $\mathbf{t} = \mathbf{r}$를 쓰면 같은 출발 벡터에서 란초스와 같은 크릴로프 부분공간을 만듭니다.
+
+</Deeper>
+
+<Deeper level={4} title="여러 근, 재시작, 비대칭 행렬">
+
+1. **블록 데이비드슨**: 들뜬 상태 $k$개가 필요하면 리츠 벡터 $k$개의 잔차를 한꺼번에 고쳐 더합니다.
+2. **재시작(collapse)**: 부분공간이 커지면 메모리와 직교화 비용이 늘어나므로, 현재 리츠 벡터 몇 개만 남기고 부분공간을 줄여 다시 시작합니다.
+3. **란초스의 직교성 상실**: 부동소수점에서는 3항 점화식만으로 만든 벡터들이 서로 직교성을 잃어 같은 고유값이 여러 번 나타납니다. 재직교화로 막습니다(실습 코드는 완전 재직교화).
+4. **비대칭 행렬**: EOM-CC의 유효 해밀토니안은 대칭이 아니어서 오른쪽·왼쪽 고유벡터를 따로 다루는 데이비드슨 변형을 씁니다([[equation-of-motion-coupled-cluster]]).
+
+</Deeper>
+
+## 직접 해 보기
+
+왜 완전 대각화를 하지 않는지 숫자로 확인합니다. 아래 위젯의 FCI 계산기에서 **공간 오비탈 수 M**을 12, **전자 수 N**을 8로 두세요. 산소 1s를 동결한 H₂O/6-31G의 FCI 공간이며 행렬식 수는 245,025입니다{/* src: python/expected/moller_plesset_perturbation_theory_series.txt (determinants = 245025) */}. 이 대칭 행렬을 배정밀도로 모두 저장하면 480 GB이고, $N^3$ 연산은 $1.5\times10^{16}$회입니다{/* src: 유도 — 245025² × 8 B = 4.80×10¹¹ B; 245025³ = 1.47×10¹⁶ */}. 반면 데이비드슨은 길이 245,025인 벡터 수십 개(벡터 하나 2.0 MB)만 저장합니다{/* src: 유도 — 245025 × 8 B = 1.96×10⁶ B */}. 이어서 **M**과 **N**을 모두 10으로 바꾸면 행렬식 수가 63,504로 줄고{/* src: tests/scaling.test.ts (determinantCount(10, 5, 5) = 63504n) */} 저장량은 32 GB가 됩니다{/* src: 유도 — 63504² × 8 B = 3.23×10¹⁰ B */}. 행렬식 수가 약 4배 줄 때 저장량은 몇 배 주는지 계산해 보세요.
+
+<ScalingChart client:visible initialM={12} initialElectrons={8} />
+
+## 코드로 확인하기
+
+대각 원소가 1, 1.5, 2, …로 커지고 비대각 원소가 0.05 이하인 400×400 대칭 행렬에서 최저 고유값을 세 방법으로 구합니다. 같은 행렬–벡터 곱 40번 뒤의 오차는 멱법 2.30, 란초스 3.13×10⁻²입니다. 데이비드슨은 7번 만에 잔차 2.5×10⁻⁹로 수렴하고 완전 대각화 값 0.9932490258과 10⁻¹⁰ 안에서 일치합니다{/* src: python/expected/iterative_diagonalization_davidson.txt */}. 주석대로 선조건자를 빼고(`t = r`) 실행해 50번 안에 수렴하는지 확인해 보세요.
+
+<PyRunner client:visible code={davidsonCode} expected={davidsonExpected} title="멱법·란초스·데이비드슨으로 최저 고유값 구하기" />
+
+## 계산화학 실무에서는
+
+PySCF의 FCI 풀이기를 비롯한 CI 풀이기들은 데이비드슨형 방법을 쓰고{/* src: PySCF 2.15.1 pyscf/fci/direct_spin1.py (lib.davidson 호출) */}, $\mathbf{H}\mathbf{c}$를 저장된 행렬 없이 1·2전자 적분에서 바로 만드는 직접 CI 방식으로 계산합니다. CIS·TDDFT·EOM-CC의 들뜬 상태도 낮은 근 몇 개를 블록 데이비드슨으로 구하고, [[plane-wave-basis|평면파 기저]] DFT는 점유 띠만 반복 대각화로 구합니다. 수렴 기준은 잔차 노름으로 줍니다. 대칭 행렬에서 고유값 오차는 잔차 노름의 제곱을 이웃 고유값과의 간격으로 나눈 값보다 작으므로{/* src: 교재 — Saad, Numerical Methods for Large Eigenvalue Problems (레일리 몫의 잔차 오차 한계) */}, 잔차 기준 10⁻⁵이면 에너지는 그보다 훨씬 정확합니다.
+
+- **대각 우세가 깨질 때**: 대각 원소가 서로 거의 같거나 비대각 원소가 크면(강한 다참조 계) 선조건자가 맞지 않아 반복 수가 늘어납니다.
+- **원하는 근을 놓침**: 출발 벡터가 어떤 대칭의 상태와 겹침이 0이면, 그 상태는 부분공간에 끝내 들어오지 않습니다. 대칭이 다른 들뜬 상태는 그 대칭의 출발 벡터로 따로 구합니다([[group-theory]]).
+- **근 뒤바뀜**: 구조를 바꿔 가며 들뜬 상태를 따라갈 때 에너지 순서가 바뀌면 엉뚱한 상태로 옮겨 갑니다. 이전 벡터와의 겹침으로 근을 고릅니다.
+- **많은 고유값이 필요할 때**: 전체 스펙트럼의 상당 부분이 필요하면 반복법의 이점이 사라집니다. 행렬이 작으면 완전 대각화가 더 간단합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="반복 대각화는 근사라서 완전 대각화보다 덜 정확하다">
+반복법은 같은 행렬의 정확한 고유값으로 수렴하고, 정확도는 수렴 기준이 정합니다. 실습에서 데이비드슨의 결과는 완전 대각화와 10⁻¹⁰ 안에서 같습니다{/* src: python/expected/iterative_diagonalization_davidson.txt */}. 근사는 CI를 어디서 자르느냐(CISD 등)에 있지 대각화 방법에 있지 않습니다.
+</Callout>
+
+<Callout type="misconception" title="데이비드슨 보정과 데이비드슨 방법은 같은 것이다">
+이름만 같습니다. 데이비드슨 방법은 고유값 문제를 푸는 알고리즘이고, 데이비드슨 보정(+Q)은 CISD 에너지에 빠진 사중 들뜸의 기여를 어림해 더하는 에너지 보정식입니다([[configuration-interaction]] 참조). 앞의 것은 답을 바꾸지 않고, 뒤의 것은 답을 바꿉니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="멱법에서 고유벡터 오차가 반복마다 0.9배로 줄어듭니다. 오차를 처음의 10⁻⁶배로 줄이려면 대략 몇 번 반복해야 하나요?"
+  options={['약 13번', '약 60번', '약 130번', '약 1300번']}
+  answer={2}
+  explanation="0.9ᵏ ≤ 10⁻⁶에서 k ≥ 6 / log₁₀(1/0.9) = 6 / 0.0458 ≈ 131이므로 132번입니다. 비율이 0.99라면 약 1,375번으로 10배 늘어납니다. 비율이 1에 가까울수록 멱법이 급격히 느려집니다."
+/>
+
+<Quiz
+  client:visible
+  question="데이비드슨 방법의 대각 선조건자 t = r / (θ − Hᵢᵢ)가 CI 행렬에서 잘 듣는 이유는?"
+  options={[
+    'CI 행렬의 비대각 원소가 모두 0이기 때문',
+    'CI 행렬은 대각 원소(배치 에너지)가 비대각 원소보다 커서, 대각 부분만으로 보정 방정식을 잘 근사하기 때문',
+    '선조건자가 잔차를 항상 0으로 만들기 때문',
+    'CI 행렬은 삼중대각 행렬이기 때문',
+  ]}
+  answer={1}
+  explanation="보정 방정식 (H − θ)δ = −r에서 H를 대각 부분 D로 바꾼 근사입니다. 비대각 원소가 0이면 대각화할 필요조차 없고, 선조건자는 잔차를 줄이는 방향을 줄 뿐 0으로 만들지 않습니다. 삼중대각은 란초스가 만드는 작은 행렬의 모양입니다."
+/>
+
+<Quiz
+  client:visible
+  question="실습 출력에서 행렬–벡터 곱 40번 뒤 멱법의 오차는 2.30, 란초스는 3.13×10⁻²입니다. 같은 횟수인데 란초스가 훨씬 나은 이유는?"
+  options={[
+    '란초스가 행렬을 더 많이 곱하기 때문',
+    '멱법은 마지막 벡터 하나만 쓰지만, 란초스는 지금까지 만든 모든 벡터가 펼치는 부분공간에서 최선의 근사를 고르기 때문',
+    '란초스는 대각 선조건자를 쓰기 때문',
+    '멱법은 최고 고유값만 구할 수 있어 최저 고유값에서 틀린 답을 내기 때문',
+  ]}
+  answer={1}
+  explanation="두 방법의 곱 횟수는 같습니다. 멱법의 마지막 벡터는 란초스 부분공간 안의 한 벡터일 뿐이므로, 그 공간 전체에서 레일리–리츠로 고른 란초스 근사가 더 좋습니다. 선조건자는 데이비드슨의 특징이고, 멱법도 이동(s·1 − H)으로 최저 고유값을 구하지만 느릴 뿐입니다."
+/>
+
+<Quiz
+  client:visible
+  question="행렬식 245,025개의 FCI 행렬을 배정밀도(원소당 8바이트)로 모두 저장하는 데 드는 메모리는?"
+  options={['약 2 MB', '약 480 MB', '약 480 GB', '약 480 TB']}
+  answer={2}
+  explanation="245,025² × 8 B ≈ 4.8×10¹¹ B = 480 GB입니다. 약 2 MB는 길이 245,025인 벡터 하나의 크기로, 반복 대각화가 저장하는 것은 이런 벡터 수십 개입니다."
+/>

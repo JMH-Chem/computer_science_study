@@ -1,0 +1,18 @@
+[polarity] RHF/def2-TZVP, optimized bond length R, dipole moment, IAO charge on the first atom
+  molecule   R / A    dipole / D    q(first atom)
+  H2       0.735      0.000       +0.000   (H first)
+  Cl2      1.978      0.000       -0.000   (Cl first)
+  HCl      1.266      1.286       +0.200   (H first)
+  HF       0.900      1.984       +0.484   (H first)
+  LiH      1.604      6.066       +0.601   (Li first)
+  LiF      1.555      6.497       +0.943   (Li first)
+  NaCl     2.384      9.311       +0.879   (Na first)
+
+[shape] RHF/def2-TZVP, optimized geometries
+  CH4  C-H = 1.0828 A   H-C-H = 109.47 deg
+  NH3  N-H = 0.9992 A   H-N-H = 108.17 deg
+    N    -0.0000    0.0000    0.0654
+    H     0.9344    0.0000   -0.2885
+    H    -0.4672    0.8092   -0.2885
+    H    -0.4672   -0.8092   -0.2885
+  H2O  O-H = 0.9420 A   H-O-H = 106.51 deg

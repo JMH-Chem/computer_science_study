@@ -1,0 +1,285 @@
+---
+title: 전자 스핀
+titleEn: Electron spin
+aliases: [스핀, 스핀 양자수, 스핀 1/2, 파울리 행렬, 스핀 함수, 알파 스핀, 베타 스핀, electron spin, spin quantum number, Pauli matrices, spin-1/2, Stern–Gerlach experiment, Stern-Gerlach experiment]
+level: 1
+tracks: [quantum-basics]
+summary: 전자의 고유 각운동량인 스핀과 스핀 양자수, 스핀 함수의 표기.
+prerequisites: [hydrogen-atom]
+related: [slater-determinant, term-symbol]
+applications: [unrestricted-hartree-fock, spin-state-energetics, epr-parameter-calculation]
+contrasts: []
+estimatedMinutes: 30
+references:
+  - text: "Sakurai & Napolitano, Modern Quantum Mechanics, 1장 (슈테른–게를라흐 실험, 스핀 1/2 계의 켓과 연산자)"
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 2장 (스핀 함수 α·β와 스핀 오비탈, 스핀 적응 배치)"
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach (전자 스핀과 스핀 함수, 다전자 파동함수의 스핀)"
+  - text: "스핀 행렬 계산: 이 사이트의 python/expected/electron_spin_pauli.txt, python/expected/electron_spin_coupling.txt (본문의 PyRunner 코드를 실행한 출력)"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import pauliExpected from '../../../python/expected/electron_spin_pauli.txt?raw';
+import couplingExpected from '../../../python/expected/electron_spin_coupling.txt?raw';
+
+export const pauliCode = `import numpy as np
+
+# 스핀 1/2의 연산자 (ħ = 1 단위). S_i = σ_i / 2, σ_i 는 파울리 행렬입니다.
+# 기저 순서: |α> = (1, 0) (S_z = +1/2), |β> = (0, 1) (S_z = −1/2)
+sx = np.array([[0, 1], [1, 0]], dtype=complex)
+sy = np.array([[0, -1j], [1j, 0]])
+sz = np.array([[1, 0], [0, -1]], dtype=complex)
+Sx, Sy, Sz = sx / 2, sy / 2, sz / 2
+
+def comm(A, B):
+    return A @ B - B @ A
+
+print("[Sx, Sy] = i Sz :", np.allclose(comm(Sx, Sy), 1j * Sz))
+print("[Sy, Sz] = i Sx :", np.allclose(comm(Sy, Sz), 1j * Sx))
+print("[Sz, Sx] = i Sy :", np.allclose(comm(Sz, Sx), 1j * Sy))
+S2 = Sx @ Sx + Sy @ Sy + Sz @ Sz
+print("S^2 의 대각 원소:", np.real(np.diag(S2)), "  s(s+1) =", 0.5 * 1.5)
+for name, S in [("Sx", Sx), ("Sy", Sy), ("Sz", Sz)]:
+    print(name, "의 고유값:", np.linalg.eigvalsh(S))
+
+# 슈테른–게를라흐 장치 잇기: z로 거른 |α>를 x 방향 장치에 넣습니다.
+alpha = np.array([1, 0], dtype=complex)
+w, v = np.linalg.eigh(Sx)
+plus_x = v[:, 1]                                  # S_x = +1/2 인 상태
+p1 = abs(np.vdot(plus_x, alpha)) ** 2             # |α> 가 x 장치에서 위로 갈 확률
+p2 = abs(np.vdot(alpha, plus_x)) ** 2             # 그 빔을 다시 z 장치에 넣었을 때 위로 갈 확률
+print(f"z 위 -> x 위: {p1:.4f},  x 위 -> z 위: {p2:.4f}")
+
+# 장치를 z축에서 θ만큼 기울이면: 위로 갈 확률은 cos²(θ/2)
+print(" θ(도)  P(위)   cos²(θ/2)")
+for deg in [0, 60, 90, 120, 180]:
+    th = np.radians(deg)
+    Sn = np.sin(th) * Sx + np.cos(th) * Sz
+    w, v = np.linalg.eigh(Sn)
+    print(f"{deg:5d}   {abs(np.vdot(v[:, 1], alpha)) ** 2:.4f}   {np.cos(th / 2) ** 2:.4f}")
+
+# 바꿔 보기
+#   alpha 를 (1, 1)/√2 로 바꾸면 z 장치에서 위로 갈 확률은?
+#   S2 를 고유값 분해해 보세요. 왜 고유값이 하나뿐일까요?
+`;
+
+export const couplingCode = `import numpy as np
+
+# 전자 n개의 스핀 공간(2^n 차원)에서 전체 스핀 S^2 을 만들어 고유값을 셉니다 (ħ = 1).
+Sx = np.array([[0, 1], [1, 0]]) / 2
+Sy = np.array([[0, -1j], [1j, 0]]) / 2
+Sz = np.array([[1, 0], [0, -1]]) / 2
+
+def total_S2(n):
+    S2 = 0
+    for S in (Sx, Sy, Sz):
+        tot = 0
+        for k in range(n):                  # k 번째 전자에만 작용하는 연산자를 더함
+            ops = [np.eye(2)] * n
+            ops[k] = S
+            M = ops[0]
+            for op in ops[1:]:
+                M = np.kron(M, op)
+            tot = tot + M
+        S2 = S2 + tot @ tot
+    return S2
+
+for n in (1, 2, 3):
+    w = np.round(np.linalg.eigvalsh(total_S2(n)).real, 6) + 0.0
+    vals, counts = np.unique(w, return_counts=True)
+    print(f"전자 {n}개:")
+    for s2, c in zip(vals, counts):
+        S = (-1 + np.sqrt(1 + 4 * s2)) / 2          # S(S+1) = s2 를 S 에 대해 풂
+        print(f"   S(S+1) = {s2:4.2f}  S = {S:3.1f}  스핀 다중도 2S+1 = {2 * S + 1:3.0f}  상태 수 {c}")
+
+# 두 전자: 기저 순서 |αα>, |αβ>, |βα>, |ββ>
+S2 = total_S2(2).real
+ab = np.array([0, 1, 0, 0.0])
+singlet = np.array([0, 1, -1, 0]) / np.sqrt(2)
+triplet0 = np.array([0, 1, 1, 0]) / np.sqrt(2)
+for name, v in [("|αβ>", ab), ("단일항 (αβ − βα)/√2", singlet), ("삼중항 (αβ + βα)/√2", triplet0)]:
+    print(f"<S^2> {name:22s} = {v @ S2 @ v:.4f}")
+
+# 바꿔 보기
+#   for n in (1, 2, 3, 4) 로 늘리면 S = 2, 1, 0 이 각각 몇 번 나오나요?
+#   ab 를 βα, 곧 [0, 0, 1, 0] 으로 바꾸면 <S^2> 는?
+`;
+
+## 왜 중요한가
+
+전자 스핀(electron spin)은 전자가 공간 운동과 상관없이 지니는 고유한 각운동량이고, 어느 방향으로 재든 그 성분은 $+\hbar/2$(α, 위 스핀)와 $-\hbar/2$(β, 아래 스핀) 두 값만 나옵니다. [[hydrogen-atom|수소 원자]]의 세 양자수 $n, l, m$에 스핀 양자수 $m_s$가 더해져야 [[many-electron-atom|전자 배치]]와 [[slater-determinant|파울리 배타 원리]]가 설명됩니다. 계산화학 입력에 적는 스핀 다중도, 닫힌 껍질과 열린 껍질의 구분, [[unrestricted-hartree-fock|비제한 계산]]의 ⟨S²⟩ 점검이 모두 이 개념에서 출발합니다.
+
+## 직관으로 이해하기
+
+작은 막대자석 여러 개를 아무 방향으로나 던져 넣은 빔이 한쪽이 더 센 자기장을 지난다고 해 보세요. 자석마다 기울어진 정도가 달라 휘는 정도도 제각각이므로, 화면에는 넓게 번진 띠 하나가 찍혀야 합니다. 슈테른–게를라흐 실험(Stern–Gerlach experiment)에서 은 원자 빔으로 이 실험을 했더니 빔은 번진 띠가 아니라 두 갈래로만 갈라졌습니다. 은 원자의 자석 성질은 바깥 전자 하나의 스핀에서 오고, 그 성분은 두 값 중 하나로만 측정된다는 뜻입니다.
+
+비유가 틀리는 곳은 "자석이 어떤 방향을 향하고 있다"는 그림입니다. 전자는 실제로 도는 작은 공이 아니고, 스핀은 고전적인 대응물이 없는 양자 성질입니다. 그래서 다음과 같은 일이 일어납니다.
+
+- **어느 축으로 재도 두 값**: 장치를 z축으로 놓든 x축으로 놓든 결과는 언제나 위 또는 아래입니다.
+- **측정 순서가 결과를 바꿉니다**: z 방향으로 위인 원자만 골라 x 방향으로 재면 위와 아래가 반반으로 나옵니다. 그중 x 위인 것만 골라 다시 z로 재면, 처음에 모두 위였는데도 또 반반이 나옵니다.
+- **한 공간 오비탈에 전자 둘**: 전자의 상태는 공간 오비탈과 스핀(α 또는 β)을 함께 정한 스핀 오비탈(spin orbital)입니다. 그래서 한 공간 오비탈에는 스핀이 다른 전자가 두 개까지 들어갑니다.
+- **스핀은 더해집니다**: 여러 전자의 스핀이 모여 전체 스핀이 되고, 이것이 단일항·이중항·삼중항 같은 스핀 다중도(spin multiplicity)를 정합니다.
+
+## 수식으로 보기
+
+스핀 연산자는 파울리 행렬(Pauli matrices) $\boldsymbol\sigma$로 씁니다. 기저는 $\alpha = (1, 0)^{\mathsf T}$, $\beta = (0, 1)^{\mathsf T}$입니다.
+
+$$
+\hat{\mathbf S} = \frac{\hbar}{2}\boldsymbol\sigma, \quad
+\sigma_x = \begin{pmatrix}0 & 1\\ 1 & 0\end{pmatrix}, \quad
+\sigma_y = \begin{pmatrix}0 & -i\\ i & 0\end{pmatrix}, \quad
+\sigma_z = \begin{pmatrix}1 & 0\\ 0 & -1\end{pmatrix}
+$$
+
+$$
+\begin{gathered}
+[\hat S_x, \hat S_y] = i\hbar\,\hat S_z \quad (\text{and cyclic}) \\
+\hat S^2 = \tfrac34\hbar^2\,\hat 1 = s(s+1)\hbar^2\,\hat 1, \qquad s = \tfrac12 \\
+\hat S_z\,\alpha = +\tfrac{\hbar}{2}\,\alpha, \qquad \hat S_z\,\beta = -\tfrac{\hbar}{2}\,\beta
+\end{gathered}
+$$
+
+- 교환 관계는 [[rigid-rotor|강체 회전자]]에서 본 궤도 각운동량의 것과 똑같습니다. 다른 점은 $s = 1/2$이라 성분이 두 개뿐이라는 것입니다.
+- 세 성분은 서로 교환하지 않으므로([[operators-observables|교환자]]) $S_z$가 정해진 α 상태에서 $S_x$는 정해지지 않습니다. 이것이 직관에서 본 "반반" 결과입니다.
+- $\hat S^2$의 고유값은 $\tfrac34\hbar^2$이라 스핀의 크기는 $\tfrac{\sqrt3}{2}\hbar$이고, z 성분 $\hbar/2$보다 큽니다.
+
+스핀 오비탈은 $\chi(\mathbf x) = \phi(\mathbf r)\,\alpha(\omega)$ 또는 $\phi(\mathbf r)\,\beta(\omega)$이고, $\langle\alpha\vert\beta\rangle = 0$입니다. 전자 $N$개의 전체 스핀 $\hat{\mathbf S} = \sum_i \hat{\mathbf s}(i)$은 $\hat S^2$의 고유값 $S(S+1)\hbar^2$와 $M_S = (N_\alpha - N_\beta)/2$로 상태를 나눕니다. 스핀 다중도는 $2S+1$입니다.
+
+| 나란한 홀전자 수 | $S$ | 스핀 다중도 $2S+1$ | 이름 | $S(S+1)$ |
+|---|---|---|---|---|
+| 0 | 0 | 1 | 단일항(singlet) | 0 |
+| 1 | 1/2 | 2 | 이중항(doublet) | 0.75 |
+| 2 | 1 | 3 | 삼중항(triplet) | 2 |
+| 3 | 3/2 | 4 | 사중항(quartet) | 3.75 |
+
+{/* src: 유도 — S = (홀전자 수)/2, S(S+1); python/expected/electron_spin_coupling.txt (전자 1–3개의 S(S+1)) */}
+
+두 전자의 스핀 상태는 다음 넷이고, 단일항은 두 전자를 맞바꾸면 부호가 바뀌며 삼중항은 바뀌지 않습니다.
+
+$$
+\begin{gathered}
+\text{singlet: } \tfrac{1}{\sqrt2}(\alpha\beta - \beta\alpha) \\
+\text{triplet: } \alpha\alpha,\ \ \tfrac{1}{\sqrt2}(\alpha\beta + \beta\alpha),\ \ \beta\beta
+\end{gathered}
+$$
+
+<Deeper level={2} title="파울리 행렬로 S²와 기울인 장치의 확률 구하기">
+
+1. 각 파울리 행렬은 제곱하면 단위 행렬입니다. 예를 들어 $\sigma_y^2$의 (1,1) 원소는 $0\cdot0 + (-i)(i) = 1$입니다.
+2. 따라서 다음이 성립합니다.
+
+$$
+\hat S^2 = \frac{\hbar^2}{4}\left(\sigma_x^2 + \sigma_y^2 + \sigma_z^2\right) = \frac{3\hbar^2}{4}\,\hat 1
+$$
+
+3. $\sigma_x\sigma_y$를 곱하면 $\mathrm{diag}(i, -i) = i\sigma_z$이고 $\sigma_y\sigma_x = -i\sigma_z$이므로 $[\sigma_x, \sigma_y] = 2i\sigma_z$, 곧 $[\hat S_x, \hat S_y] = i\hbar\hat S_z$입니다.
+4. 장치를 xz 평면에서 z축으로부터 $\theta$만큼 기울이면 측정하는 연산자는 $\hat S_n = \sin\theta\,\hat S_x + \cos\theta\,\hat S_z$입니다. 고유값 $+\hbar/2$의 고유 벡터는 다음과 같습니다.
+
+$$
+\vert{+n}\rangle = \cos\tfrac{\theta}{2}\,\alpha + \sin\tfrac{\theta}{2}\,\beta
+$$
+
+5. α 상태가 이 장치에서 위로 갈 확률은 $\lvert\langle{+n}\vert\alpha\rangle\rvert^2 = \cos^2(\theta/2)$입니다. $\theta = 90^\circ$(x축)이면 1/2, $\theta = 180^\circ$이면 0입니다.
+
+</Deeper>
+
+<Deeper level={3} title="한 전자만 α, 다른 전자만 β인 상태는 스핀 고유 상태가 아니다">
+
+1. 두 전자의 전체 스핀 제곱을 사다리 연산자 $\hat s_\pm = \hat s_x \pm i\hat s_y$로 풀어 씁니다.
+
+$$
+\hat S^2 = \hat s_1^2 + \hat s_2^2 + 2\hat s_{1z}\hat s_{2z} + \hat s_{1+}\hat s_{2-} + \hat s_{1-}\hat s_{2+}
+$$
+
+2. $\alpha\beta$(전자 1이 α, 전자 2가 β)에 작용시킵니다. 앞의 두 항은 $\tfrac34\hbar^2 + \tfrac34\hbar^2$, 셋째 항은 $2\cdot\tfrac12\cdot(-\tfrac12)\hbar^2 = -\tfrac12\hbar^2$입니다.
+3. $\hat s_{1+}\alpha = 0$이므로 넷째 항은 0이고, 다섯째 항은 $\hat s_{1-}\alpha = \hbar\beta$, $\hat s_{2+}\beta = \hbar\alpha$에서 $\hbar^2\,\beta\alpha$입니다.
+4. 합하면 $\hat S^2\,\alpha\beta = \hbar^2(\alpha\beta + \beta\alpha)$입니다. 결과가 $\alpha\beta$의 상수배가 아니므로 고유 상태가 아니고, 기댓값은 $\langle\hat S^2\rangle = \hbar^2$로 단일항(0)과 삼중항($2\hbar^2$)의 평균입니다.
+
+비제한 하트리–폭에서 결합이 끊어진 H₂의 ⟨S²⟩가 1로 가는 것이 바로 이 상태입니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 코드는 파울리 행렬로 스핀 연산자를 만들고, 슈테른–게를라흐 장치를 이어 붙인 실험을 행렬 계산으로 흉내 냅니다. **실행**을 누르고 다음을 확인하세요.
+
+1. 교환 관계 세 줄이 모두 `True`이고, $\hat S^2$의 대각 원소가 0.75로 $s(s+1)$과 같습니다{/* src: python/expected/electron_spin_pauli.txt */}.
+2. 세 성분의 고유값이 모두 −0.5와 0.5입니다. 어느 축으로 재도 두 값뿐입니다.
+3. z 위 → x 위의 확률과 x 위 → z 위의 확률이 모두 0.5000입니다{/* src: python/expected/electron_spin_pauli.txt */}.
+4. 장치를 60° 기울이면 위로 갈 확률이 0.7500, 120°이면 0.2500으로 $\cos^2(\theta/2)$ 열과 같습니다{/* src: python/expected/electron_spin_pauli.txt */}.
+
+<PyRunner client:visible code={pauliCode} expected={pauliExpected} title="파울리 행렬과 슈테른–게를라흐 실험" />
+
+## 코드로 확인하기
+
+이번에는 전자 $n$개의 스핀 공간을 크로네커 곱으로 만들어 전체 $\hat S^2$를 대각화하고, 고유값마다 상태가 몇 개인지 셉니다. 전자 둘에서는 단일항 1개와 삼중항 3개가 나옵니다. 전자 셋에서는 사중항($S(S+1) = 3.75$) 상태 4개와 이중항($0.75$) 상태 4개가 나오는데, 이중항 4개는 이중항 두 벌입니다{/* src: python/expected/electron_spin_coupling.txt */}. 마지막 세 줄에서 $\alpha\beta$ 하나의 ⟨S²⟩는 1.0000으로 단일항 0.0000과 삼중항 2.0000 사이에 있습니다{/* src: python/expected/electron_spin_coupling.txt */}. 접힌 L3 블록에서 손으로 구한 값과도 같습니다. 주석대로 전자 4개로 늘려 $S = 2, 1, 0$이 몇 번씩 나오는지 세어 보세요.
+
+<PyRunner client:visible code={couplingCode} expected={couplingExpected} title="전자 여러 개의 전체 스핀과 스핀 다중도" />
+
+## 계산화학 실무에서는
+
+양자화학 프로그램에는 원자 좌표와 함께 전하와 스핀 다중도를 입력합니다. 프로그램은 이 값으로 α 전자 수와 β 전자 수를 정하고, 닫힌 껍질이면 [[hartree-fock|제한 하트리–폭]], 열린 껍질이면 비제한 또는 제한 열린 껍질 방법을 씁니다. 계산이 끝나면 ⟨S²⟩가 $S(S+1)$에서 얼마나 벗어났는지를 봅니다. 그 밖에 전자 스핀 공명의 g 텐서와 초미세 결합([[magnetic-resonance-basics]])도 스핀 밀도에서 계산합니다.
+
+다음과 같은 경우에는 주의가 필요합니다.
+
+- **홀전자 수만으로 스핀 다중도가 정해지지 않습니다**: 홀전자 둘의 스핀이 반대이면 삼중항이 아니라 열린 껍질 단일항일 수 있습니다. 이 상태는 행렬식 하나로 쓸 수 없어 [[casscf]] 같은 다참조 방법이 필요합니다.
+- **어느 스핀 다중도가 바닥인지 미리 모를 때**: 전이금속 착물은 고스핀과 저스핀의 에너지가 가까워 여러 스핀 다중도를 모두 계산해 비교합니다([[crystal-field-theory]], [[spin-state-energetics]]).
+- **⟨S²⟩는 근사 파동함수의 값입니다**: 비제한 계산의 행렬식은 $\alpha\beta$처럼 스핀 고유 상태가 아닐 수 있고, 다른 스핀 다중도가 섞인 정도가 ⟨S²⟩에 드러납니다.
+- **비상대론 해밀토니안에는 스핀 항이 없습니다**: 보통의 분자 해밀토니안에서 스핀은 반대칭성을 통해서만 에너지에 들어갑니다. 무거운 원소에서 중요한 스핀과 궤도 운동의 상호작용은 [[spin-orbit-coupling]]에서 따로 다룹니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="전자는 팽이처럼 자기 축을 중심으로 돈다">
+"스핀"이라는 이름과 막대자석 그림 때문에 생기는 오해입니다. 양자역학에서 전자는 크기가 없는 점 입자로 다루므로 돌고 있는 몸체가 없습니다. 스핀은 회전 운동에서 나온 양이 아니라 각운동량과 같은 교환 관계를 따르는 전자 고유의 성질이고, 값도 $\pm\hbar/2$ 두 가지뿐이라 고전적인 팽이와 다릅니다.
+</Callout>
+
+<Callout type="misconception" title="α 스핀은 z축을 정확히 가리키는 화살표이다">
+α는 $S_z = +\hbar/2$로 정해진 상태일 뿐이고, 스핀의 크기는 $\tfrac{\sqrt3}{2}\hbar$로 그보다 큽니다. $S_x$와 $S_y$는 $S_z$와 교환하지 않아 값이 정해지지 않고, 재면 $\pm\hbar/2$가 반반으로 나옵니다. 화살표는 z축 둘레의 원뿔 위 어딘가에 있다는 정도로만 그릴 수 있습니다.
+</Callout>
+
+<Callout type="misconception" title="홀전자가 n개이면 스핀 다중도는 언제나 n+1이다">
+n+1은 홀전자의 스핀이 모두 나란한 가장 높은 스핀 상태의 값입니다. 같은 홀전자 둘로 삼중항도, 열린 껍질 단일항도 만들 수 있고, 코드의 전자 셋 결과처럼 사중항 말고 이중항도 생깁니다. 어느 상태가 바닥인지는 계산이나 실험으로 정합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="홀전자 3개의 스핀이 모두 나란한 상태의 S와 스핀 다중도는?"
+  options={['S = 3, 스핀 다중도 7', 'S = 3/2, 스핀 다중도 3', 'S = 3/2, 스핀 다중도 4', 'S = 1/2, 스핀 다중도 2']}
+  answer={2}
+  explanation="전자 하나가 s = 1/2를 주므로 나란한 셋은 S = 3/2이고 스핀 다중도는 2S + 1 = 4(사중항)입니다. S = 3은 전자 하나를 1로 센 경우이고, 스핀 다중도 3은 2S + 1 대신 2S로 센 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="z 방향으로 위 스핀인 원자만 골라 x 방향 장치에 넣고, x 방향 위로 나온 원자만 다시 z 방향 장치에 넣었습니다. 마지막 장치에서 z 방향 위로 나올 확률은?"
+  options={['1', '1/2', '0', '1/4']}
+  answer={1}
+  explanation="x 방향 위 상태는 α와 β를 같은 크기로 섞은 상태이므로 z로 재면 위와 아래가 1/2씩입니다. 처음 z 위였다는 정보는 x 측정으로 지워집니다. 1/4은 두 번째와 세 번째 장치를 모두 통과할 확률(1/2 × 1/2)입니다."
+/>
+
+<Quiz
+  client:visible
+  question="두 전자의 삼중항 상태에서 Ŝ²의 고유값은?"
+  options={['0', '(3/4)ħ²', 'ħ²', '2ħ²']}
+  answer={3}
+  explanation="삼중항은 S = 1이므로 S(S + 1)ħ² = 2ħ²입니다. 0은 단일항, (3/4)ħ²는 전자 하나(s = 1/2)의 값입니다. ħ²는 αβ 하나의 기댓값이고 고유값이 아닙니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드로 확인하기 출력에서 |αβ⟩의 ⟨S²⟩가 1.0000입니다. 가장 알맞은 해석은?"
+  options={[
+    '|αβ⟩는 S = 1/2인 이중항이다',
+    '|αβ⟩는 단일항과 삼중항(M_S = 0)이 같은 비율로 섞인 상태라 S²의 고유 상태가 아니다',
+    '수치 오차 때문에 0이 1로 나왔다',
+    '|αβ⟩는 S(S + 1) = 1인 새로운 스핀 상태이다',
+  ]}
+  answer={1}
+  explanation="αβ = [(αβ − βα) + (αβ + βα)]/2이므로 단일항과 삼중항이 1/2씩 섞여 있고, 기댓값은 (0 + 2)/2 = 1입니다. S(S + 1) = 1을 주는 S는 정수나 반정수가 아니어서 스핀 상태가 될 수 없고, 이중항은 전자 수가 홀수일 때만 나옵니다."
+/>

@@ -1,0 +1,217 @@
+---
+title: 확률과 통계
+titleEn: Probability and statistics
+aliases: [확률 분포, 기댓값, 분산, 표준 편차, 표준 오차, 표본 평균, 정규 분포, 중심 극한 정리, 자기상관, probability distribution, expectation value, variance, standard deviation, standard error, normal distribution, Gaussian distribution, central limit theorem, autocorrelation]
+level: 1
+tracks: [math]
+summary: 확률 분포, 기댓값, 분산과 표본 통계 등 통계역학과 데이터 분석의 기초.
+prerequisites: []
+related: [multivariable-calculus, error-analysis]
+applications: [statistical-ensemble, monte-carlo-simulation]
+contrasts: []
+estimatedMinutes: 35
+references:
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach (부록의 수학 장: 확률과 통계)"
+  - text: "Flyvbjerg & Petersen, Error estimates on averages of correlated data, J. Chem. Phys. 91, 461 (1989) (블록 평균법)"
+  - text: "Allen & Tildesley, Computer Simulation of Liquids (시뮬레이션 평균의 통계 오차)"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import sampleExpected from '../../../python/expected/probability_and_statistics_sampling.txt?raw';
+import corrExpected from '../../../python/expected/probability_and_statistics_correlated.txt?raw';
+
+export const sampleCode = `import numpy as np
+
+# 시드를 고정한 난수 발생기(RandomState)로 실험을 되풀이합니다.
+rng = np.random.RandomState(2024)
+
+# (1) 표본 평균의 흩어짐: 평균 0, 표준 편차 1인 정규 분포에서 N개를 뽑아 평균을 냅니다.
+#     같은 실험을 2000번 되풀이해 "표본 평균들의 표준 편차"를 재 봅니다.
+print("    N    표본 평균의 표준 편차    표준 오차 1/sqrt(N)")
+for N in [10, 100, 1000]:
+    means = rng.normal(0.0, 1.0, size=(2000, N)).mean(axis=1)
+    print(f"{N:5d}        {means.std(ddof=1):.4f}                {1.0 / np.sqrt(N):.4f}")
+
+# (2) 표본 분산: 데이터가 5개뿐일 때 N 으로 나눈 분산과 N-1 로 나눈 분산의 평균
+data = rng.normal(0.0, 1.0, size=(20000, 5))
+print()
+print(f"참 분산 1.0 일 때, 5개 표본 20000묶음의 평균")
+print(f"  N 으로 나눈 분산 (ddof=0): {data.var(axis=1, ddof=0).mean():.3f}")
+print(f"  N-1 로 나눈 분산 (ddof=1): {data.var(axis=1, ddof=1).mean():.3f}")
+
+# 바꿔 보기
+#   N 목록에 10000 추가     → 표준 오차가 1/sqrt(N) 을 따라 줄어드나요?
+#   rng.normal(0.0, 2.0, …) → 표준 편차 2 인 분포면 표준 오차는 몇 배가 되나요?
+#   size=(20000, 50)        → ddof=0 과 ddof=1 의 차이는 어떻게 되나요?
+`;
+
+export const corrCode = `import numpy as np
+
+# 시간에 따라 상관된 자료: x(t+1) = phi x(t) + sqrt(1 - phi²) * 잡음. 분산은 1로 일정합니다.
+# phi 가 1에 가까울수록 한 시점의 값이 다음 시점의 값을 강하게 끌고 갑니다.
+def make_series(phi, n_steps, n_rep, rng):
+    x = np.empty((n_rep, n_steps))
+    x[:, 0] = rng.normal(0.0, 1.0, n_rep)
+    noise = rng.normal(0.0, 1.0, (n_rep, n_steps))
+    for t in range(1, n_steps):
+        x[:, t] = phi * x[:, t - 1] + np.sqrt(1.0 - phi * phi) * noise[:, t]
+    return x
+
+rng = np.random.RandomState(7)
+N, R = 2000, 400                         # 시계열 길이, 독립 반복 수
+print("  phi   g=(1+phi)/(1-phi)   순진한 표준 오차   블록 표준 오차   반복 400번의 실제 흩어짐   이론 sqrt(g/N)")
+for phi in [0.0, 0.5, 0.9]:
+    x = make_series(phi, N, R, rng)
+    means = x.mean(axis=1)
+    naive = x.std(axis=1, ddof=1) / np.sqrt(N)               # 점마다 독립이라고 가정한 표준 오차
+    blocks = x.reshape(R, 20, 100).mean(axis=2)              # 길이 100인 블록 20개의 평균
+    block_se = blocks.std(axis=1, ddof=1) / np.sqrt(20)      # 블록 평균끼리는 거의 독립
+    g = (1.0 + phi) / (1.0 - phi)
+    print(f"{phi:5.1f}   {g:11.1f}        {naive.mean():12.4f}     {block_se.mean():12.4f}      {means.std(ddof=1):14.4f}            {np.sqrt(g / N):.4f}")
+
+# 바꿔 보기
+#   phi = 0.99 추가           → 순진한 값과 실제 흩어짐의 차이는 얼마나 커지나요?
+#   reshape(R, 200, 10) 과 np.sqrt(200) 으로 (블록 길이 10) → 블록 표준 오차가 어떻게 되나요? 왜 그럴까요?
+#   N = 20000                 → 유효 표본 수 N/g 는 몇 개인가요?
+`;
+
+## 왜 중요한가
+
+확률과 통계(probability and statistics)는 불확실한 양을 분포로 기술하고, 유한한 자료에서 평균과 그 오차를 어림하는 도구입니다. [[boltzmann-distribution|볼츠만 분포]]는 열평형에서 준위가 점유될 확률의 분포이고, [[statistical-ensemble|통계 앙상블]]의 열역학량은 그 분포에 대한 기댓값입니다. [[molecular-dynamics|분자동역학]]과 [[monte-carlo-simulation|몬테카를로 시뮬레이션]]이 내놓는 값은 모두 표본 평균이라서, 오차를 함께 적어야 의미가 있습니다. [[benchmarking|벤치마크]]의 평균 오차 비교도 같은 언어로 쓰입니다.
+
+## 직관으로 이해하기
+
+과녁에 화살을 여러 발 쏜다고 해 보세요. 화살이 꽂히는 위치는 매번 조금씩 다르지만, 많이 쏘면 어디에 얼마나 자주 꽂히는지 모양이 드러납니다. 이 모양이 확률 분포(probability distribution)입니다. 분포의 무게중심이 기댓값(expectation value)이고, 퍼진 정도의 제곱이 분산(variance)이며, 그 제곱근이 표준 편차(standard deviation)입니다. 이 비유는 화살이 서로 독립이라는 점에서 시뮬레이션과 다릅니다. 분자동역학의 연속된 장면은 서로 닮았고, 이 차이가 마지막 결론의 원인입니다.
+
+- **분포를 전부 더하면(연속이면 적분하면) 1입니다.** 규격화 조건이고, 값마다 확률이나 확률 밀도가 얼마인지 말해 줍니다.
+- **기댓값은 가중 평균이고 표준 편차는 자료와 같은 단위입니다.** 에너지의 표준 편차는 kcal/mol로 읽습니다.
+- **표본 평균은 한 번 구할 때마다 달라집니다.** 독립인 표본 N개의 평균이 흔들리는 폭, 곧 표준 오차(standard error)는 표준 편차를 √N으로 나눈 값입니다. 오차를 10분의 1로 줄이려면 표본이 100배 필요합니다.
+- **서로 닮은 표본은 독립 표본만큼 정보를 주지 못합니다.** 시간에 따라 상관된 자료는 N개를 모아도 그보다 적은 수의 독립 표본과 같습니다.
+
+## 수식으로 보기
+
+상태 $i$의 확률이 $p_i$이고 그 상태에서 어떤 양의 값이 $A_i$일 때, 기댓값과 분산은 다음과 같습니다. 연속 변수이면 합이 적분이 됩니다.
+
+$$
+\langle A\rangle = \sum_i p_i A_i, \qquad \sigma^2 = \bigl\langle (A - \langle A\rangle)^2\bigr\rangle = \langle A^2\rangle - \langle A\rangle^2
+$$
+
+- $\sum_i p_i = 1$: 규격화 조건.
+- $\sigma$: 표준 편차. 분포가 얼마나 퍼져 있는지를 말합니다.
+
+자료 $x_1, \dots, x_N$에서 얻는 표본 통계량은 다음과 같고, 마지막이 표준 오차입니다.
+
+$$
+\bar{x} = \frac{1}{N}\sum_{i=1}^{N} x_i, \qquad s^2 = \frac{1}{N-1}\sum_{i=1}^{N} (x_i - \bar{x})^2, \qquad \text{SE} = \frac{s}{\sqrt{N}}
+$$
+
+표본이 독립이면 표본 평균의 분산은 $\sigma^2/N$입니다. 시간에 따라 상관된 자료는 통계 비효율(statistical inefficiency) $g$를 곱해 $\text{SE} = s\sqrt{g/N}$로 고쳐 씁니다. $N/g$를 유효 표본 수라고 부릅니다. 연속한 값이 계수 $\varphi$로 닮아 가는 가장 단순한 모형에서 $g = (1+\varphi)/(1-\varphi)$입니다. 독립인 표본의 평균은 $N$이 커질수록 정규 분포(normal distribution)에 가까워지고, 이것이 중심 극한 정리입니다. 정규 분포의 규격화에는 [[multivariable-calculus|다변수 미적분]]에서 본 가우스 적분이 쓰입니다.
+
+<Deeper level={2} title="표본 평균의 분산 σ²/N과 N − 1로 나누는 이유">
+
+1. 독립인 $x_i$의 분산이 $\sigma^2$이면 $\text{Var}(\bar x) = \dfrac{1}{N^2}\sum_i \text{Var}(x_i) = \dfrac{\sigma^2}{N}$입니다.
+2. 참 평균 $\mu$를 모르므로 $\bar x$ 대신 쓰면 편차 제곱합이 줄어듭니다. 항등식 $\sum_i (x_i-\bar x)^2 = \sum_i (x_i-\mu)^2 - N(\bar x-\mu)^2$을 쓰면 됩니다.
+3. 기댓값을 취하면 $N\sigma^2 - N\cdot\sigma^2/N = (N-1)\sigma^2$입니다.
+4. 따라서 $N$으로 나눈 분산은 평균적으로 $(N-1)/N$배로 작게 나오고, $N-1$로 나눠야 참 분산을 맞춥니다. $N = 5$이면 0.8배입니다.
+
+</Deeper>
+
+<Deeper level={3} title="상관된 자료의 통계 비효율">
+
+1. 정상 상태 시계열에서 $\rho_k$를 $k$ 걸음 떨어진 값의 자기상관이라 하면, 표본 평균의 분산은 다음과 같습니다.
+
+$$
+\text{Var}(\bar x) = \frac{\sigma^2}{N}\left[1 + 2\sum_{k=1}^{N-1}\left(1 - \frac{k}{N}\right)\rho_k\right]
+$$
+
+2. 대괄호 안이 $g$이고, $N \gg 1$이면 $g \approx 1 + 2\sum_{k\ge1}\rho_k$입니다. 닮은 이웃이 있으면 $\rho_k > 0$이라 $g > 1$입니다.
+3. 위 단순 모형에서는 $\rho_k = \varphi^k$이므로 $g = 1 + 2\varphi/(1-\varphi) = (1+\varphi)/(1-\varphi)$입니다. $\varphi = 0.9$이면 $g = 19$입니다{/* src: 유도 — (1+0.9)/(1−0.9) = 19 */}.
+
+</Deeper>
+
+## 직접 해 보기
+
+표본 평균이 얼마나 흔들리는지를 실험으로 봅니다. 코드는 표준 정규 분포에서 N개를 뽑아 평균을 내는 일을 2000번 되풀이하고, 그 평균들의 표준 편차를 잽니다. **실행**을 누르면 N = 10, 100, 1000에서 0.3198, 0.1005, 0.0317이 나오고, 이론값 1/√N인 0.3162, 0.1000, 0.0316과 가깝습니다{/* src: python/expected/probability_and_statistics_sampling.txt */}. N이 10배가 될 때마다 값이 약 3.16배 줄어드는지 확인해 보세요. 아래쪽에서는 5개 표본으로 구한 분산의 평균이 N으로 나누면 0.792, N−1로 나누면 0.990이어서, 참 분산 1.0에 가까운 쪽은 N−1입니다.
+
+<PyRunner client:visible code={sampleCode} expected={sampleExpected} title="표본 평균의 흩어짐과 표본 분산" />
+
+## 코드로 확인하기
+
+이번에는 서로 닮은 자료를 만들어 봅니다. 닮은 정도 $\varphi$가 0, 0.5, 0.9인 시계열 2000점을 400번 만들고, 점마다 독립이라고 가정한 "순진한" 표준 오차를 구합니다. 이 값은 세 경우 모두 0.0224, 0.0224, 0.0222로 거의 같습니다. 그러나 400번의 평균을 직접 비교한 실제 흩어짐은 0.0226, 0.0387, 0.0968로 커지고, $\sqrt{g/N}$의 이론값 0.0224, 0.0387, 0.0975와 맞습니다{/* src: python/expected/probability_and_statistics_correlated.txt */}. 시계열을 길이 100인 블록 20개로 나눠 블록 평균의 흩어짐을 쓰면 0.0223, 0.0374, 0.0918로, 실제 값에 가깝게 따라갑니다. 블록 평균은 상관이 센 $\varphi = 0.9$에서 0.0918로 조금 모자랍니다. 블록 길이를 바꿔 이 차이가 어떻게 달라지는지 확인해 보세요.
+
+<PyRunner client:visible code={corrCode} expected={corrExpected} title="상관된 자료의 표준 오차" />
+
+## 계산화학 실무에서는
+
+시뮬레이션 결과는 평균과 표준 오차를 함께 보고하는 것이 기본입니다. 분자동역학 궤적처럼 상관된 시계열에서는 블록 평균법(Flyvbjerg–Petersen)이나 자기상관 시간으로 통계 비효율을 구해 유효 표본 수를 따지고, 서로 다른 계산 방법의 오차를 비교할 때는 평균 절대 오차와 제곱 평균 제곱근 오차를 계산합니다([[benchmarking]]). 자세한 오차 해석은 [[error-analysis|오차 분석]]에서 다룹니다.
+
+다음 경우에는 조심해야 합니다.
+
+- **독립이라고 가정하면 오차를 과소평가합니다.** 위 출력에서 $\varphi = 0.9$일 때 순진한 표준 오차 0.0222는 실제 흩어짐 0.0968의 23 %입니다{/* src: 유도 — 0.0222 / 0.0968 = 0.229 (python/expected/probability_and_statistics_correlated.txt) */}. 궤적의 모든 프레임을 독립 표본으로 세면 안 됩니다.
+- **블록이 상관 시간보다 짧으면 블록 평균법도 오차를 낮게 잡습니다.** 블록 길이를 늘려 값이 안정되는지 보아야 합니다.
+- **평균과 표준 편차는 분포 전체를 말해 주지 않습니다.** 꼬리가 긴 분포나 이상치가 있는 오차 분포에서는 두 값이 대표성을 잃습니다. 히스토그램을 먼저 그려 보세요.
+- **표준 오차는 통계 오차만 담습니다.** 평형화 전 구간을 평균에 넣거나 방법·기저 집합의 한계에서 오는 계통 오차는 오차 막대에 나타나지 않습니다.
+- **표본이 매우 적으면 표준 오차 자체도 불안정합니다.** 5개 표본에서는 분산의 평균조차 N으로 나누면 0.792로 치우쳤습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="표본 수를 4배로 늘리면 오차가 4분의 1이 된다">
+독립 표본의 표준 오차는 $1/\sqrt{N}$으로 줄므로 4배의 표본은 오차를 2분의 1로 줄입니다. 출력에서 N이 10배일 때 값이 0.3198에서 0.1005로, 약 3.2배 줄었습니다. 오차를 4분의 1로 줄이려면 표본이 16배 필요합니다.
+</Callout>
+
+<Callout type="misconception" title="시뮬레이션 궤적의 프레임은 모두 독립 표본이다">
+가까운 프레임은 서로 닮아 있어서 독립인 표본의 수는 프레임 수 N보다 작은 $N/g$입니다. 코드에서 $\varphi = 0.9$이면 $g = 19$이므로 2000점은 독립 표본 약 105개와 같은 정보를 줍니다{/* src: 유도 — 2000/19 = 105.3 */}.
+</Callout>
+
+<Callout type="misconception" title="표준 편차와 표준 오차는 같은 말이다">
+표준 편차는 분포 자체의 폭이라 표본을 아무리 늘려도 줄지 않습니다. 표준 오차는 평균의 불확실성이라 표본 수가 늘면 $1/\sqrt{N}$로 줄어듭니다. 자료의 폭을 말할 때는 표준 편차를, 평균이 얼마나 믿을 만한지 말할 때는 표준 오차를 씁니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="표준 편차가 2.0 kcal/mol인 에너지를 독립적으로 400번 재서 평균을 냈습니다. 평균의 표준 오차는?"
+  options={['0.005 kcal/mol', '2.0 kcal/mol', '0.4 kcal/mol', '0.1 kcal/mol']}
+  answer={3}
+  explanation="SE = s/√N = 2.0/√400 = 2.0/20 = 0.1 kcal/mol입니다. 0.005는 400으로 나눈 값(제곱근을 빠뜨림)이고, 2.0은 표준 편차 자체입니다."
+/>
+
+<Quiz
+  client:visible
+  question="연속한 값이 계수 0.9로 닮은 시계열 2000점의 통계 비효율은 g = 19였습니다. 이 자료가 주는 독립 표본의 수는 대략 얼마와 같은가요?"
+  options={['약 2000개', '약 19개', '약 1000개', '약 105개']}
+  answer={3}
+  explanation="유효 표본 수는 N/g = 2000/19 ≈ 105입니다. 2000개는 모든 점이 독립일 때이고, 19는 g 자체이지 표본 수가 아닙니다."
+/>
+
+<Quiz
+  client:visible
+  question="5개 표본 20000묶음에서 N으로 나눈 분산의 평균이 0.792, N − 1로 나눈 분산의 평균이 0.990이었습니다. 참 분산이 1.0일 때 0.792가 작은 이유는?"
+  options={[
+    '난수가 부족해 무작위로 작게 나왔다',
+    '표본 평균을 쓰면 편차 제곱합이 평균적으로 (N−1)/N배로 줄기 때문이다',
+    '분산은 원래 N으로 나누면 항상 0.8이 된다',
+    '표본이 정규 분포를 따르지 않기 때문이다',
+  ]}
+  answer={1}
+  explanation="표본 평균은 표본 자신에게 맞춰져 있어 편차가 평균적으로 (N−1)/N = 0.8배 작게 나옵니다. N − 1로 나누면 이를 보정합니다. 20000묶음의 평균이므로 우연한 변동이 아니고, 표본은 정규 분포에서 뽑았습니다."
+/>
+
+<Quiz
+  client:visible
+  question="같은 분포에서 표본 수를 100배로 늘렸습니다. 표본 표준 편차 s와 표준 오차는 각각 어떻게 되나요?"
+  options={[
+    's는 거의 그대로이고, 표준 오차는 약 10분의 1이 된다',
+    '둘 다 10분의 1이 된다',
+    's는 10분의 1이 되고, 표준 오차는 거의 그대로이다',
+    '둘 다 100분의 1이 된다',
+  ]}
+  answer={0}
+  explanation="s는 분포의 폭을 재므로 표본 수가 늘어도 같은 값 주변에 머뭅니다. 표준 오차 s/√N은 √100 = 10배 줄어듭니다."
+/>
