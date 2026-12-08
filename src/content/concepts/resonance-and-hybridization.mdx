@@ -123,7 +123,7 @@ $\theta = 109.47°$이면 $s = 1/4$, $120°$이면 $1/3$, $180°$이면 $1/2$입
 
 <HuckelSolver client:visible initialMolecule="allyl" />
 
-다음은 혼성의 한계를 봅니다. 아래 뷰어에서 물의 **오비탈**을 HOMO와 HOMO-1로 번갈아 고르세요. 혼성 모형은 두 비공유 전자쌍이 같다고 하지만, 선택 목록의 에너지는 −0.3912 Ha와 −0.4529 Ha로 서로 다르고{/* src: public/data/mo_index.json (h2o HOMO, HOMO-1, RHF/STO-3G) */}, 두 오비탈의 모양도 다릅니다.
+다음은 혼성의 한계를 봅니다. 아래 뷰어에서 물의 **오비탈**을 HOMO와 HOMO-1로 번갈아 고르세요. 혼성 모형은 두 비공유 전자쌍이 같다고 하지만, 선택 목록의 에너지는 −0.3912 Ha와 −0.4529 Ha로 서로 다릅니다{/* src: public/data/mo_index.json (h2o HOMO, HOMO-1, RHF/STO-3G) */}. 같은 계산에서 산소의 2s와 2p가 차지하는 비중(뢰브딘 가중치)을 보면 HOMO는 2p가 1.000, 2s가 0.000이고 HOMO-1은 2s가 0.143, 2p가 0.720입니다{/* src: python/expected/resonance_and_hybridization.txt ([water-MO]) */}. HOMO는 순수한 p 오비탈이어서 두 비공유쌍이 같은 sp³ 오비탈이라는 그림과 다릅니다. 두 오비탈의 모양도 뷰어에서 비교해 보세요.
 
 <MOViewer client:visible molecule="h2o" orbital="HOMO" molecules={['h2o', 'ethylene']} />
 
