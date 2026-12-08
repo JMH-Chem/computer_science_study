@@ -1138,8 +1138,8 @@ terms:
     en: spin multiplicity
     avoid:
       - 다중도
-    note: 계산 입력의 다중도; 확인 필요
-    def: 홀전자 수에 따라 정해지는 스핀 상태의 수.
+    note: 계산 입력의 다중도
+    def: 전체 스핀 양자수 S에서 2S+1로 정해지는 값으로, 가능한 스핀 성분의 수.
   - ko: 스핀 오비탈
     en: spin orbital
     def: 공간 오비탈과 스핀 함수의 곱.
@@ -1323,7 +1323,7 @@ terms:
     def: 다른 전자의 가려막기를 뺀 뒤 전자가 실제로 느끼는 핵전하.
   - ko: 훈트 규칙
     en: Hund's rule
-    def: 축퇴된 오비탈에는 스핀이 나란하도록 전자가 하나씩 먼저 들어간다는 규칙.
+    def: 축퇴된 오비탈에는 스핀이 나란하도록 전자가 하나씩 먼저 들어간다는 규칙. 넓게는 바닥 항과 준위를 고르는 세 규칙.
   - ko: 속도 법칙
     en: rate law
     def: 반응 속도를 농도의 함수로 나타낸 식.
@@ -1417,3 +1417,117 @@ terms:
   - ko: 대칭 적응 섭동 이론
     en: symmetry-adapted perturbation theory
     def: 상호작용 에너지를 정전기, 교환, 유도, 분산 성분으로 직접 계산하는 섭동 이론.
+  - ko: 반응 지수
+    en: reaction quotient
+    def: 평형 상수와 같은 꼴에 현재의 활동도를 넣은 값.
+  - ko: 통계 비효율
+    en: statistical inefficiency
+    def: 상관된 표본 몇 개가 독립 표본 하나에 해당하는지를 나타내는 수.
+  - ko: 표준 오차
+    en: standard error
+    def: 평균 같은 추정값이 표본마다 흔들리는 정도의 표준 편차.
+  - ko: 위상 공간
+    en: phase space
+    def: 모든 입자의 위치와 운동량을 좌표로 하는 공간.
+  - ko: 미시 상태
+    en: microstate
+    def: 계의 한 가지 구체적인 배치. 원자에서는 전자들의 m_l, m_s를 모두 정한 배치.
+  - ko: 사다리 연산자
+    en: ladder operator
+    def: 각운동량 성분이나 진동 양자수를 한 칸 올리거나 내리는 연산자.
+  - ko: 콘돈–쇼틀리 위상
+    en: Condon–Shortley phase
+    def: 구면 조화 함수에 붙이는 (−1)^m 부호 관례.
+  - ko: 항 기호
+    en: term symbol
+    def: 원자 상태의 L, S, J를 한꺼번에 적는 기호.
+  - ko: 러셀–손더스 결합
+    en: Russell–Saunders coupling
+    def: 궤도 각운동량끼리, 스핀끼리 먼저 더한 뒤 둘을 합치는 결합 방식.
+  - ko: 슬레이터 적분
+    en: Slater integral
+    def: 원자에서 전자 반발의 방사 부분을 담는 적분.
+  - ko: 구적법
+    en: quadrature
+    def: 적분을 점에서의 함숫값과 가중치의 합으로 어림하는 방법.
+  - ko: 선조건자
+    en: preconditioner
+    def: 반복법의 수렴을 빠르게 하도록 잔차에 곱하는 근사 역행렬.
+  - ko: 크릴로프 부분공간
+    en: Krylov subspace
+    def: 벡터에 행렬을 거듭 곱해 얻은 벡터들이 펼치는 공간.
+  - ko: 최소 영상 규약
+    en: minimum image convention
+    def: 주기 복사본 가운데 가장 가까운 하나와의 상호작용만 세는 규약.
+  - ko: 켤레류
+    en: conjugacy class
+    def: 군 안에서 서로 닮음 변환으로 이어지는 원소들의 묶음.
+  - ko: 기약 표현
+    en: irreducible representation
+    def: 더 작은 표현으로 쪼갤 수 없는 군의 표현.
+  - ko: 환원 공식
+    en: reduction formula
+    def: 가약 표현에 각 기약 표현이 몇 번 들어 있는지 지표로 세는 식.
+  - ko: 대칭 적응 선형 결합
+    en: symmetry-adapted linear combination
+    def: 한 기약 표현처럼 변환하도록 만든 기저 함수나 좌표의 조합.
+  - ko: 심플렉틱 적분법
+    en: symplectic integrator
+    def: 위상 공간의 부피 구조를 보존하는 수치 적분법.
+  - ko: 전달 계수
+    en: transmission coefficient
+    def: 전이상태 이론의 속도 상수에 재교차와 터널링을 반영해 곱하는 인자.
+  - ko: 재교차
+    en: recrossing
+    def: 분할면을 넘은 궤적이 다시 되돌아오는 일.
+  - ko: 변분 전이상태 이론
+    en: variational transition state theory
+    def: 속도 상수가 가장 작아지도록 분할면의 위치를 정하는 전이상태 이론.
+  - ko: 위그너 보정
+    en: Wigner correction
+    def: 허수 진동수만으로 어림하는 가장 간단한 터널링 보정.
+  - ko: 수직 에너지 차
+    en: vertical energy difference
+    def: 같은 구조에서 계산한 두 상태의 에너지 차.
+  - ko: 단열 에너지 차
+    en: adiabatic energy difference
+    def: 각 상태를 저마다 최적화한 구조에서 계산한 에너지 차.
+  - ko: 형식 전하
+    en: formal charge
+    def: 공유 전자를 반씩 나눴다고 보고 원자에 매기는 전하.
+  - ko: 전기음성도
+    en: electronegativity
+    def: 결합에서 원자가 전자를 끌어당기는 정도.
+  - ko: 이온화 에너지
+    en: ionization energy
+    def: 원자나 분자에서 전자 하나를 떼어 내는 데 드는 에너지.
+  - ko: 전자 친화도
+    en: electron affinity
+    def: 원자나 분자가 전자 하나를 얻을 때 내놓는 에너지.
+  - ko: 혼성 오비탈
+    en: hybrid orbital
+    def: 한 원자의 s, p 오비탈을 섞어 방향성을 준 오비탈.
+  - ko: 공명 구조
+    en: resonance structure
+    def: 한 분자의 전자 분포를 나타내려고 겹쳐 쓰는 루이스 구조 하나하나.
+  - ko: 키랄성
+    en: chirality
+    def: 거울상과 겹쳐지지 않는 성질.
+  - ko: 거울상 이성질체
+    en: enantiomer
+    def: 서로 거울상이면서 겹쳐지지 않는 두 분자.
+  - ko: 부분입체 이성질체
+    en: diastereomer
+    def: 거울상 관계가 아닌 입체 이성질체.
+  - ko: 배위수
+    en: coordination number
+    def: 중심 금속에 직접 결합한 주개 원자의 수.
+  - ko: 킬레이트
+    en: chelate
+    def: 한 리간드가 주개 원자 둘 이상으로 금속을 붙잡은 착물.
+  - ko: 멀리컨 점유 분석
+    en: Mulliken population analysis
+    def: 겹침 점유를 두 원자에 반씩 나눠 원자 전하를 매기는 방법.
+  - ko: 뢰브딘 점유 분석
+    en: Löwdin population analysis
+    def: 대칭 직교화한 기저에서 원자 전하를 매기는 방법.

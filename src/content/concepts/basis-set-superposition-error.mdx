@@ -14,6 +14,7 @@ references:
   - text: "T. Helgaker, W. Klopper, H. Koch & J. Noga, Journal of Chemical Physics 106, 9639 (1997) (상관 에너지의 기저 집합 수렴, X⁻³ 꼴)"
   - text: "A. Halkier, T. Helgaker, P. Jørgensen, W. Klopper, H. Koch, J. Olsen & A. K. Wilson, Chemical Physics Letters 286, 243 (1998) (Ne, N₂, H₂O에서 2점 X⁻³ 외삽)"
   - text: "Jurečka, Šponer, Černý & Hobza, Physical Chemistry Chemical Physics 8, 1985 (2006) (S22 벤치마크, 물 이합체 기준 상호작용 에너지)"
+  - text: "S. F. Boys & F. Bernardi, Molecular Physics 19, 553 (1970) (카운터포이즈 보정)"
   - text: "Jensen, Introduction to Computational Chemistry (기저 집합 중첩 오차, 카운터포이즈 보정, 기저 집합 외삽)"
   - text: "물 이합체 계산(PySCF, RHF·MP2·CCSD(T), cc-pVXZ·aug-cc-pVXZ): 이 사이트의 scripts/examples/basis_set_superposition_error_water_dimer.py, 출력 python/expected/basis_set_superposition_error_water_dimer.txt, 구조는 python/expected/noncovalent_water_dimer.txt"
 status: published
@@ -154,8 +155,8 @@ HF 에너지는 훨씬 빨리 수렴하므로 따로 다룹니다. 큰 기저의
 
 1. $X$와 $Y$에서 쓴 두 식을 빼면 $E_X - E_Y = A(X^{-3} - Y^{-3})$이므로 $A$가 정해집니다.
 2. $X^3E_X = X^3E_\text{CBS} + A$와 $Y^3E_Y = Y^3E_\text{CBS} + A$를 빼면 $A$가 지워지고 위의 2점 식이 나옵니다. 에너지에 대해 1차식이므로 총에너지를 외삽해 빼든 상호작용 에너지를 바로 외삽하든 결과가 같습니다.
-3. 상관 에너지가 느린 까닭은 두 전자가 만나는 점의 뾰족한 모양(전자–전자 커스프)을 각운동량이 유한한 함수로 표현해야 하기 때문입니다. cc-pVXZ는 $X$가 1 늘 때마다 각운동량이 한 단계 높은 함수를 더하고, 남은 꼬리가 거듭제곱으로만 줄어듭니다.
-4. HF 에너지에는 이 커스프가 없습니다. 기저를 키울 때의 변화가 상관 에너지보다 빨리 작아지므로, 같은 X⁻³ 꼴을 쓰면 극한을 지나치게 멀리 잡을 수 있습니다.
+3. 상관 에너지가 느린 까닭은 두 전자가 만나는 점의 뾰족한 모양(전자–전자 첨점)을 각운동량이 유한한 함수로 표현해야 하기 때문입니다. cc-pVXZ는 $X$가 1 늘 때마다 각운동량이 한 단계 높은 함수를 더하고, 남은 꼬리가 거듭제곱으로만 줄어듭니다.
+4. HF 파동함수는 전자–전자 첨점을 표현하지 않으므로 HF 에너지에는 이 느린 꼬리가 없습니다. 기저를 키울 때의 변화가 상관 에너지보다 빨리 작아지므로, 같은 X⁻³ 꼴을 쓰면 극한을 지나치게 멀리 잡을 수 있습니다.
 5. 3점 지수 맞춤에서 $X$가 등간격이면 $E_\text{CBS} = (E_D E_Q - E_T^2)/(E_D + E_Q - 2E_T)$입니다.
 
 </Deeper>
@@ -206,7 +207,7 @@ aug-cc-pVTZ   184   -3.714  -3.639 -0.075    -1.539  -1.143 -0.396   -5.253  -4.
 
 - **CP는 기저 부족을 고치지 않음**: CP MP2 값도 DZ −4.029에서 QZ −4.807 kcal/mol까지 움직입니다{/* src: python/expected/basis_set_superposition_error_water_dimer.txt */}.
 - **외삽 쌍이 작을 때**: DZ/TZ 외삽 −4.785는 TZ/QZ의 −4.997과 0.21 kcal/mol 다릅니다{/* src: 같은 파일, 유도 */}. 작은 쌍의 외삽값은 그 자체가 불확실합니다.
-- **구조 최적화와 변형 에너지**: 보정 전 에너지로 최적화하면 BSSE가 분자를 더 가깝게 끌어당깁니다. 결합 에너지에는 단량체가 이합체 구조로 변형되는 에너지도 더해야 합니다.
+- **구조 최적화와 변형 에너지**: 보정 전 에너지로 최적화하면 BSSE가 분자를 더 가깝게 끌어당깁니다. 이 페이지의 구조도 보정 전 MP2/aug-cc-pVDZ로 최적화한 것입니다. 결합 에너지에는 단량체가 이합체 구조로 변형되는 에너지도 더해야 합니다.
 - **분자 내 BSSE**: 표준 CP로 보정할 수 없습니다.
 - **수렴을 앞당기는 방법**: 전자 사이 거리를 파동함수에 직접 넣는 [[explicitly-correlated-method|F12 방법]]은 같은 기저에서 상관 에너지의 수렴이 빠릅니다.
 
@@ -239,12 +240,12 @@ CP는 복합체와 단량체의 기저 불균형만 맞춥니다. cc-pVQZ의 CP 
   question="HF 에너지와 상관 에너지를 따로 외삽하는 가장 직접적인 이유는?"
   options={[
     'HF 에너지는 변분적이고 상관 에너지는 변분적이지 않아서',
-    '두 에너지의 기저 수렴 속도와 꼴이 달라서, 상관 에너지는 전자–전자 커스프 때문에 느리게 수렴한다',
+    '두 에너지의 기저 수렴 속도와 꼴이 달라서, 상관 에너지는 전자–전자 첨점 때문에 느리게 수렴한다',
     'HF 에너지에는 BSSE가 없어서',
     '상관 에너지는 CP 보정을 할 수 없어서',
   ]}
   answer={1}
-  explanation="X⁻³ 꼴은 상관 에너지의 느린 수렴을 위한 것입니다. 표에서 HF CP 값은 TZ→QZ에서 0.026 kcal/mol, 상관 부분은 0.26 kcal/mol 변합니다. HF에도 BSSE가 있고(cc-pVDZ에서 −2.060 kcal/mol), 상관 부분도 CP 보정을 합니다."
+  explanation="X⁻³ 꼴은 상관 에너지의 느린 수렴을 위한 것입니다. 변분성 여부는 수렴의 꼴을 정하지 않으며, MP2 상관 에너지도 비변분적이지만 X⁻³ 꼴로 외삽합니다. 표에서 HF CP 값은 TZ→QZ에서 0.026 kcal/mol, 상관 부분은 0.26 kcal/mol 변합니다. HF에도 BSSE가 있고(cc-pVDZ에서 −2.060 kcal/mol), 상관 부분도 CP 보정을 합니다."
 />
 
 <Quiz

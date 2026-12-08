@@ -106,7 +106,7 @@ Fe(II)는 d⁶입니다. 고스핀은 오중항 $t_{2g}^4e_g^2$를 제한 없는
 - $a_x$가 0에서 0.5로 커지는 동안 차이가 22.67 kcal/mol 커집니다{/* src: 유도 56.02 − 33.35 */}. 직선 맞춤 기울기는 $a_x$ 0.1당 4.53 kcal/mol이고, 구간별 증가는 5.22에서 3.85로 조금씩 줄어듭니다{/* src: python/expected/spin_state_energetics_fe_aqua.txt (linear fit); python/expected/spin_state_energetics_pairs.txt (구간별 증가) */}.
 - PBE와 PBE0의 차이만으로 이 값이 33.35에서 45.78 kcal/mol로 바뀝니다{/* src: python/expected/spin_state_energetics_fe_aqua.txt (a_x = 0.00 행, geometry dependence 2.10 A 줄) */}.
 - 물은 약한 장 리간드이고 2.10 Å는 긴 결합이라 이 범위에서는 순서가 뒤집히지 않습니다. 두 상태가 몇 kcal/mol 안에 있는 착물이라면 같은 크기의 기울기로 순서가 바뀔 수 있습니다.
-- 구조 의존성은 더 큽니다. PBE0에서 Fe–O를 2.00 Å로 줄이면 고스핀은 12.40 kcal/mol 올라가고 저스핀은 5.52 kcal/mol 내려가 차이가 27.85 kcal/mol이 됩니다{/* src: python/expected/spin_state_energetics_fe_aqua.txt (geometry dependence) */}. 비어 있던 반결합성 $e_g$가 채워지는 고스핀은 긴 결합을 선호합니다. 그래서 한 구조에서 잰 수직 차이를 단열 차로 쓰면 안 됩니다.
+- 구조 의존성도 큽니다. Fe–O를 0.10 Å 줄이면 차이가 17.93 kcal/mol 바뀌어, $a_x$를 0.1 바꿀 때(4.53 kcal/mol)의 네 배 가까이 됩니다{/* src: 유도 45.78 − 27.85 = 17.93, 17.93/4.53 = 3.96; python/expected/spin_state_energetics_fe_aqua.txt */}. PBE0에서 Fe–O를 2.00 Å로 줄이면 고스핀은 12.40 kcal/mol 올라가고 저스핀은 5.52 kcal/mol 내려가 차이가 27.85 kcal/mol이 됩니다{/* src: python/expected/spin_state_energetics_fe_aqua.txt (geometry dependence) */}. 비어 있던 반결합성 $e_g$가 채워지는 고스핀은 긴 결합을 선호합니다. 그래서 한 구조에서 잰 수직 차이를 단열 차로 쓰면 안 됩니다.
 
 ### 원하는 상태에 수렴했는지 확인하기
 
@@ -142,7 +142,7 @@ PySCF 결과의 에너지 차를 직선으로 맞추고, d⁴–d⁷에서 같�
 
 <PyRunner client:visible code={spinCode} expected={spinExpected} title="교환 비율과 고스핀–저스핀 에너지 차" />
 
-전체 PySCF 계산(14번의 SCF)은 단일 스레드로 1012초 걸렸습니다{/* src: python/expected/spin_state_energetics_fe_aqua.txt (wall time) */}.
+전체 PySCF 계산(16번의 SCF: $a_x$ 6개 × 2상태, 구조 2개 × 2상태)은 단일 스레드로 1012초 걸렸습니다{/* src: python/expected/spin_state_energetics_fe_aqua.txt (wall time) */}.
 
 ## 계산화학 실무에서는
 

@@ -128,6 +128,7 @@ $$
 - $c^\circ$: 표준 농도. $\Delta G^{\ddagger\circ}$는 이 표준 상태에서의 활성화 자유 에너지입니다. 단위는 $k$가 s⁻¹·(농도)$^{1-n}$입니다.
 - $\tilde q = q/V$: 단위 부피당 분자 분배함수. $\tilde q^{\ddagger}$에서는 반응 좌표 한 자유도를 뺍니다.
 - $\Delta E_0$: 영점 에너지(ZPE)를 포함한 0 K 장벽.
+- 진동 분배함수의 에너지 영점은 각 모드의 $v = 0$입니다(ZPE는 $\Delta E_0$에 포함).
 
 단분자 반응은 $(c^\circ)^0 = 1$이라 표준 상태를 어떻게 잡아도 $k$와 $\Delta G^{\ddagger\circ}$가 같습니다. 이분자 반응은 다릅니다. 기체상 계산의 1 atm 표준 상태는 298.15 K에서 0.04087 mol/L에 해당합니다{/* src: python/expected/transition_state_theory_tst.txt (c(1 atm)) */}. 그래서 1 mol/L 기준 장벽은 1 atm 기준보다 $RT\ln(1/c)$ = 1.894 kcal/mol 낮습니다{/* src: python/expected/transition_state_theory_tst.txt; statistical-thermochemistry 본문의 표준 상태 보정과 같은 값 (python/expected/thermo_h2o_vib.txt) */}.
 
@@ -145,7 +146,7 @@ $$
 \tilde q^{\ddagger}_{\text{full}} = \tilde q^{\ddagger}\cdot\frac{(2\pi\mu k_BT)^{1/2}\,\delta}{h}
 $$
 
-3. 구간을 앞으로 빠져나가는 빈도는 앞쪽으로 움직이는 절반의 평균 속력을 $\delta$로 나눈 값입니다.
+3. 구간을 앞으로 빠져나가는 빈도는 앞으로 가는 분율 1/2에 그 분자들의 평균 속력 $\sqrt{2k_BT/\pi\mu}$를 곱해 $\delta$로 나눈 값입니다.
 
 $$
 \nu = \frac{1}{\delta}\left(\frac{k_BT}{2\pi\mu}\right)^{1/2}
@@ -185,7 +186,7 @@ $$
 \kappa_\text{W} = 1 + \frac{1}{24}\left(\frac{h\lvert\nu^{\ddagger}\rvert}{k_BT}\right)^2
 $$
 
-HCN의 허수 진동수 1226.9i cm⁻¹{/* src: python/expected/ts_hcn_irc.txt; 이 페이지의 계산은 JSON에 소수 다섯째 자리로 저장된 좌표를 써서 1227.0i, κ는 두 값 모두 2.461 */}에서 괄호 안의 비가 298.15 K에서 5.921입니다{/* src: python/expected/transition_state_theory_hcn.txt (Wigner u) */}. 이 식은 그 비가 1보다 작을 때의 전개라, 실온의 수소 이동에서는 크기 감각 이상을 주지 못합니다. 장벽 모양을 쓰는 보정은 [[tunneling-correction]]에서 다룹니다.
+HCN의 허수 진동수 1226.9i cm⁻¹{/* src: python/expected/ts_hcn_irc.txt; 이 페이지의 계산은 JSON에 소수 다섯째 자리로 저장된 좌표를 써서 1227.0i, κ는 두 값 모두 2.461 */}에서 괄호 안의 비가 298.15 K에서 5.921입니다{/* src: python/expected/transition_state_theory_hcn.txt (Wigner u) */}. 이 식은 그 비가 충분히 작을 때의 전개 첫 항이라, 실온의 수소 이동에서는 크기 감각 이상을 주지 못합니다. 장벽 모양을 쓰는 보정은 [[tunneling-correction]]에서 다룹니다.
 
 <Deeper level={4} title="변분 전이상태 이론">
 
@@ -199,7 +200,7 @@ HCN의 허수 진동수 1226.9i cm⁻¹{/* src: python/expected/ts_hcn_irc.txt; 
 
 HCN의 진동 분배함수 1.02818은 대부분 굽힘 모드에서 나옵니다{/* src: python/expected/transition_state_theory_hcn.txt (q_vib HCN, 298.15 K) */}.
 
-1. **준위 간격 ΔE** 칸에 887.6을 입력하세요. 298.15 K에서 분배함수 q는 1.0140입니다{/* src: 유도 — x = 887.6 × 1.438777 / 298.15 = 4.2833, q = 1/(1 − e^−x) = 1.0140 */}. 두 굽힘 모드의 곱 1.0282가 HCN 값의 거의 전부입니다.
+1. **준위 간격 ΔE** 칸에 887.6을 키보드로 직접 입력하세요(화살표는 10 cm⁻¹씩 움직입니다). 298.15 K에서 분배함수 q는 1.0140입니다{/* src: 유도 — x = 887.6 × 1.438777 / 298.15 = 4.2833, q = 1/(1 − e^−x) = 1.0140 */}. 두 굽힘 모드의 곱 1.0282가 HCN 값의 거의 전부입니다.
 2. 2238을 입력해 TS의 가장 낮은 실수 모드를 보세요. q가 1.0000으로 바닥 준위만 채워집니다.
 3. 다시 887.6을 넣고 **온도 T**를 1000 K로 올리세요. q가 1.3867로 커지는 만큼 표의 진동 비가 작아집니다{/* src: 유도 — x = 887.6 × 1.438777 / 1000 = 1.2771, q = 1.3867 */}.
 
@@ -218,7 +219,7 @@ PySCF 출력의 회전 상수, 진동수, 장벽을 NumPy로 분배함수에 넣
 - **지수 민감도**: 298.15 K에서 장벽 1.364 kcal/mol의 오차가 $k$의 10배입니다{/* src: python/expected/ts_eyring.txt (RT ln 10) */}. 전자 구조 방법의 오차가 그대로 증폭됩니다.
 - **낮은 진동수 모드**: 조화 근사는 수십 cm⁻¹ 모드의 분배함수와 엔트로피를 과대평가합니다. 준-RRHO 처방을 씁니다.
 - **형태 이성질체와 대칭수**: 반응물이 여러 형태로 존재하거나 같은 TS가 여럿이면 분배함수의 합과 반응 경로 축퇴를 따로 셉니다.
-- **헐거운 TS와 장벽 없는 반응**: 안장점이 없거나 넓고 평평하면 변분 TST가 필요합니다. 에너지가 분자 안에 고르게 퍼지지 않는 단분자 반응은 [[rrkm-theory]]로 압력 의존을 다룹니다.
+- **헐거운 TS와 장벽 없는 반응**: 안장점이 없거나 넓고 평평하면 변분 TST가 필요합니다. 압력이 낮아 충돌이 열평형 분포를 유지하지 못하는 단분자 반응은 [[rrkm-theory]]로 압력 의존(fall-off)을 다룹니다. RRKM은 분자 안의 에너지가 빠르게 고르게 퍼진다고 가정합니다.
 - **용액 반응**: 기체상 병진·회전 엔트로피를 그대로 쓰면 이분자 반응의 엔트로피 손실을 과대평가할 수 있습니다([[solvation-models]]).
 
 ## 흔한 오해
