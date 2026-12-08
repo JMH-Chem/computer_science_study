@@ -81,9 +81,10 @@ for name, metal, ligands, charge in COMPLEXES:
 산화수와 d 전자 수는 간단한 덧셈으로 구합니다.
 
 $$
-\text{산화수} = q_\text{complex} - \sum_L q_L, \qquad n_d = N_\text{group} - \text{산화수}
+\mathrm{OS} = q_\text{complex} - \sum_L q_L, \qquad n_d = N_\text{group} - \mathrm{OS}
 $$
 
+- $\mathrm{OS}$: 산화수(oxidation state)
 - $q_\text{complex}$: 착물 전체의 전하
 - $q_L$: 각 리간드의 전하(NH₃, H₂O, CO는 0, Cl⁻, CN⁻는 −1)
 - $N_\text{group}$: 금속이 속한 족 번호(Fe는 8, Co는 9, Ni는 10). [[many-electron-atom|다전자 원자]]에서 본 4s와 3d 전자의 합과 같습니다.
@@ -95,7 +96,7 @@ $$
 <Deeper level={2} title="킬레이트 리간드의 자리수와 배위수 세기">
 
 1. 에틸렌다이아민(en)은 질소 둘이 한 금속에 동시에 붙으므로 자리수가 2입니다. [Cr(en)₃]³⁺에서 리간드는 3개이지만 배위수는 $3 \times 2 = 6$입니다.
-2. 코드는 배위수를 $\sum_L (\text{개수} \times \text{자리수})$로 셉니다. 산화수는 리간드의 전하만 쓰므로 자리수와 무관합니다. en은 중성이라 [Cr(en)₃]³⁺의 산화수는 $+3$입니다.
+2. 코드는 배위수를 $\sum_L n_L d_L$(리간드 $L$의 개수와 자리수의 곱)로 셉니다. 산화수는 리간드의 전하만 쓰므로 자리수와 무관합니다. en은 중성이라 [Cr(en)₃]³⁺의 산화수는 $+3$입니다.
 3. 자리수가 큰 리간드는 금속을 고리 모양으로 둘러싸 한 번에 여러 자리를 차지합니다. 이 고리 때문에 착물의 입체 구조와 [[stereochemistry|입체 이성질체]]가 달라질 수 있습니다.
 
 </Deeper>
