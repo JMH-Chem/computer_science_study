@@ -113,7 +113,7 @@ for n in [5, 10, 20, 30]:
 
 ## 왜 중요한가
 
-수치 적분(numerical integration)은 적분을 몇몇 점에서 잰 함숫값의 가중합으로 바꾸는 방법이고, 점과 가중치의 묶음을 구적법(quadrature) 또는 적분 격자(integration grid)라고 부릅니다. [[multivariable-calculus|다중 적분]]이 닫힌 식으로 풀리지 않을 때 계산화학은 이 방법을 씁니다. 가장 큰 쓰임은 [[density-functional-theory|콘–샴 DFT]]의 교환–상관 에너지입니다. 물 분자 하나를 PySCF 기본 설정으로 계산할 때도 분자 주위에 33,704개의 점을 깔고 그 위에서 밀도를 더합니다{/* src: python/expected/numerical_integration_dft_grid_h2o.txt (level 3 points) */}.
+수치 적분(numerical integration)은 적분을 몇몇 점에서 잰 함숫값의 가중합으로 바꾸는 방법이고, 점과 가중치의 묶음을 구적법(quadrature) 또는 적분 격자(integration grid)라고 부릅니다. [[multivariable-calculus|다중 적분]]이 닫힌 식으로 풀리지 않을 때 계산화학은 이 방법을 씁니다. 가장 큰 쓰임은 [[density-functional-theory|콘–샴 DFT]]의 교환–상관 에너지입니다. 물 분자 하나를 PySCF 기본 설정으로 계산할 때도 분자 주위에 PySCF가 보고하는 격자점 33,704개를 깔고 그 위에서 밀도를 더합니다{/* src: python/expected/numerical_integration_dft_grid_h2o.txt (level 3 points) */}.
 
 ## 직관으로 이해하기
 
@@ -176,7 +176,7 @@ PySCF의 `grids.level`은 원소별 방사 껍질 수와 가장 큰 각도 격�
 
 ## 코드로 확인하기
 
-수소 1s 밀도에서 전자 수(정확히 1)와 핵 인력 에너지(정확히 −1 Ha)를 두 가지 방사 격자로 적분합니다{/* src: 유도 — 수소 1s의 ⟨1⟩ = 1, ⟨−1/r⟩ = −1 Ha (hydrogen-atom 본문의 해석해) */}. 0–20 bohr를 고르게 나눈 격자는 점 30개에서도 전자 수 오차가 −1.30×10⁻²입니다. 가우스 점을 변수 변환으로 옮긴 격자는 점 20개에서 1.13×10⁻⁶, 30개에서 2.00×10⁻⁹입니다{/* src: python/expected/numerical_integration_radial.txt */}. 균일 격자는 밀도가 몰린 1 bohr 안쪽에 점이 거의 없습니다. 주석대로 `R` 값을 바꿔 변환의 크기가 밀도와 어긋나면 어떻게 되는지도 보세요.
+수소 1s 밀도에서 전자 수(정확히 1)와 핵 인력 에너지(정확히 −1 Ha)를 두 가지 방사 격자로 적분합니다{/* src: 유도 — 수소 1s의 ⟨1⟩ = 1, ⟨−1/r⟩ = −1 Ha (hydrogen-atom 본문의 해석해) */}. 0–20 bohr를 고르게 나눈 격자는 점 30개에서도 전자 수 오차가 −1.30×10⁻²입니다. 가우스 점을 변수 변환으로 옮긴 격자는 점 20개에서 1.13×10⁻⁶, 30개에서 2.00×10⁻⁹입니다{/* src: python/expected/numerical_integration_radial.txt */}. 균일 격자는 밀도가 가파르게 변하는 핵 근처(1 bohr 안쪽)에 점이 거의 없습니다. 주석대로 `R` 값을 바꿔 변환의 크기가 밀도와 어긋나면 어떻게 되는지도 보세요.
 
 <PyRunner client:visible code={radialCode} expected={radialExpected} title="수소 1s 밀도를 방사 격자로 적분하기" />
 
@@ -196,8 +196,8 @@ PySCF로 물의 B3LYP/6-31G(d) 에너지를 격자 수준만 바꿔 계산하면
 
 level 0의 오차 11.18 mHa는 7.0 kcal/mol이라 화학적 비교에 쓸 수 없습니다{/* src: 유도 — 11183.392 µHa × 627.5095 kcal/mol/Ha = 7.02 kcal/mol (src/lib/units.ts HARTREE_IN_KCAL_PER_MOL) */}. level 3(PySCF 기본값)부터는 1 µHa보다 작습니다{/* src: python/expected/numerical_integration_dft_grid_h2o.txt */}.
 
-- **회전에 따라 에너지가 바뀜**: 격자는 원자에 붙어 있지만 각도 격자의 방향은 고정이라, 분자를 돌리면 에너지가 달라집니다. 같은 물을 돌렸을 때 level 0에서 74.861 µHa, level 3에서 0.023 µHa 바뀌었습니다{/* src: python/expected/numerical_integration_dft_grid_h2o.txt (rotation test) */}. 성긴 격자의 [[vibrational-analysis|진동수 계산]]에서 낮은 진동수가 흔들리는 원인 중 하나입니다.
-- **범함수마다 민감도가 다름**: SCAN 같은 메타 GGA는 같은 격자 변화에도 에너지가 크게 움직입니다([[xc-functionals]]). 범함수를 바꾸면 격자도 다시 점검합니다.
+- **회전에 따라 에너지가 바뀜**: 대칭을 쓰지 않고 입력 방향 그대로 격자를 깔면(여기 PySCF 계산의 조건), 격자는 원자에 붙어 있지만 각도 격자의 방향은 고정이라 분자를 돌리면 에너지가 달라집니다. 분자를 표준 방향으로 돌려 놓고 격자를 까는 프로그램에서는 입력 방향을 바꿔도 같은 값이 나옵니다. 같은 물을 돌렸을 때 level 0에서 74.861 µHa, level 3에서 0.023 µHa 바뀌었습니다{/* src: python/expected/numerical_integration_dft_grid_h2o.txt (rotation test) */}. 성긴 격자의 [[vibrational-analysis|진동수 계산]]에서 낮은 진동수가 흔들리는 원인 중 하나입니다.
+- **범함수마다 민감도가 다름**: SCAN 같은 일부 메타 GGA는 같은 격자 변화에도 에너지가 크게 움직입니다. 물에서 격자를 level 3에서 5로 바꾸면 PBE는 0.0002 mHa, SCAN은 0.7332 mHa 바뀝니다{/* src: python/expected/xc_ladder_h2o.txt (integration-grid check, level 3 -> 5: PBE dE_total = -0.0002 mHa, SCAN dE_total = -0.7332 mHa) */}([[xc-functionals]]). 범함수를 바꾸면 격자도 다시 점검합니다.
 - **차원이 높으면 격자가 폭발함**: 축마다 점 $n$개를 두면 $d$차원에 $n^d$개가 필요합니다. 고차원 적분(배치 공간의 평균, 자유 에너지)에는 [[monte-carlo-simulation|몬테카를로]] 표본 추출을 씁니다.
 - **해석 적분이 가능하면 그쪽이 낫습니다**: 가우스형 [[basis-sets|기저 함수]]끼리의 겹침·2전자 적분은 닫힌 식이 있어 격자를 쓰지 않습니다([[molecular-integral-evaluation]]). 수치 적분은 교환–상관처럼 닫힌 식이 없는 항에 씁니다.
 
@@ -239,7 +239,7 @@ level 0의 오차 11.18 mHa는 7.0 kcal/mol이라 화학적 비교에 쓸 수 �
     '수소 1s 밀도의 전자 수가 1이 아니기 때문',
   ]}
   answer={1}
-  explanation="점 30개면 간격이 약 0.69 bohr라 밀도가 대부분 놓인 1 bohr 안쪽에 점이 한두 개뿐입니다. 20 bohr 바깥에 있는 전자 수는 10⁻¹⁴보다 작아 오차에 영향이 없습니다. 변수 변환 격자는 같은 점 수로 핵 근처에 점을 몰아 오차가 10⁻⁹까지 줄어듭니다."
+  explanation="점 30개면 간격이 약 0.69 bohr라 밀도 ρ(r)가 가파르게 변하는 핵 근처(1 bohr 안쪽)에 점이 한두 개뿐입니다. 20 bohr 바깥에 있는 전자 수는 10⁻¹⁴보다 작아 오차에 영향이 없습니다. 변수 변환 격자는 같은 점 수로 핵 근처에 점을 몰아 오차가 10⁻⁹까지 줄어듭니다."
 />
 
 <Quiz
