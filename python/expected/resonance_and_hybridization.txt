@@ -6,3 +6,4 @@
 [resonance] RHF/def2-TZVP
   formic acid  C=O = 1.1754 A   C-OH = 1.3190 A
   formate      C-O = 1.2269 / 1.2269 A   O-C-O = 130.59 deg
+  butadiene    C1=C2 = 1.3193 A   C2-C3 = 1.4643 A
