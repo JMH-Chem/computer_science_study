@@ -66,8 +66,8 @@ def dihedral(p):
     v, w = b0 - (b0 @ b1) * b1, b2 - (b2 @ b1) * b1
     return float(np.degrees(np.arctan2(np.cross(b1, v) @ w, v @ w)))
 
-Z_BUTENE = np.array(@@ZC@@)
-E_BUTENE = np.array(@@EC@@)
+Z_BUTENE = np.array([[-1.5871, 1.2198, 0.0], [-0.6660, 0.0380, 0.0], [0.6660, 0.0380, 0.0], [1.5871, 1.2198, 0.0]])
+E_BUTENE = np.array([[-1.5408, 1.2086, 0.0], [-0.6645, -0.0054, 0.0], [0.6645, 0.0054, 0.0], [1.5408, -1.2086, 0.0]])
 print()
 for name, c in (("(Z)-2-부텐", Z_BUTENE), ("(E)-2-부텐", E_BUTENE)):
     d = dihedral(c)
@@ -102,7 +102,7 @@ $$
 
 가장 낮은 순위의 치환기는 세 벡터의 반대쪽에 있으므로 이 부호가 곧 시계 방향 여부입니다. 시계 방향(R)이면 $V < 0$, 반시계 방향(S)이면 $V > 0$입니다. 회전은 $V$를 바꾸지 않고, 거울 반사는 $V$의 부호를 바꿉니다. E/Z는 이중 결합을 사이에 둔 네 탄소의 이면각 $\phi$로 읽습니다. $\phi$가 0°에 가까우면 두 치환기가 같은 쪽이고 180°에 가까우면 반대쪽입니다.
 
-계산 결과는 이렇습니다. B3LYP/def2-TZVP로 최적화한 브로모클로로플루오로메탄 CHFClBr에서 $V$는 +3.4698 Å³이고, x 좌표의 부호를 뒤집은 거울상은 −3.4698 Å³입니다. 두 분자의 에너지는 둘 다 −3173.00905933 Ha이고 차이는 5.0×10⁻¹² Ha입니다{/* src: python/expected/stereochemistry.txt ([enantiomers]) */}. 반대로 (Z)-2-부텐과 (E)-2-부텐은 에너지가 다릅니다. 이면각은 각각 @@ZD@@°와 @@ED@@°이고, 전자 에너지는 (Z)가 (E)보다 @@DE@@ kcal/mol 높습니다{/* src: python/expected/stereochemistry.txt ([diastereomers]) */}.
+계산 결과는 이렇습니다. B3LYP/def2-TZVP로 최적화한 브로모클로로플루오로메탄 CHFClBr에서 $V$는 +3.4698 Å³이고, x 좌표의 부호를 뒤집은 거울상은 −3.4698 Å³입니다. 두 분자의 에너지는 둘 다 −3173.00905933 Ha이고 차이는 5.0×10⁻¹² Ha입니다{/* src: python/expected/stereochemistry.txt ([enantiomers]) */}. 반대로 (Z)-2-부텐과 (E)-2-부텐은 에너지가 다릅니다. 이면각의 크기는 각각 0.00°와 180.00°이고, 전자 에너지는 (Z)가 (E)보다 1.29 kcal/mol 높습니다{/* src: python/expected/stereochemistry.txt ([diastereomers]) */}.
 
 <Deeper level={2} title="입체 중심 n개의 입체 이성질체 수">
 
@@ -150,7 +150,7 @@ Br  1.0940 -1.1373  1.1549
 
 ## 코드로 확인하기
 
-코드는 위 좌표에서 부호 있는 부피로 R/S를 판정합니다. 입력 그대로는 부피 +3.4698 Å³로 S이고, x를 뒤집으면 −3.4698 Å³로 R입니다. 분자를 회전하거나 원자 입력 순서를 섞어도 S 그대로이지만, F와 Cl의 좌표만 맞바꾸면 R로 바뀝니다{/* src: python/expected/stereochemistry_signs.txt */}. 입체는 원소 기호나 입력 순서가 아니라 좌표에 들어 있다는 뜻입니다. 아래쪽은 2-부텐 두 구조의 이면각으로 E/Z를 판정합니다.
+코드는 위 좌표에서 부호 있는 부피로 R/S를 판정합니다. 입력 그대로는 부피 +3.4697 Å³로 S이고(좌표를 소수 넷째 자리로 줄여 쓰므로 위의 3.4698과 끝자리가 다릅니다), x를 뒤집으면 −3.4697 Å³로 R입니다. 분자를 회전하거나 원자 입력 순서를 섞어도 S 그대로이지만, F와 Cl의 좌표만 맞바꾸면 R로 바뀝니다{/* src: python/expected/stereochemistry_signs.txt */}. 입체는 원소 기호나 입력 순서가 아니라 좌표에 들어 있다는 뜻입니다. 아래쪽은 2-부텐 두 구조의 이면각으로 E/Z를 판정합니다.
 
 <PyRunner client:visible code={stereoCode} expected={stereoExpected} title="좌표에서 R/S와 E/Z 읽기" />
 
@@ -204,7 +204,7 @@ R/S는 CIP 순위로 정한 구조의 이름표이고, 편광을 돌리는 방�
 
 <Quiz
   client:visible
-  question="코드 출력에서 (Z)-2-부텐의 이면각 C1-C2=C3-C4는 @@ZD@@도, (E)-2-부텐은 @@ED@@도입니다. 이 값이 뜻하는 것은?"
+  question="코드 출력에서 (Z)-2-부텐의 이면각 C1-C2=C3-C4는 0.00도, (E)-2-부텐은 180.00도입니다. 이 값이 뜻하는 것은?"
   options={[
     '두 메틸이 (Z)에서는 같은 쪽, (E)에서는 반대쪽에 있다',
     '두 메틸이 (Z)에서는 반대쪽, (E)에서는 같은 쪽에 있다',
