@@ -179,7 +179,7 @@ $n$이 같을 때 $Z_\text{eff}$가 커지면 IE는 커지고 $\langle r \rangle
 
 ## 코드로 확인하기
 
-코드는 2주기와 3주기 원소의 Z_eff를 슬레이터 규칙으로 어림하고, 위 표의 IE에서 $\mathrm{IE} = Z_\text{eff}^2 / 2n^2$으로 거꾸로 구한 Z_eff와 나란히 놓습니다. 슬레이터 규칙은 오른쪽으로 한 칸 갈 때마다 0.65씩 올라 한 번도 내려가지 않지만, IE에서 구한 값은 B, O, Al, S에서 내려갑니다. 또 Ne의 Z_eff가 슬레이터 규칙으로 5.85, IE에서 구하면 2.512이므로 같은 이름의 값도 정의에 따라 두 배 넘게 다릅니다{/* src: python/expected/periodic_trend_slater.txt */}. 규칙은 경향의 방향을 설명하고, 예외와 크기는 계산으로 확인합니다.
+코드는 2주기와 3주기 원소의 Z_eff를 슬레이터 규칙으로 어림하고, 위 표의 IE에서 $\mathrm{IE} = Z_\text{eff}^2 / 2n^2$으로 거꾸로 구한 Z_eff와 나란히 놓습니다. 슬레이터 규칙은 오른쪽으로 한 칸 갈 때마다 0.65씩 올라 한 번도 내려가지 않지만, IE에서 구한 값은 B, O, Al, S에서 내려갑니다. 또 Ne의 Z_eff가 슬레이터 규칙으로 5.85, IE에서 구하면 2.512이므로 같은 이름의 값도 정의에 따라 두 배 넘게 다릅니다{/* src: python/expected/periodic_trend_slater.txt */}.
 
 <PyRunner client:visible code={slaterCode} expected={slaterExpected} title="슬레이터 Z_eff와 계산한 IE의 비교" />
 
