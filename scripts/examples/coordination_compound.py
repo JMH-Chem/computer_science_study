@@ -2,7 +2,7 @@
 """Metal-ligand distances and charges of small ammine complexes (PySCF), B3LYP/def2-SVP with density fitting.
 
 Needs PySCF and geomeTRIC.
-[complexes] [Co(NH3)6]3+ (Co(III), d6, singlet), [Zn(NH3)4]2+ (tetrahedral start) and [Zn(NH3)6]2+ (octahedral start):
+[complexes] [Co(NH3)6]3+ (Co(III), d6, singlet) and [Zn(NH3)4]2+ (Zn(II), d10, tetrahedral start):
             geometry optimization, mean M-N distance, IAO partial charge on the metal, IAO population of the metal 3d
             functions (formal d-electron count: Co(III) d6, Zn(II) d10), and the energy gap between the highest
             occupied and lowest unoccupied orbital.
@@ -55,7 +55,7 @@ TET = [(1, 1, 1), (1, -1, -1), (-1, 1, -1), (-1, -1, 1)]
 def rks(mol):
     mf = dft.RKS(mol).density_fit()
     mf.xc = "b3lyp"
-    mf.grids.level = 3
+    mf.grids.level = 2
     mf.conv_tol = 1e-9
     return mf
 
@@ -82,7 +82,7 @@ def quiet_optimize(mf):
         shutil.rmtree(workdir, ignore_errors=True)
 
 
-def analyse(label, atom, charge):
+def analyse(label, atom, charge, show_xyz=False):
     mol = gto.M(atom=atom, basis=BASIS, charge=charge, spin=0, verbose=0)
     conv, mol_eq = quiet_optimize(rks(mol))
     mf = rks(mol_eq)
@@ -104,10 +104,13 @@ def analyse(label, atom, charge):
     lumo = mf.mo_energy[mf.mo_occ == 0].min()
     print(f"  {label:<12} converged={conv}  M-N = {rmn:.3f} A  q(metal) = {q_metal:+.2f}  3d population = {d_pop:.2f}"
           f"  gap = {(lumo - homo) * HA_TO_EV:.2f} eV")
+    if show_xyz:
+        for i in range(mol_eq.natm):
+            x, y, z = c[i]
+            print(f"    {mol_eq.atom_symbol(i):<2} {x:9.4f} {y:9.4f} {z:9.4f}")
 
 
 if __name__ == "__main__":
     print(f"[complexes] B3LYP/{BASIS} (density fitting), IAO charges")
-    analyse("[Co(NH3)6]3+", ammine("Co", OCT, 2.0), 3)
-    analyse("[Zn(NH3)6]2+", ammine("Zn", OCT, 2.2), 2)
+    analyse("[Co(NH3)6]3+", ammine("Co", OCT, 2.0), 3, show_xyz=True)
     analyse("[Zn(NH3)4]2+", ammine("Zn", TET, 2.05), 2)
