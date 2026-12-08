@@ -452,3 +452,23 @@ toClientJson(g): { nodes: ConceptNode[]; edges: Edge[] }
 - `curriculum.yaml`, `terms.yaml`, 공용 컴포넌트는 총괄 소유 — 바꿀 것이 있으면 보고서에 적는다.
 
 - **2026-12-06 · M4 통합**: 표기 확정 — 들뜸 연산자(여기 연산자 ✕), 이합체(이량체 ✕), 가려막기(가림 ✕), 기저 집합 중첩 오차. 선수 사슬이 3개보다 짧은 개념은 선수 링크를 있는 만큼만. 사실 점검에서 반복된 유형: 스캔 최대점을 장벽으로 쓰기, 중간 기저 계산값을 기준값처럼 쓰기, 초분자 MP2−HF 차이를 분산으로 읽기, 스핀 오비탈/공간 오비탈 관례 혼용.
+
+---
+
+## 10. M5. 본문 확장 2차 (2026-12-08, 사용자 승인)
+
+목표: M4 뒤에도 게시 본문이 선수 개념으로 요구하거나 자주 링크하는 "준비 중" 개념 21개. 규칙은 §9(M4)와 같다: §4-1, §4-2, `docs/content-guide.md`, 새 위젯 없음(기존 위젯·`Chart`·PyRunner), 수치는 레포 근거나 인용 문헌에서만, PySCF 예는 `scripts/examples/` + `python/expected/`.
+
+| WP | 등급 | 본문 | 반드시 다룰 것 |
+|---|---|---|---|
+| 501 | A | chemical-bonding-and-lewis-structure, resonance-and-hybridization, stereochemistry, periodic-trend, coordination-compound | 이온·공유 결합, 루이스 구조·형식 전하·옥텟 규칙의 한계 / 공명 구조의 의미(실제 구조 사이의 진동이 아님), sp·sp²·sp³, 혼성이 모형이라는 점과 MO 관점 연결 / 카이랄성, R/S·E/Z, 거울상·부분입체 이성질체, 계산에서 입체 정보가 좌표에 들어가는 방식 / 유효 핵전하로 설명하는 반지름·이온화 에너지·전기음성도 경향과 예외 / 리간드·배위수·기하 구조, 산화수와 d 전자 수 세기, 결정장 본문으로 연결 |
+| 502 | A | multivariable-calculus, probability-and-statistics, law-of-thermodynamics, chemical-equilibrium, classical-mechanics | 편미분·기울기·헤시안·다중 적분, PES와의 연결 / 확률 분포·기댓값·분산, 표본 평균의 오차(표준 오차), 상관된 표본 / 0–3법칙, U·H·S·G·A, 상태 함수 / ΔG° = −RT ln K, 1 kcal/mol 오차가 K에 주는 영향, 표준 상태 / 뉴턴·라그랑주·해밀턴 형식, 위상 공간, 에너지 보존, MD와의 연결 |
+| 503 | S | electron-spin, angular-momentum, perturbation-theory, term-symbol | 슈테른–게를라흐, 스핀 1/2과 파울리 행렬, 스핀 오비탈, 스핀 다중도 / 교환 관계, 사다리 연산자, L²·L_z 고유값, 구면 조화 함수 / 레일리–슈뢰딩거 1·2차 식 유도, 축퇴 섭동, 수렴하지 않는 경우(MP 본문 연결) / 두 각운동량의 결합, ^{2S+1}L_J, 훈트 규칙으로 바닥 항 찾기, 미시 상태 세기 |
+| 504 | S | numerical-integration, iterative-diagonalization, periodic-boundary-condition, group-theory | 사다리꼴·심프슨·가우스 구적, DFT 격자(방사×각도, 베케 분할)와 격자 오차 / 멱법→란초스→데이비드슨, 왜 큰 CI 행렬에서 몇 개 고유값만 구하는가, 선조건자 / 최소 영상 규약, 절단 반경과 상자 크기, 유한 크기 효과, 장거리 정전기는 다음 본문으로 / 군의 공리, 표현과 지표표, 기약 표현, 직적과 선택 규칙, molecular-symmetry와 겹치지 않게 한 단계 깊이 |
+| 505 | S | transition-state-theory, basis-set-superposition-error, spin-state-energetics | 준평형 가정에서 아이링 식 유도, 전달 계수·재교차, 변분 TST, 표준 상태와 단위 / CP 보정 절차와 한계, 분자 내 BSSE, 2점·3점 CBS 외삽식과 HF·상관 에너지를 따로 외삽하는 이유 / 고스핀–저스핀 에너지 차가 범함수의 정확한 교환 비율에 민감한 이유, 실제 계산 예(작은 Fe(II) 착물 등), 기준 방법의 한계 |
+| 506 | S(독립) | M5 본문 21개 사실 점검 | §6-2 양식 |
+
+M4 사실 점검에서 반복된 오류 유형(작성 전에 읽을 것):
+- 스캔 최대점을 장벽으로 쓰기, 중간 크기 기저의 계산값을 기준값처럼 쓰기, 초분자 MP2−HF 차이를 분산으로 읽기, 스핀 오비탈/공간 오비탈 관례 혼용.
+- 퀴즈 해설의 산수 오류(제곱근·자릿수), 위젯 조작 안내가 실제 위젯 상태와 다른 경우(값을 되돌리는 단계 누락), "~만", "항상", "가장 중요" 같은 한정 없는 일반화.
+- 교재 장 번호를 기억으로 적기 — 확실하지 않으면 장 번호 없이 책과 주제만.
