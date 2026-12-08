@@ -1,4 +1,4 @@
 O2, B3LYP/def2-TZVP, R(O-O) = 1.21 A (fixed)
-  spin = 0 (singlet, 2S = 0)  E = -150.328074 Ha
+  closed-shell RKS (2S = 0)  E = -150.328074 Ha
   spin = 2 (triplet, 2S = 2)  E = -150.389716 Ha   <S^2> = 2.0090
-  E(singlet) - E(triplet) = 38.7 kcal/mol
+  E(closed-shell RKS) - E(triplet) = 38.7 kcal/mol

@@ -3,7 +3,7 @@
 
 [hybrid]   ethane, ethylene, acetylene: C-C length, C-H length and H-C-C angle (sp3, sp2, sp).
 [resonance] formic acid (C=O and C-OH are different) vs formate anion (two C-O bonds equal);
-            1,3-butadiene (the C2-C3 'single' bond vs ethane); benzene (starts from alternating C-C chords of about 1.34 and 1.46 A; all six C-C end up equal).
+            1,3-butadiene (the C2-C3 'single' bond vs ethane); benzene (starts from alternating C-C chords of 1.266 and 1.510 A; all six C-C end up equal).
 [water-MO] RHF/STO-3G water at the geometry of public/data/xyz/h2o.xyz: share of O 2s and O 2p in the two highest
             occupied orbitals (Loewdin weights), to compare with 'two equivalent sp3 lone pairs'.
 
@@ -96,7 +96,7 @@ def resonance():
     print(f"  formate      C-O = {dist(c, 0, 1):.4f} / {dist(c, 0, 2):.4f} A   O-C-O = {angle(c, 1, 0, 2):.2f} deg")
     c, _ = relax(BUTADIENE)
     print(f"  butadiene    C1=C2 = {dist(c, 0, 1):.4f} A   C2-C3 = {dist(c, 1, 2):.4f} A")
-    # start from a Kekule-like geometry with alternating C-C chords of about 1.34 and 1.46 A (delta = 2.9 deg)
+    # start from a Kekule-like geometry with alternating C-C chords of 1.266 and 1.510 A (delta = 2.9 deg)
     r, delta = 1.39, np.radians(2.9)
     atoms = []
     for k in range(6):

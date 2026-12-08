@@ -126,7 +126,7 @@ $n$이 같을 때 $Z_\text{eff}$가 커지면 IE는 커지고 $\langle r \rangle
 
 2주기 안에서 $Z_\text{eff}$는 Li 1.253에서 Ne 2.610으로 커지고 크기는 2.230 Å에서 0.588 Å으로 줄어듭니다. 같은 족에서는 Li에서 Na로, F에서 Cl로, Ne에서 Ar로 내려갈수록 크기가 커집니다. N(2.137)에서 O(2.043)로 가면 $Z_\text{eff}$가 내려가는데, IE가 내려가는 자리와 같습니다. 전자 10개인 F⁻, Ne, Na⁺의 2p 크기는 0.787, 0.588, 0.478 Å이고, Na는 Na⁺가 되면 2.408 Å에서 0.478 Å으로 줄며 Cl은 Cl⁻가 되면 1.081 Å에서 1.197 Å으로 늘어납니다{/* src: python/expected/periodic_trend.txt ([ions]) */}.
 
-다음은 원자의 이온화 에너지(IE)와 전자 친화도(EA)를 UCCSD(T)/aug-cc-pVTZ로 계산한 값입니다. IE는 $E(\mathrm{M^+}) - E(\mathrm{M})$, EA는 $E(\mathrm{M}) - E(\mathrm{M^-})$이고(M은 원자), 바닥 상태의 [[electron-spin|스핀]]은 훈트 규칙으로 정했습니다. EA가 음수이면 음이온이 묶이지 않는다는 뜻입니다. 마지막 열은 멀리컨(Mulliken)형 전기음성도 $(\mathrm{IE} + \mathrm{EA})/2$이며 EA가 양수인 원소만 적었습니다.
+다음은 원자의 이온화 에너지(IE)와 전자 친화도(EA)를 UCCSD(T)/aug-cc-pVTZ로 계산한 값입니다. IE는 $E(\mathrm{M^+}) - E(\mathrm{M})$, EA는 $E(\mathrm{M}) - E(\mathrm{M^-})$이고(M은 원자), 바닥 상태의 [[electron-spin|스핀]]은 훈트 규칙으로 정했습니다. EA가 음수이면 음이온이 묶이지 않는다는 뜻이고, 음수의 크기는 기저 집합이 정한 값이라 의미가 없습니다. 마지막 열은 멀리컨(Mulliken)형 전기음성도 $(\mathrm{IE} + \mathrm{EA})/2$이며 EA가 양수인 원소만 적었습니다.
 
 | 원소 | IE (eV) | EA (eV) | (IE+EA)/2 (eV) | 원소 | IE (eV) | EA (eV) | (IE+EA)/2 (eV) |
 |---|---|---|---|---|---|---|---|
@@ -141,7 +141,7 @@ $n$이 같을 때 $Z_\text{eff}$가 커지면 IE는 커지고 $\langle r \rangle
 
 {/* src: python/expected/periodic_trend.txt ([IE/EA], UCCSD(T) 열) */}
 
-한 주기 안에서 IE는 대체로 오르지만 B(Be보다), O(N보다), Al(Mg보다), S(P보다)에서 내려갑니다. EA는 F(3.312)보다 Cl(3.506)이 큽니다. 전기음성도 열에서는 F가 가장 크고 알칼리 금속이 가장 작지만, O(7.375)보다 Cl(8.141)이 큽니다.
+한 주기 안에서 IE는 대체로 오르지만 B(Be보다), O(N보다), Al(Mg보다), S(P보다)에서 내려갑니다. EA는 F(3.312)보다 Cl(3.506)이 큽니다. (IE+EA)/2는 O(7.375)보다 Cl(8.141)이 큽니다.
 
 <Deeper level={2} title="ΔSCF 이온화 에너지와 오비탈 에너지의 차이">
 
@@ -153,7 +153,7 @@ $n$이 같을 때 $Z_\text{eff}$가 커지면 IE는 커지고 $\langle r \rangle
 
 ## 직접 해 보기
 
-아래 그래프는 위 표의 IE를 원자 번호 순으로 이은 것입니다(굵은 선: UCCSD(T), 가는 선: UHF).
+아래 그래프는 H–Ar의 IE를 원자 번호 순으로 이은 것입니다(굵은 선: UCCSD(T), 가는 선: UHF).
 
 <Chart
   client:visible
@@ -173,7 +173,7 @@ $n$이 같을 때 $Z_\text{eff}$가 커지면 IE는 커지고 $\langle r \rangle
 />
 
 1. 그래프에서 봉우리가 비활성 기체(Z = 2, 10, 18)에 있고 골짜기가 알칼리 금속(Z = 3, 11)에 있는지 확인하세요. 같은 주기 안에서 UCCSD(T) 선이 내려가는 곳은 Z = 5, 8, 13, 16입니다.
-2. 뷰어에서 **l**을 1로 두고 **n**을 2, 3, 4로 올리며 가장 큰 방사 봉우리의 위치를 비교하세요. 수소꼴 ⟨r⟩은 5, 12.5, 23 bohr로 커집니다{/* src: 유도 — (3n² − l(l+1))/2 에서 l = 1, n = 2, 3, 4 (tests/hydrogen.test.ts) */}.
+2. 뷰어에서 **각운동량 양자수 l**을 1로 두고 **주 양자수 n**을 2, 3, 4로 올리며 표시된 평균 반지름 ⟨r⟩이 5.0, 12.5, 23.0 bohr로 커지는지 확인하세요.{/* src: 유도 — (3n² − l(l+1))/2 에서 l = 1, n = 2, 3, 4 (tests/hydrogen.test.ts) */}.
 
 <OrbitalViewer client:visible n={2} l={1} m={0} />
 
@@ -189,7 +189,7 @@ $n$이 같을 때 $Z_\text{eff}$가 커지면 IE는 커지고 $\langle r \rangle
 
 경향이 어긋나는 경우는 다음과 같습니다.
 
-- **방법에 민감한 예외**: B와 Be의 이온화 에너지 차이는 UHF에서 0.007 eV이고 UCCSD(T)에서 1.072 eV입니다{/* src: 유도 — 8.044 − 8.037, 9.285 − 8.213 (python/expected/periodic_trend.txt) */}. 작은 방법으로 예외를 평가하면 방향이 틀릴 수 있습니다([[electron-correlation|전자 상관]]).
+- **방법에 민감한 예외**: B와 Be의 이온화 에너지 차이는 UHF에서 0.007 eV이고 UCCSD(T)에서 1.072 eV입니다{/* src: 유도 — 8.044 − 8.037, 9.285 − 8.213 (python/expected/periodic_trend.txt) */}. UHF에서는 이 차이가 거의 사라집니다([[electron-correlation|전자 상관]]).
 - **전자 친화도의 불안정한 음이온**: Be, N, Mg와 비활성 기체는 이 계산에서 음이온이 묶이지 않습니다. 음이온 계산에는 퍼진 함수가 있는 기저 집합이 필요하고, 그래도 값은 기저에 민감합니다.
 - **정의에 따른 크기**: 오비탈 반지름, 결합 길이에서 나눈 값, 반데르발스 반지름은 서로 다른 양입니다. 같은 정의의 값끼리 비교합니다.
 - **무거운 원소**: 안쪽 전자의 상대론 효과가 경향을 바꾸므로 [[effective-core-potential|유효 코어 퍼텐셜]]이나 [[scalar-relativistic-method|스칼라 상대론 방법]]이 필요합니다.

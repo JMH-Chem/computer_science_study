@@ -36,6 +36,6 @@ if __name__ == "__main__":
     print("O2, B3LYP/def2-TZVP, R(O-O) = 1.21 A (fixed)")
     e0, _ = energy(0)
     e2, s2 = energy(2)
-    print(f"  spin = 0 (singlet, 2S = 0)  E = {e0:.6f} Ha")
+    print(f"  closed-shell RKS (2S = 0)  E = {e0:.6f} Ha")
     print(f"  spin = 2 (triplet, 2S = 2)  E = {e2:.6f} Ha   <S^2> = {s2:.4f}")
-    print(f"  E(singlet) - E(triplet) = {(e0 - e2) * HA_TO_KCAL:.1f} kcal/mol")
+    print(f"  E(closed-shell RKS) - E(triplet) = {(e0 - e2) * HA_TO_KCAL:.1f} kcal/mol")
