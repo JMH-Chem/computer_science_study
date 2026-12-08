@@ -104,7 +104,7 @@ for a, b in [("A1", "B1"), ("A1", "A2"), ("A2", "B2")]:
 1. **닫힘**: $A, B \in G$이면 $AB \in G$
 2. **결합 법칙**: $(AB)C = A(BC)$
 3. **항등원**: 모든 $A$에 대해 $EA = AE = A$인 $E$가 있음
-4. **역원**: 모든 $A$에 대해 $AA^{-1} = E$인 $A^{-1}$이 $G$ 안에 있음
+4. **역원**: 모든 $A$에 대해 $AA^{-1} = A^{-1}A = E$인 $A^{-1}$이 $G$ 안에 있음
 
 교환 법칙은 조건이 아닙니다. 원소 수가 차수 $h$입니다. $X^{-1}AX$를 $A$의 켤레(conjugate)라 하고, 서로 켤레인 원소의 모임을 켤레류(conjugacy class)라고 합니다. $C_{3v}$에서는 $\sigma_v C_3 \sigma_v^{-1} = C_3^2$이므로 $C_3$과 $C_3^2$가 한 류입니다{/* src: python/expected/group_theory_reduction.txt (σv · C3 · σv⁻¹ = C3^2 ? True) */}.
 
@@ -118,13 +118,13 @@ $$
 
 대각합은 닮음 변환에 불변이므로($\operatorname{tr}(\mathbf{X}^{-1}\mathbf{A}\mathbf{X}) = \operatorname{tr}\mathbf{A}$) 같은 류의 원소는 같은 지표를 가집니다. 지표표의 열이 조작이 아니라 류인 까닭입니다. 기저를 바꿔 모든 $\mathbf{D}(R)$를 같은 모양의 작은 블록으로 동시에 쪼갤 수 있으면 가약 표현(reducible representation), 더 쪼갤 수 없으면 기약 표현(irreducible representation)입니다. 예를 들어 $(x, y)$는 $C_{3v}$의 2차원 기약 표현 $E$를 이룹니다.
 
-| $C_{3v}$ | $E$ | $2C_3$ | $3\sigma_v$ | 함수 |
-|---|---|---|---|---|
-| A₁ | 1 | 1 | 1 | $z$ |
-| A₂ | 1 | 1 | −1 | $R_z$ |
-| E | 2 | −1 | 0 | $(x, y)$ |
+| $C_{3v}$ | $E$ | $2C_3$ | $3\sigma_v$ | 1차 함수, 회전 | 이차 함수 |
+|---|---|---|---|---|---|
+| A₁ | 1 | 1 | 1 | $z$ | $x^2+y^2$, $z^2$ |
+| A₂ | 1 | 1 | −1 | $R_z$ | |
+| E | 2 | −1 | 0 | $(x, y)$, $(R_x, R_y)$ | $(x^2-y^2, xy)$, $(xz, yz)$ |
 
-{/* src: 표준 지표표 — Cotton; E 행의 지표는 python/expected/group_theory_reduction.txt (E 2.0, C3 −1.0, σv 0.0) */}
+{/* src: 표준 지표표 — Cotton (함수 열 포함); E 행의 지표는 python/expected/group_theory_reduction.txt (E 2.0, C3 −1.0, σv 0.0) */}
 
 ### 환원 공식과 직적
 
@@ -164,13 +164,13 @@ $$
 
 ## 코드로 확인하기
 
-코드는 C₃ᵥ의 $(x, y)$ 행렬에서 E의 지표 2, −1, 0을 얻고, NH₃의 3N 좌표 표현을 3A₁ + A₂ + 4E로, 진동을 2A₁ + 2E로 환원합니다. 물은 두 O–H 길이와 H–O–H 각을 기저로 써서 진동 2A₁ + B₂를 얻습니다{/* src: python/expected/group_theory_reduction.txt */}. [[vibrational-analysis|진동수 계산]] 데이터의 굽힘 a₁, 대칭 신축 a₁, 비대칭 신축 b₂와 같습니다{/* src: public/data/h2o_normal_modes.json (modes[].symmetry: a1, a1, b2) */}. 같은 코드에서 분자면을 xz로 놓으면 비대칭 신축이 B₁이 됩니다. 사영 연산자는 대칭 신축 $(r_1 + r_2)/2$와 비대칭 신축 $(r_1 - r_2)/2$를 만듭니다.
+코드는 C₃ᵥ의 $(x, y)$ 행렬에서 E의 지표 2, −1, 0을 얻고, NH₃의 3N 좌표 표현을 3A₁ + A₂ + 4E로, 진동을 2A₁ + 2E로 환원합니다. 물은 두 O–H 길이와 H–O–H 각을 기저로 써서 진동 2A₁ + B₂를 얻습니다{/* src: python/expected/group_theory_reduction.txt */}. [[vibrational-analysis|진동수 계산]] 데이터의 굽힘 a₁, 대칭 신축 a₁, 비대칭 신축 b₂와 같습니다{/* src: public/data/h2o_normal_modes.json (modes[].symmetry: a1, a1, b2) */}. 같은 코드에서 분자면을 xz로 놓으면 비대칭 신축이 B₁이 됩니다. 사영 연산자는 대칭 좌표(SALC) $(r_1 + r_2)/2$와 $(r_1 - r_2)/2$를 만듭니다. B₂ 좌표는 그대로 비대칭 신축이지만, 실제 A₁ 정상 모드 두 개는 같은 A₁인 대칭 신축 좌표와 굽힘 좌표가 섞인 것입니다.
 
 <PyRunner client:visible code={groupCode} expected={groupExpected} title="지표표로 표현 환원하기, SALC와 직적" />
 
 ## 계산화학 실무에서는
 
-양자화학 프로그램은 대칭 라벨이 다른 기저 함수끼리 폭 행렬 원소가 0이라는 사실로 행렬을 블록으로 쪼개 계산량을 줄이고, CI나 들뜬 상태 계산에서는 원하는 대칭의 상태만 골라 풉니다([[iterative-diagonalization|반복 대각화]]). 분광학에서는 직적으로 IR·라만 활성과 전자 전이의 허용 여부를 판정하고, [[lcao-molecular-orbitals|분자 오비탈]] 도표는 SALC로 원자 오비탈을 묶어 그립니다. 연속 회전군의 표현은 [[angular-momentum|각운동량]]과 [[term-symbol|항 기호]]의 바탕이고, 원자 좌표의 회전에 맞춰 출력이 함께 변하도록 만든 [[equivariant-neural-network|등변 신경망]]도 같은 언어를 씁니다.
+양자화학 프로그램은 대칭 라벨이 다른 기저 함수끼리 폭 행렬 원소가 0이라는 사실로 행렬을 블록으로 쪼개 계산량을 줄이고, CI나 들뜬 상태 계산에서는 원하는 대칭의 상태만 골라 풉니다([[iterative-diagonalization|반복 대각화]]). 분광학에서는 직적으로 전이의 허용 여부를 판정합니다. 진동 기본음은 그 모드가 $x$, $y$, $z$ 중 하나와 같은 기약 표현이면 IR 활성이고, $x^2$, $xy$ 같은 이차 함수와 같은 기약 표현이면 라만 활성입니다. 또 [[lcao-molecular-orbitals|분자 오비탈]] 도표는 SALC로 원자 오비탈을 묶어 그립니다. 연속 회전군의 표현은 [[angular-momentum|각운동량]]과 [[term-symbol|항 기호]]의 바탕이고, 원자 좌표의 회전에 맞춰 출력이 함께 변하도록 만든 [[equivariant-neural-network|등변 신경망]]도 같은 언어를 씁니다.
 
 - **축 관례에 따라 이름이 바뀜**: C₂ᵥ의 B₁과 B₂는 어느 거울면을 xz로 부르느냐에 달려 있습니다. 이 사이트의 데이터는 물을 yz 평면에 두어 비대칭 신축이 b₂이지만{/* src: public/data/h2o_normal_modes.json (meta.notes: molecule in the yz plane, in-plane antisymmetric mode = b2) */}, 분자면을 xz로 두는 프로그램이나 교재에서는 b₁입니다. 라벨을 비교하기 전에 축을 확인하세요.
 - **아벨 부분군만 쓰는 프로그램**: 여러 양자화학 프로그램은 계산에 $D_{2h}$와 그 부분군만 씁니다. NH₃는 $C_s$로 계산되고, 2차원 E 상태는 두 개의 1차원 라벨로 나뉘어 나옵니다.
