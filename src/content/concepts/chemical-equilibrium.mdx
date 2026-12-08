@@ -1,0 +1,221 @@
+---
+title: 화학 평형과 깁스 자유 에너지
+titleEn: Chemical equilibrium and Gibbs free energy
+aliases: [평형 상수, 반응 지수, 표준 반응 자유 에너지, 반트호프 식, 평형 이동, equilibrium constant, reaction quotient, standard Gibbs energy of reaction, Gibbs energy, van't Hoff equation]
+level: 1
+tracks: [physical-chemistry]
+summary: 자유 에너지 변화와 평형 상수의 관계로 반응의 자발성과 평형 위치를 판단한다.
+prerequisites: [law-of-thermodynamics]
+related: [boltzmann-distribution, statistical-thermochemistry]
+applications: [pka-calculation, binding-free-energy]
+contrasts: []
+estimatedMinutes: 35
+references:
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach (화학 평형, 깁스 에너지와 평형 상수의 관계)"
+  - text: "Atkins & de Paula, Physical Chemistry (화학 평형, 표준 반응 깁스 에너지, 반트호프 식)"
+  - text: "표준 상태 보정과 볼츠만 비율: 이 사이트의 python/expected/thermo_h2o_vib.txt, python/expected/boltzmann_populations.txt"
+status: published
+reviewed: false
+---
+
+import BoltzmannPopulation from '../../components/viz/BoltzmannPopulation';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import eqExpected from '../../../python/expected/chemical_equilibrium_constants.txt?raw';
+
+export const eqCode = `import numpy as np
+
+# src/lib/units.ts 의 상수 (CODATA 2018): R = k_B (Ha/K) × 1 Ha 의 kcal/mol
+R = 3.166811563e-6 * 627.5094740631      # kcal/(mol K)
+T = 298.15
+RT = R * T
+print(f"RT = {RT:.4f} kcal/mol,  RT ln 10 = {RT * np.log(10.0):.3f} kcal/mol  (T = {T} K)")
+
+# (1) A <=> B 의 표준 반응 자유 에너지 ΔG° 에서 평형 상수 K 와 B 의 분율
+print()
+print("ΔG°/kcal/mol        K       평형에서 B 의 분율")
+for dG in [-4.0, -2.0, -1.0, 0.0, 1.0, 2.0, 4.0]:
+    K = np.exp(-dG / RT)
+    print(f"   {dG:+5.1f}      {K:10.4g}        {K / (1.0 + K):.4f}")
+
+# (2) 반응 지수 Q 와 ΔG = ΔG° + RT ln Q : ΔG° > 0 이어도 반응이 나아갈 수 있습니다
+dG0 = 1.0
+print()
+print(f"ΔG° = {dG0:+.1f} kcal/mol (K = {np.exp(-dG0 / RT):.4f}) 에서 Q 에 따른 ΔG")
+for Q in [1.0, 0.5, 0.1, 0.01]:
+    print(f"  Q = {Q:6.4f}:  ΔG = {dG0 + RT * np.log(Q):+.3f} kcal/mol")
+
+# (3) ΔG° 가 1 kcal/mol 틀리면 K 는 몇 배 틀리는가
+print()
+print("ΔG° = -2.0 kcal/mol 에 ±1 kcal/mol 오차")
+base = np.exp(2.0 / RT)
+for dG in [-3.0, -2.0, -1.0]:
+    K = np.exp(-dG / RT)
+    print(f"  ΔG° = {dG:+.1f}:  K = {K:7.2f}   K / K(-2.0) = {K / base:.3f}   B 의 분율 = {K / (1 + K):.4f}")
+
+# (4) 표준 상태: 1 atm 기준과 1 mol/L 기준의 차이
+Rj, p0 = 8.314462618, 101325.0           # J/(mol K) (정확한 값), 1 atm 을 Pa 로
+V = Rj * T / p0 * 1000.0                 # 이상 기체 1 mol 의 부피, L
+corr = RT * np.log(V)                    # 화학종 하나의 G 에 더하는 값, kcal/mol
+print()
+print(f"1 atm, {T} K 이상 기체 1 mol 의 부피 = {V:.3f} L,  RT ln V = {corr:.3f} kcal/mol")
+print("반응 종류 (Δν = 생성물 계수 합 - 반응물 계수 합)   ΔG°(1 M) - ΔG°(1 atm)   K(1 M) / K(1 atm)")
+for name, dnu in [("A -> B       (Δν = 0)", 0), ("A -> 2 B     (Δν = +1)", 1), ("A + B -> C   (Δν = -1)", -1)]:
+    print(f"  {name:22s}              {dnu * corr:+6.3f}                {np.exp(-dnu * corr / RT):9.4f}")
+
+# (5) 온도 의존성(반트호프): ΔH° 가 온도와 무관하다고 가정한 가상의 발열 반응 ΔH° = -10.0 kcal/mol
+dH = -10.0
+T1, T2 = 298.15, 308.15
+ratio = np.exp(-dH / R * (1.0 / T2 - 1.0 / T1))
+print()
+print(f"ΔH° = {dH:+.1f} kcal/mol 일 때 K({T2} K) / K({T1} K) = {ratio:.4f}")
+
+# 바꿔 보기
+#   T = 350.0                 → 같은 ΔG° 에서 RT 가 커지면 K 의 변화는 어떻게 되나요?
+#   (3)의 오차를 0.5 로        → K 는 몇 배 틀리나요?
+#   dG0 = 3.0, Q = 0.001      → ΔG 의 부호는? ΔG° 와 Q 중 무엇이 지배하나요?
+`;
+
+## 왜 중요한가
+
+화학 평형(chemical equilibrium)은 정반응과 역반응이 같은 속도로 일어나 조성이 더 이상 변하지 않는 상태이고, 평형 상수 $K$가 그 조성을 정합니다. 계산화학에서는 반응물과 생성물의 깁스 자유 에너지 차이 $\Delta G^\circ$로 $K$를 구해, 형태 이성질체의 비율과 [[pka-calculation|pKa]], [[binding-free-energy|결합 자유 에너지]]를 예측합니다. [[law-of-thermodynamics|열역학 법칙]]의 "$\Delta G < 0$이면 진행"이라는 기준은 평형에서 $\Delta G = 0$이 되는 것으로 이어집니다. 지수 관계라서 계산한 에너지에 1 kcal/mol의 오차가 있으면 $K$가 몇 배나 달라지는지가 핵심 질문입니다.
+
+## 직관으로 이해하기
+
+문으로 이어진 두 방 A와 B를 떠올려 보세요. 사람들이 두 방을 계속 오가고, 한쪽 방이 더 편하면 그쪽에 더 많이 머뭅니다. 어느 순간 A에서 B로 가는 사람 수와 B에서 A로 가는 사람 수가 같아지면 각 방의 인원은 변하지 않습니다. 이것이 평형입니다. 비유와 달리 분자는 편한 방을 고르지 않고, 확률에 따라 넘나듭니다.
+
+- **평형은 멈춤이 아닙니다.** 정반응과 역반응이 같은 속도로 계속 일어나서 조성만 일정합니다.
+- **평형의 위치는 자유 에너지 차이가 정합니다.** 298.15 K에서 ΔG°가 1.364 kcal/mol 낮아질 때마다 평형 상수 K가 10배가 됩니다{/* src: python/expected/chemical_equilibrium_constants.txt (RT ln 10 = 1.364) */}.
+- **ΔG와 ΔG°는 다릅니다.** ΔG°는 정해진 표준 상태에서의 값이고, 지금 조성에서 반응이 어느 쪽으로 가는지는 ΔG가 정합니다.
+- **K의 숫자는 표준 상태 선택에 따라 달라집니다.** 같은 반응이라도 1 atm 기준과 1 mol/L 기준의 값이 다를 수 있습니다.
+
+## 수식으로 보기
+
+반응 $\mathrm{A} \rightleftharpoons \mathrm{B}$에서 평형 상수와 표준 반응 자유 에너지는 다음 관계에 있습니다. 반응 지수(reaction quotient) $Q$는 지금 조성에서 같은 꼴로 계산한 값입니다.
+
+$$
+\Delta G^\circ = -RT\ln K, \qquad K = e^{-\Delta G^\circ/RT}
+$$
+
+$$
+\Delta G = \Delta G^\circ + RT\ln Q
+$$
+
+- $R$: 기체 상수, $RT$는 298.15 K에서 0.5925 kcal/mol입니다{/* src: python/expected/chemical_equilibrium_constants.txt (RT) */}.
+- $Q < K$이면 $\Delta G < 0$이라 정방향으로, $Q > K$이면 역방향으로, $Q = K$이면 $\Delta G = 0$으로 평형입니다.
+- 이 식은 [[boltzmann-distribution|볼츠만 분포]]의 두 상태 비율 $N_2/N_1 = e^{-\Delta E/k_BT}$와 같은 꼴입니다. 상태 수가 같다면 $\Delta G^\circ$가 $\Delta E$의 자리에 오고 $K$가 $N_2/N_1$이 됩니다.
+
+298.15 K에서 $\Delta G^\circ$별 결과입니다. $\mathrm{B}$의 분율은 $K/(1+K)$입니다.
+
+| $\Delta G^\circ$ (kcal/mol) | $K$ | 평형에서 B의 분율 |
+|---|---|---|
+| −4.0 | 855.1 | 0.9988 |
+| −2.0 | 29.24 | 0.9669 |
+| −1.0 | 5.408 | 0.8439 |
+| 0.0 | 1 | 0.5000 |
+| +1.0 | 0.1849 | 0.1561 |
+| +2.0 | 0.0342 | 0.0331 |
+| +4.0 | 0.001169 | 0.0012 |
+
+{/* src: python/expected/chemical_equilibrium_constants.txt (첫 표) */}
+
+표에서 읽히는 결론이 둘 있습니다. $\Delta G^\circ$가 1 kcal/mol 달라질 때마다 $K$가 5.408배 변합니다. 그리고 $\Delta G^\circ$가 $-4.0$으로 충분히 음수여도 분율은 1에 가까워질 뿐 $K$만큼 커지지 않습니다. 분율은 0과 1 사이에 눌려 있기 때문입니다.
+
+<Deeper level={2} title="ΔG = ΔG° + RT ln Q와 평형 조건">
+
+1. 화학종 $i$의 화학 퍼텐셜은 $\mu_i = \mu_i^\circ + RT\ln a_i$이고, $a_i$는 표준 상태를 기준으로 한 활동도입니다(이상 용액이나 이상 기체에서는 농도나 압력을 표준값으로 나눈 값).
+2. 반응 자유 에너지는 양론 계수 $\nu_i$를 곱해 더한 $\Delta G = \sum_i \nu_i\mu_i$입니다. 이것을 정리하면 $\Delta G = \Delta G^\circ + RT\ln\prod_i a_i^{\nu_i}$이고 곱이 $Q$입니다.
+3. 평형에서는 $\Delta G = 0$이고 $Q = K$이므로 $\Delta G^\circ = -RT\ln K$가 나옵니다.
+
+</Deeper>
+
+<Deeper level={3} title="온도에 따른 K: 반트호프 식">
+
+1. $\Delta G^\circ = \Delta H^\circ - T\Delta S^\circ$이고, 두 값이 온도와 무관하다고 가정하면 $\ln K = -\dfrac{\Delta H^\circ}{RT} + \dfrac{\Delta S^\circ}{R}$입니다.
+2. 두 온도에서 뺄셈을 하면 $\ln\dfrac{K_2}{K_1} = -\dfrac{\Delta H^\circ}{R}\left(\dfrac{1}{T_2} - \dfrac{1}{T_1}\right)$입니다.
+3. 가상의 발열 반응 $\Delta H^\circ = -10.0$ kcal/mol에서 298.15 K에서 308.15 K로 10 K 올리면 $K_2/K_1 = 0.5783$입니다{/* src: python/expected/chemical_equilibrium_constants.txt (마지막 줄) */}. 발열 반응은 온도가 오르면 $K$가 줄고, 흡열 반응은 늘어납니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+두 상태 위젯을 $\mathrm{A} \rightleftharpoons \mathrm{B}$로 읽습니다. 위쪽 상태가 B이고, **에너지 차 ΔE**가 $\Delta G^\circ$의 역할을 하며 $N_2/N_1$이 $K$입니다. 온도는 처음 값(298.15 K) 그대로 두세요. ΔE를 0.0으로 놓으면 $N_2/N_1$이 1.0000이고 두 상태가 50 %씩이며, 1.0이면 0.1849(15.61 %), 2.0이면 0.0342(3.31 %)입니다{/* src: python/expected/boltzmann_populations.txt, tests/boltzmann.test.ts */}. 1 kcal/mol 늘어날 때마다 비가 0.185배로 줄어드는 것이 보입니다. ΔE를 1.3에서 1.4로 올리면 $N_2/N_1$이 0.1 아래로 내려가는데, 정확히 1/10이 되는 에너지 차는 1.364 kcal/mol입니다.
+
+<BoltzmannPopulation client:visible initialMode="two" initialDE={1} />
+
+## 코드로 확인하기
+
+위젯의 값을 포함해 네 가지를 계산합니다. 첫 표는 위의 $\Delta G^\circ$와 $K$입니다. 둘째로 $\Delta G^\circ = +1.0$ kcal/mol인 반응도 $Q = 0.1$이면 $\Delta G = -0.364$, $Q = 0.01$이면 $-1.728$ kcal/mol이라 정방향으로 갑니다. 셋째로 $\Delta G^\circ = -2.0$ kcal/mol에 ±1 kcal/mol의 오차가 있으면 $K$가 158.13, 29.24, 5.41로 양쪽으로 5.408배 달라집니다. 넷째로 1 atm과 1 mol/L의 표준 상태 차이는 화학종 하나당 1.894 kcal/mol이며, $\mathrm{A} \to 2\,\mathrm{B}$에서는 $K$가 0.0409배, $\mathrm{A} + \mathrm{B} \to \mathrm{C}$에서는 24.4654배로 바뀝니다{/* src: python/expected/chemical_equilibrium_constants.txt; 1.894는 python/expected/thermo_h2o_vib.txt 와 같음 */}.
+
+<PyRunner client:visible code={eqCode} expected={eqExpected} title="ΔG°와 K, 오차 전파, 표준 상태" />
+
+## 계산화학 실무에서는
+
+반응의 $\Delta G^\circ$는 반응물과 생성물 각각의 $G$(전자 에너지에 영점 에너지, 열 보정, 엔트로피를 더한 값)를 구해 빼서 얻습니다([[statistical-thermochemistry]]). 이 값으로 $K$를 구해 형태 이성질체 비율([[conformational-analysis]])이나 산 해리 평형을 예측합니다. 계산 오차가 1 kcal/mol이면 $K$가 5.4배, 2 kcal/mol이면 약 29배 흔들린다는 점을 항상 염두에 두고 결과를 읽어야 합니다{/* src: 유도 — 5.408^2 = 29.2, python/expected/chemical_equilibrium_constants.txt 의 K(−2.0) = 29.24 */}.
+
+다음 경우에는 조심해야 합니다.
+
+- **표준 상태가 다르면 $K$가 다릅니다.** 분자 수가 변하는 반응($\Delta\nu \ne 0$)은 1 atm 기준과 1 mol/L 기준에서 $K$가 24.465배까지 차이 납니다. 기체상 계산 결과를 용액 평형에 쓰려면 표준 상태 보정과 용매화 자유 에너지([[solvation-models]])를 함께 넣어야 합니다.
+- **작은 오차가 크게 증폭됩니다.** $K$는 $\Delta G^\circ$의 지수 함수여서, 1 kcal/mol 오차의 영향이 반응마다 같은 비율(5.4배)로 나타납니다.
+- **평형이 어느 쪽으로 치우치는지만 알려 줍니다.** $K$가 크다고 그 평형에 빨리 도달하는 것은 아닙니다. 속도는 장벽이 정합니다([[chemical-kinetics]]).
+- **이상 용액을 가정합니다.** 농도가 높거나 이온이 많은 용액에서는 농도 대신 활동도를 써야 하고, 이 가정이 깨지면 $K$의 값이 달라집니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="K가 크면 반응이 빠르다">
+$K$는 평형에서의 조성을, 반응 속도는 평형에 도달하는 데 걸리는 시간을 말합니다. $K$가 855.1인 $\Delta G^\circ = -4.0$ kcal/mol의 반응이라도 장벽이 높으면 평형에 닿는 데 오래 걸립니다. 속도는 반응 속도론의 몫입니다.
+</Callout>
+
+<Callout type="misconception" title="ΔG°가 양수이면 반응은 일어나지 않는다">
+$\Delta G^\circ > 0$이면 $K < 1$일 뿐, 생성물이 0이라는 뜻이 아닙니다. 실습에서 $\Delta G^\circ = +1.0$ kcal/mol일 때 평형에서 B가 15.61 %이고, 생성물이 아직 적어 $Q = 0.01$이면 $\Delta G = -1.728$ kcal/mol로 정방향으로 진행합니다.
+</Callout>
+
+<Callout type="misconception" title="평형에서는 반응이 멈춘다">
+평형에서는 정반응과 역반응의 속도가 같아 조성만 변하지 않습니다. 개별 분자는 계속 A와 B를 오갑니다. 위젯에서 A와 B의 비율이 일정해도 분자들은 움직이고 있습니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="298.15 K에서 RT ln 10 = 1.364 kcal/mol입니다. ΔG° = −2.728 kcal/mol인 반응 A ⇌ B의 평형 상수는?"
+  options={['10', '100', '1000', '5.4']}
+  answer={1}
+  explanation="ΔG°/(RT ln 10) = −2.728/1.364 = −2이므로 K = 10² = 100입니다. 1.364 kcal/mol마다 K가 10배가 되기 때문입니다. 10은 −1.364 kcal/mol일 때의 값이고, 5.4는 1 kcal/mol당 변하는 배수입니다."
+/>
+
+<Quiz
+  client:visible
+  question="실습 출력에서 ΔG° = +1.0 kcal/mol, Q = 0.01일 때 ΔG = −1.728 kcal/mol이었습니다. 이 결과가 뜻하는 것은?"
+  options={[
+    '반응이 일어날 수 없다. ΔG°가 양수이기 때문이다',
+    'K가 1보다 크다는 뜻이다',
+    '이미 평형에 도달했다',
+    '지금 조성에서는 생성물이 평형보다 적어 정방향으로 진행한다'
+  ]}
+  answer={3}
+  explanation="ΔG = ΔG° + RT ln Q에서 Q = 0.01이 K = 0.1849보다 훨씬 작으므로 ΔG가 음수이고 정방향으로 갑니다. ΔG°는 표준 상태 값일 뿐이고, 평형이라면 ΔG = 0이어야 합니다. 이 반응의 K는 0.1849로 1보다 작습니다."
+/>
+
+<Quiz
+  client:visible
+  question="계산이 ΔG°를 실제보다 1 kcal/mol 높게 주었습니다(298.15 K). 계산으로 얻은 K는 실제의 몇 배인가요?"
+  options={['약 0.185배(5.4분의 1)', '약 5.4배', '1배, 오차가 없다', '약 1.6배']}
+  answer={0}
+  explanation="K = exp(−ΔG°/RT)이므로 ΔG°가 1 kcal/mol 높으면 K에 exp(−1/0.5925) = 0.185가 곱해집니다. 실습의 K(−1.0)/K(−2.0) = 0.185와 같은 값입니다. 5.4배는 반대로 ΔG°를 1 kcal/mol 낮게 준 경우입니다."
+/>
+
+<Quiz
+  client:visible
+  question="A → 2B 반응의 K를 1 atm 기준으로 구했는데 1 mol/L 기준의 값이 필요합니다. 실습 출력에 따르면 K는 어떻게 바뀌나요?"
+  options={[
+    '변하지 않는다. Δν가 같은 반응이 아니어도 마찬가지다',
+    '24.4654배가 된다',
+    '0.0409배가 된다',
+    '1.894배가 된다'
+  ]}
+  answer={2}
+  explanation="A → 2B는 Δν = +1이라 ΔG°에 +1.894 kcal/mol이 더해지고 K는 exp(−1.894/0.5925) = 0.0409배가 됩니다. 24.4654배는 Δν = −1인 A + B → C에서의 값입니다. 1.894는 K의 배수가 아니라 에너지(kcal/mol)입니다."
+/>

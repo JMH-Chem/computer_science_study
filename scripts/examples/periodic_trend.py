@@ -5,7 +5,7 @@
           UHF, and UCCSD(T) (frozen core: 1s for Li-Ne, 1s2s2p for Na-Ar, none for H, He) on the UHF reference. Ground-state spin from Hund's rule (aufbau filling).
           An electron affinity < 0 means that the anion is not bound in this calculation.
           chi_M = (IE + EA) / 2 is a Mulliken-type electronegativity (only where EA > 0).
-[orbital] UHF valence orbital (highest occupied alpha orbital): orbital energy e, Z_eff = n sqrt(-2 e), and the
+[orbital] UHF valence orbital (highest occupied spin orbital, alpha or beta): orbital energy e, Z_eff = n sqrt(-2 e), and the
           root-mean-square radius sqrt(<r^2>) of that orbital (a measure of orbital size, not a fitted atomic radius).
 [ions]    Ne-like series F-, Ne, Na+, Mg2+, Al3+ and Na/Na+, Cl/Cl-: same quantities for the highest occupied orbital.
 
@@ -87,14 +87,18 @@ def energies(sym, charge):
 
 
 def valence_orbital(sym, charge):
+    """Highest occupied spin orbital (alpha or beta, whichever has the higher energy): the one Koopmans removes."""
     mol, mf, nel = run_uhf(sym, charge)
-    na = (nel + mol.spin) // 2
-    c = mf.mo_coeff[0][:, na - 1]
+    nb = (nel - mol.spin) // 2
+    na = nel - nb
+    best = max(((mf.mo_energy[0][na - 1], 0, na - 1), (mf.mo_energy[1][nb - 1], 1, nb - 1)) if nb > 0
+               else ((mf.mo_energy[0][na - 1], 0, na - 1),))
+    e, spin, idx = best
+    c = mf.mo_coeff[spin][:, idx]
     r2 = mol.intor("int1e_r2")
     rms = float(np.sqrt(c @ r2 @ c))
-    e = float(mf.mo_energy[0][na - 1])
     n = valence_n(nel)
-    return n, e, n * np.sqrt(-2.0 * e), rms * 0.529177210903
+    return n, float(e), n * np.sqrt(-2.0 * e), rms * 0.529177210903
 
 
 def ie_ea():
@@ -114,7 +118,7 @@ def ie_ea():
 
 
 def orbital():
-    print(f"[orbital] UHF/{BASIS}: highest occupied alpha orbital of the neutral atom")
+    print(f"[orbital] UHF/{BASIS}: highest occupied spin orbital of the neutral atom")
     print("  Z  atom  n   e / Ha    Z_eff    sqrt(<r^2>) / A")
     for z, sym in enumerate(SYMBOLS, start=1):
         n, e, zeff, rms = valence_orbital(sym, 0)

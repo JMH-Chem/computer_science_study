@@ -3,7 +3,7 @@
 
 [hybrid]   ethane, ethylene, acetylene: C-C length, C-H length and H-C-C angle (sp3, sp2, sp).
 [resonance] formic acid (C=O and C-OH are different) vs formate anion (two C-O bonds equal);
-            1,3-butadiene (the C2-C3 'single' bond vs ethane); benzene (all six C-C equal).
+            1,3-butadiene (the C2-C3 'single' bond vs ethane); benzene (starts from alternating C-C chords of about 1.34 and 1.46 A; all six C-C end up equal).
 [water-MO] RHF/STO-3G water at the geometry of public/data/xyz/h2o.xyz: share of O 2s and O 2p in the two highest
             occupied orbitals (Loewdin weights), to compare with 'two equivalent sp3 lone pairs'.
 
@@ -96,15 +96,19 @@ def resonance():
     print(f"  formate      C-O = {dist(c, 0, 1):.4f} / {dist(c, 0, 2):.4f} A   O-C-O = {angle(c, 1, 0, 2):.2f} deg")
     c, _ = relax(BUTADIENE)
     print(f"  butadiene    C1=C2 = {dist(c, 0, 1):.4f} A   C2-C3 = {dist(c, 1, 2):.4f} A")
-    r = 1.39
+    # start from a Kekule-like geometry with alternating C-C chords of about 1.34 and 1.46 A (delta = 2.9 deg)
+    r, delta = 1.39, np.radians(2.9)
     atoms = []
     for k in range(6):
-        t = np.radians(60 * k)
+        t = np.radians(60 * k) + (-1) ** k * delta
         atoms.append(f"C {r * np.cos(t):.4f} {r * np.sin(t):.4f} 0")
         atoms.append(f"H {(r + 1.08) * np.cos(t):.4f} {(r + 1.08) * np.sin(t):.4f} 0")
     c, _ = relax("; ".join(atoms))
     cc = [dist(c, 2 * k, 2 * ((k + 1) % 6)) for k in range(6)]
-    print("  benzene      C-C = " + " ".join(f"{x:.4f}" for x in cc) + " A")
+    c0 = np.array([[float(x) for x in a.split()[1:]] for a in atoms if a.startswith("C")])
+    start = [float(np.linalg.norm(c0[k] - c0[(k + 1) % 6])) for k in range(6)]
+    print("  benzene start C-C = " + " ".join(f"{x:.3f}" for x in start) + " A")
+    print("  benzene final C-C = " + " ".join(f"{x:.4f}" for x in cc) + " A")
 
 
 def water_mo():

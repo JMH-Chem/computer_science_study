@@ -1,0 +1,248 @@
+---
+title: 각운동량
+titleEn: Angular momentum
+aliases: [각운동량 연산자, 사다리 연산자, 올림 연산자, 내림 연산자, 구면 조화 함수, 콘돈–쇼틀리 위상, angular momentum, ladder operator, raising and lowering operators, spherical harmonics, Condon–Shortley phase, Condon-Shortley phase]
+level: 2
+tracks: [quantum-basics]
+summary: 각운동량 연산자의 교환 관계, 사다리 연산자, 고유상태에 관한 일반 이론.
+prerequisites: [electron-spin]
+related: [rigid-rotor, dirac-notation, group-theory]
+applications: [spin-orbit-coupling, magnetic-resonance-basics, spectroscopy-basics]
+contrasts: []
+estimatedMinutes: 40
+references:
+  - text: "Sakurai & Napolitano, Modern Quantum Mechanics, 3장 (각운동량 이론: 교환 관계, 고유값과 사다리 연산자, 궤도 각운동량과 구면 조화 함수, 각운동량의 덧셈)"
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach (각운동량 연산자와 구면 조화 함수, 수소 원자의 각도 부분)"
+  - text: "Condon & Shortley, The Theory of Atomic Spectra (각운동량 행렬 원소의 위상 관례)"
+  - text: "사다리 연산자 행렬과 구면 조화 함수 확인: 이 사이트의 python/expected/angular_momentum_ladder.txt (본문의 PyRunner 코드를 실행한 출력)"
+status: published
+reviewed: false
+---
+
+import OrbitalViewer from '../../components/viz/OrbitalViewer';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import ladderExpected from '../../../python/expected/angular_momentum_ladder.txt?raw';
+
+export const ladderCode = `import numpy as np
+
+# 각운동량 j 의 행렬 (ħ = 1). 기저 순서: m = j, j−1, ..., −j
+def am_matrices(j):
+    m = np.arange(j, -j - 1, -1)
+    Jz = np.diag(m)
+    Jp = np.zeros((len(m), len(m)))
+    for k in range(1, len(m)):              # J+ |j, m> = sqrt(j(j+1) − m(m+1)) |j, m+1>
+        Jp[k - 1, k] = np.sqrt(j * (j + 1) - m[k] * (m[k] + 1))
+    Jm = Jp.T                               # J− 는 J+ 의 켤레 전치
+    Jx = (Jp + Jm) / 2
+    Jy = (Jp - Jm) / 2j
+    return Jx, Jy, Jz, Jp
+
+for j in (0.5, 1, 2):
+    Jx, Jy, Jz, Jp = am_matrices(j)
+    J2 = Jx @ Jx + Jy @ Jy + Jz @ Jz
+    ok = np.allclose(Jx @ Jy - Jy @ Jx, 1j * Jz)
+    w = np.round(np.linalg.eigvalsh(J2), 6) + 0.0
+    print(f"j = {j}: 차원 {len(Jz)}, [Jx, Jy] = i Jz: {ok}, J^2 고유값 {w}, j(j+1) = {j * (j + 1)}")
+
+Jx, Jy, Jz, Jp = am_matrices(1)
+print("l = 1 의 L+ 행렬 (행·열 순서 m = +1, 0, −1):")
+print(np.round(Jp, 6))
+print("j = 1/2 의 2 Jx 가 파울리 행렬 σx 와 같은가:", np.allclose(2 * am_matrices(0.5)[0], [[0, 1], [1, 0]]))
+
+# 구면 조화 함수(콘돈–쇼틀리 위상)에 미분 연산자 L+ = e^(iφ) (∂θ + i cotθ ∂φ) 를 적용
+def Y10(t, p):
+    return np.sqrt(3 / (4 * np.pi)) * np.cos(t) + 0 * p
+def Y11(t, p):
+    return -np.sqrt(3 / (8 * np.pi)) * np.sin(t) * np.exp(1j * p)
+
+t, p, h = 0.7, 0.4, 1e-5
+dth = (Y10(t + h, p) - Y10(t - h, p)) / (2 * h)
+dph = (Y10(t, p + h) - Y10(t, p - h)) / (2 * h)
+Lp_Y10 = np.exp(1j * p) * (dth + 1j / np.tan(t) * dph)
+print(f"(L+ Y_1^0) / Y_1^1 = {(Lp_Y10 / Y11(t, p)).real:.6f},  sqrt(2) = {np.sqrt(2):.6f}")
+
+# 실수 오비탈 p_x = (Y_1^-1 − Y_1^1)/√2 는 L_z 의 고유 상태가 아닙니다.
+px = np.array([-1, 0, 1]) / np.sqrt(2)      # 성분 순서 m = +1, 0, −1
+L2 = (Jx @ Jx + Jy @ Jy + Jz @ Jz).real
+print(f"p_x: <Lz> = {round(px @ Jz @ px, 10) + 0.0:.4f}, <Lz^2> = {px @ Jz @ Jz @ px:.4f}, <L^2> = {px @ L2 @ px:.4f}")
+
+# 바꿔 보기
+#   for j in (0.5, 1, 2, 1.5) 로 j = 3/2 를 넣어도 교환 관계가 성립하나요?
+#   Y11 의 앞 부호를 + 로 바꾸면(콘돈–쇼틀리 위상 없음) 비율은 어떻게 되나요?
+`;
+
+## 왜 중요한가
+
+각운동량(angular momentum)의 일반 이론은 세 성분 사이의 교환 관계 하나만으로 고유값이 어떻게 생겨야 하는지를 끌어내는 이론입니다. 같은 결과가 [[rigid-rotor|분자의 회전]], [[hydrogen-atom|원자 오비탈]]의 $l$과 $m$, [[electron-spin|전자 스핀]]에 모두 적용됩니다. 원자 상태를 [[term-symbol|항 기호]]로 분류하는 일, 회전 분광의 선택 규칙, [[basis-sets|기저 집합]]에서 d·f 함수의 개수가 모두 이 이론에서 나옵니다.
+
+## 직관으로 이해하기
+
+사다리를 떠올려 보세요. 사다리의 칸은 일정한 간격으로 놓여 있고, 맨 위 칸과 맨 아래 칸이 있어서 그 너머로는 오를 수도 내려갈 수도 없습니다. 각운동량의 z 성분이 바로 이런 칸입니다. 한 칸씩 올리고 내리는 도구(사다리 연산자)가 있고, 맨 위 칸에서 올림 연산자를 쓰면 결과가 0이 되어 사다리가 끝납니다. 비유와 달리 사다리의 가운데에 0이 있고 위아래가 대칭이며, 칸의 수는 각운동량의 크기가 정합니다.
+
+이 그림에서 다음이 나옵니다.
+
+- **크기와 한 성분만 함께 정할 수 있습니다.** 세 성분은 서로 교환하지 않아, z 성분을 정하면 x와 y 성분은 흐릿해집니다.
+- **z 성분은 같은 간격의 값**을 가지고 그 수는 2l+1개입니다. l = 1이면 세 칸, l = 2이면 다섯 칸입니다.
+- **화살표는 축과 나란해질 수 없습니다.** 크기가 맨 위 칸의 z 성분보다 늘 조금 커서, 각운동량은 z축 둘레의 원뿔 위에 있다고 그립니다.
+- **정수와 반정수**: 교환 관계는 l이 0, 1/2, 1, 3/2, …인 사다리를 모두 허용합니다. 공간 속 회전에서 나오는 궤도 각운동량은 정수만, 전자 스핀은 1/2입니다.
+
+## 수식으로 보기
+
+각운동량 연산자의 세 성분은 다음 교환 관계를 만족합니다. 여기서 $\hat{\mathbf J}$는 궤도($\hat{\mathbf L}$), 스핀($\hat{\mathbf S}$), 그 합 어느 것이든 됩니다.
+
+$$
+\begin{gathered}
+[\hat J_x, \hat J_y] = i\hbar\,\hat J_z, \quad [\hat J_y, \hat J_z] = i\hbar\,\hat J_x \\
+[\hat J_z, \hat J_x] = i\hbar\,\hat J_y, \quad [\hat J^2, \hat J_z] = 0
+\end{gathered}
+$$
+
+사다리 연산자(ladder operator) $\hat J_\pm = \hat J_x \pm i\hat J_y$를 도입하면 고유 상태 $\vert j\,m\rangle$에 대한 결과가 정리됩니다.
+
+$$
+\begin{gathered}
+\hat J^2\vert j\,m\rangle = \hbar^2 j(j+1)\vert j\,m\rangle \\
+\hat J_z\vert j\,m\rangle = \hbar m\vert j\,m\rangle \\
+\hat J_\pm\vert j\,m\rangle = \hbar\sqrt{j(j+1) - m(m\pm1)}\;\vert j\,m\pm1\rangle
+\end{gathered}
+$$
+
+- $j = 0, \tfrac12, 1, \tfrac32, \dots$이고 $m = -j, -j+1, \dots, j$의 $2j+1$개입니다.
+- 각운동량의 크기는 $\hbar\sqrt{j(j+1)}$로 가장 큰 z 성분 $\hbar j$보다 큽니다.
+- 계수의 제곱근 앞에 부호나 위상을 붙이지 않고 양의 실수로 고르는 것이 콘돈–쇼틀리(Condon–Shortley) 관례입니다.
+
+궤도 각운동량을 구면 좌표로 쓰면 고유함수가 구면 조화 함수(spherical harmonics) $Y_l^m(\theta,\varphi)$입니다.
+
+$$
+\begin{gathered}
+\hat L_z = -i\hbar\frac{\partial}{\partial\varphi} \\
+\hat L_\pm = \hbar\,e^{\pm i\varphi}\left(\pm\frac{\partial}{\partial\theta} + i\cot\theta\,\frac{\partial}{\partial\varphi}\right) \\
+Y_1^0 = \sqrt{\tfrac{3}{4\pi}}\cos\theta \\
+Y_1^{\pm1} = \mp\sqrt{\tfrac{3}{8\pi}}\sin\theta\,e^{\pm i\varphi}
+\end{gathered}
+$$
+
+$Y_1^{+1}$ 앞의 음의 부호가 콘돈–쇼틀리 위상이고, 일반적으로 $Y_l^{-m} = (-1)^m\,(Y_l^m)^{*}$입니다. 이 부호를 지켜야 위의 사다리 계수가 양수로 나옵니다. $e^{im\varphi}$가 한 바퀴 돌아 같은 값이어야 하므로 궤도 각운동량의 $m$, 따라서 $l$은 정수입니다.
+
+화학에서 쓰는 실수 오비탈은 $m$과 $-m$을 섞은 것이라 $\hat L_z$의 고유 상태가 아닙니다.
+
+$$
+\begin{gathered}
+p_x = \frac{1}{\sqrt2}\left(Y_1^{-1} - Y_1^{1}\right), \qquad
+p_y = \frac{i}{\sqrt2}\left(Y_1^{-1} + Y_1^{1}\right) \\
+p_z = Y_1^0
+\end{gathered}
+$$
+
+<Deeper level={2} title="교환 관계에서 고유값과 사다리 계수 구하기">
+
+1. 교환 관계에서 $[\hat J_z, \hat J_\pm] = \pm\hbar\hat J_\pm$입니다. 예를 들어 $[\hat J_z, \hat J_x + i\hat J_y] = i\hbar\hat J_y + i(-i\hbar\hat J_x) = \hbar\hat J_+$입니다.
+2. 따라서 $\hat J_z(\hat J_+\vert j\,m\rangle) = (\hat J_+\hat J_z + \hbar\hat J_+)\vert j\,m\rangle = \hbar(m+1)\hat J_+\vert j\,m\rangle$이고, $\hat J_+$는 $m$을 1 올립니다. $\hat J^2$와는 교환하므로 $j$는 그대로입니다.
+3. 곱을 풀면 다음이 나옵니다($i[\hat J_x, \hat J_y] = -\hbar\hat J_z$를 썼습니다).
+
+$$
+\hat J_-\hat J_+ = \hat J_x^2 + \hat J_y^2 + i[\hat J_x, \hat J_y] = \hat J^2 - \hat J_z^2 - \hbar\hat J_z
+$$
+
+4. $\hat J_- = \hat J_+^{\dagger}$이므로 올린 상태의 노름 제곱은 다음과 같고, 음수가 될 수 없습니다.
+
+$$
+\big\lVert \hat J_+\vert j\,m\rangle \big\rVert^2 = \langle j\,m\vert\hat J_-\hat J_+\vert j\,m\rangle = \hbar^2\big[j(j+1) - m(m+1)\big]
+$$
+
+5. 계속 올리다 보면 이 값이 음수가 되기 전에 $\hat J_+\vert j\,m_{\max}\rangle = 0$이 되어야 하므로 $m_{\max}(m_{\max}+1) = j(j+1)$, 곧 $m_{\max} = j$입니다. 내림 쪽도 같은 방법으로 $m_{\min} = -j$입니다.
+6. $-j$에서 $j$까지 정수 번 올라가야 하므로 $2j$는 정수이고, $j$는 정수 또는 반정수입니다.
+7. 4의 노름에서 계수의 크기가 $\hbar\sqrt{j(j+1) - m(m+1)}$로 정해집니다. 위상은 정해지지 않으므로 양의 실수로 고릅니다(콘돈–쇼틀리 관례). $\hat J_-$의 계수는 같은 방법으로 $\hbar\sqrt{j(j+1) - m(m-1)}$입니다.
+
+</Deeper>
+
+<Deeper level={3} title="관례가 달라지는 곳: 위상과 실수 구면 조화 함수">
+
+1. 위의 7에서 계수의 위상은 물리에서 정해지지 않고 관례로 정합니다. 콘돈–쇼틀리 위상을 쓰지 않는 자료에서는 $Y_l^m$의 부호가 $m$에 따라 달라, 실수 조합 $p_x$의 식에서 더하기와 빼기가 바뀌어 보입니다.
+2. 각운동량을 더할 때 쓰는 결합 계수(클렙시–고르단 계수, Clebsch–Gordan coefficient)의 부호도 같은 관례 위에서 정해집니다. 다른 자료의 계수를 섞어 쓰면 부호가 맞지 않습니다.
+3. 양자화학 프로그램은 실수 구면 조화 함수를 쓰고, 성분의 순서와 부호 관례가 프로그램마다 다를 수 있습니다. 한 프로그램의 MO 계수를 다른 프로그램으로 옮길 때는 각 각운동량 껍질 안의 순서와 부호를 맞춰야 합니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 3D 뷰어의 **오비탈 (m)** 목록은 실수 오비탈입니다. 목록의 $m$ 값은 조합의 이름표이고, $m = 0$만 $\hat L_z$의 고유 상태입니다.
+
+1. **주 양자수 n**을 3, **각운동량 양자수 l**을 2로 고르고 **오비탈 (m)** 목록을 열어 항목이 5개인지, 판독 줄의 각 마디가 2개인지 보세요{/* src: 유도 — m = −l, …, l 이 2l+1 개; tests/hydrogen.test.ts (angularNodes = l) */}.
+2. **n**을 2, **l**을 1로 바꾸고 $2p_x$($m = +1$)와 $2p_y$($m = -1$)를 오가세요. 같은 모양이 z축 둘레로 90° 돌아갈 뿐입니다. 복소 함수 $Y_1^{\pm1}$은 $\lvert Y\rvert^2$가 $\varphi$와 무관한 도넛 모양이라 이 뷰어에는 나오지 않습니다.
+3. **n**을 4, **l**을 3으로 올리면 항목이 7개, 각 마디가 3개입니다.
+
+<OrbitalViewer client:visible n={3} l={2} m={0} />
+
+## 코드로 확인하기
+
+코드는 사다리 계수 식으로 $j = 1/2, 1, 2$의 행렬을 만들고 교환 관계와 $\hat J^2$의 고유값을 확인합니다. 출력에서 세 경우 모두 교환 관계가 `True`이고, $\hat J^2$의 고유값이 0.75, 2, 6으로 $j(j+1)$과 같습니다{/* src: python/expected/angular_momentum_ladder.txt */}. $l = 1$의 $\hat L_+$ 행렬에는 1.414214, 곧 $\sqrt{2}$가 두 번 나옵니다. $j = 1/2$ 행렬의 두 배는 파울리 행렬과 같습니다. 이어서 미분 연산자 $\hat L_+$를 $Y_1^0$에 적용하면 $Y_1^1$의 1.414214배가 나와, 콘돈–쇼틀리 부호와 행렬의 계수가 일치합니다. 마지막 줄의 $p_x$는 $\langle L_z\rangle = 0$이지만 $\langle L_z^2\rangle = 1$이라 $\hat L_z$의 고유 상태가 아닙니다{/* src: python/expected/angular_momentum_ladder.txt */}. 주석대로 $Y_1^1$의 부호를 바꿔 비율이 어떻게 되는지 보세요.
+
+<PyRunner client:visible code={ladderCode} expected={ladderExpected} title="사다리 연산자 행렬과 구면 조화 함수" />
+
+## 계산화학 실무에서는
+
+기저 함수의 각도 부분은 구면 조화 함수이고, 껍질 하나에 함수가 $2l+1$개 들어갑니다. 같은 d 껍질을 직교 좌표 함수($x^2, y^2, z^2, xy, xz, yz$)로 쓰면 $(l+1)(l+2)/2 = 6$개가 되고, 여섯째 조합 $x^2 + y^2 + z^2$는 s 모양입니다{/* src: 유도 — l = 2: (3·4)/2 = 6, 2l+1 = 5; l = 3: 10 대 7 */}. 원자 상태의 분류, 회전 준위, 스핀–궤도 결합, 자기 공명의 스핀 해밀토니안이 모두 이 장의 행렬 원소로 계산됩니다.
+
+다음과 같은 경우에는 양자수를 그대로 쓸 수 없습니다.
+
+- **분자 안에서는 $L^2$가 보존되지 않습니다**: 핵이 여럿이면 퍼텐셜이 구대칭이 아니라 $l$이 좋은 양자수가 아닙니다. 선형 분자에서는 축 성분만 남아 Σ, Π 같은 이름을 쓰고, 일반 분자에서는 [[group-theory|점군의 기약 표현]]으로 분류합니다.
+- **다전자 원자의 전자 하나하나**: 전자 사이 반발 때문에 각 전자의 $l_i$, $m_i$는 정확히 보존되지 않고 전체 $L$, $S$가 상태를 나눕니다([[term-symbol]]).
+- **스핀–궤도 결합이 클 때**: 무거운 원소에서는 $L$과 $S$가 따로 보존되지 않고 전체 $J$만 남습니다([[spin-orbit-coupling]]).
+- **직교 좌표 함수와 구면 함수의 혼동**: 같은 이름의 기저 집합이라도 d·f 껍질을 6·10개로 쓰는지 5·7개로 쓰는지에 따라 에너지가 달라집니다. 다른 프로그램의 결과와 비교할 때 이 설정을 먼저 맞춥니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="l = 1인 전자의 각운동량 크기는 ħ이다">
+$\hbar$는 z 성분의 최댓값입니다. 크기는 $\hbar\sqrt{l(l+1)} = \sqrt2\,\hbar$로 그보다 큽니다. 그래서 각운동량은 어떤 축과도 완전히 나란할 수 없고, z 성분을 정하면 x, y 성분은 정해지지 않습니다.
+</Callout>
+
+<Callout type="misconception" title="p_x, p_y, p_z는 m = +1, −1, 0인 상태이다">
+$p_z$만 $m = 0$의 고유 상태입니다. $p_x$와 $p_y$는 $m = +1$과 $m = -1$을 같은 크기로 섞은 실수 조합이라, $L_z$를 재면 $+\hbar$와 $-\hbar$가 반반으로 나옵니다. 뷰어 목록의 $m$ 값은 어느 조합인지 가리키는 이름표입니다.
+</Callout>
+
+<Callout type="misconception" title="각운동량 양자수는 정수만 가능하다">
+교환 관계만으로는 반정수도 허용됩니다. 궤도 각운동량이 정수인 것은 파동함수가 한 바퀴 돌아 같은 값이어야 한다는 추가 조건 때문이고, 그 조건이 없는 스핀은 1/2이 될 수 있습니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="ħ 단위로 L₊|l = 2, m = 1⟩의 계수는?"
+  options={['√6', '2', '√2', '1']}
+  answer={1}
+  explanation="계수는 √(l(l + 1) − m(m + 1)) = √(6 − 2) = √4 = 2입니다. √6은 m(m + 1)을 빼지 않은 값이고, √2는 l = 1, m = 0의 계수입니다."
+/>
+
+<Quiz
+  client:visible
+  question="l = 3인 궤도 각운동량에서 가능한 m 값의 수와 각운동량의 크기는?"
+  options={['7개, √12 ħ', '7개, 3ħ', '6개, √12 ħ', '4개, 3ħ']}
+  answer={0}
+  explanation="m = −3, …, 3으로 2l + 1 = 7개이고 크기는 ħ√(l(l + 1)) = √12 ħ ≈ 3.46ħ입니다. 3ħ는 z 성분의 최댓값입니다. 4개는 m이 0 이상인 값만 센 경우입니다."
+/>
+
+<Quiz
+  client:visible
+  question="[L_z, L₊] = ħL₊에서 바로 얻는 결론은?"
+  options={[
+    'L₊를 작용시키면 l이 1 커진다',
+    'L₊를 작용시키면 m이 1 커지고 l은 그대로이다',
+    'L₊는 에르미트 연산자이다',
+    'L₊의 고유값은 ħ이다',
+  ]}
+  answer={1}
+  explanation="L_z(L₊|m⟩) = ħ(m + 1)(L₊|m⟩)이므로 m이 1 커집니다. L²는 L₊와 교환하므로 l은 바뀌지 않습니다. L₊의 켤레 전치는 L₋이라 에르미트가 아닙니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력에서 (L₊ Y₁⁰)/Y₁¹ = 1.414214였습니다. Y₁¹ 앞의 음의 부호(콘돈–쇼틀리 위상)를 지우면 이 비율은?"
+  options={['1.414214 그대로', '0', '−1.414214', '2']}
+  answer={2}
+  explanation="L₊Y₁⁰ 자체는 그대로이고 분모 Y₁¹의 부호만 바뀌므로 비율은 −√2입니다. 이때 사다리 계수가 음수가 되어 행렬 L₊의 양수 계수와 어긋납니다. 위상 관례를 한 가지로 통일해야 하는 이유입니다."
+/>

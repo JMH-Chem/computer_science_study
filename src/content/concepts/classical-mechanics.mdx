@@ -1,0 +1,207 @@
+---
+title: 고전역학과 운동 방정식
+titleEn: Classical mechanics and equations of motion
+aliases: [뉴턴 운동 방정식, 뉴턴 제2법칙, 라그랑주 역학, 해밀턴 역학, 위상 공간, 에너지 보존, 환산 질량, Newton's second law, Lagrangian mechanics, Hamiltonian mechanics, phase space, equations of motion, reduced mass]
+level: 1
+tracks: [simulation]
+summary: 힘과 가속도의 관계, 에너지 보존으로 입자의 궤적을 기술하는 기초.
+prerequisites: [differential-equation]
+related: [harmonic-oscillator, force-fields]
+applications: [molecular-dynamics, ab-initio-molecular-dynamics]
+contrasts: [schrodinger-equation]
+estimatedMinutes: 35
+references:
+  - text: "Goldstein, Poole & Safko, Classical Mechanics (뉴턴·라그랑주·해밀턴 형식, 위상 공간과 리우빌 정리)"
+  - text: "Frenkel & Smit, Understanding Molecular Simulation (분자동역학의 운동 방정식과 시간 적분)"
+  - text: "NVE 에너지 보존의 수치 근거: 이 사이트의 tests/lj.test.ts, python/expected/md_verlet_euler.txt"
+status: published
+reviewed: false
+---
+
+import LJMolecularDynamics from '../../components/viz/LJMolecularDynamics';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import phaseExpected from '../../../python/expected/classical_mechanics_phase_space.txt?raw';
+
+export const phaseCode = `import numpy as np
+
+# 질량 1 인 입자의 1차원 운동. 퍼텐셜 V(x) 와 힘 F = -dV/dx (무차원 단위)
+def make(kind):
+    if kind == "조화":                      # V = x²/2
+        return (lambda x: 0.5 * x * x), (lambda x: -x)
+    return (lambda x: 0.5 * x * x + 0.25 * x**4), (lambda x: -x - x**3)   # 비조화: V = x²/2 + x⁴/4
+
+def verlet(x, p, F, dt, n):                 # 속도 베를레 (질량 1 이므로 p = v)
+    for _ in range(n):
+        p = p + 0.5 * dt * F(x)
+        x = x + dt * p
+        p = p + 0.5 * dt * F(x)
+    return x, p
+
+def euler(x, p, F, dt, n):                  # 단순 오일러
+    for _ in range(n):
+        x, p = x + dt * p, p + dt * F(x)
+    return x, p
+
+def area(x, p):                             # 위상 공간 (x, p) 에서 세 점이 이루는 삼각형의 넓이
+    return 0.5 * abs((x[1] - x[0]) * (p[2] - p[0]) - (x[2] - x[0]) * (p[1] - p[0]))
+
+# 위상 공간의 아주 작은 삼각형 (세 점) 을 같은 시간 동안 흘려 보내고 넓이의 변화를 봅니다.
+dt, n = 0.01, 2000                          # 총 시간 20
+x0 = np.array([1.0, 1.000001, 1.0])
+p0 = np.array([0.0, 0.0, 0.000001])
+print(f"처음 삼각형 넓이 = {area(x0, p0):.3e}")
+print("퍼텐셜   방법      E(처음)      E(나중)     넓이(나중)/넓이(처음)")
+for kind in ["조화", "비조화"]:
+    V, F = make(kind)
+    for name, step in [("Verlet", verlet), ("Euler ", euler)]:
+        x1, p1 = step(x0.copy(), p0.copy(), F, dt, n)
+        E0 = V(x0[0]) + 0.5 * p0[0] ** 2
+        E1 = V(x1[0]) + 0.5 * p1[0] ** 2
+        print(f"{kind:4s}   {name}   {E0:9.6f}   {E1:9.6f}      {area(x1, p1) / area(x0, p0):9.4f}")
+
+# 바꿔 보기
+#   dt = 0.05              → Verlet 의 넓이 비는 1 에서 얼마나 벗어나나요? E(나중)은요?
+#   x0 = [2.0, 2.000001, 2.0] → 비조화 퍼텐셜에서 삼각형이 더 길게 늘어나도 넓이 비는 어떤가요?
+#   n = 20000              → Euler 의 에너지와 넓이 비는 어떻게 되나요?
+`;
+
+## 왜 중요한가
+
+고전역학(classical mechanics)은 힘과 가속도의 관계로 입자의 궤적을 구하는 이론입니다. [[molecular-dynamics|분자동역학]]은 원자핵을 고전 입자로 보고 운동 방정식을 적분하며, 힘은 [[force-fields|힘장]]이나 [[potential-energy-surface|퍼텐셜 에너지 곡면]]의 기울기에서 옵니다. 해밀턴 형식의 해밀토니안(Hamiltonian)은 양자역학의 에너지 연산자와 같은 모양이라 [[schrodinger-equation|슈뢰딩거 방정식]]을 읽는 바탕이 되기도 합니다. [[differential-equation|미분방정식]]을 시간에 대해 푸는 가장 대표적인 예입니다.
+
+## 직관으로 이해하기
+
+울퉁불퉁한 언덕 위를 마찰 없이 구르는 공을 떠올려 보세요. 경사가 가파른 곳에서는 빨리 가속되고, 평평한 곳에서는 그대로 굴러갑니다. 공이 언덕 위로 올라가면 느려지고 내려오면 빨라지는데, 느려진 만큼의 운동 에너지는 높이에 해당하는 위치 에너지로 바뀌어 있습니다. 둘을 더한 총 에너지는 처음부터 끝까지 같습니다. 이 비유는 마찰이 없는 경우만 맞고, 분자 속의 원자는 마찰 대신 이웃 원자와 에너지를 주고받는다는 점이 다릅니다.
+
+- **힘은 에너지 곡면의 기울기를 거꾸로 읽은 것입니다.** 공은 가파른 오르막의 반대 방향, 곧 내리막 쪽으로 힘을 받습니다.
+- **현재 위치와 속도를 알면 미래가 정해집니다.** 초기 조건 둘이 있으면 운동 방정식의 해가 하나로 정해집니다.
+- **퍼텐셜이 시간에 따라 변하지 않으면 총 에너지가 보존됩니다.** 운동 에너지와 위치 에너지가 서로 오가기만 합니다.
+- **위치와 운동량의 쌍이 계의 상태입니다.** 이 쌍들의 공간이 위상 공간이고, 시간이 흐르면 계는 위상 공간에서 곡선을 그립니다.
+- **같은 운동을 세 가지 말로 쓸 수 있습니다.** 뉴턴 형식은 힘으로, 라그랑주 형식은 에너지의 차이로, 해밀턴 형식은 위치와 운동량의 1계 방정식으로 씁니다.
+
+## 수식으로 보기
+
+질량 $m$인 입자가 퍼텐셜 $V(x)$ 안에서 움직일 때 뉴턴의 운동 방정식은 다음과 같습니다. 원자 여러 개의 3차원 운동으로 확장하면 분자동역학의 식이 되고, 도함수는 [[multivariable-calculus|기울기]]로 바뀝니다.
+
+$$
+m\,\frac{d^2x}{dt^2} = F = -\frac{dV}{dx}
+$$
+
+용수철 $V = \tfrac12 kx^2$이면 해는 $x(t) = A\cos(\omega t + \phi)$, $\omega = \sqrt{k/m}$이고 총 에너지 $\tfrac12 kA^2$이 일정합니다([[harmonic-oscillator]]의 고전 극한). 입자 둘이 서로에게만 힘을 주면 상대 운동은 하나의 입자 문제가 되고, 그 입자의 질량이 환산 질량(reduced mass) $\mu = m_1 m_2/(m_1 + m_2)$입니다. 두 질량이 같으면 $\mu = m/2$입니다.
+
+라그랑주 형식은 운동 에너지 $T$와 퍼텐셜 $V$의 차 $L = T - V$에서 출발하고, 해밀턴 형식은 위치 $q$와 운동량 $p = m\dot q$를 쌍으로 씁니다.
+
+$$
+\frac{d}{dt}\frac{\partial L}{\partial \dot q} = \frac{\partial L}{\partial q}, \qquad
+\dot q = \frac{\partial H}{\partial p}, \quad \dot p = -\frac{\partial H}{\partial q}
+$$
+
+- $H = p^2/2m + V(q)$: 해밀토니안, 계의 총 에너지입니다.
+- 라그랑주 형식은 좌표를 마음대로 고를 수 있어 결합 길이를 고정하는 구속 조건을 다루기 쉽습니다.
+- 해밀턴 방정식에서 $H$가 시간에 직접 의존하지 않으면 $dH/dt = 0$이 바로 나오므로, 에너지 보존은 방정식의 구조에서 따라 나옵니다.
+
+<Deeper level={2} title="라그랑주 방정식에서 뉴턴과 해밀턴 방정식으로">
+
+1. 1차원에서 $L = \tfrac12 m\dot q^2 - V(q)$입니다. $\partial L/\partial\dot q = m\dot q$이고 $\partial L/\partial q = -V'(q)$이므로 라그랑주 방정식은 $m\ddot q = -V'(q)$, 곧 뉴턴의 방정식입니다.
+2. 운동량 $p = \partial L/\partial\dot q = m\dot q$를 정의하고 $H = p\dot q - L$을 쓰면 $H = p^2/2m + V(q)$입니다.
+3. $\partial H/\partial p = p/m = \dot q$이고 $-\partial H/\partial q = -V'(q) = \dot p$이므로 해밀턴 방정식이 맞습니다.
+4. $dH/dt = \dfrac{\partial H}{\partial q}\dot q + \dfrac{\partial H}{\partial p}\dot p = \dfrac{\partial H}{\partial q}\dfrac{\partial H}{\partial p} - \dfrac{\partial H}{\partial p}\dfrac{\partial H}{\partial q} = 0$이므로 $H$가 시간에 직접 의존하지 않으면 에너지가 보존됩니다.
+
+</Deeper>
+
+<Deeper level={3} title="위상 공간의 넓이가 보존되는 이유(리우빌 정리)">
+
+1. 위상 공간의 흐름 속도는 $(\dot q, \dot p) = (\partial H/\partial p,\ -\partial H/\partial q)$입니다.
+2. 이 속도장의 발산은 $\dfrac{\partial\dot q}{\partial q} + \dfrac{\partial\dot p}{\partial p} = \dfrac{\partial^2 H}{\partial q\,\partial p} - \dfrac{\partial^2 H}{\partial p\,\partial q} = 0$입니다. 발산이 0인 흐름은 비압축성이므로 위상 공간의 작은 영역이 변형되어도 넓이(고차원에서는 부피)가 변하지 않습니다.
+3. 수치 적분이 이 성질을 지키는지는 적분법마다 다릅니다. 조화 진동자에서 오일러 한 걸음의 변환 행렬은 행렬식이 $1 + \Delta t^2$입니다. $\Delta t = 0.01$로 2000걸음이면 $(1.0001)^{2000} = 1.2214$배로 넓이가 늘어납니다{/* src: 유도 — 1.0001^2000 = e^{0.2} = 1.2214; python/expected/classical_mechanics_phase_space.txt (조화 Euler 1.2214) */}. 속도 베를레의 한 걸음은 전단 변환의 곱이라 행렬식이 정확히 1입니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+2차원 레너드–존스 입자 64개가 주기 경계 안에서 움직이는 모습으로 에너지 보존을 확인합니다. 위젯은 **열욕**을 끈 상태(에너지 보존 조건)로 시작하고, 자동으로 재생되지 않으면 **시작**을 누릅니다. 그래프에서 운동 에너지와 퍼텐셜 에너지가 서로 반대로 오르내리고 총 에너지는 거의 평평한지 보세요. 레포의 테스트는 Δt = 0.005에서 1000걸음 동안 총 에너지 표류가 1 % 미만임을 확인합니다{/* src: tests/lj.test.ts ("total energy drift over 1000 steps at dt = 0.005 is below 1%") */}. 다음으로 **시간 간격 Δt**를 0.02로 올리고 **초기화**를 눌러 처음부터 다시 달려 보세요. "총 에너지 표류"의 크기가 Δt = 0.005일 때보다 커지는지 비교하면 됩니다. 마지막으로 **열욕**을 켜면 표류 표시가 사라지고 총 에너지가 보존되지 않는 것이 정상이라는 안내가 나옵니다.
+
+<LJMolecularDynamics client:visible thermostat={false} />
+
+## 코드로 확인하기
+
+위상 공간의 아주 작은 삼각형(세 점) 하나를 같은 시간(20) 동안 흘려 보내며 에너지와 넓이를 비교합니다. 질량 1의 입자로 조화 퍼텐셜 $x^2/2$와 비조화 퍼텐셜 $x^2/2 + x^4/4$를 모두 쓰고, 방법은 속도 베를레와 단순 오일러입니다. 속도 베를레는 두 퍼텐셜 모두 넓이 비가 1.0000이고 에너지는 0.500000에서 0.499990, 0.750000에서 0.749969로 거의 그대로입니다. 오일러는 에너지가 0.610695와 1.152228로 늘고 넓이 비도 1.2214와 1.7012로 커집니다{/* src: python/expected/classical_mechanics_phase_space.txt */}. 비조화 퍼텐셜에서는 진동수가 에너지에 따라 달라져 삼각형이 늘어나는데도 베를레의 넓이는 그대로입니다.
+
+<PyRunner client:visible code={phaseCode} expected={phaseExpected} title="위상 공간의 넓이와 에너지" />
+
+## 계산화학 실무에서는
+
+분자동역학의 한 걸음은 원자마다 힘 $-\nabla V$를 구하고 운동 방정식을 시간 간격만큼 적분하는 일이며, 위 코드의 베를레 방법이 그 핵심입니다. 힘은 힘장에서 얻거나 전자 구조 계산에서 매 걸음 얻고([[ab-initio-molecular-dynamics|제일원리 분자동역학]]), 주기 경계 안에서 같은 식을 적분합니다([[periodic-boundary-condition]]). 온도와 압력을 고정하는 장치는 [[thermostat-barostat|열욕과 압력욕]]이 다룹니다.
+
+다음 경우에는 조심해야 합니다.
+
+- **양자 효과가 빠집니다.** 물의 O–H 신축 진동수 3844.5 cm⁻¹는 298.15 K의 $k_BT$ = 207.2 cm⁻¹보다 18.552배 커서 거의 모든 분자가 진동 바닥 상태에 있고, 고전적으로 $k_BT$만큼의 에너지를 나눠 갖는다는 가정은 맞지 않습니다{/* src: python/expected/thermo_h2o_vib.txt (x = hν/k_BT = 18.552, k_BT = 207.2 cm^-1, ν = 3844.5) */}. 영점 에너지와 [[quantum-tunneling|터널링]]은 고전 운동 방정식에 없습니다.
+- **시간 간격을 가장 빠른 운동에 맞춰야 합니다.** O–H 신축의 주기는 8.68 fs이므로 시간 간격은 그보다 훨씬 짧아야 합니다{/* src: 유도 — 1/(c · 3844.5 cm⁻¹) = 8.676 fs (분자동역학 본문과 같은 값), 진동수는 python/expected/thermo_h2o_vib.txt */}. 직접 해 보기에서 Δt를 키우면 총 에너지 표류가 커지는 것을 볼 수 있습니다.
+- **결합이 끊기고 생기는 일은 힘장이 못 합니다.** 고전 힘장은 결합 구조를 고정해 두므로 반응을 다루려면 전자 구조 계산이 필요합니다.
+- **개별 궤적은 재현되지 않습니다.** 비선형 계에서는 초기 조건의 작은 차이가 시간이 지날수록 벌어지므로, 한 궤적이 아니라 평균과 분포를 결과로 씁니다([[statistical-ensemble]]).
+
+## 흔한 오해
+
+<Callout type="misconception" title="해밀턴 형식은 뉴턴 역학과 다른 물리다">
+같은 운동을 다르게 쓴 것입니다. 1차원에서 라그랑주 방정식은 $m\ddot q = -V'$이 되고 해밀턴 방정식도 같은 궤적을 줍니다. 형식을 바꾸면 좌표 선택이 자유롭고 에너지 보존이나 위상 공간의 성질이 눈에 잘 띕니다.
+</Callout>
+
+<Callout type="misconception" title="에너지 보존은 법칙이므로 어떤 수치 적분도 에너지를 보존한다">
+물리 법칙이 보존하는 것과 수치 방법이 보존하는 것은 다릅니다. 같은 Δt = 0.01로 20 시간 단위를 적분했을 때 베를레는 에너지가 0.500000에서 0.499990로 거의 그대로였고, 오일러는 0.610695로 늘었습니다. 적분법이 위상 공간의 구조를 지키는지에 달려 있습니다.
+</Callout>
+
+<Callout type="misconception" title="위상 공간의 한 점은 입자 하나의 위치다">
+위상 공간의 한 점은 계 전체의 모든 위치와 운동량을 한꺼번에 지정합니다. 입자 N개가 3차원에서 움직이면 3N개의 위치와 3N개의 운동량, 곧 6N개의 수가 한 점입니다. 시간에 따른 계의 변화가 이 공간의 곡선 하나입니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="질량 1, 힘 상수 4인 조화 진동자의 주기는? (ω = √(k/m), 주기 = 2π/ω)"
+  options={['2π', 'π', '4π', 'π/2']}
+  answer={1}
+  explanation="ω = √(4/1) = 2이고 주기는 2π/2 = π입니다. 2π는 ω = 1일 때의 주기이고, π/2는 ω를 4로 잘못 계산한 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="실습 출력에서 오일러 방법은 조화 퍼텐셜에서 에너지가 0.500000에서 0.610695로, 넓이 비가 1.2214로 늘었습니다. 이 결과가 뜻하는 것은?"
+  options={[
+    '오일러 방법이 에너지를 정확히 보존한다',
+    '조화 진동자의 에너지는 원래 시간에 따라 늘어난다',
+    '위상 공간의 넓이가 보존되지 않는 적분법이라 에너지가 걸음마다 일정한 비율로 불어난다',
+    '시간 간격이 너무 작아서 오차가 생겼다'
+  ]}
+  answer={2}
+  explanation="오일러의 한 걸음은 행렬식이 1 + Δt²이라 넓이와 에너지가 걸음마다 그만큼 곱해집니다. 2000걸음이면 1.0001²⁰⁰⁰ = 1.2214배이고, 이것이 출력의 넓이 비와 에너지 비 0.610695/0.5와 같습니다. 실제 계의 에너지는 보존됩니다."
+/>
+
+<Quiz
+  client:visible
+  question="입자 100개가 3차원에서 움직이는 계에서 위상 공간의 한 점이 지정하는 수의 개수는?"
+  options={[
+    '600개: 위치 300개와 운동량 300개',
+    '100개: 입자마다 하나',
+    '300개: 위치만',
+    '6개: 입자 하나의 위치와 운동량'
+  ]}
+  answer={0}
+  explanation="입자마다 위치 3개와 운동량 3개가 필요하므로 100 × 6 = 600개입니다. 300은 위치만 센 값(배치 공간의 차원)이고, 6은 입자 하나일 때의 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="직접 해 보기에서 열욕을 켜자 총 에너지가 보존되지 않는다는 안내가 나왔습니다. 그 이유는?"
+  options={[
+    '운동 방정식이 잘못되었기 때문이다',
+    '시간 간격이 너무 크기 때문이다',
+    '열욕이 속도를 조금씩 재조정해 계와 에너지를 주고받기 때문이다',
+    '열욕을 켜면 퍼텐셜 에너지가 사라지기 때문이다'
+  ]}
+  answer={2}
+  explanation="열욕은 계가 가상의 열원과 에너지를 주고받는 효과를 내므로 계의 총 에너지는 보존되지 않고 온도가 목표값 쪽으로 이끌립니다. 열욕을 끈 NVE에서 총 에너지 표류가 시간 간격과 적분법의 정확도를 보는 지표입니다."
+/>

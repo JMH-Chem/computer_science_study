@@ -1,0 +1,224 @@
+---
+title: 입체화학
+titleEn: Stereochemistry
+aliases: [입체 화학, 키랄성, 거울상 이성질체, 부분입체 이성질체, 입체 이성질체, 입체 중심, CIP 규칙, R/S 표기, E/Z 표기, stereochemistry, chirality, enantiomer, diastereomer, stereoisomer, stereocenter, Cahn-Ingold-Prelog]
+level: 1
+tracks: [organic]
+summary: 키랄성, 입체 이성질체, 배열 표기 등 분자의 공간적 구조를 기술하는 방법.
+prerequisites: [chemical-bonding-and-lewis-structure]
+related: [molecular-symmetry, resonance-and-hybridization]
+applications: [selectivity-prediction, smiles-notation]
+contrasts: []
+estimatedMinutes: 30
+references:
+  - text: "Clayden, Greeves & Warren, Organic Chemistry (입체화학: 키랄성, 거울상 이성질체와 부분입체 이성질체, CIP 규칙과 R/S·E/Z 표기)"
+  - text: "Atkins & de Paula, Physical Chemistry (분자의 대칭과 키랄성)"
+  - text: "CHFClBr 거울상 이성질체와 2-부텐 E/Z 이성질체의 계산(PySCF): 이 사이트의 scripts/examples/stereochemistry.py, 출력 python/expected/stereochemistry.txt"
+status: published
+reviewed: false
+---
+
+import MoleculeViewer from '../../components/viz/MoleculeViewer';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import stereoExpected from '../../../python/expected/stereochemistry_signs.txt?raw';
+
+export const stereoCode = `import numpy as np
+
+# 최적화한 CHFClBr (B3LYP/def2-TZVP, python/expected/stereochemistry.txt), 좌표 단위 Å
+ATOMS = ["C", "H", "F", "Cl", "Br"]
+XYZ = np.array([[-0.0060, -0.0010, -0.0091], [0.6083, 0.6193, 0.6342], [0.7789, -0.7791, -0.7796],
+                [-0.9981, 1.0460, -1.0338], [-1.0940, -1.1373, 1.1549]])
+Z = {"H": 1, "C": 6, "F": 9, "Cl": 17, "Br": 35}
+
+def label(atoms, xyz, center=0):
+    # CIP 우선순위: 중심에 붙은 원자를 원자 번호가 큰 순서로 세웁니다(가장 작은 H 가 4순위).
+    nbr = sorted((i for i in range(len(atoms)) if i != center), key=lambda i: -Z[atoms[i]])
+    a, b, c = (xyz[i] - xyz[center] for i in nbr[:3])
+    v = float(a @ np.cross(b, c))          # 부호 있는 부피
+    return v, ("R" if v < 0 else "S")
+
+def show(title, atoms, xyz):
+    v, r = label(atoms, xyz)
+    print(f"{title:<28} 부피 {v:+8.4f} Å^3  ->  {r}")
+
+show("입력 그대로", ATOMS, XYZ)
+mirror = XYZ * np.array([-1.0, 1.0, 1.0])                  # x 를 뒤집은 거울상
+show("거울상 (x -> -x)", ATOMS, mirror)
+
+t = 0.9                                                     # 회전은 분자를 돌릴 뿐 입체를 바꾸지 않습니다
+rot = np.array([[np.cos(t), -np.sin(t), 0.0], [np.sin(t), np.cos(t), 0.0], [0.0, 0.0, 1.0]])
+show("z 축으로 0.9 rad 회전", ATOMS, XYZ @ rot.T)
+
+order = [0, 4, 3, 1, 2]                                     # 원자 입력 순서를 섞습니다
+show("원자 순서를 섞음", [ATOMS[i] for i in order], XYZ[order])
+
+swap = XYZ.copy()
+swap[[2, 3]] = swap[[3, 2]]                                 # F 와 Cl 의 좌표만 맞바꿈
+show("F 와 Cl 좌표 맞바꿈", ATOMS, swap)
+
+# E/Z: 2-부텐 탄소 네 개의 이면각 C1-C2=C3-C4 (B3LYP/def2-TZVP 최적 구조, 같은 출력 파일)
+def dihedral(p):
+    b0, b1, b2 = p[0] - p[1], p[2] - p[1], p[3] - p[2]
+    b1 = b1 / np.linalg.norm(b1)
+    v, w = b0 - (b0 @ b1) * b1, b2 - (b2 @ b1) * b1
+    return float(np.degrees(np.arctan2(np.cross(b1, v) @ w, v @ w)))
+
+Z_BUTENE = np.array(@@ZC@@)
+E_BUTENE = np.array(@@EC@@)
+print()
+for name, c in (("(Z)-2-부텐", Z_BUTENE), ("(E)-2-부텐", E_BUTENE)):
+    d = dihedral(c)
+    print(f"{name:<12} 이면각 {d:8.2f} 도  ->  메틸 둘이 {'같은 쪽(Z)' if abs(d) < 90 else '반대쪽(E)'}")
+
+# 바꿔 보기
+#   mirror 를 만들 때 x 대신 y 를 뒤집어도(np.array([1.0, -1.0, 1.0])) 같은 결과인가요?
+#   order 를 [0, 1, 2, 3, 4] 로 두면 첫 줄과 같은 결과가 나오는지 확인해 보세요.
+`;
+
+## 왜 중요한가
+
+입체화학(stereochemistry)은 원자의 연결 순서는 같지만 공간 배열이 다른 분자를 구별하고 이름 붙이는 분야입니다. 약물과 효소는 이런 이성질체를 구별할 수 있으므로, 어느 이성질체를 계산했는지가 결과의 의미를 바꿉니다. 계산화학에서 입체 정보는 [[chemical-bonding-and-lewis-structure|루이스 구조]]의 선이 아니라 3차원 좌표 안에 들어 있고, 구조를 만들거나 [[smiles-notation|SMILES]]와 파일 사이를 오갈 때 이 정보가 사라지면 엉뚱한 이성질체를 계산하게 됩니다. 탄소의 네 결합이 사면체로 뻗는다는 사실은 [[many-electron-atom|탄소의 원자가 전자]] 네 개에서 나옵니다.
+
+## 직관으로 이해하기
+
+왼손과 오른손을 생각해 보세요. 부품은 똑같지만 한 손을 다른 손 위에 겹칠 수 없고, 한 손을 거울에 비추면 다른 손이 됩니다. 비유와 달리 분자는 결합을 돌려 모양을 바꿀 수 있어서, 결합 회전으로 겹치게 만들 수 있는 모양은 같은 분자로 칩니다. 결합을 끊어야만 서로 바뀌는 것이 입체 이성질체입니다.
+
+- **키랄성**(chirality)은 거울에 비친 모양과 겹치지 않는 성질입니다. 가장 흔한 원인은 서로 다른 치환기 네 개가 붙은 탄소, 곧 입체 중심(stereocenter)입니다.
+- **거울상 이성질체**(enantiomer)는 서로 거울상인 한 쌍이고, **부분입체 이성질체**(diastereomer)는 거울상 관계가 아닌 입체 이성질체입니다. 이중 결합의 cis와 trans는 부분입체 이성질체입니다.
+- 키랄하지 않은 환경에서 거울상 이성질체의 에너지와 결합 길이는 같습니다. 부분입체 이성질체의 에너지는 다릅니다.
+- **CIP 규칙**은 치환기의 우선순위를 정합니다. 중심에 붙은 원자의 원자 번호가 큰 쪽이 먼저이고, 같으면 바깥으로 한 겹씩 넓혀 비교합니다.
+- **R/S**는 가장 낮은 순위를 뒤로 보냈을 때 순위 1, 2, 3이 시계 방향이면 R, 반시계 방향이면 S입니다. **E/Z**는 이중 결합 양쪽에서 순위가 높은 치환기가 같은 쪽이면 Z, 반대쪽이면 E입니다.
+
+## 수식으로 보기
+
+R/S를 손으로 돌려 보지 않고 좌표에서 곧바로 읽을 수 있습니다. 입체 중심에서 순위 1, 2, 3 치환기로 가는 벡터를 $\mathbf{a}$, $\mathbf{b}$, $\mathbf{c}$라 하면 부호 있는 부피는 다음과 같습니다.
+
+$$
+V = \mathbf{a}\cdot(\mathbf{b}\times\mathbf{c})
+$$
+
+가장 낮은 순위의 치환기는 세 벡터의 반대쪽에 있으므로 이 부호가 곧 시계 방향 여부입니다. 시계 방향(R)이면 $V < 0$, 반시계 방향(S)이면 $V > 0$입니다. 회전은 $V$를 바꾸지 않고, 거울 반사는 $V$의 부호를 바꿉니다. E/Z는 이중 결합을 사이에 둔 네 탄소의 이면각 $\phi$로 읽습니다. $\phi$가 0°에 가까우면 두 치환기가 같은 쪽이고 180°에 가까우면 반대쪽입니다.
+
+계산 결과는 이렇습니다. B3LYP/def2-TZVP로 최적화한 브로모클로로플루오로메탄 CHFClBr에서 $V$는 +3.4698 Å³이고, x 좌표의 부호를 뒤집은 거울상은 −3.4698 Å³입니다. 두 분자의 에너지는 둘 다 −3173.00905933 Ha이고 차이는 5.0×10⁻¹² Ha입니다{/* src: python/expected/stereochemistry.txt ([enantiomers]) */}. 반대로 (Z)-2-부텐과 (E)-2-부텐은 에너지가 다릅니다. 이면각은 각각 @@ZD@@°와 @@ED@@°이고, 전자 에너지는 (Z)가 (E)보다 @@DE@@ kcal/mol 높습니다{/* src: python/expected/stereochemistry.txt ([diastereomers]) */}.
+
+<Deeper level={2} title="입체 중심 n개의 입체 이성질체 수">
+
+1. 입체 중심이 하나이면 두 배열(R, S)이 가능하고, 둘이면 (R,R), (S,S), (R,S), (S,R)로 네 가지입니다. 일반적으로 중심이 $n$개이면 입체 이성질체는 최대 $2^n$개입니다.
+2. 두 중심의 치환기가 같도록 대칭이면 (R,S)와 (S,R)이 같은 분자가 됩니다. 이런 분자를 메조 화합물(meso compound)이라 하며, 이성질체가 최대보다 하나 적은 3개가 됩니다.
+3. 메조 화합물은 입체 중심이 있어도 분자 안에 거울 면이 있어 키랄하지 않습니다. 대칭 요소가 키랄성을 정하는 방식은 [[molecular-symmetry|분자 대칭]]에서 다룹니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 두 뷰어는 같은 분자 CHFClBr의 한 쌍입니다. 위쪽이 (S), 아래쪽이 (R)이고, 공의 크기는 Br, Cl, F, H 순으로 작아집니다{/* src: python/expected/stereochemistry.txt ([enantiomers], (S) 좌표와 x를 뒤집은 (R) 좌표) */}. 위쪽 분자를 **드래그**로 돌려 가장 작은 수소가 화면 안쪽을 향하게 하고, Br에서 Cl, F로 가는 방향이 반시계인지 확인하세요. 아래쪽 분자도 같게 돌려 방향이 시계인지 확인하세요. 마지막으로 한 분자를 어떻게 돌려도 다른 분자와 같은 모양이 되지 않음을 확인해 보세요.
+
+<MoleculeViewer
+  client:visible
+  title="(S)-CHFClBr"
+  hint="드래그로 회전합니다. 수소(가장 작은 공)를 안쪽으로 보내 보세요."
+  question="Br, Cl, F 순서로 보면 반시계 방향인가요?"
+  zoom={0.9}
+  xyz={`5
+(S)-CHFClBr
+C -0.0060 -0.0010 -0.0091
+H  0.6083  0.6193  0.6342
+F  0.7789 -0.7791 -0.7796
+Cl -0.9981  1.0460 -1.0338
+Br -1.0940 -1.1373  1.1549
+`}
+/>
+
+<MoleculeViewer
+  client:visible
+  title="(R)-CHFClBr"
+  hint="드래그로 회전합니다. 수소(가장 작은 공)를 안쪽으로 보내 보세요."
+  question="Br, Cl, F 순서로 보면 시계 방향인가요?"
+  zoom={0.9}
+  xyz={`5
+(R)-CHFClBr
+C  0.0060 -0.0010 -0.0091
+H -0.6083  0.6193  0.6342
+F -0.7789 -0.7791 -0.7796
+Cl  0.9981  1.0460 -1.0338
+Br  1.0940 -1.1373  1.1549
+`}
+/>
+
+## 코드로 확인하기
+
+코드는 위 좌표에서 부호 있는 부피로 R/S를 판정합니다. 입력 그대로는 부피 +3.4698 Å³로 S이고, x를 뒤집으면 −3.4698 Å³로 R입니다. 분자를 회전하거나 원자 입력 순서를 섞어도 S 그대로이지만, F와 Cl의 좌표만 맞바꾸면 R로 바뀝니다{/* src: python/expected/stereochemistry_signs.txt */}. 입체는 원소 기호나 입력 순서가 아니라 좌표에 들어 있다는 뜻입니다. 아래쪽은 2-부텐 두 구조의 이면각으로 E/Z를 판정합니다.
+
+<PyRunner client:visible code={stereoCode} expected={stereoExpected} title="좌표에서 R/S와 E/Z 읽기" />
+
+## 계산화학 실무에서는
+
+입체 이성질체마다 따로 구조를 만들고 따로 최적화합니다. 거울상 이성질체는 에너지가 같으므로 하나만 계산해도 되고, 부분입체 이성질체는 각각 계산해야 합니다. 2차원 그림이나 SMILES에서 3차원 구조를 만들 때는 입체 중심과 이중 결합의 입체가 지정되어 있어야 하고, 지정되지 않으면 어느 이성질체가 나올지 프로그램에 따라 다릅니다. 구조를 만든 뒤에는 위 코드처럼 R/S나 이면각을 다시 읽어 의도한 이성질체인지 확인합니다.
+
+입체화학이 계산에서 어긋나는 경우는 다음과 같습니다.
+
+- **거울상 구별 불가**: 키랄하지 않은 환경의 계산은 거울상 이성질체를 같은 에너지로 줍니다. 구별하려면 키랄한 환경(다른 키랄 분자나 단백질 포켓)을 모형에 넣어야 합니다.
+- **입체 중심의 뒤집힘**: 구조 최적화는 결합을 끊지 않으므로 보통 입체 중심을 바꾸지 못합니다. 다만 아민의 질소처럼 쉽게 뒤집히는 중심은 입체 이성질체로 따로 취급하지 않습니다.
+- **라벨의 불안정성**: 치환기가 바뀌면 공간 배열이 같아도 R이 S로 바뀔 수 있습니다. 라벨보다 좌표로 비교합니다.
+- **작은 에너지 차이**: 부분입체 이성질체의 에너지 차이는 작아서 범함수와 기저에 따라 달라질 수 있으므로 여러 조건으로 점검합니다([[conformational-analysis]]에서 결합 회전으로 생기는 이성질체를 다룹니다).
+
+## 흔한 오해
+
+<Callout type="misconception" title="R은 오른쪽으로, S는 왼쪽으로 빛의 편광을 돌린다">
+R/S는 CIP 순위로 정한 구조의 이름표이고, 편광을 돌리는 방향(+ 또는 −)은 실험으로 측정하는 별개의 성질입니다. 같은 R이라도 치환기가 달라지면 회전 방향이 반대일 수 있습니다.
+</Callout>
+
+<Callout type="misconception" title="거울상 이성질체는 계산에서도 에너지가 달라야 한다">
+키랄하지 않은 환경에서는 같습니다. 위 계산에서 두 거울상의 에너지는 5.0×10⁻¹² Ha 차이로 일치합니다. 거울상은 키랄한 환경, 예를 들어 키랄 분자나 단백질과 만날 때에야 다르게 행동합니다.
+</Callout>
+
+<Callout type="misconception" title="입체 중심이 있으면 그 분자는 항상 키랄하다">
+입체 중심이 둘 이상이고 분자가 대칭이면 메조 화합물처럼 거울 면이 생겨 키랄하지 않을 수 있습니다. 키랄성은 중심의 개수가 아니라 분자 전체의 대칭으로 정해집니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="입체 중심에서 우선순위 1, 2, 3 치환기로 가는 벡터가 각각 a = (1, 0, 0), b = (0, 1, 0), c = (0, 0, 1)입니다. 이 배열은?"
+  options={['R', 'S', 'E', '판정할 수 없다']}
+  answer={1}
+  explanation="V = a·(b×c) = 1입니다. 이 사이트의 규칙에서 V가 0보다 크면 반시계 방향이므로 S입니다. R은 V가 음수일 때의 이름이고, E/Z는 이중 결합에 쓰는 표기입니다."
+/>
+
+<Quiz
+  client:visible
+  question="계산에서 CHFClBr 한 쌍의 에너지가 5.0×10⁻¹² Ha 차이로 같게 나왔습니다. 이 결과의 올바른 해석은?"
+  options={[
+    '두 분자는 같은 분자이다',
+    '키랄하지 않은 환경에서는 거울상 이성질체의 에너지가 같으므로 계산이 구별하지 못한다',
+    '계산이 틀렸다',
+    '입체 중심이 없는 분자이다',
+  ]}
+  answer={1}
+  explanation="좌표가 거울상이면 에너지와 결합 길이는 같습니다. 두 분자는 겹치지 않으므로 서로 다른 분자(거울상 이성질체)입니다. 그래서 같은 분자라는 해석과 입체 중심이 없다는 해석은 틀립니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력에서 (Z)-2-부텐의 이면각 C1-C2=C3-C4는 @@ZD@@도, (E)-2-부텐은 @@ED@@도입니다. 이 값이 뜻하는 것은?"
+  options={[
+    '두 메틸이 (Z)에서는 같은 쪽, (E)에서는 반대쪽에 있다',
+    '두 메틸이 (Z)에서는 반대쪽, (E)에서는 같은 쪽에 있다',
+    '두 이성질체의 에너지가 같다',
+    '두 분자는 거울상 이성질체이다',
+  ]}
+  answer={0}
+  explanation="이면각이 0도에 가까우면 두 치환기가 같은 쪽이고 180도에 가까우면 반대쪽입니다. 두 메틸은 각 탄소에서 순위가 높은 치환기이므로 같은 쪽이 Z입니다. 두 이성질체는 거울상이 아닌 부분입체 이성질체이고 에너지가 다릅니다."
+/>
+
+<Quiz
+  client:visible
+  question="입체 중심이 3개인 분자의 입체 이성질체 수는 최대 몇 개인가요?"
+  options={['6개', '9개', '8개', '3개']}
+  answer={2}
+  explanation="중심마다 두 배열이 가능하므로 최대 2³ = 8개입니다. 분자가 대칭이면 일부가 같은 분자가 되어 더 적을 수 있습니다. 6개는 3×2, 9개는 3²로 센 오답입니다."
+/>

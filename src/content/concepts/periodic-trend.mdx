@@ -1,0 +1,245 @@
+---
+title: 주기적 경향성
+titleEn: Periodic trends
+aliases: [주기율표 경향, 주기성, 이온화 에너지, 전자 친화도, 원자 반지름, 전기음성도, periodic trend, periodicity, ionization energy, electron affinity, atomic radius, electronegativity]
+level: 1
+tracks: [inorganic]
+summary: 이온화 에너지, 전자 친화도, 원자 반지름 등 주기율표를 따라 나타나는 성질의 경향.
+prerequisites: [many-electron-atom]
+related: [chemical-bonding-and-lewis-structure, hydrogen-atom]
+applications: [population-analysis, basis-sets]
+contrasts: []
+estimatedMinutes: 30
+references:
+  - text: "Miessler, Fischer & Tarr, Inorganic Chemistry, 2장 (원자 구조와 원자의 주기적 성질: 이온화 에너지, 전자 친화도, 전기음성도, 원자 크기)"
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach, 8장 (다전자 원자와 원소의 주기성)"
+  - text: "H–Ar의 ΔSCF 이온화 에너지·전자 친화도, 오비탈 에너지와 크기, 등전자 이온 계산(PySCF): 이 사이트의 scripts/examples/periodic_trend.py, 출력 python/expected/periodic_trend.txt"
+  - text: "수소꼴 오비탈의 ⟨r⟩ 공식: 이 사이트의 tests/hydrogen.test.ts"
+status: published
+reviewed: false
+---
+
+import OrbitalViewer from '../../components/viz/OrbitalViewer';
+import Chart from '../../components/viz/Chart';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import slaterExpected from '../../../python/expected/periodic_trend_slater.txt?raw';
+
+export const slaterCode = `# 슬레이터 규칙으로 어림한 Z_eff 와, 계산한 이온화 에너지에서 거꾸로 구한 Z_eff 를 비교합니다.
+import numpy as np
+
+HA_EV = 27.211386245988          # src/lib/units.ts
+SYMBOLS = ["Li", "Be", "B", "C", "N", "O", "F", "Ne", "Na", "Mg", "Al", "Si", "P", "S", "Cl", "Ar"]
+# 계산한 이온화 에너지 IE (eV), UCCSD(T)/aug-cc-pVTZ 의 E(양이온) - E(원자)  (python/expected/periodic_trend.txt)
+IE = [5.342, 9.285, 8.213, 11.184, 14.474, 13.419, 17.265, 21.460,
+      4.953, 7.526, 5.946, 8.117, 10.477, 10.150, 12.777, 15.613]
+
+ORDER = [(1, 0, 2), (2, 0, 2), (2, 1, 6), (3, 0, 2), (3, 1, 6)]   # (n, l, 최대 전자 수)
+
+def shells(z):
+    # 껍질(n)별 전자 수를 채우는 순서대로 셉니다.
+    left, occ = z, {}
+    for n, l, cap in ORDER:
+        k = min(left, cap)
+        if k:
+            occ[n] = occ.get(n, 0) + k
+        left -= k
+        if left == 0:
+            break
+    return occ
+
+def slater_zeff(z):
+    # 가장 바깥 ns, np 전자 하나가 느끼는 Z_eff: 같은 껍질 0.35, 한 껍질 안쪽 0.85, 더 안쪽 1.00 씩 가립니다.
+    occ = shells(z)
+    n = max(occ)
+    sigma = 0.35 * (occ[n] - 1) + 0.85 * occ.get(n - 1, 0) + 1.00 * sum(k for m, k in occ.items() if m <= n - 2)
+    return n, z - sigma
+
+print("원자   Z   n  Z_eff(슬레이터)  IE(eV)   Z_eff(IE에서)  IE 변화   슬레이터 변화")
+prev_ie = prev_zs = None
+drops_ie, drops_slater = [], []
+for i, sym in enumerate(SYMBOLS):
+    z = i + 3
+    n, zs = slater_zeff(z)
+    zi = n * np.sqrt(2.0 * IE[i] / HA_EV)      # IE = Z_eff^2 / (2 n^2) (Ha) 라고 놓고 거꾸로 푼 값
+    if sym in ("Li", "Na"):
+        prev_ie = prev_zs = None                 # 새 주기가 시작됩니다
+    ie_move = "" if prev_ie is None else ("올라감" if IE[i] > prev_ie else "내려감")
+    zs_move = "" if prev_zs is None else ("올라감" if zs > prev_zs else "내려감")
+    if ie_move == "내려감":
+        drops_ie.append(sym)
+    if zs_move == "내려감":
+        drops_slater.append(sym)
+    print(f"{sym:<3}  {z:3d}  {n}     {zs:6.2f}       {IE[i]:7.3f}     {zi:6.3f}      {ie_move:<4}      {zs_move}")
+    prev_ie, prev_zs = IE[i], zs
+
+print()
+print("IE 가 내려가는 원소:", ", ".join(drops_ie))
+print("슬레이터 Z_eff 가 내려가는 원소:", ", ".join(drops_slater) if drops_slater else "없음")
+
+# 바꿔 보기
+#   Ne 의 Z_eff 는 두 정의에서 얼마나 다른가요? 정의가 다르면 같은 이름의 값도 다릅니다.
+#   IE 에서 O 대신 N 의 값 14.474 를 O 자리에 넣으면 표시되는 변화가 어떻게 달라지나요?
+`;
+
+## 왜 중요한가
+
+주기적 경향성(periodic trend)은 원소의 성질이 주기율표의 가로줄(주기)과 세로줄(족)을 따라 규칙적으로 변하는 현상입니다. 그 뿌리는 [[many-electron-atom|다전자 원자]]에서 배운 유효 핵전하(effective nuclear charge)와 전자 배치입니다. 계산화학에서는 어떤 원소에 어떤 [[basis-sets|기저 집합]]을 줄지, 두 원자 사이의 전자가 어느 쪽으로 치우칠지(부분 전하), 금속의 산화 상태가 얼마나 안정한지를 가늠할 때 이 경향이 첫 가늠자가 됩니다.
+
+## 직관으로 이해하기
+
+자석 둘레에 쇠구슬이 놓여 있다고 해 보세요. 자석이 약하면 바깥 구슬을 쉽게 떼어 낼 수 있고, 자석이 강해질수록 구슬이 더 세게 붙으면서 구슬 무리가 안쪽으로 오그라듭니다. 원자에서는 핵의 양성자 수가 자석의 세기이고, 바깥 전자가 쇠구슬입니다. 비유와 달리 안쪽 전자가 핵의 힘을 일부 가리고, 가려지는 정도는 전자가 어느 오비탈에 있는지에 따라 달라집니다.
+
+- **주기를 따라 오른쪽으로 가면** 핵전하가 하나 늘 때마다 같은 껍질의 전자는 그 증가분을 일부만 가립니다. 그래서 유효 핵전하가 커지고, 바깥 전자는 더 세게 당겨져서 크기가 줄고 떼어 내기 어려워집니다.
+- **족을 따라 아래로 가면** 바깥 전자가 더 큰 껍질로 들어가 크기가 커지고, 떼어 내기 쉬워집니다.
+- **이온화 에너지**는 기체 원자에서 전자를 하나 떼어 내는 데 드는 에너지이고, **전자 친화도**는 전자를 하나 붙일 때 내놓는 에너지입니다. 전기음성도는 결합 속의 원자가 전자를 끄는 세기입니다.
+- **경향에는 예외가 있습니다.** 같은 주기 안에서도 이온화 에너지가 내려가는 곳이 있습니다.
+- 양이온은 원자보다 작고, 음이온은 원자보다 큽니다.
+
+## 수식으로 보기
+
+다전자 원자에서 쓴 수소꼴 근사를 그대로 가져오면 바깥 전자의 에너지와 크기를 유효 핵전하 하나로 묶을 수 있습니다.
+
+$$
+\mathrm{IE} \approx \frac{Z_\text{eff}^2}{2n^2}, \qquad \langle r \rangle = \frac{3n^2 - l(l+1)}{2Z_\text{eff}}
+$$
+
+- $\mathrm{IE}$: 이온화 에너지(Ha). 이 식은 오비탈 에너지 $-Z_\text{eff}^2/2n^2$의 크기와 같다고 놓은 것입니다.
+- $\langle r \rangle$: 오비탈의 평균 반지름(bohr). [[hydrogen-atom|수소 원자]]의 식에서 $Z$를 $Z_\text{eff}$로 바꾼 것입니다{/* src: tests/hydrogen.test.ts (⟨r⟩ = (3n² − l(l+1))/2 bohr, Z = 1) */}.
+
+$n$이 같을 때 $Z_\text{eff}$가 커지면 IE는 커지고 $\langle r \rangle$은 줄어듭니다. $Z_\text{eff}$가 비슷할 때 $n$이 커지면 $\langle r \rangle$은 $n^2$에 비례해 커집니다. $Z_\text{eff}$는 정의에 따라 값이 다릅니다. 아래 표는 UHF/aug-cc-pVTZ의 가장 높은 점유 스핀 오비탈로 구했고, $Z_\text{eff} = n\sqrt{-2\epsilon}$, 크기는 $\sqrt{\langle r^2\rangle}$입니다.
+
+| 원자 | $n$ | $\epsilon$ (Ha) | $Z_\text{eff}$ | 크기 (Å) |
+|---|---|---|---|---|
+| Li | 2 | −0.1964 | 1.253 | 2.230 |
+| N | 2 | −0.5707 | 2.137 | 0.841 |
+| O | 2 | −0.5218 | 2.043 | 0.800 |
+| F | 2 | −0.6803 | 2.333 | 0.676 |
+| Ne | 2 | −0.8512 | 2.610 | 0.588 |
+| Na | 3 | −0.1822 | 1.811 | 2.408 |
+| Cl | 3 | −0.4810 | 2.942 | 1.081 |
+| Ar | 3 | −0.5914 | 3.263 | 0.964 |
+
+{/* src: python/expected/periodic_trend.txt ([orbital]) */}
+
+2주기 안에서 $Z_\text{eff}$는 Li 1.253에서 Ne 2.610으로 커지고 크기는 2.230 Å에서 0.588 Å으로 줄어듭니다. 같은 족에서는 Li에서 Na로, F에서 Cl로, Ne에서 Ar로 내려갈수록 크기가 커집니다. N(2.137)에서 O(2.043)로 가면 $Z_\text{eff}$가 내려가는데, IE가 내려가는 자리와 같습니다.
+
+다음은 원자의 이온화 에너지(IE)와 전자 친화도(EA)를 UCCSD(T)/aug-cc-pVTZ로 계산한 값입니다. IE는 $E(\text{양이온}) - E(\text{원자})$, EA는 $E(\text{원자}) - E(\text{음이온})$이고, 바닥 상태의 [[electron-spin|스핀]]은 훈트 규칙으로 정했습니다. EA가 음수이면 음이온이 묶이지 않는다는 뜻입니다. 마지막 열은 멀리컨(Mulliken)형 전기음성도 $(\mathrm{IE} + \mathrm{EA})/2$이며 EA가 양수인 원소만 적었습니다.
+
+| 원소 | IE (eV) | EA (eV) | (IE+EA)/2 (eV) | 원소 | IE (eV) | EA (eV) | (IE+EA)/2 (eV) |
+|---|---|---|---|---|---|---|---|
+| Li | 5.342 | 0.614 | 2.978 | Na | 4.953 | 0.542 | 2.748 |
+| Be | 9.285 | −0.292 | — | Mg | 7.526 | −0.224 | — |
+| B | 8.213 | 0.229 | 4.221 | Al | 5.946 | 0.425 | 3.185 |
+| C | 11.184 | 1.218 | 6.201 | Si | 8.117 | 1.388 | 4.753 |
+| N | 14.474 | −0.300 | — | P | 10.477 | 0.613 | 5.545 |
+| O | 13.419 | 1.331 | 7.375 | S | 10.150 | 1.948 | 6.049 |
+| F | 17.265 | 3.312 | 10.288 | Cl | 12.777 | 3.506 | 8.141 |
+| Ne | 21.460 | −6.415 | — | Ar | 15.613 | −3.360 | — |
+
+{/* src: python/expected/periodic_trend.txt ([IE/EA], UCCSD(T) 열) */}
+
+한 주기 안에서 IE는 대체로 오르지만 B(Be보다), O(N보다), Al(Mg보다), S(P보다)에서 내려갑니다. EA는 F(3.312)보다 Cl(3.506)이 큽니다. 전기음성도 열에서는 F가 가장 크고 알칼리 금속이 가장 작지만, O(7.375)보다 Cl(8.141)이 큽니다.
+
+<Deeper level={2} title="ΔSCF 이온화 에너지와 오비탈 에너지의 차이">
+
+1. 이온화 에너지를 계산하는 가장 직접적인 방법은 중성 원자와 양이온을 각각 SCF로 풀어 에너지 차이를 구하는 ΔSCF입니다. 각 계산에서 스핀 다중도는 훈트 규칙으로 정합니다.
+2. 쿠프만스 정리는 점유 오비탈 에너지의 부호를 바꾼 값을 이온화 에너지로 읽습니다. 이 방법은 전자를 떼어 낸 뒤 나머지 전자가 재배열되는 효과(이완)를 무시합니다.
+3. 같은 UHF/aug-cc-pVTZ 계산에서 N의 ΔSCF는 13.897 eV이고 오비탈 에너지의 부호를 바꾼 값은 0.5707 Ha, 곧 15.53 eV입니다. F는 15.674 eV와 0.6803 Ha, 곧 18.51 eV입니다{/* src: python/expected/periodic_trend.txt ([IE/EA] UHF 열, [orbital]); 변환 0.5707 × 27.2114, 0.6803 × 27.2114 */}. 오비탈 에너지를 쓰면 이온화 에너지를 크게 잡고, 그 차이가 이완 효과입니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 그래프는 위 표의 IE를 원자 번호 순으로 이은 것입니다(굵은 선: UCCSD(T), 가는 선: UHF).
+
+<Chart
+  client:visible
+  data={[
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+    [13.601, 24.536, 5.342, 9.285, 8.213, 11.184, 14.474, 13.419, 17.265, 21.46, 4.953, 7.526, 5.946, 8.117, 10.477, 10.15, 12.777, 15.613],
+    [13.601, 23.463, 5.342, 8.044, 8.037, 10.799, 13.897, 12.034, 15.674, 19.693, 4.953, 6.607, 5.598, 7.64, 9.914, 9.24, 11.775, 14.568],
+  ]}
+  series={[
+    { label: 'UCCSD(T)', color: '--accent', width: 3 },
+    { label: 'UHF', color: '--text-muted', width: 1.5 },
+  ]}
+  xLabel="원자 번호 Z"
+  yLabel="이온화 에너지 (eV)"
+  height={260}
+  ariaLabel="원자 번호 1부터 18까지의 이온화 에너지. 비활성 기체에서 가장 크고 알칼리 금속에서 가장 작은 톱니 모양이다."
+/>
+
+1. 그래프에서 봉우리가 비활성 기체(Z = 2, 10, 18)에 있고 골짜기가 알칼리 금속(Z = 3, 11)에 있는지 확인하세요. 같은 주기 안에서 UCCSD(T) 선이 내려가는 곳은 Z = 5, 8, 13, 16입니다.
+2. 뷰어에서 **l**을 1로 두고 **n**을 2, 3, 4로 올리며 가장 큰 방사 봉우리의 위치를 비교하세요. 수소꼴 ⟨r⟩은 5, 12.5, 23 bohr로 커집니다{/* src: 유도 — (3n² − l(l+1))/2 에서 l = 1, n = 2, 3, 4 (tests/hydrogen.test.ts) */}.
+
+<OrbitalViewer client:visible n={2} l={1} m={0} />
+
+## 코드로 확인하기
+
+코드는 2주기와 3주기 원소의 Z_eff를 슬레이터 규칙으로 어림하고, 위 표의 IE에서 $\mathrm{IE} = Z_\text{eff}^2 / 2n^2$으로 거꾸로 구한 Z_eff와 나란히 놓습니다. 슬레이터 규칙은 오른쪽으로 한 칸 갈 때마다 0.65씩 올라 한 번도 내려가지 않지만, IE에서 구한 값은 B, O, Al, S에서 내려갑니다. 또 Ne의 Z_eff가 슬레이터 규칙으로 5.85, IE에서 구하면 2.512이므로 같은 이름의 값도 정의에 따라 두 배 넘게 다릅니다{/* src: python/expected/periodic_trend_slater.txt */}. 규칙은 경향의 방향을 설명하고, 예외와 크기는 계산으로 확인합니다.
+
+<PyRunner client:visible code={slaterCode} expected={slaterExpected} title="슬레이터 Z_eff와 계산한 IE의 비교" />
+
+## 계산화학 실무에서는
+
+이온화 에너지와 전자 친화도로 산화·환원이 일어나기 쉬운 쪽을 짐작하고, 전기음성도 차이로 결합의 극성과 부분 전하의 부호를 짐작합니다. 이온화 에너지와 전자 친화도는 전자 수가 하나 다른 두 계산의 에너지 차이(ΔSCF)로 구하며, 각 계산의 전하와 스핀 다중도는 훈트 규칙으로 정해 입력합니다.
+
+경향이 어긋나는 경우는 다음과 같습니다.
+
+- **방법에 민감한 예외**: B와 Be의 이온화 에너지 차이는 UHF에서 0.007 eV이고 UCCSD(T)에서 1.072 eV입니다{/* src: 유도 — 8.044 − 8.037, 9.285 − 8.213 (python/expected/periodic_trend.txt) */}. 작은 방법으로 예외를 평가하면 방향이 틀릴 수 있습니다([[electron-correlation|전자 상관]]).
+- **전자 친화도의 불안정한 음이온**: Be, N, Mg와 비활성 기체는 이 계산에서 음이온이 묶이지 않습니다. 음이온 계산에는 퍼진 함수가 있는 기저 집합이 필요하고, 그래도 값은 기저에 민감합니다.
+- **정의에 따른 크기**: 오비탈 반지름, 결합 길이에서 나눈 값, 반데르발스 반지름은 서로 다른 양입니다. 같은 정의의 값끼리 비교합니다.
+- **무거운 원소**: 안쪽 전자의 상대론 효과가 경향을 바꾸므로 [[effective-core-potential|유효 코어 퍼텐셜]]이나 [[scalar-relativistic-method|스칼라 상대론 방법]]이 필요합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="이온화 에너지는 주기에서 오른쪽으로 갈수록 항상 커진다">
+큰 방향은 맞지만 위 표에서 B(8.213 eV)는 Be(9.285 eV)보다, O(13.419 eV)는 N(14.474 eV)보다, Al은 Mg보다, S는 P보다 작습니다. 바깥 전자가 p 오비탈로 들어가거나, p 오비탈에서 한 오비탈에 전자 둘이 짝지어 반발하기 때문입니다.
+</Callout>
+
+<Callout type="misconception" title="원자 반지름은 원소마다 정해진 하나의 값이다">
+반지름은 정의에 따라 달라지는 양입니다. 위 계산의 오비탈 반지름은 결합 길이에서 나눈 반지름과 같은 양이 아닙니다. 같은 정의끼리 비교해야 경향이 의미를 가집니다.
+</Callout>
+
+<Callout type="misconception" title="전기음성도는 원소가 가진 고유한 상수이다">
+전기음성도는 척도마다 정의가 다릅니다. 위 표의 (IE+EA)/2에서는 O(7.375)보다 Cl(8.141)이 크지만 다른 척도에서는 순서가 달라질 수 있으므로, 같은 척도의 값끼리만 비교합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="슬레이터 규칙으로 2주기에서 한 칸 오른쪽 원소로 갈 때 바깥 전자의 Z_eff는 얼마씩 커지나요?"
+  options={['0.35', '0.65', '1.00', '0.85']}
+  answer={1}
+  explanation="핵전하가 1 늘고, 같은 껍질에 전자가 하나 늘어 가려막기가 0.35 늘므로 1 − 0.35 = 0.65입니다. 코드 출력에서 Li 1.30, Be 1.95, B 2.60으로 0.65씩 올라갑니다. 0.35는 가려막기의 증가분입니다."
+/>
+
+<Quiz
+  client:visible
+  question="N(14.474 eV)에서 O(13.419 eV)로 가면 IE가 내려갑니다. 가장 알맞은 이유는?"
+  options={[
+    'O의 핵전하가 N보다 작기 때문이다',
+    'O에서는 2p 오비탈 하나에 전자 둘이 짝지어 반발이 커져 그 전자를 떼기 쉬워지기 때문이다',
+    'O는 2s 오비탈이 비어 있기 때문이다',
+    '이 값은 계산 오차이고 실제로는 O가 더 크다',
+  ]}
+  answer={1}
+  explanation="N은 2p 세 오비탈에 전자가 하나씩 들어 있지만 O는 그중 하나에 전자가 둘입니다. 같은 오비탈의 두 전자는 서로 밀어내어 그 전자를 떼기가 쉽습니다. O의 핵전하는 N보다 큽니다. 같은 하락이 UHF(12.034 대 13.897)에서도 나옵니다."
+/>
+
+<Quiz
+  client:visible
+  question="전자 수가 같은 F⁻, Ne, Na⁺의 가장 바깥 오비탈 크기(UHF 계산의 ⟨r²⟩의 제곱근)는 각각 0.787, 0.588, 0.478 Å입니다. 이 순서의 이유로 알맞은 것은?"
+  options={[
+    '핵전하가 클수록 같은 전자 구름을 더 세게 당기기 때문이다',
+    '양이온은 전자를 잃어 껍질이 늘어나기 때문이다',
+    'Na⁺는 3주기 원소이므로 껍질이 더 크기 때문이다',
+    '음이온일수록 핵의 인력이 강해지기 때문이다',
+  ]}
+  answer={0}
+  explanation="세 입자는 전자 10개의 같은 배치를 가지지만 핵전하가 9, 10, 11로 늘어 Z_eff가 커지므로 구름이 오그라듭니다. Na⁺는 3s 전자를 잃어 2주기 배치가 되어 껍질이 줄었습니다. 음이온은 핵 인력이 약해져 구름이 커집니다."
+/>

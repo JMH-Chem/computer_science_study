@@ -1,0 +1,278 @@
+---
+title: 섭동 이론
+titleEn: Perturbation theory
+aliases: [레일리–슈뢰딩거 섭동 이론, 시간 무관 섭동 이론, 축퇴 섭동 이론, RSPT, Rayleigh–Schrödinger perturbation theory, Rayleigh-Schrodinger perturbation theory, time-independent perturbation theory, degenerate perturbation theory]
+level: 2
+tracks: [quantum-basics]
+summary: 풀 수 있는 계에 작은 변화를 더해 에너지와 파동함수의 보정을 차수별로 구하는 방법.
+prerequisites: [dirac-notation, harmonic-oscillator]
+related: [eigenvalue-problem, hydrogen-atom]
+applications: [multireference-perturbation-theory, many-body-perturbation-theory]
+contrasts: [variational-principle]
+estimatedMinutes: 45
+references:
+  - text: "Sakurai & Napolitano, Modern Quantum Mechanics, 5장 (시간에 무관한 섭동 이론: 비축퇴·축퇴 섭동, 수소 원자의 선형 슈타르크 효과)"
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach, 7장 (근사법: 변분법과 섭동 이론)"
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 6장 (레일리–슈뢰딩거 섭동 이론)"
+  - text: "섭동 에너지와 정확한 대각화 비교: 이 사이트의 python/expected/perturbation_theory_anharmonic.txt, python/expected/perturbation_theory_stark.txt (본문의 PyRunner 코드를 실행한 출력), Morse 준위는 src/lib/physics/ho.ts와 tests/ho.test.ts"
+status: published
+reviewed: false
+---
+
+import HarmonicOscillator from '../../components/viz/HarmonicOscillator';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import anharmExpected from '../../../python/expected/perturbation_theory_anharmonic.txt?raw';
+import starkExpected from '../../../python/expected/perturbation_theory_stark.txt?raw';
+
+export const anharmCode = `import numpy as np
+
+# 조화 진동자 고유 상태 |v> 를 기저로 씁니다 (ħ = m = ω = 1, E_v(0) = v + 1/2).
+# 위치 연산자 x = (a + a†)/√2,  <v−1|x|v> = sqrt(v/2)
+N = 120
+xm = np.diag(np.sqrt(np.arange(1, N) / 2), 1)
+xm = xm + xm.T
+x3 = xm @ xm @ xm
+x4 = x3 @ xm
+E0 = np.arange(N) + 0.5
+
+def rs(V, v):
+    # 레일리–슈뢰딩거 1차, 2차 에너지. 2차 분모는 E_v(0) − E_k(0) 순서입니다.
+    e1 = V[v, v]
+    k = np.arange(40)                       # v 근처 상태만 기여 (x³, x⁴ 는 v±4 까지만 잇습니다)
+    k = k[k != v]
+    e2 = np.sum(V[k, v] ** 2 / (E0[v] - E0[k]))
+    return e1, e2
+
+# 1) 사차 비조화성 V = λ x⁴ 의 바닥 상태: 섭동과 정확한 대각화 비교
+print("   λ      E(0)+E(1)   +E(2)      정확한 값   1차 오차    2차 오차")
+for lam in [0.001, 0.01, 0.05, 0.1, 0.3, 1.0]:
+    V = lam * x4
+    e1, e2 = rs(V, 0)
+    exact = np.linalg.eigvalsh(np.diag(E0) + V)[0]
+    print(f"{lam:6.3f}   {0.5 + e1:9.6f}  {0.5 + e1 + e2:9.6f}  {exact:9.6f}  {0.5 + e1 - exact:+9.6f}  {0.5 + e1 + e2 - exact:+9.6f}")
+print(f"E(2)/λ² = {rs(x4, 0)[1]:.6f}   (해석값 −21/8 = {-21 / 8:.6f})")
+
+# 2) Morse 퍼텐셜을 x = 0 에서 전개: x²/2 + g x³ + h x⁴ + ...,  g = −a/2, h = 7a²/24, a = 1/√(2D)
+D = 10.0
+a = 1 / np.sqrt(2 * D)
+g, h = -a / 2, 7 * a ** 2 / 24
+print(f"Morse D = {D}: 3차 항(2차 섭동) + 4차 항(1차 섭동)")
+print(" v   섭동 결과   Morse 정확식 (v+1/2) − (v+1/2)²/(4D)")
+for v in range(4):
+    e2_cubic = rs(g * x3, v)[1]
+    e1_quart = rs(h * x4, v)[0]
+    print(f" {v}   {E0[v] + e2_cubic + e1_quart:.6f}    {E0[v] - E0[v] ** 2 / (4 * D):.6f}")
+
+# 바꿔 보기
+#   rs(V, 1) 로 첫 들뜬 상태(v = 1)를 보면 같은 λ 에서 오차가 더 큰가요, 작은가요?
+#   D = 5.0 으로 바꾸면 두 열은 여전히 같나요? 3차 항의 1차 섭동 rs(g * x3, v)[0] 은 왜 0일까요?
+`;
+
+export const starkCode = `import numpy as np
+
+# 수소 원자 n = 2 준위(2s, 2p0, 2p+1, 2p−1 이 모두 −0.125 Ha로 축퇴)에 z 방향 전기장 F를 겁니다.
+# 섭동 V = F z (원자 단위). 먼저 행렬 원소 <2s|z|2p0> 를 적분으로 구합니다.
+r = np.linspace(0.0, 80.0, 200001)
+dr = r[1] - r[0]
+R20 = (2.0 - r) * np.exp(-r / 2.0) / (2.0 * np.sqrt(2.0))
+R21 = r * np.exp(-r / 2.0) / (2.0 * np.sqrt(6.0))
+radial = np.sum(R20 * R21 * r ** 3) * dr             # ∫ R20 R21 r · r² dr
+th = np.linspace(0.0, np.pi, 20001)
+dth = th[1] - th[0]
+Y00 = 1 / np.sqrt(4 * np.pi)
+Y10 = np.sqrt(3 / (4 * np.pi)) * np.cos(th)
+angular = 2 * np.pi * np.sum(Y00 * np.cos(th) * Y10 * np.sin(th)) * dth   # <Y00|cosθ|Y10>
+z_sp = radial * angular
+print(f"<2s|z|2p0> = {radial:.4f} × {angular:.4f} = {z_sp:.4f} bohr")
+# 2p+1, 2p−1 과의 원소는 0입니다: z 는 m 을 바꾸지 못합니다.
+
+F = 0.001
+V = np.zeros((4, 4))
+V[0, 1] = V[1, 0] = F * z_sp                         # 순서: 2s, 2p0, 2p+1, 2p−1
+w, U = np.linalg.eigh(V)
+print("축퇴 부분 공간에서 V 를 대각화한 1차 에너지 / F :", np.round(w / F, 4) + 0.0)
+c = U[:, 0] * np.sign(U[0, 0])                       # 고유 벡터의 전체 부호는 임의라 2s 계수를 양수로 맞춤
+print("가장 낮은 상태의 계수 (2s, 2p0, 2p+1, 2p−1):", np.round(c, 4) + 0.0)
+print("비축퇴 공식의 2차 분모 E(2s) − E(2p0) =", -0.125 - (-0.125), " -> 0 으로 나누게 됩니다")
+
+# 2s 와 2p0 사이에 작은 간격 δ 를 넣은 모형: 섭동 세기에 따라 어느 근사가 맞는지 봅니다.
+delta = 0.01
+print(f"모형 간격 δ = {delta} Ha,  낮은 준위의 에너지 이동 (Ha)")
+print("     F        정확한 2x2    비축퇴 2차 −(F·3)²/δ    축퇴 1차 −3F")
+for F in [1e-4, 1e-3, 1e-2, 1e-1]:
+    H = np.array([[0.0, F * z_sp], [F * z_sp, delta]])
+    exact = np.linalg.eigvalsh(H)[0]
+    print(f"  {F:7.0e}   {exact:12.6f}   {-(F * z_sp) ** 2 / delta:12.6f}         {-3 * F:10.6f}")
+
+# 바꿔 보기
+#   delta = 0.0 으로 두면 비축퇴 열은 어떻게 되나요?
+#   F * z_sp 가 delta 와 같아지는 F 는 얼마인가요? 그 근처에서 세 열을 비교해 보세요.
+`;
+
+## 왜 중요한가
+
+섭동 이론(perturbation theory)은 정확히 풀리는 해밀토니안 $\hat H_0$에 작은 변화 $\hat V$가 더해졌을 때, 에너지와 파동함수의 보정을 $\hat V$의 차수별로 구하는 방법입니다. [[harmonic-oscillator|조화 진동자]]에 비조화 항을 더한 진동 준위, 전기장 속 분자의 에너지 변화로 정의하는 [[molecular-property|분자 성질]], 평균장 해에 전자 상관을 더하는 [[moller-plesset-perturbation-theory|MP2]]가 모두 이 틀을 씁니다. 식은 [[dirac-notation|디랙 표기법]]의 행렬 원소로 쓰입니다.
+
+## 직관으로 이해하기
+
+기타 줄의 한가운데에 작은 구슬을 붙였다고 해 보세요. 줄은 여전히 거의 같은 모양으로 떨지만 음이 조금 낮아집니다. 첫 번째 보정은 원래 떨림 모양 그대로 두고 구슬의 효과를 평균한 것입니다. 구슬이 많이 움직이는 곳에 붙을수록 효과가 큽니다. 두 번째 보정은 떨림 모양 자체가 바뀌는 효과입니다. 원래 떨림에 다른 떨림이 조금씩 섞여 들어오며, 음높이가 가까운 떨림일수록 많이 섞입니다. 비유가 맞지 않는 점은 양자역학의 "떨림"이 확률 진폭이라는 것이고, 섞이는 정도는 행렬 원소와 에너지 간격의 비로 정해집니다.
+
+- **1차 보정**은 원래 상태에서 섭동을 평균한 값입니다.
+- **2차 보정**은 다른 상태가 섞여 들어오며 생기고, 가장 낮은 상태는 2차 보정으로 언제나 내려갑니다.
+- **에너지가 같은 상태가 여럿이면** 어느 조합이 섭동에 맞는 상태인지부터 정해야 합니다. 이것이 축퇴 섭동 이론입니다.
+- **섭동이 준위 간격에 비해 크면** 보정을 더할수록 오히려 어긋날 수 있습니다.
+
+## 수식으로 보기
+
+$\hat H = \hat H_0 + \lambda\hat V$로 두고 $\hat H_0\vert n^{(0)}\rangle = E_n^{(0)}\vert n^{(0)}\rangle$의 해를 안다고 하겠습니다. 에너지를 $E_n = E_n^{(0)} + \lambda E_n^{(1)} + \lambda^2 E_n^{(2)} + \cdots$로 전개하면 레일리–슈뢰딩거(Rayleigh–Schrödinger) 섭동 이론의 1·2차 식이 나옵니다($\lambda = 1$로 되돌려 씁니다).
+
+$$
+\begin{gathered}
+E_n^{(1)} = \langle n^{(0)}\vert\hat V\vert n^{(0)}\rangle \\
+E_n^{(2)} = \sum_{k\ne n}\frac{\lvert\langle k^{(0)}\vert\hat V\vert n^{(0)}\rangle\rvert^2}{E_n^{(0)} - E_k^{(0)}} \\
+\vert n^{(1)}\rangle = \sum_{k\ne n}\frac{\langle k^{(0)}\vert\hat V\vert n^{(0)}\rangle}{E_n^{(0)} - E_k^{(0)}}\,\vert k^{(0)}\rangle
+\end{gathered}
+$$
+
+- $E_n^{(1)}$은 0차 상태에서 구한 $\hat V$의 [[operators-observables|기댓값]]입니다.
+- 분모는 "보정하는 상태의 0차 에너지 − 섞여 들어오는 상태의 0차 에너지" 순서입니다.
+- 바닥 상태에서는 모든 분모가 음수라 $E_0^{(2)} \le 0$입니다.
+- 전개가 빨리 수렴하려면 섞는 행렬 원소가 간격보다 충분히 작아야 합니다.
+
+$$
+\lvert\langle k^{(0)}\vert\hat V\vert n^{(0)}\rangle\rvert \ll \lvert E_n^{(0)} - E_k^{(0)}\rvert
+$$
+
+### 축퇴 섭동 이론
+
+$E_n^{(0)}$에 상태가 $g$개 있으면 그 사이의 분모가 0이 되어 위 식을 쓸 수 없습니다. 이때는 축퇴된 부분 공간 안에서 $\hat V$의 행렬을 만들어 [[eigenvalue-problem|대각화]]합니다.
+
+$$
+W_{ij} = \langle i^{(0)}\vert\hat V\vert j^{(0)}\rangle, \qquad \mathbf W\mathbf c = E^{(1)}\mathbf c
+$$
+
+고유값 $g$개가 1차 에너지 보정이고, 고유 벡터가 섭동에 맞는 0차 상태입니다. [[hydrogen-atom|수소 원자]]의 $n = 2$ 준위에 z 방향 전기장 $F$를 걸면($\hat V = Fz$, 원자 단위) 2s와 $2p_z$만 섞여 $\pm 3F$로 갈라지고, $2p_{\pm1}$은 1차에서 움직이지 않습니다{/* src: python/expected/perturbation_theory_stark.txt (<2s|z|2p0> = −3.0000, 1차 에너지/F = −3, 0, 0, 3) */}. 이것이 선형 슈타르크 효과(Stark effect)입니다.
+
+<Deeper level={2} title="레일리–슈뢰딩거 1·2차 식 유도">
+
+1. 파동함수를 $\vert n\rangle = \vert n^{(0)}\rangle + \lambda\vert n^{(1)}\rangle + \lambda^2\vert n^{(2)}\rangle + \cdots$로 전개하고, 중간 규격화 $\langle n^{(0)}\vert n\rangle = 1$을 택합니다. 그러면 $k \ge 1$에서 $\langle n^{(0)}\vert n^{(k)}\rangle = 0$입니다.
+2. $(\hat H_0 + \lambda\hat V)\vert n\rangle = E_n\vert n\rangle$에 두 전개를 넣고 $\lambda$의 차수별로 모읍니다.
+
+$$
+\begin{aligned}
+\lambda^0:&\ \ (\hat H_0 - E_n^{(0)})\vert n^{(0)}\rangle = 0 \\
+\lambda^1:&\ \ (\hat H_0 - E_n^{(0)})\vert n^{(1)}\rangle = (E_n^{(1)} - \hat V)\vert n^{(0)}\rangle \\
+\lambda^2:&\ \ (\hat H_0 - E_n^{(0)})\vert n^{(2)}\rangle = (E_n^{(1)} - \hat V)\vert n^{(1)}\rangle + E_n^{(2)}\vert n^{(0)}\rangle
+\end{aligned}
+$$
+
+3. 1차 식의 왼쪽에 $\langle n^{(0)}\vert$를 곱합니다. $\hat H_0$가 에르미트라 왼쪽은 0이고, $0 = E_n^{(1)} - \langle n^{(0)}\vert\hat V\vert n^{(0)}\rangle$에서 $E_n^{(1)}$이 나옵니다.
+4. 1차 식에 $\langle k^{(0)}\vert$($k \ne n$)를 곱하면 $(E_k^{(0)} - E_n^{(0)})\langle k^{(0)}\vert n^{(1)}\rangle = -\langle k^{(0)}\vert\hat V\vert n^{(0)}\rangle$입니다. 양변을 $E_k^{(0)} - E_n^{(0)}$로 나누면 $\vert n^{(1)}\rangle$의 계수가 분모 $E_n^{(0)} - E_k^{(0)}$로 나옵니다. 이 나눗셈이 축퇴($E_k^{(0)} = E_n^{(0)}$)에서 불가능해지는 곳입니다.
+5. 2차 식에 $\langle n^{(0)}\vert$를 곱하면 왼쪽은 0이고, 1의 조건 $\langle n^{(0)}\vert n^{(1)}\rangle = 0$ 때문에 $E_n^{(2)} = \langle n^{(0)}\vert\hat V\vert n^{(1)}\rangle$만 남습니다.
+6. 4의 $\vert n^{(1)}\rangle$을 넣으면 $E_n^{(2)} = \sum_{k\ne n}\lvert V_{kn}\rvert^2/(E_n^{(0)} - E_k^{(0)})$입니다($V_{nk} = V_{kn}^{*}$).
+
+</Deeper>
+
+<Deeper level={3} title="Morse 진동자의 비조화 보정과 급수가 수렴하지 않는 이유">
+
+1. 위젯의 Morse 퍼텐셜(ħ = m = ω = 1, $a = 1/\sqrt{2D}$)을 바닥에서 전개하면 $V = \tfrac12x^2 + gx^3 + hx^4 + \cdots$, $g = -a/2$, $h = 7a^2/24$입니다{/* src: 유도 — D(1 − e^(−ax))² 의 테일러 전개, src/lib/physics/ho.ts (morseA) */}.
+2. $x^3$은 $v$를 홀수 칸만큼 바꾸므로 1차 보정이 0이고, 2차 보정이 첫 기여입니다. $x^4$는 1차 보정 $h\langle v\vert x^4\vert v\rangle$이 첫 기여입니다. 두 항은 모두 $1/D$에 비례합니다.
+
+$$
+\begin{aligned}
+E^{(2)}_{x^3} &= -\tfrac{g^2}{8}\,(30v^2 + 30v + 11) \\
+E^{(1)}_{x^4} &= \tfrac{3h}{4}\,(2v^2 + 2v + 1)
+\end{aligned}
+$$
+
+3. $g^2 = 1/(8D)$, $h = 7/(48D)$을 넣어 더하면 $-(16v^2 + 16v + 4)/(64D) = -(v+\tfrac12)^2/(4D)$로, Morse 준위의 정확한 비조화 항과 같습니다. 나머지 항의 기여는 $1/D^2$ 이상의 차수입니다. 아래 실습의 Morse 표가 이 결과를 수치로 확인합니다.
+4. 사차 진동자 $\tfrac12x^2 + \lambda x^4$에서는 사정이 다릅니다. $\lambda$가 음수이면 퍼텐셜이 아래로 끝없이 내려가 바닥 상태가 없으므로, $E(\lambda)$는 $\lambda = 0$을 중심으로 한 어떤 원 안에서도 매끈한 함수가 될 수 없습니다. 그래서 이 급수는 $\lambda$가 아무리 작아도 끝까지 더하면 수렴하지 않고, 낮은 차수에서만 쓸모 있는 점근 급수입니다. MP 급수의 수렴 조건은 [[moller-plesset-perturbation-theory]]에서 같은 방식(복소 $\lambda$ 평면의 특이점)으로 다룹니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+조화 진동자에 비조화 항을 섭동으로 더한 결과가 Morse 준위의 $-(v+\tfrac12)^2/(4D)$입니다(L3 블록). 위젯으로 이 보정의 크기를 읽어 보세요.
+
+1. 위젯은 **Morse 퍼텐셜과 비교**가 켜지고 **진동 양자수 v**가 0인 상태로 시작합니다. **우물 깊이 D**가 10.0 ħω일 때 Morse $E_v$는 0.494 ħω로 조화 값 0.5보다 0.00625만큼 낮습니다{/* src: tests/ho.test.ts (morseEnergy(0, 10) = 0.5 − 0.25/40); 표시는 toFixed(3) */}.
+2. **v**를 3으로 올리면 Morse $E_v$는 3.194 ħω로, 보정이 $3.5^2/40 = 0.306$ ħω로 커집니다. 간격 $E_{v+1} - E_v$는 0.800 ħω입니다{/* src: src/lib/physics/ho.ts (morseEnergy: 3.5 − 12.25/40 = 3.19375; E4 − E3 = 1 − 4/20 = 0.8) */}.
+3. **v**를 0으로 되돌리고 **D**를 30.0으로 올리면 $E_v$가 0.498 ħω로 조화 값에 다가갑니다{/* src: src/lib/physics/ho.ts (0.5 − 0.25/120 = 0.49792) */}. 우물이 깊을수록 섭동이 작아집니다.
+
+<HarmonicOscillator client:visible initialV={0} initialMorse initialD={10} />
+
+## 코드로 확인하기
+
+첫 코드는 조화 진동자 기저에서 $\lambda x^4$ 섭동의 1·2차 에너지를 정확한 대각화와 비교합니다. $\lambda = 0.01$에서 1차 오차 +0.000244가 2차에서 −0.000019로 줄고, 2차 계수는 $-21/8$입니다. $\lambda = 0.3$에서는 2차 오차가 −0.149242로 1차 오차 +0.087008보다 커지고, $\lambda = 1$에서는 2차까지 더한 값이 −1.375로 정확한 값 0.803771과 부호까지 다릅니다{/* src: python/expected/perturbation_theory_anharmonic.txt */}. 아래 Morse 표의 두 열은 소수 여섯째 자리까지 같습니다{/* src: python/expected/perturbation_theory_anharmonic.txt (Morse D = 10.0, v = 0–3) */}.
+
+<PyRunner client:visible code={anharmCode} expected={anharmExpected} title="비조화 진동자의 1·2차 섭동과 정확한 대각화" />
+
+둘째 코드는 축퇴 섭동을 확인합니다. 2s와 $2p_z$ 사이에 간격 $\delta$ = 0.01 Ha를 둔 모형에서 $F = 10^{-4}$이면 정확한 값과 비축퇴 2차 식이 모두 −0.000009 Ha입니다. $F = 10^{-2}$에서는 정확한 값 −0.025414 Ha에 비축퇴 2차 식(−0.090000)보다 축퇴 1차 식(−0.030000)이 더 가깝습니다{/* src: python/expected/perturbation_theory_stark.txt */}.
+
+<PyRunner client:visible code={starkCode} expected={starkExpected} title="수소 n = 2 준위의 슈타르크 효과와 축퇴 섭동" />
+
+## 계산화학 실무에서는
+
+양자화학에서 섭동 이론은 계산 방법 자체이기도 하고 성질을 정의하는 언어이기도 합니다. MP2와 [[multireference-perturbation-theory|다참조 섭동 이론]]은 전자 상관을 2차 에너지로 더합니다. 진동수 계산에서 비조화 보정을 2차 섭동으로 더하는 방법([[anharmonic-vibrational-method]])이 있고, 편극률은 전기장에 대한 2차 에너지로 정의됩니다. 무거운 원소의 스핀–궤도 효과도 섭동으로 더하는 경우가 많습니다.
+
+다음과 같은 경우에 섭동 결과를 그대로 믿으면 안 됩니다.
+
+- **작은 간격과 준축퇴**: 분모가 작아지면 2차 보정이 지나치게 커집니다. 슈타르크 모형에서 $F = 10^{-1}$이면 비축퇴 2차 식이 −9 Ha를 줍니다{/* src: python/expected/perturbation_theory_stark.txt (F = 1e-01 행) */}. 준위가 가까우면 그 준위들을 먼저 함께 대각화하는 축퇴(또는 다참조) 섭동을 씁니다.
+- **급수의 발산**: 차수를 올린다고 정확해지지 않을 수 있습니다. 결합을 늘인 분자의 MP 급수가 진동하거나 발산하는 것도 같은 현상입니다([[moller-plesset-perturbation-theory]]).
+- **상한이 아님**: 위 표에서 2차까지 더한 에너지는 모든 $\lambda$에서 정확한 값보다 낮습니다. 섭동 에너지는 [[variational-principle|변분 원리]]의 상한 보장이 없습니다.
+- **0차 해밀토니안의 선택**: 같은 $\hat H$라도 $\hat H_0$를 어떻게 나누느냐에 따라 각 차수의 값과 수렴성이 달라집니다. 논문의 "2차 섭동"이 어떤 분할인지 확인해야 합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="2차 보정까지 더하면 1차보다 항상 정확하다">
+섭동이 작을 때만 그렇습니다. 코드의 사차 진동자에서 $\lambda = 0.3$이면 2차까지 더한 오차(−0.149)가 1차 오차(+0.087)보다 크고, $\lambda = 1$에서는 에너지 부호까지 틀립니다. 행렬 원소가 준위 간격에 비해 작은지 먼저 따져 보세요.
+</Callout>
+
+<Callout type="misconception" title="축퇴된 준위에도 같은 2차 공식을 쓰면 된다">
+축퇴된 상태 사이의 분모가 0이라 식이 정의되지 않습니다. 이때는 축퇴 부분 공간에서 섭동 행렬을 대각화해 올바른 0차 조합을 먼저 고릅니다. 수소 $n = 2$에서는 2s와 $2p_z$를 같은 크기로 섞은 두 조합이 그것이고, 에너지가 $\pm 3F$로 1차에서 바로 갈라집니다.
+</Callout>
+
+<Callout type="misconception" title="섭동 이론의 에너지도 변분 에너지처럼 정확한 값보다 낮을 수 없다">
+섭동 에너지는 기댓값이 아니라 급수의 부분합이라 정확한 값보다 낮을 수 있습니다. 사차 진동자의 2차 에너지가 모든 $\lambda$에서 정확한 값보다 낮은 것이 그 예이고, MP2가 상한이 아닌 것도 같은 이유입니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="두 준위 E₁⁽⁰⁾ = 0, E₂⁽⁰⁾ = 1 (Ha) 사이의 섭동 행렬 원소가 V₁₂ = 0.1 Ha이고 대각 원소는 0입니다. 바닥 준위의 2차 에너지 보정은?"
+  options={['+0.01 Ha', '−0.1 Ha', '−0.01 Ha', '−0.001 Ha']}
+  answer={2}
+  explanation="E⁽²⁾ = |V₁₂|² / (E₁⁽⁰⁾ − E₂⁽⁰⁾) = 0.01 / (0 − 1) = −0.01 Ha입니다. 분모를 E₂⁽⁰⁾ − E₁⁽⁰⁾로 뒤집으면 +0.01이 되어 바닥 상태가 올라가는 틀린 결과가 됩니다. −0.1은 제곱을 빠뜨린 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="Morse 준위의 비조화 보정 −(v + 1/2)²/(4D)로 D = 10에서 v = 1 준위의 에너지(ħω 단위)는?"
+  options={['1.5', '1.44375', '1.475', '1.4375']}
+  answer={1}
+  explanation="보정은 −(1.5)²/40 = −2.25/40 = −0.05625이므로 E = 1.5 − 0.05625 = 1.44375 ħω입니다. 1.475는 (v + 1/2)를 제곱하지 않은 값(−1.5/40 = −0.0375)이고, 1.4375는 2.25/36으로 잘못 나눈 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="수소 원자 n = 2 준위(2s, 2p₀, 2p₊₁, 2p₋₁)에 약한 균일 전기장을 걸면, 1차 섭동에서 에너지가 서로 다른 준위는 몇 개가 되나요?"
+  options={['1개', '2개', '3개', '4개']}
+  answer={2}
+  explanation="축퇴 부분 공간에서 V = Fz를 대각화하면 −3F, 0, 0, +3F가 나옵니다. 2p₊₁과 2p₋₁은 z가 m을 바꾸지 못해 섞이지 않고 0에 남으므로 준위는 3개입니다. 4개는 0이 두 번 나오는 것을 따로 센 경우입니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력에서 λ = 0.3일 때 1차 오차는 +0.087008, 2차 오차는 −0.149242입니다. 가장 알맞은 해석은?"
+  options={[
+    '2차 공식의 분모 부호가 틀렸다',
+    '기저 크기 N = 120이 부족해 정확한 값이 틀렸다',
+    '섭동이 준위 간격에 비해 커서 급수의 낮은 차수가 더 이상 체계적으로 좋아지지 않는다',
+    '사차 섭동은 1차 보정이 0이다',
+  ]}
+  answer={2}
+  explanation="λ가 작을 때는 2차 오차가 1차보다 훨씬 작지만(λ = 0.01에서 −0.000019 대 +0.000244), λ가 커지면 2차 항 −(21/8)λ²이 지나치게 커집니다. 분모 순서는 E_v⁽⁰⁾ − E_k⁽⁰⁾로 맞고, 2차 계수 −2.625가 해석값 −21/8과 같아 확인됩니다. 사차 섭동의 1차 보정은 0이 아니라 3λ/4입니다."
+/>

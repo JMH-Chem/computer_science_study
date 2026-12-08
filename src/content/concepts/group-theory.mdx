@@ -1,0 +1,232 @@
+---
+title: 군론 기초
+titleEn: Introduction to group theory
+aliases: [군론, group theory, 표현론, representation theory, 기약 표현, irreducible representation, 가약 표현, 지표, character, 환원 공식, 축소 공식, reduction formula, 직적, direct product, 대칭 적응 선형 결합, SALC, 사영 연산자, projection operator, 대직교 정리, great orthogonality theorem]
+level: 2
+tracks: [math]
+summary: 군의 정의, 표현, 지표 등 분자 대칭을 수학적으로 다루는 도구.
+prerequisites: [vector-and-matrix]
+related: [angular-momentum, term-symbol, crystal-field-theory]
+applications: [vibrational-analysis, spectroscopy-basics, lcao-molecular-orbitals]
+contrasts: []
+estimatedMinutes: 45
+references:
+  - text: "Cotton, Chemical Applications of Group Theory (군의 공리, 켤레류, 표현과 지표, 대직교 정리, 대칭 적응 선형 결합, 진동 분석)"
+  - text: "Harris & Bertolucci, Symmetry and Spectroscopy (직적과 분광학의 선택 규칙)"
+  - text: "PySCF로 계산한 물 분자의 정상 모드(B3LYP/6-31G(d)): 이 사이트의 public/data/h2o_normal_modes.json (modes[].symmetry, meta.notes의 축 관례)"
+status: published
+reviewed: false
+---
+
+import SymmetryViewer from '../../components/viz/SymmetryViewer';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import groupExpected from '../../../python/expected/group_theory_reduction.txt?raw';
+
+export const groupCode = `import numpy as np
+
+def reduce(chi, table, sizes):
+    """환원 공식 n_i = (1/h) Σ_류 (류의 크기) χ(R) χ_i(R)."""
+    h = sum(sizes)
+    return {irr: round(float(np.dot(sizes, np.array(chi) * row)) / h, 6) for irr, row in table.items()}
+
+def show(n):
+    return " + ".join(f"{int(v)}{k}" if v != 1 else k for k, v in n.items() if v)
+
+# 1) C3v: 2차원 표현 E를 행렬로 만들고 지표(대각합)를 확인합니다.
+c, s = np.cos(2 * np.pi / 3), np.sin(2 * np.pi / 3)
+C3 = np.array([[c, -s], [s, c]])          # (x, y)를 z축 둘레로 120° 회전
+sv = np.array([[1.0, 0.0], [0.0, -1.0]])  # xz 평면 반사: y → -y
+ops = {"E": np.eye(2), "C3": C3, "C3^2": C3 @ C3, "σv": sv, "σv'": C3 @ sv, "σv''": C3 @ C3 @ sv}
+print("C3v, (x, y)가 이루는 표현의 지표:", {k: round(float(np.trace(M)), 6) for k, M in ops.items()})
+X = ops["σv"]
+print("류: σv · C3 · σv⁻¹ = C3^2 ?", np.allclose(X @ C3 @ np.linalg.inv(X), ops["C3^2"]))
+
+C3v = {"A1": np.array([1, 1, 1]), "A2": np.array([1, 1, -1]), "E": np.array([2, -1, 0])}
+sizes3 = [1, 2, 3]                        # 류 E, 2C3, 3σv
+print("지표 직교성 (A1·E, E·E):", np.dot(sizes3, C3v["A1"] * C3v["E"]), np.dot(sizes3, C3v["E"] ** 2))
+
+# 2) NH3의 3N 좌표 표현: χ = (제자리 원자 수) × (3×3 행렬의 대각합) = (4·3, 1·0, 2·1)
+g3N = reduce([12, 0, 2], C3v, sizes3)
+vib = {k: g3N[k] - {"A1": 1, "A2": 1, "E": 2}[k] for k in g3N}   # 병진 A1+E, 회전 A2+E
+print("NH3  Γ(3N) =", show(g3N), "  진동 =", show(vib))
+
+# 3) H2O의 진동: 두 O–H 결합 길이(r1, r2)와 H–O–H 각(θ)이 이루는 표현.
+#    χ(R) = 조작 R 뒤에 제자리에 남는 내부 좌표의 수. 분자면을 yz와 xz 두 가지로 놓아 봅니다.
+C2v = {"A1": np.array([1, 1, 1, 1]), "A2": np.array([1, 1, -1, -1]),
+       "B1": np.array([1, -1, 1, -1]), "B2": np.array([1, -1, -1, 1])}   # 열: E, C2, σv(xz), σv'(yz)
+R_ops = [np.eye(3), np.diag([-1.0, -1, 1]), np.diag([1.0, -1, 1]), np.diag([-1.0, 1, 1])]
+H_yz = np.array([[0.0, 0.76262, -0.53042], [0.0, -0.76262, -0.53042]])   # 두 H (Å), O는 원점 근처 z축 위
+for plane, H in [("yz", H_yz), ("xz", H_yz[:, [1, 0, 2]])]:              # xz: x와 y를 맞바꾼 배치
+    stay = [sum(np.allclose(M @ h, h) for h in H) for M in R_ops]       # 제자리에 남는 H = 그대로인 O–H 결합
+    chi = [n + 1 for n in stay]                                          # + 각 θ (모든 조작에서 그대로)
+    print(f"H2O 분자면 = {plane}:  χ(r1, r2, θ) = {chi}  → 진동 =", show(reduce(chi, C2v, [1, 1, 1, 1])))
+
+# 4) 사영 연산자로 대칭 적응 선형 결합 만들기 (분자면 yz, 조작이 r1을 보내는 곳)
+image_of_r1 = {"E": (1, 0), "C2": (0, 1), "σv(xz)": (0, 1), "σv'(yz)": (1, 0)}
+for irr in ["A1", "B2"]:
+    v = sum(ch * np.array(image_of_r1[R]) for ch, R in zip(C2v[irr], image_of_r1)) / 4
+    print(f"P({irr}) r1 = {v[0]:+.2f} r1 {v[1]:+.2f} r2")
+
+# 5) 직적과 선택 규칙: ∫ ψ_a μ_x ψ_b 가 0이 아니려면 Γa × Γ(x) × Γb 에 A1이 있어야 합니다.
+for a, b in [("A1", "B1"), ("A1", "A2"), ("A2", "B2")]:
+    prod = C2v[a] * C2v["B1"] * C2v[b]            # x는 B1 (분자면 yz 관례)
+    n_a1 = int(reduce(prod, C2v, [1, 1, 1, 1])["A1"])
+    print(f"<{a}| x |{b}>: 직적 {prod.tolist()}, A1 {n_a1}개 → {'0이 아닐 수 있음' if n_a1 else '반드시 0'}")
+
+# 바꿔 보기
+#   reduce([9, -1, 1, 3], C2v, [1, 1, 1, 1])  → H2O의 3N 표현 (molecular-symmetry 본문과 비교)
+#   C3v 직적 C3v["E"] * C3v["E"] 를 환원하면 → E × E = A1 + A2 + E 인가요?
+`;
+
+## 왜 중요한가
+
+군론(group theory)은 서로 이어 붙일 수 있는 조작들의 모임을 다루는 수학이고, 그 조작을 [[vector-and-matrix|행렬]]로 나타내는 표현론(representation theory)이 화학에서 쓰는 부분입니다. [[molecular-symmetry|분자 대칭]]이 "이 분자는 어떤 점군인가"를 답한다면, 군론은 그 점군으로 무엇을 계산할 수 있는지 알려 줍니다. 진동 모드와 오비탈에 대칭 라벨을 붙이고, 어떤 적분이 계산하지 않아도 0인지(선택 규칙) 가리고, 큰 행렬을 대칭별 작은 블록으로 쪼개는 일이 모두 여기서 나옵니다.
+
+## 직관으로 이해하기
+
+정삼각형 모양의 종이를 책상 위에 놓고 꼭짓점에 1, 2, 3을 적어 봅시다. 120° 돌리기, 240° 돌리기, 세 꼭짓점 중 하나를 지나는 축으로 뒤집기 세 가지, 그리고 가만두기까지 여섯 가지 동작은 모두 삼각형을 같은 자리에 되돌려 놓습니다. 두 동작을 이어 하면 다시 여섯 가지 중 하나가 되고, 어느 동작이든 되돌리는 동작이 있습니다. 이런 닫힌 모음이 군입니다. 다만 순서를 바꾸면 결과가 달라질 수 있습니다. "돌리고 뒤집기"와 "뒤집고 돌리기"는 꼭짓점 번호가 다르게 놓입니다.
+
+이제 삼각형 위에 그린 그림 하나가 각 동작에 어떻게 반응하는지 적어 봅니다. 어떤 그림은 모든 동작에서 그대로이고, 어떤 그림은 뒤집으면 부호만 바뀌며, 어떤 두 그림은 돌릴 때 서로 섞입니다. 이 반응의 성적표가 표현이고, 성적표를 숫자 하나씩으로 줄인 것이 지표입니다.
+
+- 아무리 복잡한 반응도 더 쪼갤 수 없는 기본 반응 몇 가지(기약 표현)의 합으로 나뉩니다.
+- 서로 다른 기본 반응끼리는 섞이지 않습니다. 그래서 대칭이 다른 두 함수 사이의 적분은 0입니다.
+- 비유가 틀리는 곳은, 분자의 대칭 조작은 종이를 실제로 움직이는 동작이 아니라 공간 좌표에 대한 변환이라는 점입니다.
+
+## 수식으로 보기
+
+### 군과 켤레류
+
+집합 $G$와 곱셈(조작을 이어 하기)이 다음 네 조건을 만족하면 군(group)입니다.
+
+1. **닫힘**: $A, B \in G$이면 $AB \in G$
+2. **결합 법칙**: $(AB)C = A(BC)$
+3. **항등원**: 모든 $A$에 대해 $EA = AE = A$인 $E$가 있음
+4. **역원**: 모든 $A$에 대해 $AA^{-1} = E$인 $A^{-1}$이 $G$ 안에 있음
+
+교환 법칙은 조건이 아닙니다. 원소 수가 차수 $h$입니다. $X^{-1}AX$를 $A$의 켤레(conjugate)라 하고, 서로 켤레인 원소의 모임을 켤레류(conjugacy class)라고 합니다. $C_{3v}$에서는 $\sigma_v C_3 \sigma_v^{-1} = C_3^2$이므로 $C_3$과 $C_3^2$가 한 류입니다{/* src: python/expected/group_theory_reduction.txt (σv · C3 · σv⁻¹ = C3^2 ? True) */}.
+
+### 표현과 지표
+
+군의 원소마다 행렬 $\mathbf{D}(R)$를 대응시켜 곱셈 구조를 지키면, 곧 $\mathbf{D}(A)\mathbf{D}(B) = \mathbf{D}(AB)$이면 표현(representation)입니다. 지표(character)는 대각합입니다.
+
+$$
+\chi(R) = \operatorname{tr}\mathbf{D}(R)
+$$
+
+대각합은 닮음 변환에 불변이므로($\operatorname{tr}(\mathbf{X}^{-1}\mathbf{A}\mathbf{X}) = \operatorname{tr}\mathbf{A}$) 같은 류의 원소는 같은 지표를 가집니다. 지표표의 열이 조작이 아니라 류인 까닭입니다. 기저를 바꿔 모든 $\mathbf{D}(R)$를 같은 모양의 작은 블록으로 동시에 쪼갤 수 있으면 가약 표현(reducible representation), 더 쪼갤 수 없으면 기약 표현(irreducible representation)입니다. 예를 들어 $(x, y)$는 $C_{3v}$의 2차원 기약 표현 $E$를 이룹니다.
+
+| $C_{3v}$ | $E$ | $2C_3$ | $3\sigma_v$ | 함수 |
+|---|---|---|---|---|
+| A₁ | 1 | 1 | 1 | $z$ |
+| A₂ | 1 | 1 | −1 | $R_z$ |
+| E | 2 | −1 | 0 | $(x, y)$ |
+
+{/* src: 표준 지표표 — Cotton; E 행의 지표는 python/expected/group_theory_reduction.txt (E 2.0, C3 −1.0, σv 0.0) */}
+
+### 환원 공식과 직적
+
+기약 표현의 지표는 서로 직교합니다. 이로부터 가약 표현 $\Gamma$ 속에 기약 표현 $i$가 몇 번 들어 있는지 셈하는 환원 공식(reduction formula, 축소 공식)이 나옵니다.
+
+$$
+n_i = \frac{1}{h}\sum_{\text{class } c} g_c\,\chi(c)\,\chi_i(c)
+$$
+
+- $g_c$: 류 $c$의 원소 수, $\chi_i$: 기약 표현 $i$의 지표(실수인 경우)
+
+두 함수의 곱은 직적 표현(direct product)으로 변하고, 그 지표는 조작마다 지표를 곱한 것입니다. 적분 $\int \psi_a\, \hat{O}\, \psi_b\, d\tau$는 $\Gamma_a \times \Gamma_O \times \Gamma_b$에 완전 대칭 표현(A₁ 등)이 들어 있지 않으면 반드시 0입니다. 이것이 분광학 선택 규칙의 근거입니다. 반대로 원하는 대칭의 함수는 사영 연산자(projection operator) $\hat{P}^{\,i} = \frac{d_i}{h}\sum_R \chi_i(R)\,\hat{R}$로 만듭니다. 결과가 대칭 적응 선형 결합(symmetry-adapted linear combination, SALC)입니다.
+
+<Deeper level={3} title="대직교 정리에서 환원 공식까지">
+
+1. 대직교 정리(great orthogonality theorem): 유니터리 기약 표현 $i$, $j$(차원 $d_i$, $d_j$)에 대해 다음이 성립합니다.
+
+$$
+\sum_R D^{(i)}_{mn}(R)^{*}\, D^{(j)}_{m'n'}(R) = \frac{h}{d_i}\,\delta_{ij}\,\delta_{mm'}\,\delta_{nn'}
+$$
+
+2. $m = n$, $m' = n'$로 두고 $m$, $m'$에 대해 더하면 지표의 직교 관계 $\sum_R \chi_i(R)^{*}\chi_j(R) = h\,\delta_{ij}$가 나옵니다.
+3. 가약 표현은 $\chi(R) = \sum_j n_j\chi_j(R)$로 쪼개집니다. 양변에 $\chi_i(R)^{*}$를 곱해 모든 $R$에 대해 더하면 2단계 덕분에 $n_i$만 남아 환원 공식이 됩니다.
+4. 적분이 0이 되는 이유: 모든 조작은 적분 영역(전 공간)을 바꾸지 않으므로 $\int f\,d\tau = \frac{1}{h}\sum_R \int \hat{R}f\,d\tau$입니다. 오른쪽은 $f$의 완전 대칭 성분만 남기는 사영이므로, $f$에 그 성분이 없으면 적분은 0입니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+류가 무엇인지 뷰어로 확인합니다. 분자를 **암모니아 NH₃**로 두세요.
+
+1. **대칭 조작**에서 σᵥ 하나를 골라 **조작 실행**, 이어서 C₃를 골라 실행, 다시 처음과 같은 자리의 σᵥ 단추를 골라 실행합니다. "자리별 원자 번호"를 적어 두세요.
+2. **처음 번호로**를 눌러 되돌린 뒤 C₃²를 한 번만 실행해 번호를 비교하세요. 두 결과가 같으면 σᵥC₃σᵥ = C₃², 곧 C₃와 C₃²가 한 류라는 뜻입니다{/* src: python/expected/group_theory_reduction.txt (류 확인 True); src/lib/physics/symmetry.ts, molecules-sym.ts 로 같은 순서의 조작을 적용해 확인 */}.
+3. 다시 **처음 번호로**를 누르고 "C₃ 다음 σᵥ"와 "σᵥ 다음 C₃"의 결과를 비교해 교환 법칙이 성립하지 않음을 확인하세요.
+
+<SymmetryViewer client:visible molecule="nh3" molecules={['nh3', 'h2o']} />
+
+## 코드로 확인하기
+
+코드는 C₃ᵥ의 $(x, y)$ 행렬에서 E의 지표 2, −1, 0을 얻고, NH₃의 3N 좌표 표현을 3A₁ + A₂ + 4E로, 진동을 2A₁ + 2E로 환원합니다. 물은 두 O–H 길이와 H–O–H 각을 기저로 써서 진동 2A₁ + B₂를 얻습니다{/* src: python/expected/group_theory_reduction.txt */}. [[vibrational-analysis|진동수 계산]] 데이터의 굽힘 a₁, 대칭 신축 a₁, 비대칭 신축 b₂와 같습니다{/* src: public/data/h2o_normal_modes.json (modes[].symmetry: a1, a1, b2) */}. 같은 코드에서 분자면을 xz로 놓으면 비대칭 신축이 B₁이 됩니다. 사영 연산자는 대칭 신축 $(r_1 + r_2)/2$와 비대칭 신축 $(r_1 - r_2)/2$를 만듭니다.
+
+<PyRunner client:visible code={groupCode} expected={groupExpected} title="지표표로 표현 환원하기, SALC와 직적" />
+
+## 계산화학 실무에서는
+
+양자화학 프로그램은 대칭 라벨이 다른 기저 함수끼리 폭 행렬 원소가 0이라는 사실로 행렬을 블록으로 쪼개 계산량을 줄이고, CI나 들뜬 상태 계산에서는 원하는 대칭의 상태만 골라 풉니다([[iterative-diagonalization|반복 대각화]]). 분광학에서는 직적으로 IR·라만 활성과 전자 전이의 허용 여부를 판정하고, [[lcao-molecular-orbitals|분자 오비탈]] 도표는 SALC로 원자 오비탈을 묶어 그립니다. 연속 회전군의 표현은 [[angular-momentum|각운동량]]과 [[term-symbol|항 기호]]의 바탕이고, 원자 좌표의 회전에 맞춰 출력이 함께 변하도록 만든 [[equivariant-neural-network|등변 신경망]]도 같은 언어를 씁니다.
+
+- **축 관례에 따라 이름이 바뀜**: C₂ᵥ의 B₁과 B₂는 어느 거울면을 xz로 부르느냐에 달려 있습니다. 이 사이트의 데이터는 물을 yz 평면에 두어 비대칭 신축이 b₂이지만{/* src: public/data/h2o_normal_modes.json (meta.notes: molecule in the yz plane, in-plane antisymmetric mode = b2) */}, 분자면을 xz로 두는 프로그램이나 교재에서는 b₁입니다. 라벨을 비교하기 전에 축을 확인하세요.
+- **아벨 부분군만 쓰는 프로그램**: 여러 양자화학 프로그램은 계산에 $D_{2h}$와 그 부분군만 씁니다. NH₃는 $C_s$로 계산되고, 2차원 E 상태는 두 개의 1차원 라벨로 나뉘어 나옵니다.
+- **"허용"은 0이 아닐 수 있다는 뜻일 뿐**: 선택 규칙은 적분이 반드시 0인 경우만 알려 줍니다. 허용된 전이의 세기는 계산해야 압니다.
+- **대칭은 근사 위에 있음**: 대칭 금지 전이도 진동과의 결합이나 스핀–궤도 결합으로 약하게 나타날 수 있습니다. 선택 규칙은 그 대칭과 그 근사 안에서만 엄밀합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="B₁과 B₂는 분자마다 정해진 고유한 이름이다">
+B₁·B₂는 기약 표현의 이름이지만, 어느 진동이 어느 이름을 받는지는 좌표축을 놓는 관례가 정합니다. 위 코드에서 물을 yz 평면에 두면 비대칭 신축이 B₂, xz 평면에 두면 B₁입니다{/* src: python/expected/group_theory_reduction.txt */}. A₁·A₂처럼 축 선택과 무관한 라벨도 있습니다.
+</Callout>
+
+<Callout type="misconception" title="대칭 조작은 어떤 순서로 해도 결과가 같다">
+군의 공리에 교환 법칙은 없습니다. C₂ᵥ는 모든 원소가 교환하는 아벨 군이지만, C₃ᵥ에서 C₃ 다음 σᵥ와 σᵥ 다음 C₃는 서로 다른 조작입니다. 교환하지 않는 원소가 있어야 같은 류에 여러 원소가 모이고, 2차원 이상의 기약 표현이 생깁니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="C₂ᵥ(열 순서 E, C₂, σᵥ(xz), σᵥ′(yz))에서 지표가 (3, −1, 1, 1)인 가약 표현을 환원하면?"
+  options={['A₁ + A₂ + B₁', 'A₁ + B₁ + B₂', '3A₁', 'A₂ + B₁ + B₂']}
+  answer={1}
+  explanation="n(A₁) = (3 − 1 + 1 + 1)/4 = 1, n(A₂) = (3 − 1 − 1 − 1)/4 = 0, n(B₁) = (3 + 1 + 1 − 1)/4 = 1, n(B₂) = (3 + 1 − 1 + 1)/4 = 1입니다. 이것은 x, y, z 세 좌표가 이루는 표현입니다. 차원의 합 3과 E 열의 3이 맞는지로 검산할 수 있습니다."
+/>
+
+<Quiz
+  client:visible
+  question="C₃ᵥ 지표표에서 C₃와 C₃²가 한 열(2C₃)에 묶여 있는 이유는?"
+  options={[
+    '두 조작의 회전각이 같기 때문',
+    'σᵥ로 켤레를 취하면 C₃가 C₃²로 바뀌어 두 원소가 같은 켤레류에 속하고, 같은 류는 지표가 같기 때문',
+    'C₃² = E이기 때문',
+    '지표표는 회전과 반사만 구분하기 때문',
+  ]}
+  answer={1}
+  explanation="σᵥC₃σᵥ⁻¹ = C₃²이므로 둘은 켤레이고, 지표는 닮음 변환에 불변인 대각합이라 같은 류에서 같습니다. 두 조작의 회전각은 120°와 240°로 다르고, C₃³이 E입니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력에서 물의 분자면을 yz에서 xz로 바꾸자 진동이 2A₁ + B₂에서 2A₁ + B₁로 바뀌었습니다. 올바른 해석은?"
+  options={[
+    '좌표를 돌리면 진동 모드의 모양이 바뀐다',
+    '물의 점군이 C₂ᵥ에서 다른 군으로 바뀌었다',
+    '같은 비대칭 신축에 축 관례에 따라 다른 이름이 붙었을 뿐이다',
+    'B₁ 모드는 IR 비활성이 된다',
+  ]}
+  answer={2}
+  explanation="분자는 그대로이고 σᵥ(xz)와 σᵥ′(yz) 중 어느 면을 분자면으로 부르는지만 바뀌었습니다. 진동수와 모양은 같습니다. 분자면을 xz로 두면 면 안의 비대칭 신축이 x와 같은 B₁이 되므로 여전히 IR 활성입니다."
+/>
+
+<Quiz
+  client:visible
+  question="C₂ᵥ에서 바닥 상태가 A₁입니다. x 방향 쌍극자(B₁)로 허용되는 전이의 들뜬 상태 대칭은?"
+  options={['B₁', 'A₁', 'A₂', 'B₂']}
+  answer={0}
+  explanation="적분 ⟨A₁|x|Γ⟩가 0이 아니려면 A₁ × B₁ × Γ에 A₁이 있어야 하고, 1차원 표현에서는 Γ = B₁일 때만 그렇습니다. A₂ 상태로는 x 성분이 아니라 어떤 쌍극자 성분으로도 허용되지 않습니다. C₂ᵥ에서 x, y, z는 B₁, B₂, A₁이므로 A₂는 표에 짝이 없습니다."
+/>

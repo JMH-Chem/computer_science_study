@@ -25,11 +25,70 @@ import Deeper from '../../components/content/Deeper.astro';
 import Quiz from '../../components/content/Quiz';
 import pbcExpected from '../../../python/expected/periodic_boundary_condition_minimum_image.txt?raw';
 
-export const pbcCode = `__PBC__`;
+export const pbcCode = `import numpy as np
+
+# 2차원 정사각형 상자(한 변 L)와 레너드–존스 퍼텐셜(환산 단위, sigma = epsilon = 1).
+L = 5.0
+
+def minimum_image(d, L):
+    """변위의 각 성분을 [-L/2, L/2] 범위로: 가장 가까운 복사본까지의 변위."""
+    return d - L * np.round(d / L)
+
+def lj(r):
+    return 4.0 * (r**-12 - r**-6)
+
+# 1) 상자의 양 끝에 있는 두 입자
+a = np.array([0.3, 2.5])
+b = np.array([4.8, 2.5])
+print("단순 거리:", round(float(np.linalg.norm(b - a)), 3),
+      " 최소 영상 거리:", round(float(np.linalg.norm(minimum_image(b - a, L))), 3))
+
+# 2) 입자 16개(4×4 격자를 조금 흔든 배치)의 퍼텐셜 에너지:
+#    최소 영상 규약 vs 절단 반경 안의 모든 복사본을 직접 더하기
+rng = np.random.default_rng(3)
+grid = (np.arange(4) + 0.5) * L / 4
+pos = np.array([[x, y] for x in grid for y in grid]) + rng.uniform(-0.15, 0.15, size=(16, 2))
+
+def energy_minimum_image(pos, rc):
+    """쌍마다 가장 가까운 복사본 하나만 셉니다."""
+    E, n = 0.0, 0
+    for i in range(len(pos)):
+        for j in range(i + 1, len(pos)):
+            r = np.linalg.norm(minimum_image(pos[i] - pos[j], L))
+            if r < rc:
+                E, n = E + lj(r), n + 1
+    return E, n
+
+def energy_all_images(pos, rc, shells=2):
+    """상자를 (2·shells+1)² 개 복사해, 절단 반경 안의 모든 복사본과의 상호작용을 셉니다."""
+    E, n = 0.0, 0
+    shifts = [np.array([nx, ny]) * L for nx in range(-shells, shells + 1) for ny in range(-shells, shells + 1)]
+    for i in range(len(pos)):
+        for j in range(len(pos)):
+            for s in shifts:
+                if i == j and not s.any():
+                    continue                      # 자기 자신(같은 상자)은 제외
+                r = np.linalg.norm(pos[j] + s - pos[i])
+                if r < rc:
+                    E, n = E + 0.5 * lj(r), n + 0.5   # 쌍을 두 번 세므로 1/2
+    return E, int(n)
+
+print()
+print(f"L/2 = {L / 2}")
+print(" r_c  |  최소 영상: 상호작용 수   E      |  모든 복사본: 상호작용 수   E")
+for rc in [1.5, 2.0, 2.4, 3.0, 4.0]:
+    e1, n1 = energy_minimum_image(pos, rc)
+    e2, n2 = energy_all_images(pos, rc)
+    print(f"{rc:4.1f}  |  {n1:16d}  {e1:9.4f}  |  {n2:18d}  {e2:9.4f}")
+
+# 바꿔 보기
+#   L = 8.0 으로 키우면 → 두 방법이 어느 r_c까지 같은가요?
+#   energy_all_images(pos, 4.0, shells=1) → 복사본을 덜 더하면 r_c = 4에서 무엇이 빠지나요?
+`;
 
 ## 왜 중요한가
 
-주기 경계 조건(periodic boundary conditions, PBC)은 시뮬레이션 상자 하나를 사방으로 똑같이 복제해, 몇백에서 몇만 개의 원자로 끝없이 넓은 액체나 결정을 흉내 내는 방법입니다. [[classical-mechanics|고전 역학]]의 운동 방정식을 적분하는 [[molecular-dynamics|분자 동역학]]과 몬테카를로 시뮬레이션의 기본 설정이고, 결정을 다루는 고체 계산도 같은 발상 위에 서 있습니다([[crystal-structure]]).
+주기 경계 조건(periodic boundary conditions, PBC)은 시뮬레이션 상자 하나를 사방으로 똑같이 복제해, 유한한 수의 원자로 끝없이 넓은 액체나 결정을 흉내 내는 방법입니다. [[classical-mechanics|고전 역학]]의 운동 방정식을 적분하는 [[molecular-dynamics|분자 동역학]]과 [[monte-carlo-simulation|몬테카를로 시뮬레이션]]의 기본 설정이고, 결정을 다루는 고체 계산도 같은 발상 위에 서 있습니다([[crystal-structure]]).
 
 ## 직관으로 이해하기
 
@@ -52,6 +111,7 @@ U = \frac{1}{2}\sum_{\mathbf{n}}\;\sum_{i}\sum_{j}{}^{\prime}\; u\big(\lvert \ma
 $$
 
 - 프라임은 $\mathbf{n} = \mathbf{0}$일 때 $j = i$를 빼라는 뜻이고, $\tfrac12$은 쌍을 두 번 센 것을 바로잡습니다.
+- 원자에 걸리는 힘은 $U$의 [[multivariable-calculus|기울기]]에 음의 부호를 붙인 것이고, 이 힘으로 뉴턴의 운동 방정식([[differential-equation|미분 방정식]])을 적분합니다. 복사본은 원래 원자와 똑같이 움직이므로 상자 하나의 원자만 적분하면 됩니다.
 
 실제로는 무한합을 하지 않습니다. $u$를 절단 반경(cutoff radius) $r_c$ 밖에서 0으로 두고, 변위의 각 성분을 가장 가까운 복사본 쪽으로 옮기는 최소 영상 규약(minimum image convention)을 씁니다.
 
@@ -78,14 +138,14 @@ $$
 
 1. **긴 파장의 잘림**: 상자에 들어가는 가장 긴 파장은 $L$입니다. 음파, 용질 주위의 느린 재배열처럼 상자보다 큰 규모의 요동은 표현되지 않습니다.
 2. **구조의 범위**: 반지름 분포 함수 $g(r)$은 최소 영상이 모든 방향에서 뜻이 분명한 $r \le L/2$까지만 믿을 수 있습니다{/* src: src/lib/physics/lj.ts (createRdf: rMax at most L/2) */}.
-3. **동역학의 상자 의존**: 움직이는 입자가 만든 흐름이 복사본을 통해 자기에게 돌아와 확산 계수가 상자 크기에 따라 달라집니다. 상자 크기를 바꿔 가며 계산해 외삽합니다.
-4. **알짜 전하**: 상자의 알짜 전하가 0이 아니면 복사본 전체의 정전기 에너지가 발산하므로, 프로그램은 균일한 반대 전하 배경을 더해 중화합니다.
+3. **동역학의 상자 의존**: 움직이는 입자가 만든 흐름이 복사본을 통해 자기에게 돌아와 확산 계수가 상자 크기에 따라 달라집니다. 상자 크기를 바꿔 가며 계산해 외삽하거나 보정식을 씁니다.
+4. **알짜 전하**: 상자의 알짜 전하가 0이 아니면 복사본 전체의 정전기 에너지가 발산하므로, 에발트 계열 방법은 흔히 균일한 반대 전하 배경을 더해 중화합니다.
 
 </Deeper>
 
 ## 직접 해 보기
 
-아래 위젯은 주기 경계 상자 안의 2차원 레너드–존스 유체이며, 거리를 최소 영상 규약으로 잽니다{/* src: src/lib/physics/lj.ts (minimumImage, computeForces) */}. **입자 수 N**을 36으로 두고 **시작**을 누른 뒤, 상자 오른쪽 끝으로 나가는 입자 하나를 눈으로 따라가 왼쪽 끝에서 다시 나타나는지 보세요. 상자 가장자리에 걸친 입자는 양쪽에 반씩 그려집니다{/* src: src/components/viz/LJMolecularDynamics.tsx (periodic copies near the edges) */}. 다음으로 **밀도 ρ\***를 0.8까지 올리세요. 상자가 가장 작은 이 설정에서도 한 변은 6.71 σ라 $L/2$ = 3.35 σ가 절단 반경 2.5 σ보다 큽니다{/* src: 유도 — L = √(N/ρ) = √(36/0.8) = 6.708; r_c = 2.5 는 src/lib/physics/lj.ts LJ_RC */}. 마지막으로 g(r) 그래프의 가로축이 어디서 끝나는지 확인하세요.
+아래 위젯은 주기 경계 상자 안의 2차원 레너드–존스 유체이며, 거리를 최소 영상 규약으로 잽니다{/* src: src/lib/physics/lj.ts (minimumImage, computeForces) */}. **입자 수 N**이 36인 상태에서 위젯이 재생되면(멈춰 있으면 **시작**), 상자 오른쪽 끝으로 나가는 입자 하나를 눈으로 따라가 왼쪽 끝에서 다시 나타나는지 보세요. 상자 가장자리에 걸친 입자는 양쪽에 반씩 그려집니다{/* src: src/components/viz/LJMolecularDynamics.tsx (periodic copies near the edges) */}. 다음으로 **밀도** 슬라이더를 0.8까지 올리세요. 상자가 가장 작은 이 설정에서도 한 변은 6.71 σ라 $L/2$ = 3.35 σ가 절단 반경 2.5 σ보다 큽니다{/* src: 유도 — L = √(N/ρ) = √(36/0.8) = 6.708; r_c = 2.5 는 src/lib/physics/lj.ts LJ_RC */}. 마지막으로 g(r) 그래프의 가로축이 3.35 σ 근처, 곧 $L/2$에서 끝나는지 확인하세요{/* src: src/components/viz/LJMolecularDynamics.tsx (createRdf(L, 50)), src/lib/physics/lj.ts (rMax = L/2) */}.
 
 <LJMolecularDynamics client:visible n={36} question="상자 가장자리를 지나는 입자는 어디로 가나요? 밀도를 올려 상자를 작게 하면 g(r) 그래프의 가로축 끝은 어떻게 바뀌나요?" />
 
@@ -97,11 +157,11 @@ $$
 
 ## 계산화학 실무에서는
 
-용액, 액체, 생체 분자의 MD는 거의 언제나 주기 경계에서 돌립니다. 물 상자에 단백질을 넣을 때는 단백질과 상자 면 사이에 일정한 두께의 물층을 두어 단백질이 자기 복사본과 가까워지지 않게 하고, 절단 반경과 상자 크기를 함께 점검합니다. 결정의 [[periodic-dft|주기 DFT]] 계산은 단위 세포 자체가 주기 경계이며, 파동함수의 주기성은 [[bloch-theorem|블로흐 정리]]가 다룹니다.
+용액, 액체, 생체 분자의 MD는 대개 주기 경계에서 돌립니다. 물 상자에 단백질을 넣을 때는 단백질과 상자 면 사이에 일정한 두께의 물층을 두어 단백질이 자기 복사본과 가까워지지 않게 하고, 절단 반경과 상자 크기를 함께 점검합니다. 결정의 [[periodic-dft|주기 DFT]] 계산은 단위 세포 자체가 주기 경계이며, 파동함수의 주기성은 [[bloch-theorem|블로흐 정리]]가 다룹니다.
 
 - **상자가 작음**: $r_c$ 조건을 지켜도 단백질이 접히거나 막이 휘는 것처럼 상자보다 큰 운동은 억눌립니다. 결과가 상자 크기에 의존하는지 확인합니다.
 - **기울어진 상자**: 삼사정계(triclinic) 상자에서는 성분별 반올림만으로 가장 가까운 복사본을 놓칠 수 있어, 프로그램은 상자 모양에 맞는 조건을 따로 둡니다.
-- **진짜 고립계**: 기체 분자 하나나 표면 하나처럼 주기성이 없는 계를 주기 코드로 계산하면, 복사본끼리 상호작용하지 않도록 진공층을 충분히 넣어야 합니다([[surface-slab-model|표면 슬랩 모형]]).
+- **진짜 고립계**: 기체 분자 하나처럼 주기성이 없는 계나, 표면처럼 한 방향으로 주기성이 없는 계를 주기 코드로 계산하면 복사본끼리 상호작용하지 않도록 그 방향에 진공층을 충분히 넣어야 합니다([[surface-slab-model|표면 슬랩 모형]]).
 - **용매를 원자로 다루지 않아도 될 때**: 용매 효과의 평균만 필요하면 상자 없이 연속체로 근사하는 [[solvation-models|용매화 모형]]이 훨씬 쌉니다.
 
 ## 흔한 오해
@@ -121,7 +181,7 @@ $$
   question="위젯의 기본 설정(입자 64개, 밀도 ρ* = 0.5 σ⁻²)에서 정사각형 상자의 한 변은 L = √(N/ρ)입니다. 최소 영상 규약에서 쓸 수 있는 절단 반경의 상한 L/2는?"
   options={['약 2.5 σ', '약 5.66 σ', '약 8.0 σ', '약 11.3 σ']}
   answer={1}
-  explanation="L = √(64/0.5) = √128 = 11.31 σ이므로 L/2 = 5.66 σ입니다. 위젯이 쓰는 r꜀ = 2.5 σ는 이 상한 안에 있습니다. 11.3 σ는 L 자체입니다."
+  explanation="L = √(64/0.5) = √128 = 11.31 σ이므로 L/2 = 5.66 σ입니다. 위젯이 쓰는 r_c = 2.5 σ는 이 상한 안에 있습니다. 11.3 σ는 L 자체입니다."
 />
 
 <Quiz
@@ -142,7 +202,7 @@ $$
     '에너지가 수렴해 더 셀 필요가 없었기 때문',
   ]}
   answer={0}
-  explanation="최소 영상 거리는 2차원에서 L/√2 = 3.54보다 클 수 없어 r꜀ = 4.0이면 모든 쌍이 들어옵니다. 하지만 같은 쌍의 다른 복사본은 세지 않으므로 모든 복사본을 더한 264개보다 적습니다. 실습의 퍼텐셜은 절단 반경에서만 끊습니다."
+  explanation="최소 영상 거리는 2차원에서 L/√2 = 3.54보다 클 수 없어 r_c = 4.0이면 모든 쌍이 들어옵니다. 하지만 같은 쌍의 다른 복사본은 세지 않으므로 모든 복사본을 더한 264개보다 적습니다. 실습의 퍼텐셜은 절단 반경에서만 끊습니다."
 />
 
 <Quiz
@@ -150,10 +210,10 @@ $$
   question="물 상자에 Na⁺ 하나만 넣고 주기 경계에서 정전기를 계산하려 합니다. 먼저 생각해야 할 문제는?"
   options={[
     '이온은 최소 영상 규약을 쓸 수 없다',
-    '상자의 알짜 전하가 0이 아니어서 복사본 전체의 정전기 합이 발산하므로 중화 처리가 필요하다',
     '레너드–존스 절단 반경을 L보다 크게 잡아야 한다',
     '주기 경계에서는 이온의 운동량이 보존되지 않는다',
+    '상자의 알짜 전하가 0이 아니어서 복사본 전체의 정전기 합이 발산하므로 중화 처리가 필요하다',
   ]}
-  answer={1}
+  answer={3}
   explanation="같은 부호의 전하가 끝없이 복제되면 정전기 에너지가 발산합니다. 프로그램은 균일한 반대 전하 배경을 더하거나 반대 이온을 넣어 중화합니다. 정전기를 복사본까지 정확히 더하는 방법은 장거리 정전기(에발트 합) 본문에서 다룹니다."
 />

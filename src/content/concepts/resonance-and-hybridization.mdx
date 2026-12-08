@@ -1,0 +1,203 @@
+---
+title: 공명과 혼성 오비탈
+titleEn: Resonance and orbital hybridization
+aliases: [공명, 공명 구조, 공명 혼성체, 혼성, 혼성 오비탈, 전자 비편재화, resonance, resonance structure, resonance hybrid, hybridization, hybrid orbital, delocalization, sp3, sp2, sp]
+level: 1
+tracks: [organic]
+summary: 공명 구조와 혼성 오비탈로 유기 분자의 결합과 전자 비편재화를 설명한다.
+prerequisites: [chemical-bonding-and-lewis-structure]
+related: [huckel-theory, stereochemistry]
+applications: [bonding-analysis, force-fields]
+contrasts: [lcao-molecular-orbitals]
+estimatedMinutes: 30
+references:
+  - text: "Clayden, Greeves & Warren, Organic Chemistry (분자 구조: 혼성 오비탈, 공액계와 전자 비편재화, 공명 구조를 그리는 규칙)"
+  - text: "Atkins & de Paula, Physical Chemistry (원자가 결합 이론: 공명과 혼성)"
+  - text: "에탄·에틸렌·아세틸렌, 포름산과 포름산 이온, 부타디엔, 벤젠의 결합 길이와 물의 오비탈 구성(PySCF): 이 사이트의 scripts/examples/resonance_and_hybridization.py, 출력 python/expected/resonance_and_hybridization.txt"
+  - text: "분자 오비탈 에너지: 이 사이트의 public/data/mo_index.json (RHF/STO-3G)"
+status: published
+reviewed: false
+---
+
+import HuckelSolver from '../../components/viz/HuckelSolver';
+import MOViewer from '../../components/viz/MOViewer';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import hybridExpected from '../../../python/expected/resonance_and_hybridization_scharacter.txt?raw';
+
+export const hybridCode = `import numpy as np
+
+# 최적화한 결합각 (RHF/def2-TZVP, python/expected/chemical_bonding_and_lewis_structure.txt)
+# (이름, 중심 원자의 결합 수, 비공유 전자쌍 수, 결합 사이 각도(도))
+ANGLES = [("CO2   O-C-O", 2, 0, 180.00), ("BF3   F-B-F", 3, 0, 120.00), ("CH4   H-C-H", 4, 0, 109.47),
+          ("NH3   H-N-H", 3, 1, 108.17), ("H2O   H-O-H", 2, 2, 106.51)]
+
+def s_fraction(theta_deg):
+    # 같은 결합 혼성 오비탈 둘이 직교하려면 s + (1 - s) cos(theta) = 0 이어야 합니다.
+    c = np.cos(np.radians(theta_deg))
+    return -c / (1.0 - c)
+
+print("분자          결합 혼성의 s 성분   p/s 비      비공유쌍 혼성의 s 성분")
+for name, nbond, nlone, theta in ANGLES:
+    s = s_fraction(theta)
+    ratio = (1.0 - s) / s
+    lone = f"{(1.0 - nbond * s) / nlone:.4f}" if nlone else "-"
+    print(f"{name:<12}  {s:8.4f}          {ratio:6.3f}      {lone}")
+
+# 탄소 혼성의 s 성분과 C-H 결합 길이 (RHF/def2-TZVP, python/expected/resonance_and_hybridization.txt)
+s_c = np.array([0.25, 1.0 / 3.0, 0.5])
+r_ch = np.array([1.0836, 1.0750, 1.0551])
+slope, intercept = np.polyfit(s_c, r_ch, 1)
+print()
+print("탄소   s 성분   C-H 길이(Å)")
+for lab, s, r in zip(["sp3 (에탄)", "sp2 (에틸렌)", "sp (아세틸렌)"], s_c, r_ch):
+    print(f"{lab:<12} {s:6.3f}   {r:.4f}")
+print(f"세 점을 직선으로 맞춘 기울기: s 성분이 0.1 늘 때 C-H 길이 {slope * 0.1:+.4f} Å")
+
+# 바꿔 보기
+#   NH3 의 각을 109.47 로 바꾸면 비공유쌍 혼성의 s 성분은 어떻게 되나요?
+#   H2O 의 각을 90.0 으로 바꾸면 s 성분과 p/s 비는 어떻게 되나요?
+`;
+
+## 왜 중요한가
+
+공명(resonance)과 혼성(hybridization)은 한 가지 [[chemical-bonding-and-lewis-structure|루이스 구조]]로는 설명되지 않는 분자를 말로 풀기 위한 두 모형입니다. 공명은 전자가 여러 원자에 걸쳐 퍼져 있다는 사실을, 혼성은 한 원자의 결합이 왜 특정 각도로 뻗는지를 설명합니다. 계산화학에서는 혼성으로 중심 원자의 모양을 정해 초기 3차원 구조를 만들고, 공명 구조가 여럿 그려지는 분자는 한 구조만 입력해도 계산이 비편재화를 스스로 찾아내므로 결과를 읽는 언어로 공명을 씁니다. 이 두 모형은 뒤에 나오는 [[aromaticity|방향족성]]과 반응 메커니즘의 바탕입니다.
+
+## 직관으로 이해하기
+
+코뿔소를 한 번도 본 적 없는 사람에게 "유니콘과 용을 섞은 동물"이라고 설명한다고 해 보세요. 코뿔소는 어느 순간 유니콘이었다가 용이었다가 하지 않고, 처음부터 끝까지 한 가지 동물입니다. 설명에 쓴 두 그림은 실제 동물이 아니라 말로 옮기기 위한 도구입니다. 공명 구조(resonance structure)가 이와 같습니다. 비유와 달리 공명 구조는 각각 전자 배치가 정해진 기준점이어서 기여하는 비중을 따질 수 있습니다.
+
+- 공명 구조는 **원자의 위치는 그대로 두고 전자만 옮겨 그린** 루이스 구조들이고, 양쪽 화살표로 이어 씁니다. 실제 분자는 이 구조 사이를 오가지 않고 하나의 비편재화된 전자 분포를 가집니다.
+- 그 증거가 결합 길이입니다. 공명으로 설명되는 분자는 결합 길이가 단일 결합과 이중 결합 사이의 값이거나 서로 같습니다.
+- **혼성**은 한 원자의 s와 p 오비탈을 섞어 같은 모양의 새 오비탈을 만들어 결합 방향에 맞추는 모형입니다. 네 방향의 sp³, 평면 세 방향의 sp²(+ 수직 p 하나), 일직선 두 방향의 sp(+ 수직 p 둘)가 있습니다.
+- 이 숫자는 이웃의 수로 셉니다. 한 원자에 붙은 원자 수와 비공유 전자쌍 수의 합이 4, 3, 2이면 각각 sp³, sp², sp로 봅니다.
+- 혼성은 계산의 결과가 아니라 **해석의 틀**입니다. 분자 전체의 오비탈을 계산하면 혼성 오비탈이 그대로 나오지 않습니다.
+
+## 수식으로 보기
+
+혼성 오비탈은 s와 p 오비탈의 선형 결합이고, 규격화를 위해 s 성분을 $s$라 하면 p 성분은 $1-s$입니다.
+
+$$
+h = \sqrt{s}\,\phi_{2s} + \sqrt{1-s}\,\phi_{2p}
+$$
+
+- sp³는 $s = 1/4$, sp²는 $s = 1/3$, sp는 $s = 1/2$입니다.
+- 같은 모양의 혼성 둘이 각도 $\theta$를 이루려면 서로 직교해야 하고, 그 조건에서 다음이 나옵니다.
+
+$$
+s + (1-s)\cos\theta = 0, \qquad s = \frac{-\cos\theta}{1-\cos\theta}
+$$
+
+$\theta = 109.47°$이면 $s = 1/4$, $120°$이면 $1/3$, $180°$이면 $1/2$입니다. 각도를 알면 s 성분을 거꾸로 알 수 있고, s 성분이 클수록 오비탈이 핵 쪽으로 오그라들어 결합이 짧아집니다.
+
+계산한 결합각과 결합 길이는 이 모형과 방향이 일치합니다. RHF/def2-TZVP 최적 구조에서 H–C–C 각은 에탄 111.62°, 에틸렌 121.67°, 아세틸렌 180.00°이고, C–H 길이는 1.0836, 1.0750, 1.0551 Å, C–C 길이는 1.5387, 1.3140, 1.1803 Å입니다{/* src: python/expected/resonance_and_hybridization.txt ([hybrid]) */}.
+
+공명 쪽 증거도 같은 계산에서 읽을 수 있습니다.
+
+| 분자 | 결합 | 길이 (Å) |
+|---|---|---|
+| 포름산 | C=O / C–OH | 1.1754 / 1.3190 |
+| 포름산 이온 | C–O 둘 | 1.2269 / 1.2269 |
+| 1,3-부타디엔 | C1=C2 / C2–C3 | 1.3193 / 1.4643 |
+| 벤젠 | C–C 여섯 | @@BZ@@ |
+| 에탄, 에틸렌 | C–C, C=C | 1.5387, 1.3140 |
+
+{/* src: python/expected/resonance_and_hybridization.txt ([resonance], [hybrid]) */}
+
+포름산 이온의 두 C–O 길이는 포름산의 C=O와 C–OH 사이에서 서로 같습니다. 부타디엔의 가운데 결합은 에탄의 C–C보다 0.0744 Å 짧고{/* src: 유도 — 1.5387 − 1.4643 */}, 벤젠은 여섯 결합이 모두 같은 길이입니다.
+
+<Deeper level={2} title="직교 조건에서 결합각과 s 성분의 관계 유도하기">
+
+1. 같은 모양의 혼성 둘을 $h_1 = \sqrt{s}\,\phi_{2s} + \sqrt{1-s}\,\phi_{2p,1}$, $h_2 = \sqrt{s}\,\phi_{2s} + \sqrt{1-s}\,\phi_{2p,2}$라 합니다. $\phi_{2p,i}$는 각 결합 방향을 향한 p 오비탈입니다.
+2. 겹침 $\langle h_1 \vert h_2 \rangle$을 계산하면 s끼리의 겹침이 $s$, p끼리의 겹침이 $(1-s)\cos\theta$입니다. s와 p는 서로 직교하므로 섞인 항은 0입니다. 두 방향 p 오비탈의 겹침이 두 방향 사이각의 코사인이기 때문입니다.
+3. 두 혼성이 직교해야 하므로 $s + (1-s)\cos\theta = 0$이고, $s$에 대해 풀면 위의 식이 나옵니다.
+4. 중심 원자의 혼성 오비탈 전체가 s 하나를 나누어 가지므로 s 성분의 합은 1입니다. 결합 혼성의 s 성분이 $1/4$보다 작으면 남은 s가 비공유쌍 혼성으로 가서 비공유쌍의 s 성분이 $1/4$보다 커집니다. 코드의 마지막 열이 이 값입니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+먼저 공명을 봅니다. 풀이기에서 **분자**를 알릴로, **π 전자 수**를 2개(양이온)로 두고 **MO 선택**에서 ψ1을 고르세요. 세 탄소의 원 가운데 양 끝 두 개의 크기가 같고 가운데가 더 큽니다. 계수는 1/2, 1/√2, 1/2로 이 오비탈에 전자 2개가 있으면 양 끝 탄소의 전자 밀도가 각각 0.5가 되어, 양전하가 한 끝에 있지 않고 두 끝에 +0.5씩 나뉩니다{/* src: 유도 — 밀도 = 2 × c², c = 1/2, 1/√2, 1/2 (휘켈 이론) */}. 이어서 ψ2를 골라 가운데 탄소의 계수가 0인지 확인하세요.
+
+<HuckelSolver client:visible initialMolecule="allyl" />
+
+다음은 혼성의 한계를 봅니다. 아래 뷰어에서 물의 **오비탈**을 HOMO와 HOMO-1로 번갈아 고르세요. 혼성 모형은 두 비공유 전자쌍이 같다고 하지만, 선택 목록의 에너지는 −0.3912 Ha와 −0.4529 Ha로 서로 다르고{/* src: public/data/mo_index.json (h2o HOMO, HOMO-1, RHF/STO-3G) */}, 두 오비탈의 모양도 다릅니다.
+
+<MOViewer client:visible molecule="h2o" orbital="HOMO" molecules={['h2o', 'ethylene']} />
+
+## 코드로 확인하기
+
+코드는 계산한 결합각에서 중심 원자 혼성의 s 성분을 구합니다. CO₂는 0.5(sp), BF₃는 0.3333(sp²), CH₄는 0.25(sp³)로 나옵니다. NH₃와 H₂O는 결합 혼성의 s 성분이 0.2377, 0.2213으로 0.25보다 작아서, 남은 s가 비공유쌍 혼성에 가 0.2869, 0.2787이 됩니다{/* src: python/expected/resonance_and_hybridization_scharacter.txt */}. 이는 비공유쌍이 s 성분이 큰, 곧 핵에 가까운 오비탈을 쓴다는 해석입니다. 아래쪽은 탄소의 s 성분이 0.25, 0.333, 0.5로 늘 때 C–H 길이가 1.0836, 1.0750, 1.0551 Å로 줄어드는 것을 보여 줍니다. 이 구조는 모두 혼성을 가정한 해석이며 각도에서 거꾸로 추정한 값입니다.
+
+<PyRunner client:visible code={hybridCode} expected={hybridExpected} title="결합각에서 혼성의 s 성분 구하기" />
+
+## 계산화학 실무에서는
+
+혼성은 초기 구조를 만들 때 씁니다. 중심 원자에 붙은 원자 수와 비공유쌍 수의 합으로 sp³, sp², sp를 정하고 결합각 109.5°, 120°, 180°를 초기값으로 줍니다. 힘장의 원자 유형도 같은 방식으로 sp³ 탄소, sp² 탄소 등으로 나뉩니다([[force-fields]]). 공명 구조는 계산 입력에 쓰이지 않습니다. 한 구조의 좌표만 주면 SCF가 비편재화된 전자 분포를 찾으므로, 공명은 결과를 해석하는 말로 씁니다.
+
+다음 경우에는 모형이 맞지 않습니다.
+
+- **혼성은 계산의 산물이 아닙니다**: 물에서 계산한 두 비공유쌍 오비탈의 에너지가 다릅니다. 분자 전체 오비탈은 [[lcao-molecular-orbitals|LCAO]]에서 얻으며 혼성 오비탈은 그 전자를 다른 방식으로 묶어 본 그림입니다.
+- **각도에서 거꾸로 구한 혼성은 모형 값입니다**: 위 s 성분은 두 혼성이 같고 결합이 정확히 결합 방향을 향한다는 가정 위에 있습니다.
+- **공명 구조의 비중**: 어느 구조가 얼마나 기여하는지는 규칙으로 어림하며, 정량적으로는 [[bonding-analysis|결합 분석]]처럼 따로 정의된 방법으로 구합니다.
+- **π 전자 수 계산**: 공명 에너지나 비편재화 에너지는 [[huckel-theory|휘켈 이론]]이나 실제 계산으로 구하며, 구조를 몇 개 그리느냐로 정하지 않습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="공명하는 분자는 여러 구조 사이를 빠르게 오간다">
+공명 구조는 분자의 실제 상태가 아니라 전자 분포를 말로 옮기기 위한 그림입니다. 실제 분자는 하나의 전자 분포를 가지고, 위 표의 포름산 이온처럼 두 C–O 길이가 같은 값으로 나타납니다. 오가는 것이 있다면 길이가 번갈아 바뀔 것입니다.
+</Callout>
+
+<Callout type="misconception" title="모든 공명 구조는 같은 비중으로 기여한다">
+구조가 서로 동등할 때만 비중이 같습니다. 포름산 이온은 두 구조가 같아서 C–O 길이가 같지만, 포름산은 두 구조가 같지 않아서 C=O 1.1754 Å와 C–OH 1.3190 Å로 다릅니다. 옥텟이 채워지고 형식 전하가 작은 구조의 비중이 큽니다.
+</Callout>
+
+<Callout type="misconception" title="혼성 오비탈은 분자 안에 실제로 존재하는 오비탈이다">
+혼성은 결합 방향에 맞춰 s와 p를 섞은 모형입니다. 물의 두 비공유쌍이 같다고 보는 sp³ 그림과 달리, 계산한 HOMO와 HOMO-1의 에너지는 −0.3912 Ha와 −0.4529 Ha로 다릅니다. 실제 계산이 내놓는 분자 오비탈과 같은 대상이 아닙니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="같은 모양의 혼성 오비탈 둘이 109.47°를 이룰 때 s 성분은? (s + (1 − s)cosθ = 0)"
+  options={['0.25', '0.33', '0.50', '0.75']}
+  answer={0}
+  explanation="cos 109.47° = −1/3이므로 s − (1 − s)/3 = 0에서 s = 1/4입니다. 0.33은 120°(sp²), 0.50은 180°(sp)의 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="계산한 포름산 이온의 두 C–O 길이가 1.2269 Å로 같습니다. 이 결과가 뜻하는 것은?"
+  options={[
+    '두 구조 사이를 분자가 빠르게 오간다',
+    '단일 결합과 이중 결합이 번갈아 나타난다',
+    '두 공명 구조가 같은 비중으로 기여하는 하나의 비편재화된 전자 분포이다',
+    'C 원자가 sp³ 혼성이다',
+  ]}
+  answer={2}
+  explanation="두 구조가 서로 동등하므로 두 결합이 같습니다. 전자는 하나의 분포로 퍼져 있으며 오가는 것이 아닙니다. 평면 구조와 이 길이는 C가 sp² 쪽임을 가리킵니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력에서 H₂O의 비공유쌍 혼성의 s 성분은 0.2787로 sp³의 0.25보다 큽니다. 결합 혼성의 s 성분은 0.2213입니다. 알맞은 해석은?"
+  options={[
+    '결합 혼성이 sp³보다 p 성분이 많고, 남은 s가 비공유쌍으로 간다',
+    '물의 결합각이 sp³의 109.47°보다 크기 때문이다',
+    '비공유쌍은 s 성분이 전혀 없다',
+    '물은 sp² 혼성이다',
+  ]}
+  answer={0}
+  explanation="계산한 H–O–H 각 106.51°가 109.47°보다 작으므로 결합 혼성의 s 성분이 0.25보다 작습니다. 중심 원자의 s 합은 1이므로 모자란 만큼이 비공유쌍으로 갑니다. 각이 크면 반대 결과가 나옵니다."
+/>
+
+<Quiz
+  client:visible
+  question="알릴 양이온(π 전자 2개)에서 양전하는 어디에 있나요? (ψ1의 계수는 1/2, 1/√2, 1/2, 전자 밀도 = 2c²)"
+  options={['가운데 탄소에 +1', '양 끝 탄소에 각각 +0.5', '한쪽 끝 탄소에 +1', '세 탄소에 +1/3씩']}
+  answer={1}
+  explanation="끝 탄소의 π 전자 밀도는 2 × (1/2)² = 0.5이므로 π 전자 한 개를 낸 탄소는 +0.5입니다. 가운데는 2 × (1/√2)² = 1.0이므로 +0입니다. 한 끝에 +1이라는 답은 공명 구조 하나를 실제로 본 해석입니다."
+/>
