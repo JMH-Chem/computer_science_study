@@ -1,0 +1,280 @@
+---
+title: 전이상태 이론
+titleEn: Transition state theory
+aliases: [TST, 활성화 착물 이론, 변분 전이상태 이론, VTST, activated complex theory, variational transition state theory]
+level: 3
+tracks: [physical-chemistry]
+summary: 반응물과 활성화 착물 사이의 준평형을 가정해 반응 속도 상수를 계산하는 이론.
+prerequisites: [transition-state, statistical-thermochemistry]
+related: [chemical-equilibrium, kinetic-isotope-effect, quantum-tunneling]
+applications: [reaction-mechanism-calculation, enzyme-mechanism, selectivity-prediction]
+contrasts: [chemical-kinetics]
+estimatedMinutes: 50
+references:
+  - text: "H. Eyring, Journal of Chemical Physics 3, 107 (1935) (활성화 착물 이론과 아이링 식)"
+  - text: "E. Wigner, Zeitschrift für physikalische Chemie B 19, 203 (1932) (장벽 꼭대기의 양자 보정, 위그너 보정)"
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach (화학 반응 속도론과 전이상태 이론, 분배함수로 쓴 속도 상수)"
+  - text: "Cramer, Essentials of Computational Chemistry (전이상태 이론, 표준 상태와 속도 상수의 단위)"
+  - text: "HCN 이성질화의 전이상태 이론 계산(HF/6-31G(d), PySCF): 이 사이트의 scripts/examples/transition_state_theory_hcn.py, 출력 python/expected/transition_state_theory_hcn.txt, 구조는 public/data/hcn_isomerization.json"
+status: published
+reviewed: false
+---
+
+import BoltzmannPopulation from '../../components/viz/BoltzmannPopulation';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import tstExpected from '../../../python/expected/transition_state_theory_tst.txt?raw';
+
+export const tstCode = `import numpy as np
+
+# 상수 (SI). k_B, h, N_A 는 정의값, 원자 질량 단위는 CODATA 2018
+KB, H, NA = 1.380649e-23, 6.62607015e-34, 6.02214076e23
+C = 2.99792458e10                  # 빛의 속도, cm/s
+AMU = 1.66053906660e-27            # kg
+P0 = 101325.0                      # 1 atm, Pa
+T = 298.15
+
+# HF/6-31G(d) 계산 결과 (python/expected/transition_state_theory_hcn.txt)
+mass = 27.0260                                   # amu (HCN과 TS가 같음)
+B_hcn = 1.5333                                   # 선형 HCN의 회전 상수, cm^-1
+ABC_ts = [13.9198, 1.8736, 1.6513]               # 굽은 TS의 회전 상수, cm^-1
+nu_hcn = [887.6, 887.6, 2436.4, 3677.2]          # HCN 진동수, cm^-1 (굽힘 2개가 축퇴)
+nu_ts = [2238.3, 2858.7]                         # TS 진동수, 허수 1227.0i 는 뺍니다
+nu_imag = 1227.0
+dE = 52.1585                                     # 전자 에너지 장벽, kcal/mol
+
+kT = KB * T
+RT = kT * NA / 4184                              # kcal/mol
+
+def q_trans(m):
+    # 분자 하나의 병진 분배함수, 부피 V = kT/p (1 atm 표준 상태)
+    return (2 * np.pi * m * AMU * kT / H**2) ** 1.5 * kT / P0
+
+def q_vib(nus):
+    x = H * C * np.array(nus) / kT
+    return np.prod(1 / (1 - np.exp(-x)))         # 각 모드의 v = 0 을 에너지 0 으로
+
+def zpe(nus):
+    return 0.5 * H * C * sum(nus) * NA / 4184    # kcal/mol
+
+q_rot_hcn = kT / (H * C * B_hcn)                 # 선형, 대칭수 1
+q_rot_ts = np.sqrt(np.pi) * (kT / (H * C)) ** 1.5 / np.sqrt(np.prod(ABC_ts))
+
+r_tr = q_trans(mass) / q_trans(mass)
+r_rot = q_rot_ts / q_rot_hcn
+r_vib = q_vib(nu_ts) / q_vib(nu_hcn)
+dE0 = dE + zpe(nu_ts) - zpe(nu_hcn)
+k = kT / H * r_tr * r_rot * r_vib * np.exp(-dE0 / RT)
+
+print(f"q_rot: HCN {q_rot_hcn:.2f}, TS {q_rot_ts:.2f}  -> 비 {r_rot:.3f}")
+print(f"q_vib: HCN {q_vib(nu_hcn):.5f}, TS {q_vib(nu_ts):.5f}  -> 비 {r_vib:.4f}")
+print(f"q_trans 비 {r_tr:.1f} (질량이 같아 상쇄)")
+print(f"dE0 = {dE} + ({zpe(nu_ts):.3f} - {zpe(nu_hcn):.3f}) = {dE0:.3f} kcal/mol")
+print(f"k = (kT/h) x {r_tr * r_rot * r_vib:.3f} x exp(-dE0/RT) = {k:.3e} s^-1")
+dG = dE0 - RT * np.log(r_tr * r_rot * r_vib)
+print(f"같은 값을 주는 dG = dE0 - RT ln(q비) = {dG:.3f} kcal/mol")
+
+u = H * C * nu_imag / kT
+print(f"위그너 kappa = 1 + u^2/24 = {1 + u**2 / 24:.3f}  (u = {u:.3f})")
+
+# 표준 상태: 이분자 반응 A + B -> TS (n = 2), 예로 든 dG(1 atm 기준) = 20.0 kcal/mol
+dG_atm = 20.0
+c_atm = P0 / (KB * NA * T) / 1000                # 1 atm 이상 기체의 농도, mol/L
+k_M = kT / H * (1 / c_atm) * np.exp(-dG_atm / RT)
+dG_M = dG_atm - RT * np.log(1 / c_atm)           # 같은 반응을 1 mol/L 기준으로 쓴 dG
+print()
+print(f"c(1 atm) = {c_atm:.5f} mol/L, RT ln(1/c) = {RT * np.log(1 / c_atm):.3f} kcal/mol")
+print(f"이분자: dG(1 atm) = {dG_atm} -> k = {k_M:.3e} L mol^-1 s^-1, dG(1 M) = {dG_M:.3f} kcal/mol")
+print(f"  (c 인자 없이 exp(-dG(1 atm)/RT)만 쓰면 {kT / H * np.exp(-dG_atm / RT):.3e}, {1 / c_atm:.3f}배 작음)")
+
+# 바꿔 보기
+#   T = 1000.0 으로 바꾸면 회전 분배함수 비와 위그너 kappa 가 어떻게 변하나요?
+#   nu_hcn 의 굽힘 진동수 887.6 을 반으로 줄이면 k 는 커지나요, 작아지나요?
+#   dG_atm 을 바꿔도 dG(1 atm) - dG(1 M) 이 일정한 이유는 무엇일까요?
+`;
+
+## 왜 중요한가
+
+전이상태 이론(transition state theory, TST)은 반응물과 [[transition-state|전이상태]]에 있는 분자 집단이 평형에 있다고 가정해 반응 속도 상수를 계산하는 이론입니다. 양자화학 계산이 주는 것은 정류점의 에너지, 구조, 진동수입니다. 이것을 [[statistical-thermochemistry|분배함수]]에 넣고 이 이론을 거쳐야 [[chemical-kinetics|속도 법칙]]의 속도 상수, 곧 실험과 비교할 수 있는 숫자가 됩니다. 메커니즘 계산에서 "어느 경로가 빠른가"를 판단하는 근거가 대부분 이 식에서 나옵니다.
+
+## 직관으로 이해하기
+
+고개 위 다리를 건너는 차량 수를 세는 상황을 떠올려 보세요. 1초에 건너는 차량 수는 "지금 다리 위에 있는 차량 수"와 "한 대가 다리를 다 건너는 빈도"의 곱입니다. 전이상태 이론은 이 두 인자를 따로 구합니다.
+
+- **다리 위의 분자 수**는 반응물과 평형을 이룬다고 봅니다. 그러면 [[boltzmann-distribution|볼츠만 분포]]와 분배함수만으로 셀 수 있습니다. 이것이 준평형(quasi-equilibrium) 가정입니다.
+- **건너는 빈도**는 반응 좌표 방향의 운동에서 나옵니다. 계산해 보면 분자의 질량이나 장벽 모양과 무관하게 온도만의 함수가 됩니다.
+- 한 번 넘은 분자는 돌아오지 않는다고 셉니다. 실제로 되돌아오는 분자가 있으면 이론값은 실제보다 큽니다.
+- 넘는 방식은 고전적입니다. 가벼운 수소가 장벽을 [[quantum-tunneling|터널링]]하면 이론값이 실제보다 작아질 수 있습니다.
+
+비유와 달리 분자에게는 정해진 차선이 없습니다. 어느 위치를 "다리"로 정하느냐(분할면의 위치)가 결과를 바꾸며, 이 선택이 변분 전이상태 이론의 출발점입니다.
+
+## 수식으로 보기
+
+### 아이링 식과 분배함수 식
+
+반응 분자 수가 $n$인 반응($n=1$ 단분자, $n=2$ 이분자)의 속도 상수는 다음과 같습니다.
+
+$$
+k = \kappa\,\frac{k_B T}{h}\,(c^\circ)^{1-n}\exp\!\left(-\frac{\Delta G^{\ddagger\circ}}{RT}\right)
+$$
+
+$$
+k = \kappa\,\frac{k_B T}{h}\,\frac{\tilde q^{\ddagger}}{\prod_{i=1}^{n}\tilde q_i}\,\exp\!\left(-\frac{\Delta E_0}{k_B T}\right)
+$$
+
+- $\kappa$: 전달 계수(transmission coefficient). 기본 TST는 1입니다.
+- $c^\circ$: 표준 농도. $\Delta G^{\ddagger\circ}$는 이 표준 상태에서의 활성화 자유 에너지입니다. 단위는 $k$가 s⁻¹·(농도)$^{1-n}$입니다.
+- $\tilde q = q/V$: 단위 부피당 분자 분배함수. $\tilde q^{\ddagger}$에서는 반응 좌표 한 자유도를 뺍니다.
+- $\Delta E_0$: 영점 에너지(ZPE)를 포함한 0 K 장벽.
+
+단분자 반응은 $(c^\circ)^0 = 1$이라 표준 상태를 어떻게 잡아도 $k$와 $\Delta G^{\ddagger\circ}$가 같습니다. 이분자 반응은 다릅니다. 기체상 계산의 1 atm 표준 상태는 298.15 K에서 0.04087 mol/L에 해당합니다{/* src: python/expected/transition_state_theory_tst.txt (c(1 atm)) */}. 그래서 1 mol/L 기준 장벽은 1 atm 기준보다 $RT\ln(1/c)$ = 1.894 kcal/mol 낮습니다{/* src: python/expected/transition_state_theory_tst.txt; statistical-thermochemistry 본문의 표준 상태 보정과 같은 값 (python/expected/thermo_h2o_vib.txt) */}.
+
+<Deeper level={3} title="준평형 가정에서 아이링 식까지">
+
+1. 반응물 A, B와 활성화 착물 ‡가 평형에 있다고 둡니다. [[statistical-ensemble|통계역학]]의 평형 상수 식으로 착물의 농도를 씁니다.
+
+$$
+\frac{[\ddagger]}{[\mathrm{A}][\mathrm{B}]} = \frac{\tilde q^{\ddagger}_{\text{full}}}{\tilde q_\mathrm{A}\tilde q_\mathrm{B}}\,e^{-\Delta E_0/k_BT}
+$$
+
+2. 꼭대기 근처 길이 $\delta$ 구간에서 반응 좌표 운동을 질량 $\mu$의 자유 병진으로 봅니다. 이 한 자유도의 분배함수를 떼어 냅니다.
+
+$$
+\tilde q^{\ddagger}_{\text{full}} = \tilde q^{\ddagger}\cdot\frac{(2\pi\mu k_BT)^{1/2}\,\delta}{h}
+$$
+
+3. 구간을 앞으로 빠져나가는 빈도는 앞쪽으로 움직이는 절반의 평균 속력을 $\delta$로 나눈 값입니다.
+
+$$
+\nu = \frac{1}{\delta}\left(\frac{k_BT}{2\pi\mu}\right)^{1/2}
+$$
+
+4. 속도 $=\nu[\ddagger]$에서 2와 3을 곱하면 $\mu$와 $\delta$가 지워지고 $k_BT/h$만 남습니다. 이것이 분배함수 식입니다.
+5. 반응 좌표를 뺀 평형 상수를 표준 상태로 쓰면 $K^{\ddagger}_c = K^{\ddagger\circ}(c^\circ)^{1-n}$이고, $-RT\ln K^{\ddagger\circ} = \Delta G^{\ddagger\circ}$를 넣으면 아이링 식이 됩니다.
+
+</Deeper>
+
+### HCN → HNC의 단계별 계산
+
+전이상태 본문에서 찾은 안장점과 HCN 극소에서 RRHO 분배함수를 구했습니다. 장벽은 스캔 최대점이 아니라 전이상태 최적화 값 52.1585 kcal/mol입니다{/* src: python/expected/transition_state_theory_hcn.txt (electronic barrier, meta.ts.relEnergy와 같음) */}.
+
+| 양 (TS/HCN) | 298.15 K | 1000 K |
+|---|---|---|
+| 병진 분배함수 비 | 1.00000 | 1.00000 |
+| 회전 분배함수 비 | 5.9614 | 10.9177 |
+| 진동 분배함수 비 | 0.97261 | 0.53147 |
+| $\Delta E_0$ (kcal/mol) | 48.1674 | 48.1674 |
+| $k_\text{TST}$ (s⁻¹) | 1.777×10⁻²² | 3.595×10³ |
+| 위그너 $\kappa$ | 2.461 | 1.130 |
+
+{/* src: python/expected/transition_state_theory_hcn.txt (ratio TS/HCN, dE0, k_TST, Wigner) */}
+
+- 병진은 두 구조의 질량이 같아 지워집니다.
+- 선형인 HCN은 회전 자유도가 2개이고, 굽은 TS는 3개입니다. HCN의 축퇴된 굽힘 진동 887.6 cm⁻¹ 두 개 중 하나는 TS에서 회전이 되고 다른 하나는 반응 좌표가 됩니다{/* src: python/expected/transition_state_theory_hcn.txt (HCN frequencies 887.6 x 2; TS 3 rotational constants) */}. 회전 비가 1보다 크고 진동 비가 1보다 작은 까닭입니다.
+- ZPE가 장벽을 52.1585에서 48.1674 kcal/mol로 3.991 kcal/mol 낮춥니다{/* src: python/expected/transition_state_theory_hcn.txt (dE0 line); 차는 유도 */}. 같은 $k$를 주는 $\Delta G^{\ddagger}$는 47.1261 kcal/mol이고, PySCF 열화학 결과로 구한 아이링 값과 비가 1.000000입니다{/* src: python/expected/transition_state_theory_hcn.txt (pyscf thermo dG, ratio to k_TST) */}.
+
+전자 에너지 장벽을 그대로 넣은 전이상태 본문의 어림 3.64×10⁻²⁶ s⁻¹보다{/* src: python/expected/ts_eyring.txt */} 이 값은 4,882배 큽니다{/* src: 유도 — 1.777e-22 / 3.64e-26 = 4882 */}.
+
+### 전달 계수, 재교차, 변분 TST
+
+$\kappa$는 기본 TST가 빠뜨린 두 효과를 모읍니다. 분할면을 넘었다가 되돌아오는 재교차(recrossing)는 $\kappa$를 1보다 작게, 터널링은 1보다 크게 만듭니다. 위그너 보정은 장벽 꼭대기의 곡률만 쓰는 터널링의 첫 항입니다.
+
+$$
+\kappa_\text{W} = 1 + \frac{1}{24}\left(\frac{h\lvert\nu^{\ddagger}\rvert}{k_BT}\right)^2
+$$
+
+HCN의 허수 진동수 1226.9i cm⁻¹{/* src: python/expected/ts_hcn_irc.txt; 이 페이지의 계산은 JSON에 소수 다섯째 자리로 저장된 좌표를 써서 1227.0i, κ는 두 값 모두 2.461 */}에서 괄호 안의 비가 298.15 K에서 5.921입니다{/* src: python/expected/transition_state_theory_hcn.txt (Wigner u) */}. 이 식은 그 비가 1보다 작을 때의 전개라, 실온의 수소 이동에서는 크기 감각 이상을 주지 못합니다. 장벽 모양을 쓰는 보정은 [[tunneling-correction]]에서 다룹니다.
+
+<Deeper level={4} title="변분 전이상태 이론">
+
+1. 고전 역학에서 분할면을 통과하는 앞방향 흐름은 재교차까지 세므로, 어느 분할면으로 구한 TST 속도도 정확한 고전 속도보다 작지 않습니다.
+2. 그러므로 반응 경로(예: IRC)를 따라 분할면 위치 $s$를 옮기며 $k(s)$를 최소로 만드는 곳을 고르면 재교차가 가장 적은 근사가 됩니다. 이것이 변분 전이상태 이론(variational TST)입니다.
+3. $k(s)$가 최소인 곳은 경로를 따라 정의한 $\Delta G^{\ddagger}(s)$가 최대인 곳입니다. 퍼텐셜 에너지의 안장점과 꼭 같지 않으며, 장벽이 없는 결합 반응이나 높은 온도에서 차이가 커집니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+HCN의 진동 분배함수 1.02818은 대부분 굽힘 모드에서 나옵니다{/* src: python/expected/transition_state_theory_hcn.txt (q_vib HCN, 298.15 K) */}.
+
+1. **준위 간격 ΔE** 칸에 887.6을 입력하세요. 298.15 K에서 분배함수 q는 1.0140입니다{/* src: 유도 — x = 887.6 × 1.438777 / 298.15 = 4.2833, q = 1/(1 − e^−x) = 1.0140 */}. 두 굽힘 모드의 곱 1.0282가 HCN 값의 거의 전부입니다.
+2. 2238을 입력해 TS의 가장 낮은 실수 모드를 보세요. q가 1.0000으로 바닥 준위만 채워집니다.
+3. 다시 887.6을 넣고 **온도 T**를 1000 K로 올리세요. q가 1.3867로 커지는 만큼 표의 진동 비가 작아집니다{/* src: 유도 — x = 887.6 × 1.438777 / 1000 = 1.2771, q = 1.3867 */}.
+
+<BoltzmannPopulation client:visible initialMode="harm" initialSpacing={1000} />
+
+## 코드로 확인하기
+
+PySCF 출력의 회전 상수, 진동수, 장벽을 NumPy로 분배함수에 넣어 위 표의 298.15 K 열을 다시 만듭니다. 출력에서 $k$ = 1.777×10⁻²² s⁻¹와 위그너 $\kappa$ = 2.461을 확인하세요{/* src: python/expected/transition_state_theory_tst.txt */}. 아래쪽은 이분자 예입니다. 1 atm 기준 $\Delta G^{\ddagger}$ 20.0 kcal/mol을 $c^\circ$ 인자 없이 넣으면 1.359×10⁻² 이 나와, 맞는 값 0.3324 L mol⁻¹ s⁻¹보다 24.465배 작습니다{/* src: python/expected/transition_state_theory_tst.txt (이분자 줄); 1.359e-02는 python/expected/ts_eyring.txt의 20.0 kcal/mol 값과 같음 */}.
+
+<PyRunner client:visible code={tstCode} expected={tstExpected} title="분배함수에서 속도 상수까지 (HCN → HNC)" />
+
+## 계산화학 실무에서는
+
+흔한 순서는 반응물과 TS의 최적화·진동수 계산 → 높은 수준의 단일점 에너지 → RRHO 열 보정 → 아이링 식입니다. 이분자 반응은 표준 상태를 맞추고, 수소 이동은 터널링 보정을 곱합니다.
+
+- **지수 민감도**: 298.15 K에서 장벽 1.364 kcal/mol의 오차가 $k$의 10배입니다{/* src: python/expected/ts_eyring.txt (RT ln 10) */}. 전자 구조 방법의 오차가 그대로 증폭됩니다.
+- **낮은 진동수 모드**: 조화 근사는 수십 cm⁻¹ 모드의 분배함수와 엔트로피를 과대평가합니다. 준-RRHO 처방을 씁니다.
+- **형태 이성질체와 대칭수**: 반응물이 여러 형태로 존재하거나 같은 TS가 여럿이면 분배함수의 합과 반응 경로 축퇴를 따로 셉니다.
+- **헐거운 TS와 장벽 없는 반응**: 안장점이 없거나 넓고 평평하면 변분 TST가 필요합니다. 에너지가 분자 안에 고르게 퍼지지 않는 단분자 반응은 [[rrkm-theory]]로 압력 의존을 다룹니다.
+- **용액 반응**: 기체상 병진·회전 엔트로피를 그대로 쓰면 이분자 반응의 엔트로피 손실을 과대평가할 수 있습니다([[solvation-models]]).
+
+## 흔한 오해
+
+<Callout type="misconception" title="k_BT/h는 허수 진동수, 곧 반응 좌표의 진동 빈도다">
+$k_BT/h$는 반응 좌표를 자유 병진으로 보고 분배함수와 통과 빈도를 곱할 때 질량과 구간 길이가 지워져 남는 보편 인자입니다. 298.15 K에서 6.2124×10¹² s⁻¹이고{/* src: python/expected/ts_eyring.txt */} 반응과 무관합니다. 허수 진동수는 위그너 보정 같은 터널링 항에만 들어갑니다.
+</Callout>
+
+<Callout type="misconception" title="표준 상태는 평형 상수에만 영향을 주고 속도 상수와는 상관없다">
+이분자 반응의 아이링 식에는 $(c^\circ)^{-1}$이 붙습니다. 기체상 계산의 1 atm 기준 $\Delta G^{\ddagger}$를 그대로 넣고 L mol⁻¹ s⁻¹로 읽으면 24.465배 작은 값을 얻습니다. 단분자 반응에서만 표준 상태가 지워집니다.
+</Callout>
+
+<Callout type="misconception" title="위그너 보정을 곱하면 터널링이 정확히 들어간다">
+위그너 식은 장벽 꼭대기의 곡률만 쓰는 첫 항입니다. HCN 예에서는 전개 변수가 5.921로 1보다 훨씬 커 전개가 성립하는 범위를 벗어납니다. 1000 K에서는 1.765로 줄어 보정도 1.130으로 작아집니다{/* src: python/expected/transition_state_theory_hcn.txt (Wigner, 1000 K) */}.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="이분자 반응 A + B → P의 ΔG‡를 1 atm 표준 상태(298.15 K)로 계산했습니다. 1 mol/L 기준 ΔG‡로 바꾸면?"
+  options={['1.894 kcal/mol 낮아진다', '변하지 않는다', '1.894 kcal/mol 높아진다', '3.788 kcal/mol 낮아진다']}
+  answer={0}
+  explanation="화학종마다 G에 RT ln 24.465 = 1.894 kcal/mol을 더하므로 ΔG‡ = G(TS) − G(A) − G(B)는 1.894 − 2 × 1.894 = −1.894 kcal/mol 바뀝니다. '변하지 않는다'는 단분자 반응에만 맞습니다."
+/>
+
+<Quiz
+  client:visible
+  question="HCN → HNC에서 TS/HCN 회전 분배함수 비가 1보다 큰(298.15 K에서 5.96) 가장 직접적인 이유는?"
+  options={[
+    'TS가 HCN보다 무거워서',
+    '선형 HCN은 회전 자유도가 2개, 굽은 TS는 3개라서',
+    'TS의 대칭수가 HCN보다 커서',
+    'TS에 허수 진동수가 있어서',
+  ]}
+  answer={1}
+  explanation="HCN의 굽힘 진동 하나가 TS에서는 회전이 됩니다. 질량은 같아 병진 비가 1이고, 두 구조 모두 대칭수가 1입니다. 허수 모드는 반응 좌표로 떼어 내므로 회전 분배함수와 관계가 없습니다."
+/>
+
+<Quiz
+  client:visible
+  question="298.15 K에서 장벽이 52.1585 kcal/mol, ZPE가 HCN 11.2776, TS 7.2865 kcal/mol입니다. ZPE를 넣은 0 K 장벽 ΔE₀은?"
+  options={['56.1496 kcal/mol', '48.1674 kcal/mol', '52.1585 kcal/mol', '40.8809 kcal/mol']}
+  answer={1}
+  explanation="ΔE₀ = 52.1585 + (7.2865 − 11.2776) = 48.1674 kcal/mol입니다. TS의 ZPE가 더 작아 장벽이 낮아집니다. 56.1496은 ZPE 차의 부호를 반대로 더한 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="실습 출력에서 같은 k를 주는 ΔG‡가 47.126 kcal/mol로 ΔE₀ = 48.167 kcal/mol보다 작습니다. 이 차이 1.04 kcal/mol은 어디서 오나요?"
+  options={[
+    '위그너 보정 κ = 2.461',
+    '병진 분배함수의 차이',
+    '−RT ln(분배함수 비 5.798), 주로 회전 자유도가 하나 늘어난 엔트로피',
+    '1 atm에서 1 mol/L로의 표준 상태 변환',
+  ]}
+  answer={2}
+  explanation="ΔG‡ = ΔE₀ − RT ln(q비)이고 RT ln 5.798 = 0.5925 × 1.7575 = 1.04 kcal/mol입니다. 위그너 κ는 ΔG‡에 들어 있지 않고, 병진 비는 1이며, 단분자 반응이라 표준 상태 변환은 상쇄됩니다."
+/>

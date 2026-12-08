@@ -1,0 +1,274 @@
+---
+title: 기저 집합 중첩 오차와 완전 기저 외삽
+titleEn: Basis set superposition error and complete basis set extrapolation
+aliases: [BSSE, CBS 외삽, 카운터포이즈 보정, 완전 기저 집합 외삽, counterpoise correction, CBS extrapolation, complete basis set extrapolation, basis set superposition error]
+level: 3
+tracks: [electronic-structure]
+summary: 유한 기저 때문에 생기는 상호작용 에너지 오차의 보정과 완전 기저 극한으로의 외삽.
+prerequisites: [post-hf-methods, noncovalent-interaction]
+related: [basis-sets, dispersion-correction, moller-plesset-perturbation-theory]
+applications: [protein-ligand-binding, benchmarking]
+contrasts: []
+estimatedMinutes: 50
+references:
+  - text: "T. Helgaker, W. Klopper, H. Koch & J. Noga, Journal of Chemical Physics 106, 9639 (1997) (상관 에너지의 기저 집합 수렴, X⁻³ 꼴)"
+  - text: "A. Halkier, T. Helgaker, P. Jørgensen, W. Klopper, H. Koch, J. Olsen & A. K. Wilson, Chemical Physics Letters 286, 243 (1998) (Ne, N₂, H₂O에서 2점 X⁻³ 외삽)"
+  - text: "Jurečka, Šponer, Černý & Hobza, Physical Chemistry Chemical Physics 8, 1985 (2006) (S22 벤치마크, 물 이합체 기준 상호작용 에너지)"
+  - text: "Jensen, Introduction to Computational Chemistry (기저 집합 중첩 오차, 카운터포이즈 보정, 기저 집합 외삽)"
+  - text: "물 이합체 계산(PySCF, RHF·MP2·CCSD(T), cc-pVXZ·aug-cc-pVXZ): 이 사이트의 scripts/examples/basis_set_superposition_error_water_dimer.py, 출력 python/expected/basis_set_superposition_error_water_dimer.txt, 구조는 python/expected/noncovalent_water_dimer.txt"
+status: published
+reviewed: false
+---
+
+import Chart from '../../components/viz/Chart';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import cbsExpected from '../../../python/expected/basis_set_superposition_error_cbs.txt?raw';
+
+export const cbsCode = `import numpy as np
+
+# 물 이합체, cc-pVXZ (X = 2, 3, 4), 상호작용 에너지 kcal/mol
+# python/expected/basis_set_superposition_error_water_dimer.txt 의 표에서 옮김
+X = np.array([2, 3, 4])
+hf_raw = np.array([-5.841, -4.468, -4.010])
+hf_cp = np.array([-3.780, -3.640, -3.666])
+corr_raw = np.array([-1.576, -1.702, -1.590])    # MP2 상관 부분
+corr_cp = np.array([-0.249, -0.880, -1.140])
+
+print(" X   MP2 raw   MP2 CP   BSSE")
+for x, a, b, c, d in zip(X, hf_raw, hf_cp, corr_raw, corr_cp):
+    print(f" {x}  {a + c:8.3f} {b + d:8.3f} {a + c - b - d:7.3f}")
+
+def two_point(ex, ey, x, y, p=3):
+    # E_X = E_CBS + A X^-p 에서 두 점으로 E_CBS 를 풉니다
+    return (x**p * ex - y**p * ey) / (x**p - y**p)
+
+print()
+print("쌍    상관(CP) 외삽   MP2/CBS CP   MP2/CBS raw")
+for i, j in [(0, 1), (1, 2)]:
+    c_cp = two_point(corr_cp[i], corr_cp[j], X[i], X[j])
+    c_raw = two_point(corr_raw[i], corr_raw[j], X[i], X[j])
+    # HF 부분은 외삽하지 않고 큰 쪽 기저의 값을 씁니다
+    print(f"{X[i]}/{X[j]}      {c_cp:8.3f}     {hf_cp[j] + c_cp:8.3f}     {hf_raw[j] + c_raw:8.3f}")
+
+# (T) 보정: CCSD(T) - MP2, aug-cc-pVDZ, CP (같은 출력 파일)
+d_t = 0.051
+cbs = hf_cp[2] + two_point(corr_cp[1], corr_cp[2], 3, 4)
+print()
+print(f"MP2/CBS(T/Q) + (T) 보정 = {cbs + d_t:.3f} kcal/mol")
+print("S22 기준값 (Jurecka 외 2006, 다른 구조) = -5.02 kcal/mol")
+
+# 바꿔 보기
+#   two_point 의 p 를 3 대신 4 나 5 로 바꾸면 T/Q 외삽값이 얼마나 움직이나요?
+#   hf_cp 의 T, Q 값에도 two_point 를 써 보세요. 상관 부분과 비교해 변화가 큰가요?
+#   corr_raw 를 외삽해도 MP2 raw 가 CP 쪽으로 오지 않는 이유는 무엇일까요?
+`;
+
+## 왜 중요한가
+
+기저 집합 중첩 오차(basis set superposition error, BSSE)는 복합체 속의 각 분자가 이웃의 기저 함수를 빌려 써서 상호작용이 실제보다 강하게 계산되는 오차입니다. 완전 기저 집합 외삽(complete basis set extrapolation, CBS 외삽)은 크기가 다른 [[basis-sets|기저 집합]] 두세 개의 결과로 무한 기저의 값을 추정합니다. [[noncovalent-interaction|비공유 상호작용]]의 결합 에너지와 [[post-hf-methods]]의 기준값을 만들 때 두 처리가 함께 쓰입니다.
+
+## 직관으로 이해하기
+
+두 사람이 각자 시험을 보는데, 나란히 앉으면 옆 사람의 공식집을 몰래 볼 수 있다고 해 봅시다. 나란히 앉은 날 점수가 오른 것을 "함께 공부한 효과"로 읽으면 과대평가입니다. 공정하게 비교하려면 혼자 볼 때도 같은 공식집을 책상에 놓아 주면 됩니다. 이것이 카운터포이즈 보정(counterpoise correction, CP)입니다.
+
+- 빌려 쓰는 효과는 기저가 작을수록 큽니다. 자기 함수가 부족할수록 남의 함수가 더 쓸모 있기 때문입니다.
+- 전자 상관 방법은 비어 있는 오비탈까지 쓰므로 빌린 함수의 덕을 더 봅니다.
+- 공식집을 똑같이 나눠 주어도 공식집 자체가 얇으면 점수는 여전히 낮습니다. CP는 불공정함을 없앨 뿐, 기저의 부족함은 그대로 남습니다.
+- 그 부족함은 기저를 키우며 결과가 어떻게 수렴하는지를 보고 끝을 추정해 줄입니다. 이것이 외삽입니다.
+
+비유와 달리 분자는 몰래 보는 것이 아닙니다. [[variational-principle|변분 원리]]에 따라 더 넓은 함수 공간에서 에너지가 자연스럽게 내려갈 뿐입니다.
+
+## 수식으로 보기
+
+### 카운터포이즈 보정
+
+위첨자는 쓴 기저, 아래첨자는 계산한 계입니다.
+
+$$
+\begin{aligned}
+\Delta E_\text{raw} &= E^{AB}_{AB} - E^{A}_{A} - E^{B}_{B} \\
+\Delta E_\text{CP} &= E^{AB}_{AB} - E^{AB}_{A} - E^{AB}_{B}
+\end{aligned}
+$$
+
+$E^{AB}_{A}$는 B 자리에 핵과 전자 없이 기저 함수만 둔 유령 원자(ghost atom)를 놓고 A를 계산한 값입니다. HF처럼 변분적인 방법에서는 $E^{AB}_{A} \le E^{A}_{A}$이므로 보정 전 값이 언제나 더 음수입니다. 단량체는 이합체 안의 구조로 고정했습니다.
+
+| 기저 | 함수 수 | HF raw | HF CP | MP2 raw | MP2 CP | BSSE(MP2) |
+|---|---|---|---|---|---|---|
+| cc-pVDZ | 48 | −5.841 | −3.780 | −7.416 | −4.029 | −3.387 |
+| cc-pVTZ | 116 | −4.468 | −3.640 | −6.171 | −4.520 | −1.651 |
+| cc-pVQZ | 230 | −4.010 | −3.666 | −5.601 | −4.807 | −0.794 |
+| aug-cc-pVDZ | 82 | −3.895 | −3.652 | −5.295 | −4.451 | −0.844 |
+| aug-cc-pVTZ | 184 | −3.714 | −3.639 | −5.253 | −4.782 | −0.471 |
+
+{/* src: python/expected/basis_set_superposition_error_water_dimer.txt (kcal/mol, frozen-core MP2, BSSE = raw − CP). 구조는 python/expected/noncovalent_water_dimer.txt */}
+
+- 이 계에서 확산 함수를 붙인 aug-cc-pVDZ(82개)의 BSSE가 cc-pVQZ(230개)와 비슷합니다.
+- HF의 CP 값은 cc-pVDZ부터 0.14 kcal/mol 안에서 움직이지만{/* src: 위 표 HF CP 열, 유도 −3.640 − (−3.780) = 0.140 */}, MP2의 CP 값은 TZ에서 QZ로 가며 0.287 kcal/mol 더 깊어집니다{/* src: 위 표 MP2 CP 열, 유도 −4.807 − (−4.520) */}. 남은 오차는 상관 에너지의 느린 수렴입니다.
+- 전자 모두를 상관시킨 MP2/aug-cc-pVDZ는 보정 전 −5.379, CP −4.457 kcal/mol로 비공유 상호작용 본문의 −5.38, −4.46과 같습니다{/* src: python/expected/basis_set_superposition_error_water_dimer.txt (all-electron MP2 줄); python/expected/noncovalent_water_dimer.txt */}. 표는 산소 1s를 상관시키지 않은 값입니다.
+
+<Chart
+  client:visible
+  data={[[2, 3, 4], [-7.416, -6.171, -5.601], [-4.029, -4.520, -4.807], [-3.780, -3.640, -3.666], [-4.997, -4.997, -4.997]]}
+  series={[
+    { label: 'MP2 보정 전', color: '--track-organic' },
+    { label: 'MP2 CP', color: '--accent' },
+    { label: 'HF CP', color: '--text-muted' },
+    { label: 'MP2/CBS(T/Q) CP', color: '--track-inorganic' },
+  ]}
+  xLabel="cc-pVXZ의 X"
+  yLabel="상호작용 에너지 (kcal/mol)"
+  ariaLabel="물 이합체 상호작용 에너지의 기저 수렴: 보정 전 MP2는 −7.42에서 −5.60으로 올라가고, CP MP2는 −4.03에서 −4.81로 내려가며, HF CP는 거의 평평하고, 외삽값은 −5.00입니다."
+/>
+
+X = 2에서 위부터 HF CP, MP2 CP, 외삽값(수평선), MP2 보정 전 곡선입니다. 두 MP2 곡선이 외삽값 쪽으로 모입니다.{/* src: python/expected/basis_set_superposition_error_water_dimer.txt (cc-pVXZ 행, MP2/CBS(cc-pVTZ/cc-pVQZ) CP −4.997) */}
+
+### 완전 기저 외삽
+
+상관 일치 기저 cc-pVXZ의 상관 에너지는 기본수 $X$의 세제곱에 반비례해 수렴한다고 보고, 두 기저 $X$와 $Y=X+1$로 극한을 풉니다(Helgaker 외 1997; Halkier 외 1998).
+
+$$
+E^\text{corr}_X = E^\text{corr}_\text{CBS} + A\,X^{-3}
+$$
+
+$$
+E^\text{corr}_\text{CBS} = \frac{X^3 E^\text{corr}_X - Y^3 E^\text{corr}_Y}{X^3 - Y^3}
+$$
+
+HF 에너지는 훨씬 빨리 수렴하므로 따로 다룹니다. 큰 기저의 값을 그대로 쓰거나, 세 기저에 $E_X = E_\text{CBS} + B\,e^{-CX}$ 꼴을 맞춥니다. 이 지수 꼴은 경험적인 맞춤입니다. 이 계산에서 HF 부분은 QZ 값 −3.666, 지수 맞춤 −3.702, X⁻³ 식을 그대로 적용한 값 −3.686으로 0.04 kcal/mol 안에서 모입니다{/* src: python/expected/basis_set_superposition_error_water_dimer.txt ([HF part]) */}.
+
+| 외삽 쌍 | 상관 부분(CP) | MP2/CBS CP | MP2/CBS raw |
+|---|---|---|---|
+| cc-pVDZ/cc-pVTZ | −1.145 | −4.785 | −6.224 |
+| cc-pVTZ/cc-pVQZ | −1.330 | −4.997 | −5.519 |
+| aug-cc-pVDZ/aug-cc-pVTZ | −1.287 | −4.926 | −5.311 |
+
+{/* src: python/expected/basis_set_superposition_error_water_dimer.txt ([two-point X^-3 extrapolation]); HF 부분은 쌍의 큰 기저 값 */}
+
+[[coupled-cluster-theory|CCSD(T)]]와 [[moller-plesset-perturbation-theory|MP2]]의 차는 aug-cc-pVDZ에서 CP 기준 +0.051 kcal/mol이고, 이를 T/Q 외삽값에 더하면 −4.946 kcal/mol입니다{/* src: python/expected/basis_set_superposition_error_water_dimer.txt ([CCSD(T) - MP2]) */}. S22의 기준값은 −5.02 kcal/mol입니다{/* src: Jurečka, Šponer, Černý & Hobza, Phys. Chem. Chem. Phys. 8, 1985 (2006), S22 물 이합체 */}. 기준값을 만든 구조와 이 계산의 구조(MP2/aug-cc-pVDZ 최적화)가 다르므로, 0.07 kcal/mol의 차이를 방법의 오차로 읽을 수는 없습니다.
+
+<Deeper level={3} title="2점 외삽식 풀기와 HF를 따로 다루는 이유">
+
+1. $X$와 $Y$에서 쓴 두 식을 빼면 $E_X - E_Y = A(X^{-3} - Y^{-3})$이므로 $A$가 정해집니다.
+2. $X^3E_X = X^3E_\text{CBS} + A$와 $Y^3E_Y = Y^3E_\text{CBS} + A$를 빼면 $A$가 지워지고 위의 2점 식이 나옵니다. 에너지에 대해 1차식이므로 총에너지를 외삽해 빼든 상호작용 에너지를 바로 외삽하든 결과가 같습니다.
+3. 상관 에너지가 느린 까닭은 두 전자가 만나는 점의 뾰족한 모양(전자–전자 커스프)을 각운동량이 유한한 함수로 표현해야 하기 때문입니다. cc-pVXZ는 $X$가 1 늘 때마다 각운동량이 한 단계 높은 함수를 더하고, 남은 꼬리가 거듭제곱으로만 줄어듭니다.
+4. HF 에너지에는 이 커스프가 없습니다. 기저를 키울 때의 변화가 상관 에너지보다 빨리 작아지므로, 같은 X⁻³ 꼴을 쓰면 극한을 지나치게 멀리 잡을 수 있습니다.
+5. 3점 지수 맞춤에서 $X$가 등간격이면 $E_\text{CBS} = (E_D E_Q - E_T^2)/(E_D + E_Q - 2E_T)$입니다.
+
+</Deeper>
+
+### 분자 내 BSSE
+
+한 분자 안에서도 멀리 떨어진 두 부분이 서로의 기저 함수를 빌려 씁니다. 접힌 형태와 펼친 형태를 비교하는 [[conformational-analysis|형태 분석]]에서 작은 기저는 접힌 형태를 지나치게 안정하게 줄 수 있습니다. 이때는 나눌 단량체가 없어서 위의 CP 절차를 그대로 쓸 수 없습니다. 기저를 키워 결론이 유지되는지 확인하는 것이 기본 대처입니다.
+
+## 직접 해 보기
+
+아래 코드는 PySCF 출력의 cc-pVXZ 값을 받아 BSSE와 2점 외삽을 다시 계산합니다.
+
+1. 첫 표에서 BSSE가 X = 2, 3, 4에서 −3.388, −1.650, −0.794로 줄어드는지 보세요{/* src: python/expected/basis_set_superposition_error_cbs.txt (입력값 반올림으로 PySCF 출력과 끝자리 차이) */}.
+2. **p**를 3에서 4로 바꾸고 T/Q 외삽값이 얼마나 움직이는지 보세요. 지수의 선택이 외삽값을 정합니다.
+3. 마지막 열에서 보정 전 값을 외삽한 −5.518이 CP 외삽 −4.996과 0.5 kcal/mol 넘게 다른지 확인하세요{/* src: python/expected/basis_set_superposition_error_cbs.txt */}.
+
+<PyRunner client:visible code={cbsCode} expected={cbsExpected} title="BSSE와 2점 X⁻³ 외삽 (물 이합체)" />
+
+## 코드로 확인하기
+
+PySCF 스크립트의 핵심입니다. 기저마다 다섯 계산(이합체, 각자의 기저의 단량체 둘, 유령 원자를 둔 단량체 둘)을 하고, 산소 1s를 뺀 MP2 상관 에너지를 따로 모읍니다{/* src: scripts/examples/basis_set_superposition_error_water_dimer.py */}.
+
+```python
+def build(basis, keep, ghost=()):
+    spec = [f"ghost-{el} {x} {y} {z}" if i in ghost else f"{el} {x} {y} {z}"
+            for i, (el, (x, y, z)) in enumerate(ATOMS) if i in keep or i in ghost]
+    return gto.M(atom="; ".join(spec), basis=basis)
+
+A, B = (0, 1, 2), (3, 4, 5)
+ab   = energies(build(basis, A + B), n_core=2)      # E_AB^AB
+a_cp = energies(build(basis, A, ghost=B), n_core=1) # E_A^AB (B 자리에 유령 원자)
+a    = energies(build(basis, A), n_core=1)          # E_A^A
+```
+
+```text
+basis        n_AO   HF raw   HF CP   BSSE  corr raw corr CP   BSSE  MP2 raw  MP2 CP   BSSE
+cc-pVQZ       230   -4.010  -3.666 -0.344    -1.590  -1.140 -0.450   -5.601  -4.807 -0.794
+aug-cc-pVTZ   184   -3.714  -3.639 -0.075    -1.539  -1.143 -0.396   -5.253  -4.782 -0.471
+```
+
+{/* src: python/expected/basis_set_superposition_error_water_dimer.txt (발췌) */}
+
+단일 스레드로 전체 157초가 걸렸습니다{/* src: python/expected/basis_set_superposition_error_water_dimer.txt (wall time) */}. 상관 부분의 BSSE가 HF 부분보다 큰 행을 찾아보세요.
+
+## 계산화학 실무에서는
+
+방법 선택 가이드의 약한 상호작용 항목처럼, 작은 기저로 결합 에너지를 구하면 CP 보정 전후를 함께 보고합니다. 기준값이 필요하면 상관 부분을 TZ/QZ 이상에서 외삽하고, 더 높은 차수의 보정을 작은 기저에서 더합니다.
+
+- **CP는 기저 부족을 고치지 않음**: CP MP2 값도 DZ −4.029에서 QZ −4.807 kcal/mol까지 움직입니다{/* src: python/expected/basis_set_superposition_error_water_dimer.txt */}.
+- **외삽 쌍이 작을 때**: DZ/TZ 외삽 −4.785는 TZ/QZ의 −4.997과 0.21 kcal/mol 다릅니다{/* src: 같은 파일, 유도 */}. 작은 쌍의 외삽값은 그 자체가 불확실합니다.
+- **구조 최적화와 변형 에너지**: 보정 전 에너지로 최적화하면 BSSE가 분자를 더 가깝게 끌어당깁니다. 결합 에너지에는 단량체가 이합체 구조로 변형되는 에너지도 더해야 합니다.
+- **분자 내 BSSE**: 표준 CP로 보정할 수 없습니다.
+- **수렴을 앞당기는 방법**: 전자 사이 거리를 파동함수에 직접 넣는 [[explicitly-correlated-method|F12 방법]]은 같은 기저에서 상관 에너지의 수렴이 빠릅니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="카운터포이즈 보정을 한 값은 완전 기저 극한의 값이다">
+CP는 복합체와 단량체의 기저 불균형만 맞춥니다. cc-pVQZ의 CP MP2 값 −4.807 kcal/mol은 T/Q 외삽값 −4.997 kcal/mol보다 0.19 kcal/mol 얕습니다{/* src: python/expected/basis_set_superposition_error_water_dimer.txt; 차는 유도 */}. 이 차이는 [[electron-correlation|전자 상관]]의 느린 기저 수렴에서 옵니다.
+</Callout>
+
+<Callout type="misconception" title="외삽을 하면 BSSE도 저절로 사라진다">
+보정 전 값을 T/Q로 외삽하면 −5.519 kcal/mol로, CP 외삽 −4.997과 0.52 kcal/mol 다릅니다{/* src: python/expected/basis_set_superposition_error_water_dimer.txt (MP2/CBS raw vs CP, cc-pVTZ/cc-pVQZ) */}. 외삽식은 상관 에너지의 수렴 꼴을 가정할 뿐이고, HF 부분에 남은 BSSE −0.344 kcal/mol은 건드리지 않습니다.
+</Callout>
+
+<Callout type="misconception" title="확산 함수를 붙이면 빌려 줄 함수가 늘어 BSSE가 커진다">
+이 물 이합체에서는 반대입니다. MP2의 BSSE가 cc-pVDZ −3.387에서 aug-cc-pVDZ −0.844 kcal/mol로 줄었습니다{/* src: python/expected/basis_set_superposition_error_water_dimer.txt */}. 각 분자가 자기 확산 함수로 바깥쪽 전자를 이미 잘 표현하면 남의 함수가 덜 필요합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="상관 에너지 기여(CP)가 cc-pVTZ에서 −0.880, cc-pVQZ에서 −1.140 kcal/mol입니다. 2점 X⁻³ 외삽값은?"
+  options={['−1.010 kcal/mol', '−1.140 kcal/mol', '−1.330 kcal/mol', '−1.587 kcal/mol']}
+  answer={2}
+  explanation="E_CBS = (27 × (−0.880) − 64 × (−1.140)) / (27 − 64) = (−23.76 + 72.96) / (−37) = −1.330 kcal/mol입니다. −1.140은 QZ 값 그대로이고, −1.010은 두 값의 평균입니다."
+/>
+
+<Quiz
+  client:visible
+  question="HF 에너지와 상관 에너지를 따로 외삽하는 가장 직접적인 이유는?"
+  options={[
+    'HF 에너지는 변분적이고 상관 에너지는 변분적이지 않아서',
+    '두 에너지의 기저 수렴 속도와 꼴이 달라서, 상관 에너지는 전자–전자 커스프 때문에 느리게 수렴한다',
+    'HF 에너지에는 BSSE가 없어서',
+    '상관 에너지는 CP 보정을 할 수 없어서',
+  ]}
+  answer={1}
+  explanation="X⁻³ 꼴은 상관 에너지의 느린 수렴을 위한 것입니다. 표에서 HF CP 값은 TZ→QZ에서 0.026 kcal/mol, 상관 부분은 0.26 kcal/mol 변합니다. HF에도 BSSE가 있고(cc-pVDZ에서 −2.060 kcal/mol), 상관 부분도 CP 보정을 합니다."
+/>
+
+<Quiz
+  client:visible
+  question="표에서 aug-cc-pVDZ(82개 함수)의 MP2 BSSE −0.844 kcal/mol은 cc-pVQZ(230개)의 −0.794와 비슷합니다. 올바른 해석은?"
+  options={[
+    'aug-cc-pVDZ의 CP 값이 cc-pVQZ만큼 완전 기저 극한에 가깝다',
+    'BSSE의 크기는 함수의 개수만으로 정해진다',
+    '이 계에서는 확산 함수가 BSSE를 줄이는 데 효과적이지만, CP 값 자체의 수렴(−4.451 대 −4.807)은 별개다',
+    '두 기저의 외삽값은 같아야 한다',
+  ]}
+  answer={2}
+  explanation="BSSE가 비슷해도 CP 값은 aug-cc-pVDZ −4.451, cc-pVQZ −4.807 kcal/mol로 0.36 kcal/mol 다릅니다. BSSE는 불균형의 크기이고, 기저의 완전성은 CP 값의 수렴으로 따로 봐야 합니다."
+/>
+
+<Quiz
+  client:visible
+  question="긴 사슬 분자가 접힌 형태와 펼친 형태의 에너지를 작은 기저로 비교할 때 표준 CP 보정을 쓰기 어려운 이유는?"
+  options={[
+    '분자 내 BSSE는 존재하지 않기 때문',
+    '나눌 단량체가 없어 유령 원자를 둘 기준 조각이 정해지지 않기 때문',
+    'CP 보정은 HF에만 쓸 수 있기 때문',
+    '형태 이성질체는 전자 수가 달라서',
+  ]}
+  answer={1}
+  explanation="CP는 복합체를 두 조각으로 나누고 각 조각을 상대의 유령 원자와 함께 계산하는 절차입니다. 한 분자 안에서는 그런 조각이 자연스럽게 정해지지 않습니다. 분자 내 BSSE는 실제로 있으며, 기저를 키워 결론을 확인합니다."
+/>

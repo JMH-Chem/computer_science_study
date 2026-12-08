@@ -1,0 +1,33 @@
+water dimer, PySCF 2.15.1, geometry of python/expected/noncovalent_water_dimer.txt
+RHF and frozen-core MP2, conventional integrals; interaction energies in kcal/mol
+
+basis        n_AO   HF raw   HF CP   BSSE  corr raw corr CP   BSSE  MP2 raw  MP2 CP   BSSE
+cc-pVDZ        48   -5.841  -3.780 -2.060    -1.576  -0.249 -1.327   -7.416  -4.029 -3.387
+cc-pVTZ       116   -4.468  -3.640 -0.828    -1.702  -0.880 -0.823   -6.171  -4.520 -1.651
+cc-pVQZ       230   -4.010  -3.666 -0.344    -1.590  -1.140 -0.450   -5.601  -4.807 -0.794
+aug-cc-pVDZ    82   -3.895  -3.652 -0.243    -1.400  -0.799 -0.601   -5.295  -4.451 -0.844
+aug-cc-pVTZ   184   -3.714  -3.639 -0.075    -1.539  -1.143 -0.396   -5.253  -4.782 -0.471
+(BSSE = raw - CP; n_AO = basis functions of the dimer)
+
+[two-point X^-3 extrapolation of the correlation part, MP2]
+pair                   corr raw  corr CP   HF used (CP)   MP2/CBS raw MP2/CBS CP
+cc-pVDZ/cc-pVTZ          -1.755   -1.145         -3.640        -6.224     -4.785
+cc-pVTZ/cc-pVQZ          -1.508   -1.330         -3.666        -5.519     -4.997
+aug-cc-pVDZ/aug-cc-pVTZ   -1.597   -1.287         -3.639        -5.311     -4.926
+(HF part = the larger basis of the pair, not extrapolated)
+
+[HF part: convergence and three-point exponential fit, cc-pVXZ, CP]
+  dE_HF(CP): D -3.780, T -3.640, Q -3.666; changes D->T +0.140, T->Q -0.026
+  E_HF(dimer)/Ha: D -152.06154774, T -152.11966236, Q -152.13418767, exp. fit CBS -152.13902796
+  dE_HF(CP) from the exponential fit of the total energies: -3.702
+  dE_HF(CP) with the X^-3 formula on T/Q (the X^-3 form is meant for the correlation part): -3.686
+
+[CCSD(T) - MP2 at aug-cc-pVDZ, frozen core]
+  CCSD(T) raw -5.317, CP -4.401; correction CCSD(T) - MP2: raw -0.022, CP +0.051
+  MP2/CBS(cc-pVTZ/cc-pVQZ) + [CCSD(T) - MP2]/aug-cc-pVDZ, CP: -4.946
+  MP2/CBS(aug-cc-pVDZ/aug-cc-pVTZ) + [CCSD(T) - MP2]/aug-cc-pVDZ, CP: -4.876
+
+[link to python/expected/noncovalent_water_dimer.txt: all-electron MP2/aug-cc-pVDZ]
+  all-electron MP2: raw -5.379, CP -4.457  (frozen core above: raw -5.295, CP -4.451)
+
+wall time 157 s (single thread)

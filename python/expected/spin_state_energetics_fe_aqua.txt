@@ -1,0 +1,41 @@
+[Fe(H2O)6]2+, Fe(II) d6, PySCF 2.15.1, def2-SVP, density fitting, gas phase
+geometry: idealized T_h, Fe-O = 2.10 A (model value), water O-H 0.958 A, H-O-H 104.5 deg
+functional: a_x*HF + (1-a_x)*PBE exchange + PBE correlation (a_x = 0: PBE, a_x = 0.25: PBE0)
+HS = UKS quintet (t2g^4 eg^2), LS = RKS singlet (t2g^6); same geometry -> vertical gap
+gap = E(LS) - E(HS); positive = high spin lower
+
+a_x   E(HS)/Ha          E(LS)/Ha          gap/kcal/mol
+0.00  -1720.57710030  -1720.52394944      33.35
+0.10  -1720.59812177  -1720.53665275      38.57
+0.20  -1720.62179343  -1720.55252177      43.47
+0.30  -1720.64770988  -1720.57121768      48.00
+0.40  -1720.67558067  -1720.59243914      52.17
+0.50  -1720.70519002  -1720.61592390      56.02
+linear fit: gap = 33.93 + 45.33 * a_x kcal/mol (per 0.10 of a_x: 4.53 kcal/mol, max |residual| = 0.58)
+
+[state checks]
+  a_x = 0.00
+    HS: E = -1720.57710030 Ha  converged = True  <S^2> = 6.0024  Fe d pop. alpha t2g/eg = 2.98/2.01, beta t2g/eg = 1.05/0.20, Fe spin = 3.82
+    LS: E = -1720.52394944 Ha  converged = True  <S^2> = 0.0000  Fe d pop. alpha t2g/eg = 2.97/0.25, beta t2g/eg = 2.97/0.25, Fe spin = 0.00
+  a_x = 0.10
+    HS: E = -1720.59812177 Ha  converged = True  <S^2> = 6.0025  Fe d pop. alpha t2g/eg = 2.99/2.02, beta t2g/eg = 1.04/0.18, Fe spin = 3.85
+    LS: E = -1720.53665275 Ha  converged = True  <S^2> = 0.0000  Fe d pop. alpha t2g/eg = 2.98/0.22, beta t2g/eg = 2.98/0.22, Fe spin = 0.00
+  a_x = 0.20
+    HS: E = -1720.62179343 Ha  converged = True  <S^2> = 6.0027  Fe d pop. alpha t2g/eg = 2.99/2.02, beta t2g/eg = 1.03/0.16, Fe spin = 3.88
+    LS: E = -1720.55252177 Ha  converged = True  <S^2> = 0.0000  Fe d pop. alpha t2g/eg = 2.98/0.20, beta t2g/eg = 2.98/0.20, Fe spin = 0.00
+  a_x = 0.30
+    HS: E = -1720.64770988 Ha  converged = True  <S^2> = 6.0028  Fe d pop. alpha t2g/eg = 2.99/2.02, beta t2g/eg = 1.03/0.14, Fe spin = 3.89
+    LS: E = -1720.57121768 Ha  converged = True  <S^2> = 0.0000  Fe d pop. alpha t2g/eg = 2.98/0.18, beta t2g/eg = 2.98/0.18, Fe spin = 0.00
+  a_x = 0.40
+    HS: E = -1720.67558067 Ha  converged = True  <S^2> = 6.0030  Fe d pop. alpha t2g/eg = 2.99/2.02, beta t2g/eg = 1.02/0.13, Fe spin = 3.91
+    LS: E = -1720.59243914 Ha  converged = True  <S^2> = 0.0000  Fe d pop. alpha t2g/eg = 2.99/0.16, beta t2g/eg = 2.99/0.16, Fe spin = 0.00
+  a_x = 0.50
+    HS: E = -1720.70519002 Ha  converged = True  <S^2> = 6.0032  Fe d pop. alpha t2g/eg = 2.99/2.02, beta t2g/eg = 1.02/0.12, Fe spin = 3.92
+    LS: E = -1720.61592390 Ha  converged = True  <S^2> = 0.0000  Fe d pop. alpha t2g/eg = 2.99/0.15, beta t2g/eg = 2.99/0.15, Fe spin = 0.00
+
+[geometry dependence at a_x = 0.25 (PBE0)]
+  Fe-O = 2.10 A: E(HS) = -1720.63449133  E(LS) = -1720.56153610  gap = 45.78 kcal/mol  (converged True/True, <S^2>(HS) = 6.0027)
+  Fe-O = 2.00 A: E(HS) = -1720.61472319  E(LS) = -1720.57033643  gap = 27.85 kcal/mol  (converged True/True, <S^2>(HS) = 6.0031)
+  2.10 -> 2.00 A: E(HS) changes by +12.40 kcal/mol, E(LS) by -5.52 kcal/mol
+
+wall time 1012 s (single thread)

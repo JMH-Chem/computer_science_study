@@ -1,0 +1,11 @@
+q_rot: HCN 135.15, TS 805.69  -> 비 5.961
+q_vib: HCN 1.02818, TS 1.00002  -> 비 0.9726
+q_trans 비 1.0 (질량이 같아 상쇄)
+dE0 = 52.1585 + (7.287 - 11.278) = 48.167 kcal/mol
+k = (kT/h) x 5.798 x exp(-dE0/RT) = 1.777e-22 s^-1
+같은 값을 주는 dG = dE0 - RT ln(q비) = 47.126 kcal/mol
+위그너 kappa = 1 + u^2/24 = 2.461  (u = 5.921)
+
+c(1 atm) = 0.04087 mol/L, RT ln(1/c) = 1.894 kcal/mol
+이분자: dG(1 atm) = 20.0 -> k = 3.324e-01 L mol^-1 s^-1, dG(1 M) = 18.106 kcal/mol
+  (c 인자 없이 exp(-dG(1 atm)/RT)만 쓰면 1.359e-02, 24.465배 작음)

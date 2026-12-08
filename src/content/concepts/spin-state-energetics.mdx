@@ -1,0 +1,212 @@
+---
+title: 스핀 상태 에너지학
+titleEn: Spin-state energetics
+aliases: [스핀 상태 에너지 차, 고스핀–저스핀 에너지 차, 스핀 상태 분리 에너지, spin-state splitting, high-spin–low-spin gap, spin state energetics]
+level: 3
+tracks: [inorganic]
+summary: 전이금속 착물의 고스핀·저스핀 상태 에너지 차이와 범함수 선택에 따른 민감성.
+prerequisites: [crystal-field-theory, xc-functionals]
+related: [unrestricted-hartree-fock, electron-spin, casscf]
+applications: [catalytic-cycle-energy-span, organometallic-reaction]
+contrasts: []
+estimatedMinutes: 50
+references:
+  - text: "Cramer, Essentials of Computational Chemistry (전이금속 계의 밀도 범함수 계산과 스핀 상태 에너지)"
+  - text: "Jensen, Introduction to Computational Chemistry (혼성 범함수와 정확한 교환, 제한 없는 계산과 스핀 오염)"
+  - text: "[Fe(H₂O)₆]²⁺의 스핀 상태 계산(PBE 기반 혼성 범함수, HF 교환 0–50 %, def2-SVP, PySCF): 이 사이트의 scripts/examples/spin_state_energetics_fe_aqua.py, 출력 python/expected/spin_state_energetics_fe_aqua.txt"
+status: published
+reviewed: false
+---
+
+import CrystalField from '../../components/viz/CrystalField';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import spinExpected from '../../../python/expected/spin_state_energetics_pairs.txt?raw';
+
+export const spinCode = `import numpy as np
+
+# [Fe(H2O)6]2+, Fe-O 2.10 A 고정, def2-SVP, a_x*HF + (1-a_x)*PBE 교환 + PBE 상관
+# 수직 에너지 차 E(LS) - E(HS), kcal/mol (python/expected/spin_state_energetics_fe_aqua.txt)
+a_x = np.array([0.0, 0.1, 0.2, 0.3, 0.4, 0.5])
+gap = np.array([33.35, 38.57, 43.47, 48.00, 52.17, 56.02])
+
+slope, icpt = np.polyfit(a_x, gap, 1)
+print(f"직선 맞춤: gap = {icpt:.2f} + {slope:.2f} a_x  (a_x 0.1당 {slope / 10:.2f} kcal/mol)")
+print("구간별 증가:", np.round(np.diff(gap), 2))
+
+def same_spin_pairs(n_alpha, n_beta):
+    # 같은 스핀 전자 쌍의 수: 교환 적분이 들어가는 쌍
+    return n_alpha * (n_alpha - 1) // 2 + n_beta * (n_beta - 1) // 2
+
+print()
+print("d^n  고스핀(α,β) 쌍   저스핀(α,β) 쌍   차")
+for n, hs, ls in [(4, (4, 0), (3, 1)), (5, (5, 0), (3, 2)), (6, (5, 1), (3, 3)), (7, (5, 2), (4, 3))]:
+    p_hs, p_ls = same_spin_pairs(*hs), same_spin_pairs(*ls)
+    print(f"d{n}   {hs}  {p_hs:2d}          {ls}  {p_ls:2d}          {p_hs - p_ls}")
+
+# 단열 자유 에너지로 갈 때 더할 항의 하나: 스핀 다중도(5 대 1)만 센 전자 엔트로피
+R = 1.987204e-3          # kcal/(mol K)
+T = 298.15
+print()
+print(f"전자 엔트로피 차 R ln(5/1) x T = {R * np.log(5) * T:.3f} kcal/mol (고스핀 쪽으로)")
+
+# 바꿔 보기
+#   gap 에서 a_x = 0.4, 0.5 두 점을 빼고 맞추면 기울기가 어떻게 바뀌나요?
+#   d5 의 저스핀은 (3, 2) 입니다. 쌍의 차가 d6 보다 큰 이유를 세어 보세요.
+#   T = 100 으로 낮추면 전자 엔트로피 항은 얼마인가요?
+`;
+
+## 왜 중요한가
+
+스핀 상태 에너지학(spin-state energetics)은 같은 전이금속 [[coordination-compound|착물]]의 고스핀(high-spin) 상태와 저스핀(low-spin) 상태 사이 에너지 차이를 계산하고 해석하는 분야입니다. [[crystal-field-theory|결정장 이론]]이 "어느 쪽인가"를 정성적으로 답한다면, 여기서는 그 차이를 숫자로 구합니다. 촉매 반응의 경로가 스핀 상태마다 다르고 스핀 교차 물질의 설계도 이 숫자에 달려 있는데, 이 값은 [[xc-functionals|교환–상관 범함수]]의 선택에 따라 크게 달라집니다.
+
+## 직관으로 이해하기
+
+d 전자 여섯 개를 다섯 개의 방(d 오비탈)에 넣는다고 해 봅시다. 아래층 방 세 개는 싸고, 위층 방 두 개는 비쌉니다. 같은 방에 둘이 들어가면 서로 밀어내 불편합니다. 방이 따로면 스핀을 나란히 맞출 수 있고, 나란한 스핀끼리는 교환 효과로 덜 부딪칩니다.
+
+- 위층 방값(결정장 분리)이 크면 아래층 세 방에 둘씩 들어가 저스핀이 됩니다.
+- 함께 지내는 불편함과 나란한 스핀의 이득이 크면 위층까지 퍼져 고스핀이 됩니다.
+- 두 상태의 차이는 큰 양 두 개가 서로 빼지고 남은 작은 양입니다. 그래서 한쪽을 조금만 다르게 계산해도 결과가 크게 흔들립니다.
+- 범함수가 나란한 스핀의 이득을 얼마나 크게 보는지가 바로 정확한 교환(HF 교환)의 비율에 달려 있습니다.
+
+비유의 방값과 불편함은 고정된 숫자가 아닙니다. 실제로는 금속–리간드 거리에 따라 분리 에너지가 바뀌고, 두 상태의 최적 구조도 다릅니다.
+
+## 수식으로 보기
+
+### 에너지 차의 정의: 수직과 단열
+
+$$
+\Delta E_{\text{HL}} = E_{\text{LS}} - E_{\text{HS}}
+$$
+
+양수면 고스핀이 낮습니다. 두 상태를 같은 구조에서 계산하면 수직(vertical) 차이고, 각자 최적화한 구조에서 계산하면 단열(adiabatic) 차입니다. 스핀 교차의 평형을 논하려면 단열 차에 영점 에너지와 엔트로피까지 넣은 자유 에너지 차가 필요합니다([[statistical-thermochemistry]]).
+
+### 혼성 범함수의 교환 비율
+
+PBE를 바탕으로 HF 교환을 $a_x$만큼 섞은 1-매개변수 범함수를 씁니다. $a_x = 0$이면 PBE, $a_x = 0.25$이면 PBE0입니다.
+
+$$
+E_{xc} = a_x E_x^{\text{HF}} + (1 - a_x)E_x^{\text{PBE}} + E_c^{\text{PBE}}
+$$
+
+PySCF에서는 사용자 정의 문자열 `"0.25*HF + 0.75*PBE, PBE"`처럼 씁니다{/* src: scripts/examples/spin_state_energetics_fe_aqua.py */}.
+
+### [Fe(H₂O)₆]²⁺의 계산 예
+
+Fe(II)는 d⁶입니다. 고스핀은 오중항 $t_{2g}^4e_g^2$를 제한 없는 [[density-functional-theory|콘–샴]] 계산으로, 저스핀은 일중항 $t_{2g}^6$를 닫힌 껍질로 계산했습니다. 구조는 Fe–O 2.10 Å로 정한 이상적 팔면체 모형이고 최적화한 구조가 아닙니다. 두 상태가 같은 구조이므로 아래 값은 모두 **수직 차이**입니다{/* src: python/expected/spin_state_energetics_fe_aqua.txt (geometry 줄, model value) */}.
+
+| $a_x$ | 0.0 | 0.1 | 0.2 | 0.3 | 0.4 | 0.5 |
+|---|---|---|---|---|---|---|
+| $\Delta E_{\text{HL}}$ (kcal/mol) | 33.35 | 38.57 | 43.47 | 48.00 | 52.17 | 56.02 |
+
+{/* src: python/expected/spin_state_energetics_fe_aqua.txt (gap 열) */}
+
+- $a_x$가 0에서 0.5로 커지는 동안 차이가 22.67 kcal/mol 커집니다{/* src: 유도 56.02 − 33.35 */}. 직선 맞춤 기울기는 $a_x$ 0.1당 4.53 kcal/mol이고, 구간별 증가는 5.22에서 3.85로 조금씩 줄어듭니다{/* src: python/expected/spin_state_energetics_fe_aqua.txt (linear fit); python/expected/spin_state_energetics_pairs.txt (구간별 증가) */}.
+- PBE와 PBE0의 차이만으로 이 값이 33.35에서 45.78 kcal/mol로 바뀝니다{/* src: python/expected/spin_state_energetics_fe_aqua.txt (a_x = 0.00 행, geometry dependence 2.10 A 줄) */}.
+- 물은 약한 장 리간드이고 2.10 Å는 긴 결합이라 이 범위에서는 순서가 뒤집히지 않습니다. 두 상태가 몇 kcal/mol 안에 있는 착물이라면 같은 크기의 기울기로 순서가 바뀔 수 있습니다.
+- 구조 의존성은 더 큽니다. PBE0에서 Fe–O를 2.00 Å로 줄이면 고스핀은 12.40 kcal/mol 올라가고 저스핀은 5.52 kcal/mol 내려가 차이가 27.85 kcal/mol이 됩니다{/* src: python/expected/spin_state_energetics_fe_aqua.txt (geometry dependence) */}. 비어 있던 반결합성 $e_g$가 채워지는 고스핀은 긴 결합을 선호합니다. 그래서 한 구조에서 잰 수직 차이를 단열 차로 쓰면 안 됩니다.
+
+### 원하는 상태에 수렴했는지 확인하기
+
+같은 스핀 다중도 안에도 여러 해가 있어 SCF가 다른 배치로 갈 수 있습니다. 출력에 다음을 남겼습니다.
+
+- 고스핀의 $\langle S^2\rangle$ 은 6.0024–6.0032로 순수 오중항의 6에 가깝습니다{/* src: python/expected/spin_state_energetics_fe_aqua.txt ([state checks]) */}([[unrestricted-hartree-fock|스핀 오염]] 점검).
+- Fe d 함수의 Mulliken 점유는 고스핀 α가 $t_{2g}$ 2.98–2.99, $e_g$ 2.01–2.02, β가 $t_{2g}$ 1.02–1.05, $e_g$ 0.12–0.20으로 $t_{2g}^4e_g^2$입니다. 저스핀은 스핀마다 $t_{2g}$ 2.97–2.99, $e_g$ 0.15–0.25로 $t_{2g}^6$입니다{/* src: python/expected/spin_state_energetics_fe_aqua.txt ([state checks]) */}. 저스핀의 $e_g$ 점유는 물의 전자쌍이 금속 쪽으로 주는 σ 공여입니다.
+- 전이금속의 열린 껍질 SCF는 초기 추측에 따라 수렴하지 않거나 다른 배치로 갈 수 있습니다. 이 스크립트는 한 $a_x$에서 수렴한 밀도를 다음 $a_x$의 초기 추측으로 넘겼습니다. 수렴 여부와 점유를 확인하지 않으면 엉뚱한 상태의 에너지를 비교하게 됩니다.
+
+<Deeper level={3} title="교환 비율이 고스핀 쪽으로 기우는 이유">
+
+1. [[hartree-fock]]의 교환 에너지는 같은 스핀 전자 쌍마다 교환 적분 $K_{ij}$만큼 에너지를 낮춥니다. 반대 스핀 쌍에는 교환 항이 없습니다.
+2. d⁶ 고스핀(α 5, β 1)의 같은 스핀 쌍은 $\binom{5}{2} + \binom{1}{2} = 10$개, 저스핀(α 3, β 3)은 $3 + 3 = 6$개입니다{/* src: 유도; python/expected/spin_state_energetics_pairs.txt */}. 고스핀이 교환 이득을 받는 쌍이 4개 더 많습니다.
+3. HF는 반대 스핀 전자 사이의 상관을 전혀 넣지 않으므로 이 차이를 상쇄할 항이 없어, 고스핀을 지나치게 안정하게 봅니다.
+4. 반국소 교환은 자기상호작용 오차 때문에 전자를 퍼뜨리는 쪽, 곧 금속–리간드 공유성이 큰 저스핀을 상대적으로 안정하게 보는 경향이 있습니다.
+5. 혼성 범함수는 두 극단을 $a_x$로 섞으므로 에너지 차가 $a_x$에 대해 거의 직선으로 변합니다. 기울기의 크기는 착물마다 다르며, 직선성도 근사입니다(위 표의 구간별 증가가 일정하지 않음).
+
+</Deeper>
+
+## 직접 해 보기
+
+결정장 위젯의 **짝지음 에너지 P**는 비유의 "함께 지내는 불편함"에 해당합니다. 교환 비율을 키우는 효과를 P를 키우는 조작으로 흉내 내 보세요.
+
+1. **팔면체 (Oh)**, **d 전자 수** d⁶에서 기본값 Δ 2.00, P 1.20이면 저스핀, 홀전자 0입니다.
+2. **짝지음 에너지 P**를 2.00까지 올리세요. Δ와 같아지는 순간 고스핀 t₂g⁴eg², 홀전자 4로 바뀝니다{/* src: tests/crystalfield.test.ts (Delta = P is high spin) */}.
+3. P를 1.20으로 되돌리고 **분리 에너지 Δ**를 1.20까지 내려 같은 전환을 확인하세요. 범함수의 교환 비율과 구조(Δ)가 같은 경쟁의 두 손잡이입니다.
+
+<CrystalField client:visible initialGeometry="Oh" initialN={6} />
+
+## 코드로 확인하기
+
+PySCF 결과의 에너지 차를 직선으로 맞추고, d⁴–d⁷에서 같은 스핀 쌍의 수를 세어 고스핀과 저스핀의 차를 봅니다. 출력에서 d⁶의 차는 4쌍이고 d⁵는 6쌍입니다{/* src: python/expected/spin_state_energetics_pairs.txt */}. 마지막 줄은 스핀 다중도만 센 전자 엔트로피로, 298.15 K에서 고스핀 쪽으로 0.954 kcal/mol입니다{/* src: python/expected/spin_state_energetics_pairs.txt */}. 궤도 축퇴와 진동 엔트로피는 빠진 값입니다.
+
+<PyRunner client:visible code={spinCode} expected={spinExpected} title="교환 비율과 고스핀–저스핀 에너지 차" />
+
+전체 PySCF 계산(14번의 SCF)은 단일 스레드로 1012초 걸렸습니다{/* src: python/expected/spin_state_energetics_fe_aqua.txt (wall time) */}.
+
+## 계산화학 실무에서는
+
+방법 선택 가이드의 전이금속 항목처럼 가능한 스핀 상태를 모두 최적화하고, HF 교환 비율이 다른 범함수 여러 개로 순서가 유지되는지 봅니다. 결론이 범함수에 따라 갈리면 파동함수 방법과 비교합니다.
+
+- **한 범함수의 숫자**: 이 예에서 $a_x$ 0.1의 차이가 4.53 kcal/mol을 바꿉니다. 하나의 값으로 바닥 스핀 상태를 단정하지 않습니다.
+- **수직 차를 단열 차로 읽기**: 결합 길이 0.10 Å가 차이를 17.93 kcal/mol 바꿨습니다{/* src: 유도 45.78 − 27.85, python/expected/spin_state_energetics_fe_aqua.txt */}.
+- **기준 방법의 한계**: CCSD(T)는 단일 참조 성격을 전제하므로 다참조 성격이 강한 착물에서 신뢰도가 떨어지고, 금속의 3s3p 전자 상관까지 넣으려면 큰 기저가 필요합니다. [[casscf]] 위에 동적 상관을 더한 CASPT2 같은 [[multireference-perturbation-theory|다참조 섭동 이론]]은 활성 공간과 0차 해밀토니안의 선택에 결과가 민감합니다.
+- **실험과의 비교**: 측정되는 것은 용액이나 결정 속의 자유 에너지 차입니다. 영점 에너지, 진동 엔트로피, 환경을 넣지 않은 기체상 전자 에너지와 직접 비교할 수 없습니다([[spin-crossover]]).
+
+## 흔한 오해
+
+<Callout type="misconception" title="HF 교환 비율이 클수록 언제나 고스핀이 바닥 상태가 된다">
+교환 비율이 커질수록 고스핀 쪽으로 기우는 것은 경향입니다. 이 예에서는 0–0.5 전 범위에서 차이가 커졌지만 기울기는 일정하지 않았고, 처음부터 고스핀이 낮았습니다. 강한 장 리간드나 짧은 결합에서는 0.5에서도 저스핀이 낮을 수 있으므로, 바닥 상태는 계산으로 확인합니다.
+</Callout>
+
+<Callout type="misconception" title="고정한 구조에서 잰 에너지 차가 스핀 교차의 에너지 차다">
+같은 구조에서 잰 것은 수직 차입니다. Fe–O를 2.10에서 2.00 Å로 줄이자 PBE0의 차이가 45.78에서 27.85 kcal/mol로 줄었습니다{/* src: python/expected/spin_state_energetics_fe_aqua.txt (geometry dependence) */}. 스핀 교차를 말하려면 상태마다 최적화한 구조의 자유 에너지 차가 필요합니다.
+</Callout>
+
+<Callout type="misconception" title="⟨S²⟩가 맞으면 원하는 상태에 수렴한 것이다">
+⟨S²⟩는 스핀 다중도만 확인해 줍니다. 같은 오중항 안에서도 β 전자가 $e_g$에 들어간 다른 배치나 리간드로 전자가 옮겨 간 해가 있을 수 있습니다. d 오비탈 점유와 금속의 스핀 밀도(이 예에서 3.82–3.92)를 함께 봅니다{/* src: python/expected/spin_state_energetics_fe_aqua.txt (Fe spin) */}.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="d⁶ 고스핀(α 5개, β 1개)과 저스핀(α 3개, β 3개)에서 같은 스핀 전자 쌍 수의 차는?"
+  options={['2쌍', '4쌍', '6쌍', '10쌍']}
+  answer={1}
+  explanation="고스핀은 C(5,2) + C(1,2) = 10 + 0 = 10쌍, 저스핀은 3 + 3 = 6쌍이라 차는 4쌍입니다. 6쌍은 d⁵(고스핀 10, 저스핀 4)의 차이고, 10쌍은 고스핀의 쌍 수 자체입니다."
+/>
+
+<Quiz
+  client:visible
+  question="표에서 a_x = 0.2일 때 ΔE_HL = 43.47, a_x = 0.3일 때 48.00 kcal/mol입니다. 이 구간에서 a_x 0.01당 변화는?"
+  options={['0.045 kcal/mol', '4.53 kcal/mol', '0.453 kcal/mol', '45.3 kcal/mol']}
+  answer={2}
+  explanation="(48.00 − 43.47) / 10 = 0.453 kcal/mol입니다. 4.53은 a_x 0.1당 변화이고, 45.3은 a_x 1당 기울기입니다."
+/>
+
+<Quiz
+  client:visible
+  question="Fe–O 2.10 Å에서 2.00 Å로 줄였을 때 고스핀은 12.40 kcal/mol 올라가고 저스핀은 5.52 kcal/mol 내려갔습니다. 가장 알맞은 해석은?"
+  options={[
+    '저스핀이 짧은 결합을 선호하므로 수직 차는 구조에 크게 의존한다',
+    'PBE0의 교환 비율이 구조에 따라 달라졌다',
+    '고스핀의 SCF가 수렴하지 않았다',
+    '두 상태의 차이는 구조와 무관하다',
+  ]}
+  answer={0}
+  explanation="저스핀은 반결합성 e_g가 비어 있어 짧은 결합에서 낮아지고, 고스핀은 반대입니다. 차이는 45.78에서 27.85 kcal/mol로 바뀝니다. 교환 비율은 0.25로 같고, 두 계산 모두 수렴했습니다(출력의 converged True/True)."
+/>
+
+<Quiz
+  client:visible
+  question="스핀 상태 에너지 차의 기준값을 CCSD(T)로 구하려 할 때 주의할 점으로 가장 알맞은 것은?"
+  options={[
+    'CCSD(T)는 변분적이라 언제나 상한을 준다',
+    'CCSD(T)는 다참조 성격이 강한 상태에서 신뢰도가 떨어지고, 금속의 준내각 상관 때문에 큰 기저가 필요하다',
+    'CCSD(T)는 열린 껍질 계에 쓸 수 없다',
+    'CCSD(T)도 HF 교환 비율에 따라 결과가 달라진다',
+  ]}
+  answer={1}
+  explanation="CCSD(T)는 단일 참조 방법이라 다참조 성격이 강하면 믿기 어렵고, 3s3p 상관까지 넣으려면 기저가 커야 합니다. CCSD(T)는 변분적이지 않고, 열린 껍질에도 쓰며, 교환 비율 같은 매개변수가 없습니다."
+/>

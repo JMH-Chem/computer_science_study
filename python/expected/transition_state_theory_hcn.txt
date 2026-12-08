@@ -1,0 +1,32 @@
+HCN -> HNC, RHF/6-31G(d), PySCF 2.15.1; structures meta.reactant and meta.ts of public/data/hcn_isomerization.json
+[HCN] E = -92.87453891 Ha   max |gradient| = 9.2e-06 Ha/bohr
+  harmonic frequencies / cm-1: 887.6  887.6  2436.4  3677.2
+[TS] E = -92.79141900 Ha   max |gradient| = 6.3e-05 Ha/bohr
+  harmonic frequencies / cm-1: 1227.0i  2238.3  2858.7
+electronic barrier dE = 52.1585 kcal/mol (data file meta.ts.relEnergy = 52.1585)
+imaginary frequency of the TS: 1227.0i cm-1
+
+=== T = 298.15 K, p = 1 atm, RT = 0.5925 kcal/mol, k_B T/h = 6.2124e+12 s^-1
+  HCN: mass 27.0260 amu, symmetry number 1, rotational constant(s)/cm-1 1.5333, ZPE 11.2776 kcal/mol
+  TS: mass 27.0260 amu, symmetry number 1, rotational constant(s)/cm-1 13.9198, 1.8736, 1.6513, ZPE 7.2865 kcal/mol
+             q_trans      q_rot     q_vib
+  HCN    5.52238e+06    135.151   1.02818
+  TS     5.52238e+06    805.692   1.00002
+  ratio TS/HCN: trans 1.00000  rot 5.9614  vib 0.97261  product 5.7982
+  dE0 = dE + dZPE = 52.1585 + (7.2865 - 11.2776) = 48.1674 kcal/mol
+  k_TST = (k_B T/h) * 5.7982 * exp(-dE0/RT) = 1.777e-22 s^-1
+  pyscf thermo: dH = 48.3927 kcal/mol, dS = 4.248 cal/(mol K), dG = 47.1261 kcal/mol
+  Eyring with this dG: k = 1.777e-22 s^-1   (ratio to k_TST 1.000000)
+  Wigner: h|nu|/k_BT = 5.921, kappa = 2.461, kappa*k = 4.372e-22 s^-1
+
+=== T = 1000.00 K, p = 1 atm, RT = 1.9872 kcal/mol, k_B T/h = 2.0837e+13 s^-1
+             q_trans      q_rot     q_vib
+  HCN    1.13773e+08    453.298   1.99244
+  TS     1.13773e+08   4948.996   1.05892
+  ratio TS/HCN: trans 1.00000  rot 10.9177  vib 0.53147  product 5.8025
+  dE0 = dE + dZPE = 52.1585 + (7.2865 - 11.2776) = 48.1674 kcal/mol
+  k_TST = (k_B T/h) * 5.8025 * exp(-dE0/RT) = 3.595e+03 s^-1
+  pyscf thermo: dH = 47.3316 kcal/mol, dS = 2.658 cal/(mol K), dG = 44.6734 kcal/mol
+  Eyring with this dG: k = 3.595e+03 s^-1   (ratio to k_TST 1.000000)
+  Wigner: h|nu|/k_BT = 1.765, kappa = 1.130, kappa*k = 4.061e+03 s^-1
+

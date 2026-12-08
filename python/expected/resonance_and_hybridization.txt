@@ -7,3 +7,10 @@
   formic acid  C=O = 1.1754 A   C-OH = 1.3190 A
   formate      C-O = 1.2269 / 1.2269 A   O-C-O = 130.59 deg
   butadiene    C1=C2 = 1.3193 A   C2-C3 = 1.4643 A
+  benzene start C-C = 1.266 1.510 1.266 1.510 1.266 1.510 A
+  benzene final C-C = 1.3825 1.3825 1.3825 1.3826 1.3825 1.3825 A
+
+[water-MO] RHF/STO-3G at public/data/xyz/h2o.xyz, Loewdin weights of O 2s and O 2p
+  orbital   energy / Ha   O 2s    O 2p
+  HOMO-1     -0.45295   0.143   0.720
+  HOMO       -0.39121   0.000   1.000

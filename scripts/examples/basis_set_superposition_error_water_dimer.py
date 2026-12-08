@@ -24,7 +24,7 @@ same as extrapolating every total energy and then subtracting):
   * HF part: the value of the largest basis, and as a check a three-point fit E_X = E_CBS + B exp(-C X)
     to the total energies of D, T, Q (an empirical form; equally spaced X gives
     E_CBS = (E_D E_Q - E_T^2) / (E_D + E_Q - 2 E_T)).
-  * The X^-3 formula applied to the HF part as well (wrong form for HF), to show what that does.
+  * The X^-3 formula applied to the HF part as well (the X^-3 form is meant for the correlation part), to show what that does.
 Also: CCSD(T) - MP2 (CP, frozen core) at aug-cc-pVDZ, the usual "higher-order correction" in a small basis,
 and all-electron MP2/aug-cc-pVDZ to connect with python/expected/noncovalent_water_dimer.txt.
 All interaction energies in kcal/mol. Single thread for reproducibility.
@@ -152,7 +152,7 @@ def main():
     e_ab = [data[b]["totals"]["AB"]["HF"] for b in ("cc-pVDZ", "cc-pVTZ", "cc-pVQZ")]
     print(f"  E_HF(dimer)/Ha: D {e_ab[0]:.8f}, T {e_ab[1]:.8f}, Q {e_ab[2]:.8f}, exp. fit CBS {tot['AB']:.8f}")
     print(f"  dE_HF(CP) from the exponential fit of the total energies: {hf_exp:.3f}")
-    print(f"  dE_HF(CP) with the X^-3 formula on T/Q (wrong form for HF): {x3(hfs[1], hfs[2], 3, 4):.3f}")
+    print(f"  dE_HF(CP) with the X^-3 formula on T/Q (the X^-3 form is meant for the correlation part): {x3(hfs[1], hfs[2], 3, 4):.3f}")
     print()
 
     print("[CCSD(T) - MP2 at aug-cc-pVDZ, frozen core]")
