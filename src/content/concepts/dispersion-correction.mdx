@@ -13,8 +13,10 @@ estimatedMinutes: 50
 references:
   - text: "Grimme, Antony, Ehrlich & Krieg, Journal of Chemical Physics, 2010 (DFT-D3: 배위수에 따라 달라지는 C6 계수)"
   - text: "Grimme, Ehrlich & Goerigk, Journal of Computational Chemistry, 2011 (D3에 베케–존슨 감쇠 적용)"
+  - text: "Caldeweyher, Bannwarth & Grimme, Journal of Chemical Physics 147, 034112 (2017) (D4: 부분 전하에 따르는 C6)"
   - text: "Vydrov & Van Voorhis, Journal of Chemical Physics, 2010 (VV10 비국소 상관 범함수)"
   - text: "Mardirossian & Head-Gordon, Journal of Chemical Physics, 2016 (ωB97M-V 범함수)"
+  - text: "Aziz, Journal of Chemical Physics 99, 4518 (1993) (실험에 맞춘 Ar₂ 퍼텐셜)"
   - text: "Stone, The Theory of Intermolecular Forces (분산의 장거리 전개, 카시미르–폴더 식)"
   - text: "Jensen, Introduction to Computational Chemistry (밀도범함수 이론의 분산 보정)"
   - text: "이 사이트의 계산 출력: python/expected/dispersion_ar2.txt(scripts/examples/dispersion_ar2.py), python/expected/dispersion_damping_ar2.txt"
@@ -94,7 +96,7 @@ $$
 - $s_6$, $s_8$, $a_1$, $a_2$: 범함수마다 맞춘 매개변수. 보정은 범함수 이름과 짝으로만 의미가 있습니다.
 - 분모의 $(a_1R_0 + a_2)^n$이 감쇠 함수(damping function) 역할을 합니다. 베케–존슨(Becke–Johnson, BJ) 감쇠라고 부릅니다.
 
-$R$이 크면 분모가 $R^n$이 되어 $-C_6/R^6$의 올바른 꼴이 됩니다. $R \to 0$이면 $-C_6/R^6$은 발산하지만 BJ형은 유한한 값으로 남습니다{/* src: 유도 — 분모가 (a1 R0 + a2)^n 으로 수렴 */}. 감쇠가 필요한 이유는 두 가지입니다. 짧은 거리에서는 $R^{-6}$ 전개 자체가 성립하지 않고, 범함수가 이미 그 영역의 상관을 일부 담고 있어 이중 계산을 피해야 합니다. D3는 $C_6$을 원자의 배위수에 따라 바꾸고, D4는 원자의 부분 전하에도 따르게 합니다.
+$R$이 크면 분모가 $R^n$이 되어 $-C_6/R^6$의 올바른 꼴이 됩니다. $R \to 0$이면 $-C_6/R^6$은 발산하지만 BJ형은 유한한 값으로 남습니다{/* src: 유도 — 분모가 (a1 R0 + a2)^n 으로 수렴 */}. 감쇠가 필요한 이유는 두 가지입니다. 짧은 거리에서는 $R^{-6}$ 전개 자체가 성립하지 않고, 범함수가 이미 그 영역의 상관을 일부 담고 있어 이중 계산을 피해야 합니다. D3는 $C_6$을 원자의 배위수에 따라 바꾸고, D4는 원자의 부분 전하에도 따르게 합니다. 이 전하도 SCF 밀도가 아니라 구조만으로 정하는 전하 모형에서 나옵니다.
 
 ### 비국소 상관 범함수
 
@@ -102,7 +104,7 @@ $$
 E_{\text{c}}^{\text{nl}} = \frac12\iint \rho(\mathbf{r})\,\Phi(\mathbf{r}, \mathbf{r}')\,\rho(\mathbf{r}')\,d\mathbf{r}\,d\mathbf{r}'
 $$
 
-$\Phi$는 두 지점의 밀도와 기울기로 정해지는 핵(kernel)이고, 멀리 떨어진 두 밀도 사이에서 $R^{-6}$ 꼴로 줄어들도록 만들어져 있습니다. VV10은 이 꼴의 범함수이며, ωB97M-V처럼 처음부터 VV10을 넣어 맞춘 범함수도 있습니다. 원자 쌍 보정과 달리 밀도에 의존하므로 SCF 안에서 계산됩니다.
+$\Phi$는 두 지점의 밀도와 기울기로 정해지는 핵(kernel)이고, 멀리 떨어진 두 밀도 사이에서 $R^{-6}$ 꼴로 줄어들도록 만들어져 있습니다. VV10은 이 꼴의 범함수이며, ωB97M-V처럼 처음부터 VV10을 넣어 맞춘 범함수도 있습니다. 원자 쌍 보정과 달리 밀도에 의존하며, 보통 SCF 안에서 자체일관으로 넣지만 SCF 뒤에 더하는 구현도 있습니다.
 
 ### Ar₂ 곡선: 무엇이 결합시키는가
 
@@ -120,7 +122,7 @@ Ar₂를 aug-cc-pVDZ로 계산한 카운터포이즈 보정 상호작용 에너�
 
 1. HF와 B3LYP는 격자의 어느 점에서도 결합하지 않습니다.
 2. ωB97M-V에서 VV10을 끄면 결합이 거의 사라집니다. VV10의 몫은 4.0 Å에서 −377.8 μHa입니다{/* src: python/expected/dispersion_ar2.txt (VV10 share, 4.00) */}.
-3. 이 기저 집합은 Ar₂에 작아서 CCSD(T)도 수렴한 값이 아닙니다. CCSD(T)의 최저점(4.0 Å, −0.1236 kcal/mol)과 ωB97M-V의 최저점(3.8 Å, −0.2663 kcal/mol) 가운데 어느 쪽이 실제에 가까운지는 이 표로 판정할 수 없습니다{/* src: python/expected/dispersion_ar2.txt (lowest point 행) */}.
+3. 실험에 맞춘 Ar₂ 퍼텐셜의 우물은 $R_e$ = 3.76 Å, 깊이 99 cm⁻¹(451 μHa, 0.28 kcal/mol)입니다{/* src: Aziz, J. Chem. Phys. 99, 4518 (1993); 99 cm⁻¹ ÷ 219474.63 cm⁻¹/Ha = 451 μHa, × 627.5 = 0.28 kcal/mol 유도 */}. 이에 비하면 이 기저의 CCSD(T) 최저점(4.0 Å, −197.0 μHa)은 절반보다 얕고 더 멀리 있습니다{/* src: python/expected/dispersion_ar2.txt (lowest point 행) */}. 작은 기저 집합이 분산을 덜 잡기 때문입니다. ωB97M-V의 최저점(3.8 Å, −424.4 μHa)은 이 우물에 더 가깝지만, 0.2 Å 간격의 몇 점으로 본 비교입니다.
 
 <Deeper level={4} title="분산 계수를 정하는 식">
 
@@ -130,7 +132,7 @@ $$
 C_6^{AB} = \frac{3}{\pi}\int_0^{\infty}\alpha_A(i\omega)\,\alpha_B(i\omega)\,d\omega
 $$
 
-D3와 D4는 참조 분자의 분극률을 미리 계산해 두고, 계산하는 분자 속 원자의 배위수(D4는 부분 전하까지)에 따라 참조값을 섞어 $C_6$을 정합니다. 그래서 같은 탄소도 sp³와 sp²에서 다른 $C_6$을 갖습니다. Ar₂ 계산에서 $-(\Delta E_{\text{CCSD(T)}} - \Delta E_{\text{HF}})R^6$을 원자 단위로 구하면 5.0, 6.0, 7.0 Å에서 66.82, 64.17, 62.15입니다{/* src: python/expected/dispersion_ar2.txt (C6(eff)) */}. 거리가 짧을수록 커지는 것은 $C_8/R^8$ 같은 고차 항과 전자 구름의 겹침 효과가 섞이기 때문으로 해석합니다.
+D3와 D4는 참조 분자의 분극률을 미리 계산해 두고, 계산하는 분자 속 원자의 배위수(D4는 부분 전하까지)에 따라 참조값을 섞어 $C_6$을 정합니다. 그래서 같은 탄소도 sp³와 sp²에서 다른 $C_6$을 갖습니다. Ar₂ 계산에서 $-(\Delta E_{\text{CCSD(T)}} - \Delta E_{\text{HF}})R^6$을 원자 단위로 구하면 5.0, 6.0, 7.0 Å에서 66.82, 64.17, 62.15입니다{/* src: python/expected/dispersion_ar2.txt (C6(eff)) */}. 거리가 짧을수록 커지는 것은 $C_8/R^8$ 같은 고차 항과 전자 구름의 겹침 효과가 섞이기 때문으로 해석합니다. 절댓값은 aug-cc-pVDZ가 분산을 덜 잡은 결과라 이 기저에 묶인 값입니다.
 
 </Deeper>
 
@@ -153,6 +155,7 @@ from pyscf import dft, gto
 
 dimer = gto.M(atom="Ar 0 0 0; Ar 0 0 4.0", basis="aug-cc-pVDZ")
 mono = gto.M(atom="Ar 0 0 0; ghost-Ar 0 0 4.0", basis="aug-cc-pVDZ")   # 카운터포이즈
+# 격자 설정(grids.level 3, nlcgrids.level 1)은 scripts/examples/dispersion_ar2.py 참조
 for nlc in ["", False]:                       # "" = 범함수 정의대로(VV10 포함), False = VV10 끔
     e = [dft.RKS(m).set(xc="wb97m_v", nlc=nlc).run().e_tot for m in (dimer, mono)]
     print(nlc, (e[0] - 2 * e[1]) * 1e6, "uHa")
@@ -166,8 +169,8 @@ for nlc in ["", False]:                       # "" = 범함수 정의대로(VV10
 
 다음 경우에 분산 보정이 틀어집니다.
 
-- **이중 계산**: 이미 분산을 담은 범함수(ωB97X-D, ωB97M-V)에 D3를 또 더하거나, 다른 범함수의 매개변수를 쓰면 결합이 과장됩니다. 실습의 PBE+D 열이 같은 현상입니다.
-- **쌍별 가법성의 한계**: 큰 분자 집합과 고체에서는 셋 이상의 원자가 함께 만드는 다체 분산과 가림 효과가 커집니다. D3·D4의 3체 항이나 다체 분산 모형으로 보완합니다.
+- **이중 계산**: 이미 분산을 담은 범함수(ωB97X-D, ωB97M-V)에 D3를 또 더하면 결합이 과장되고, 다른 범함수의 매개변수를 쓰면 결과가 틀어집니다. 실습의 PBE+D 열이 과장의 예입니다.
+- **쌍별 가법성의 한계**: 큰 분자 집합과 고체에서는 셋 이상의 원자가 함께 만드는 다체 분산과 가려막기 효과가 커집니다. D3·D4의 3체 항이나 다체 분산 모형으로 보완합니다.
 - **짧은 거리**: 감쇠 영역의 에너지는 범함수 오차와 감쇠 함수의 선택이 섞여 정해집니다. 수소 결합처럼 짧은 접촉에서는 보정 종류에 따라 결과가 달라질 수 있습니다.
 - **기저 집합 오차와의 혼동**: 작은 기저의 [[basis-set-superposition-error|기저 집합 중첩 오차]]가 인력을 흉내 내어 분산 보정과 겹칠 수 있습니다.
 
@@ -178,7 +181,7 @@ PBE는 4.0 Å에서 −182.9 μHa로 결합하지만, 6.0 Å에서는 −8.7 대
 </Callout>
 
 <Callout type="misconception" title="분산 보정을 더하면 오비탈과 전자 밀도도 바뀐다">
-D3·D4는 원자 위치만으로 정해지는 에너지 항이라 SCF가 끝난 뒤 더할 뿐, 오비탈과 밀도는 그대로입니다. 구조 최적화에서는 이 항의 힘이 원자 위치를 바꿉니다. VV10 같은 비국소 상관 범함수는 밀도의 범함수라서 SCF 안에서 밀도에 영향을 줍니다.
+D3·D4는 원자 위치만으로 정해지는 에너지 항이라 SCF가 끝난 뒤 더할 뿐, 오비탈과 밀도는 그대로입니다. 구조 최적화에서는 이 항의 힘이 원자 위치를 바꿉니다. VV10 같은 비국소 상관 범함수는 밀도의 범함수라서, 자체일관으로 넣으면 밀도에도 영향을 줍니다.
 </Callout>
 
 ## 확인 문제
@@ -214,7 +217,7 @@ D3·D4는 원자 위치만으로 정해지는 에너지 항이라 SCF가 끝난 
     '카운터포이즈 보정을 하지 않았기 때문',
   ]}
   answer={1}
-  explanation="PBE만으로 3.8 Å에서 −132.0 μHa입니다. HF에 맞춰 고른 감쇠를 PBE에 그대로 쓰면 범함수가 이미 낸 결합 위에 보정이 겹칩니다. 그래서 감쇠 매개변수는 범함수마다 따로 맞춥니다. 데이터는 모두 카운터포이즈 보정 값입니다."
+  explanation="PBE만으로 3.8 Å에서 −132.0 μHa입니다. 이 실습을 위해 고른, PBE와 짝지어 맞추지 않은 감쇠를 쓰면 범함수가 이미 낸 결합 위에 보정이 겹칩니다. 그래서 감쇠 매개변수는 범함수마다 따로 맞춥니다. 데이터는 모두 카운터포이즈 보정 값입니다."
 />
 
 <Quiz
@@ -227,5 +230,5 @@ D3·D4는 원자 위치만으로 정해지는 에너지 항이라 SCF가 끝난 
     'VV10은 HF 교환의 비율을 바꾸는 방법이다',
   ]}
   answer={2}
-  explanation="D3는 원자 위치에서 배위수를 계산해 C₆을 정하는 경험적 원자 쌍 항입니다. VV10은 ρ(r)Φ(r, r′)ρ(r′)을 적분하는 비국소 상관 범함수라서 밀도에 의존하고 SCF 안에서 계산됩니다. 둘 다 HF 교환과는 관계가 없습니다."
+  explanation="D3는 원자 위치에서 배위수를 계산해 C₆을 정하는 경험적 원자 쌍 항입니다. VV10은 ρ(r)Φ(r, r′)ρ(r′)을 적분하는 비국소 상관 범함수라서 밀도에 의존합니다. 둘 다 HF 교환과는 관계가 없습니다."
 />

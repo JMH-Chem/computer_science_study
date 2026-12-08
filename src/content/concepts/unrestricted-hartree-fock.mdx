@@ -31,7 +31,7 @@ import hf_h2_sto3g as m
 
 # 최소 기저 집합(STO-3G) H₂의 비제한 하트리–폭(UHF).
 # α 전자와 β 전자가 서로 다른 공간 오비탈을 갖도록 허용합니다.
-def uhf_h2(R, mix=0.4, zeta=1.24, n_iter=500):
+def uhf_h2(R, mix=0.4, zeta=1.24, n_iter=3000):
     centers, charges = m.h2_geometry(R)
     basis = [m.contracted_1s(zeta), m.contracted_1s(zeta)]
     S, T, V = m.one_electron_integrals(centers, charges, basis)
@@ -57,14 +57,14 @@ S1, T1, V1 = m.one_electron_integrals([np.zeros(3)], [1.0], [m.contracted_1s(1.2
 E_2H = 2 * (T1[0, 0] + V1[0, 0]) / S1[0, 0]
 
 print("  R/bohr     E_RHF/Ha     E_UHF/Ha   UHF-RHF/Ha   <S2>_UHF")
-for R in [1.4, 2.0, 2.5, 3.0, 4.0, 6.0, 10.0]:
+for R in [1.4, 2.0, 2.1, 2.2, 2.3, 2.4, 2.5, 3.0, 4.0, 6.0, 10.0]:
     e_rhf = m.run_scf(R=R, verbose=False)["E_total"]
     e_uhf, s2 = uhf_h2(R)
     print(f"{R:8.2f} {e_rhf:12.8f} {e_uhf:12.8f} {round(e_uhf - e_rhf, 8) + 0.0:12.8f} {round(s2, 6) + 0.0:10.6f}")
 print(f"2 x E(H) = {E_2H:.8f} Ha")
 
 # 바꿔 보기
-#   R 목록에 2.2, 2.3, 2.4 추가     → UHF가 RHF에서 처음 갈라지는 R은 어디인가요?
+#   R 목록에 2.25, 2.35 추가        → 갈림점을 더 좁혀 보세요.
 #   uhf_h2(R, mix=0.0)으로 호출      → 대칭을 깨지 않은 추측에서는 어떤 해가 나오나요?
 `;
 
@@ -80,11 +80,11 @@ print(f"2 x E(H) = {E_2H:.8f} Ha")
 - **ROHF**: 짝지은 전자는 같은 방을 함께 쓰고, 홀전자만 혼자 방을 씁니다. [[slater-determinant|슬레이터 행렬식]]을 만드는 방 배치도가 하나뿐이라 스핀 상태가 깔끔하게 유지됩니다.
 - **UHF**: α용 배치도와 β용 배치도를 따로 그립니다. 홀전자가 α라면, 짝지은 전자 가운데 α 전자만 홀전자와 교환으로 상호작용하므로 짝꿍 β 전자와 조금 다른 자리를 원합니다. UHF는 그 차이를 허용합니다.
 
-이 비유는 방의 모양이 바뀐다는 점을 잘 보여 주지만, 대가는 숨깁니다. 두 배치도가 달라지면 파동함수는 더 이상 한 가지 스핀 상태가 아니게 됩니다. 이중항에 사중항이 섞이는 식입니다. 이것이 스핀 오염(spin contamination)이고, 크기는 ⟨S²⟩라는 값 하나로 확인합니다.
+비유가 숨기는 대가도 있습니다. 두 배치도가 달라지면 파동함수는 더 이상 한 가지 스핀 상태가 아니게 됩니다. 이중항에 사중항이 섞이는 식입니다. 이것이 스핀 오염(spin contamination)이고, 크기는 ⟨S²⟩라는 값 하나로 확인합니다.
 
 결론은 셋입니다.
 
-- UHF 에너지는 ROHF 에너지보다 높아질 수 없습니다.
+- 가장 낮은 UHF 해의 에너지는 ROHF 에너지보다 높을 수 없습니다.
 - ROHF는 스핀 상태가 정확한 대신 홀전자 주변 전자들의 미세한 스핀 분극을 담지 못합니다.
 - 닫힌 껍질 분자도 결합이 늘어나면 UHF 해가 RHF 해보다 낮아질 수 있습니다.
 
@@ -111,7 +111,7 @@ $$
 - $\mathbf{P}^{\alpha}$, $\mathbf{P}^{\beta}$: 스핀별 [[density-matrix|밀도 행렬]], $\mathbf{P}^{\text{T}} = \mathbf{P}^{\alpha} + \mathbf{P}^{\beta}$
 - 첫 줄의 쿨롱 항은 모든 전자의 밀도로, 둘째 줄의 교환 항은 같은 스핀의 밀도로만 만듭니다. $\mathbf{F}^{\beta}$는 교환 항에 $\mathbf{P}^{\beta}$를 씁니다.
 
-홀전자가 α이면 α 전자가 하나 더 많으므로 교환 항이 달라지고, $\mathbf{F}^{\alpha} \neq \mathbf{F}^{\beta}$가 되어 두 스핀의 오비탈이 갈라집니다. ROHF는 두 스핀에 같은 공간 오비탈을 쓰라는 제약을 건 행렬식이므로 UHF가 찾는 범위 안에 들어 있습니다. 그래서 [[variational-principle]]에 따라 $E_{\text{UHF}} \le E_{\text{ROHF}}$입니다{/* src: 유도 — ROHF 행렬식은 C^α = C^β 제약을 건 UHF 행렬식이므로 제약 없는 최솟값이 더 낮거나 같다 */}.
+홀전자가 α이면 α 전자가 하나 더 많으므로 교환 항이 달라지고, $\mathbf{F}^{\alpha} \neq \mathbf{F}^{\beta}$가 되어 두 스핀의 오비탈이 갈라집니다. ROHF는 두 스핀에 같은 공간 오비탈을 쓰라는 제약을 건 행렬식이므로 UHF가 찾는 범위 안에 들어 있습니다. 그래서 [[variational-principle]]에 따라 $E_{\text{UHF}} \le E_{\text{ROHF}}$입니다{/* src: 유도 — ROHF 행렬식은 C^α = C^β 제약을 건 UHF 행렬식이므로 제약 없는 최솟값이 더 낮거나 같다 */}. 이 부등식은 가장 낮은 UHF 해에 대한 것이라, SCF가 더 높은 해에 수렴하면 깨질 수 있습니다.
 
 ### 스핀 오염을 재는 식
 
@@ -140,7 +140,7 @@ ROHF에서는 β 오비탈마다 똑같은 α 오비탈이 있어 합이 정확�
 
 같은 고정 구조와 6-31G(d) 기저로 ROHF, UHF, 비제한 B3LYP(UB3LYP)를 비교했습니다. ΔE는 $E_{\text{UHF}} - E_{\text{ROHF}}$입니다.
 
-| 분자 | 다중도 | $S(S+1)$ | ΔE (kcal/mol) | ⟨S²⟩ ROHF | ⟨S²⟩ UHF | ⟨S²⟩ UB3LYP |
+| 분자 | 스핀 다중도 | $S(S+1)$ | ΔE (kcal/mol) | ⟨S²⟩ ROHF | ⟨S²⟩ UHF | ⟨S²⟩ UB3LYP |
 |---|---|---|---|---|---|---|
 | CH₃ | 2 | 0.75 | −2.71 | 0.7500 | 0.7618 | 0.7537 |
 | NH₂ | 2 | 0.75 | −2.69 | 0.7500 | 0.7579 | 0.7527 |
@@ -155,8 +155,8 @@ ROHF에서는 β 오비탈마다 똑같은 α 오비탈이 있어 합이 정확�
 
 1. SCF 수렴은 기울기가 0이라는 뜻일 뿐입니다. 극소인지는 오비탈 회전에 대한 2차 도함수의 고윳값으로 판정하며, 이를 안정성 분석(stability analysis)이라 합니다. 위 표의 UHF·UKS 해는 모두 이 점검을 통과했습니다{/* src: python/expected/unrestricted_hf_radicals.txt (stable 열 True,True) */}.
 2. 닫힌 껍질 RHF 해가 "α와 β를 다르게 하는" 방향으로 불안정해지는 구조가 쿨슨–피셔 점(Coulson–Fischer point)입니다. 그 너머에서는 더 낮은 UHF 해가 따로 생깁니다.
-3. UHF가 ROHF보다 낮아지는 몫에는 두 가지가 섞여 있습니다. 하나는 홀전자가 같은 스핀 전자를 끌어당겨 생기는 실제 스핀 분극(spin polarization)이고, 다른 하나는 더 높은 스핀 상태가 섞여 든 오염입니다. ΔE 하나로는 둘을 나눌 수 없습니다.
-4. ROHF의 스핀 밀도는 홀전자 오비탈의 밀도라서 어디서나 0 이상입니다. 그래서 라디칼에서 음의 스핀 밀도가 나타나는 자리를 ROHF는 원리적으로 그리지 못합니다.
+3. UHF가 ROHF보다 낮아지는 몫에는 두 가지가 섞여 있습니다. 하나는 홀전자와 같은 스핀의 전자가 교환으로 안정해지는 쪽으로 조금 옮겨 가는 실제 스핀 분극(spin polarization)이고, 다른 하나는 더 높은 스핀 상태가 섞여 든 오염입니다. ΔE 하나로는 둘을 나눌 수 없습니다.
+4. ROHF의 스핀 밀도는 홀전자 오비탈의 밀도라서 어디서나 0 이상입니다.
 
 </Deeper>
 
@@ -164,7 +164,7 @@ ROHF에서는 β 오비탈마다 똑같은 α 오비탈이 있어 합이 정확�
 
 위젯에서 RHF, UHF, FCI 세 곡선만 켜고 H₂/cc-pVDZ를 보세요.
 
-1. 위젯은 **결합 길이 R** = 1.500 Å에서 시작합니다. 아래 **UHF ⟨S²⟩** 칸은 0.5825이고, 표에서 UHF의 "E − E(FCI)"는 0.040157 Ha입니다{/* src: public/data/h2_dissociation.json (R = 1.50: uhfS2 0.582517, curves.UHF − curves.FCI = 0.040157) */}. RHF보다는 0.019185 Ha 낮지만{/* src: public/data/h2_dissociation.json (R = 1.50: curves.RHF − curves.UHF) */} 아직 FCI와 멉니다.
+1. 위젯은 **결합 길이 R** = 1.500 Å에서 시작합니다. 아래 **UHF ⟨S²⟩** 칸은 0.5825이고, 표에서 UHF의 "E − E(FCI)"는 0.040157 Ha입니다{/* src: public/data/h2_dissociation.json (R = 1.50: uhfS2 0.582517, curves.UHF − curves.FCI = 0.040157) */}.
 2. **R 범위**를 "전체"로 바꾸고 R을 3.000 Å로 옮기면 ⟨S²⟩는 0.9949, UHF의 FCI와의 차는 0.000829 Ha로 줄어듭니다{/* src: public/data/h2_dissociation.json (R = 3.00: uhfS2 0.994879, curves.UHF − curves.FCI = 0.000829) */}.
 3. UHF 곡선이 보라색 세로선(UHF 분기점)까지는 RHF 곡선과 포개져 있다가, 그 뒤로 떨어져 나와 수소 원자 2개의 수평선으로 다가가는 모양을 보세요. RHF 곡선은 그 수평선 위로 계속 멀어집니다.
 
@@ -172,13 +172,13 @@ ROHF에서는 β 오비탈마다 똑같은 α 오비탈이 있어 합이 정확�
 
 ## 코드로 확인하기
 
-이 코드는 STO-3G H₂에서 포플–네스벳 방정식을 직접 반복해 풉니다. 출력에서 R = 2.0 bohr까지는 UHF가 RHF와 같고 ⟨S²⟩가 0입니다. R = 2.5 bohr에서 UHF가 0.01415393 Ha 낮아지며 ⟨S²⟩가 0.439824가 됩니다. R = 10 bohr에서는 UHF가 −0.93316372 Ha로 수소 원자 두 개의 에너지와 같고, ⟨S²⟩는 1.000000입니다{/* src: python/expected/unrestricted_hf_h2_sto3g.txt */}. 갈림목이 2.0–2.5 bohr, 곧 1.06–1.32 Å 사이에 있어{/* src: 유도 — 1 bohr = 0.529177 Å */} 위젯의 cc-pVDZ 값과 다르다는 점도 보세요. 쿨슨–피셔 점은 기저 집합에 따라 달라집니다.
+이 코드는 STO-3G H₂에서 포플–네스벳 방정식을 직접 반복해 풉니다. 출력에서 R = 2.1 bohr까지는 UHF가 RHF와 같고 ⟨S²⟩가 0입니다. R = 2.2 bohr에서 처음으로 UHF가 0.00007097 Ha 낮아지고 ⟨S²⟩가 0.036026이 됩니다. R = 10 bohr에서는 UHF가 −0.93316372 Ha로 수소 원자 두 개의 에너지와 같고, ⟨S²⟩는 1.000000입니다{/* src: python/expected/unrestricted_hf_h2_sto3g.txt */}. STO-3G의 갈림점은 2.1–2.2 bohr, 곧 1.11–1.16 Å 사이로{/* src: 유도 — 1 bohr = 0.529177 Å */} 위젯의 cc-pVDZ 갈림점(1.20–1.25 Å)보다 짧습니다{/* src: public/data/h2_dissociation.json (meta.cfPoint.R = 1.25, 1.20 Å까지 RHF와 같음) */}. 쿨슨–피셔 점은 기저 집합에 따라 달라집니다.
 
 <PyRunner client:visible module="hf_h2_sto3g" code={uhfCode} expected={uhfExpected} title="H₂의 UHF/STO-3G — 에너지와 ⟨S²⟩" />
 
 ## 계산화학 실무에서는
 
-닫힌 껍질 분자는 RHF(또는 RKS)를 씁니다. 유기 라디칼과 삼중항은 비제한 계산으로 구조를 구하고 ⟨S²⟩를 함께 보고하는 것이 출발점이며, 방법 선택 가이드의 열린 껍질 항목도 같은 순서를 권합니다. ROHF는 스핀 상태가 정확해야 할 때, 그리고 제한 열린 껍질 MP2나 CCSD(T)의 기준 행렬식으로 쓰입니다.
+닫힌 껍질 분자는 RHF(또는 RKS)를 씁니다. 유기 라디칼과 삼중항은 비제한 계산으로 구조를 구하고 ⟨S²⟩를 함께 보고하는 것이 출발점입니다. ROHF는 스핀 상태가 정확해야 할 때, 그리고 제한 열린 껍질 MP2나 CCSD(T)의 기준 행렬식으로 쓰입니다.
 
 다음 경우에는 UHF·ROHF 선택만으로 해결되지 않습니다.
 
@@ -213,10 +213,10 @@ UHF는 α와 β 오비탈이 달라도 된다는 허용일 뿐입니다. 실습�
 
 <Quiz
   client:visible
-  question="같은 분자, 같은 기저 집합에서 항상 성립하는 관계는?"
+  question="같은 분자, 같은 기저 집합에서 각 방법의 가장 낮은 해끼리 비교할 때 성립하는 관계는?"
   options={['E(ROHF) ≤ E(UHF)', 'E(UHF) = E(ROHF)', 'E(UHF) ≤ E(ROHF)', '분자에 따라 다르다']}
   answer={2}
-  explanation="ROHF 행렬식은 α와 β의 공간 오비탈이 같다는 제약을 건 UHF 행렬식입니다. 제약 없이 최소화하는 UHF가 더 낮거나 같아야 합니다(변분 원리). 같은 값이 되는 경우는 있어도 ROHF가 더 낮을 수는 없습니다."
+  explanation="ROHF 행렬식은 α와 β의 공간 오비탈이 같다는 제약을 건 UHF 행렬식입니다. 제약 없이 최소화하는 UHF가 더 낮거나 같아야 합니다(변분 원리). 같은 값이 되는 경우는 있어도 ROHF가 더 낮을 수는 없습니다. SCF가 더 높은 UHF 해에 수렴하면 이 관계가 깨져 보이므로 안정성 분석으로 확인합니다."
 />
 
 <Quiz

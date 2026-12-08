@@ -11,6 +11,7 @@ applications: [conformational-analysis, surface-adsorption]
 contrasts: []
 estimatedMinutes: 40
 references:
+  - text: "Jurečka, Šponer, Černý & Hobza, Physical Chemistry Chemical Physics 8, 1985 (2006) (S22 벤치마크, 물 이합체 기준 상호작용 에너지)"
   - text: "Stone, The Theory of Intermolecular Forces (정전기·유도·분산·교환 반발 성분과 장거리 거동)"
   - text: "Jensen, Introduction to Computational Chemistry (분자 간 상호작용 계산, 기저 집합 중첩 오차와 카운터포이즈 보정)"
   - text: "Cramer, Essentials of Computational Chemistry (약한 상호작용과 계산 방법의 선택)"
@@ -26,7 +27,7 @@ import Quiz from '../../components/content/Quiz';
 
 ## 왜 중요한가
 
-비공유 상호작용(noncovalent interaction)은 전자쌍을 나누는 [[chemical-bonding-and-lewis-structure|공유 결합]] 없이 분자 사이, 또는 한 분자의 떨어진 부분 사이에 작용하는 인력과 반발입니다. 단백질의 접힘, 약물이 표적에 붙는 [[protein-ligand-binding|단백질–리간드 결합]], 결정 속 분자 배열, 분자의 선호 형태가 모두 이 상호작용으로 정해집니다. 크기가 작아서 계산하기 까다롭습니다. 물 이합체의 상호작용 에너지는 −4.41 kcal/mol인데{/* src: python/expected/noncovalent_water_dimer.txt (CCSD(T)/aug-cc-pVDZ, CP) */}, H₂의 공유 결합 에너지는 같은 계열 계산에서 103.56 kcal/mol입니다{/* src: python/expected/correlation_h2_summary.txt (De(FCI), cc-pVDZ) */}.
+비공유 상호작용(noncovalent interaction)은 전자쌍을 나누는 [[chemical-bonding-and-lewis-structure|공유 결합]] 없이 분자 사이, 또는 한 분자의 떨어진 부분 사이에 작용하는 인력과 반발입니다. 단백질의 접힘, 약물이 표적에 붙는 [[protein-ligand-binding|단백질–리간드 결합]], 분자의 선호 형태가 모두 이 상호작용으로 정해집니다. 크기가 작아서 계산하기 까다롭습니다. 물 이합체의 상호작용 에너지는 완전 기저 극한의 기준값이 −5.02 kcal/mol인데{/* src: Jurečka, Šponer, Černý & Hobza, Phys. Chem. Chem. Phys. 8, 1985 (2006), S22 물 이합체 −5.02 kcal/mol */}, H₂의 결합 에너지는 FCI/cc-pVDZ로 103.56 kcal/mol입니다{/* src: python/expected/correlation_h2_summary.txt (De(FCI), cc-pVDZ) */}.
 
 ## 직관으로 이해하기
 
@@ -34,7 +35,7 @@ import Quiz from '../../components/content/Quiz';
 
 - **정전기**(electrostatics): 분자마다 고정된 전하 분포(쌍극자 등)끼리의 쿨롱 상호작용입니다. 방향에 따라 인력도 반발도 됩니다.
 - **유도**(induction): 상대 분자의 전기장이 내 전자 구름을 일그러뜨려 생기는 추가 인력입니다. 분극(polarization)이라고도 합니다.
-- **분산**(dispersion): 전자 구름의 순간적인 요동이 두 분자 사이에서 맞물려 생기는 인력입니다. 극성이 없는 원자 사이에도 있습니다.
+- **분산**(dispersion): 전자 구름의 순간적인 요동이 두 분자 사이에서 맞물려 생기는 인력입니다.
 - **교환 반발**(exchange repulsion): 전자 구름이 겹치면 [[electron-spin|같은 스핀]]의 전자가 같은 자리에 올 수 없다는 파울리 원리 때문에 에너지가 급히 오릅니다.
 
 비유가 틀리는 곳은 분산입니다. 풍선 속 자석에는 순간 요동을 맞추는 짝이 없습니다. 분산은 전자 운동의 상관에서 나오는 양자 효과이고, [[many-electron-atom|전자 껍질]]이 크고 느슨한 원자일수록 커집니다.
@@ -54,7 +55,7 @@ $$
 
 - $E_{AB}$: 복합체의 에너지, $E_A$, $E_B$: 단량체의 에너지. 세 계산은 같은 방법과 기저 집합으로 합니다.
 
-음수이면 복합체가 안정합니다. 이 식은 큰 수 셋의 작은 차이라서 방법의 오차가 그대로 드러납니다.
+음수이면 복합체가 안정합니다. 큰 수 셋의 작은 차이라서 방법의 오차가 그대로 드러납니다. 여기서는 단량체를 복합체 속 구조로 고정했으므로, 결합 에너지와는 단량체 변형 에너지(와 영점 에너지)만큼 다릅니다.
 
 ### 성분별 크기: 물 이합체와 벤젠 샌드위치
 
@@ -71,7 +72,9 @@ $$
 
 {/* src: python/expected/noncovalent_water_dimer.txt (aug-cc-pVDZ, MP2/aug-cc-pVDZ 최적 구조, CP), python/expected/noncovalent_benzene_dimer.txt (cc-pVDZ, 고리 간격 3.8 Å 고정 구조, CP) */}
 
-물 이합체는 HF만으로도 결합합니다. 정전기 인력이 교환 반발보다 크기 때문입니다. 벤젠 샌드위치는 HF에서 4.41 kcal/mol 반발이고, 상관 성분 −5.40 kcal/mol이 더해져야 결합합니다. 상관 성분의 대부분이 분산이므로, π 쌓임은 분산이 붙잡는 상호작용입니다. 두 계는 기저 집합과 구조 조건이 달라 부호와 비중만 비교합니다.
+이 분해는 초분자 방식이며 대칭 적응 섭동 이론(symmetry-adapted perturbation theory, SAPT)의 값이 아닙니다. 유도 칸에는 전하 이동과 교환–유도가, 상관 칸에는 분산 외의 상관 보정이 섞입니다.
+
+물 이합체는 HF만으로도 결합합니다. 정전기 인력이 교환 반발보다 크기 때문입니다. 벤젠 샌드위치는 HF에서 4.41 kcal/mol 반발이고, 상관 성분 −5.40 kcal/mol이 더해져야 결합합니다. 정전기가 거의 0인 이 계에서는 상관 성분의 주된 몫을 분산으로 볼 수 있어, π 쌓임을 분산이 붙잡는 상호작용이라 합니다. 다만 −0.99 kcal/mol은 확산 함수 없는 cc-pVDZ의 수렴하지 않은 값이고, 큰 기저에서는 MP2가 π 쌓임을 CCSD(T)보다 강하게 결합시킵니다.
 
 <Deeper level={2} title="네 성분을 계산으로 나누는 방법">
 
@@ -79,23 +82,23 @@ $$
 2. **정전기**: 두 밀도와 핵을 그대로 둔 채 그 사이의 쿨롱 에너지를 셉니다.
 3. **교환 반발**: 두 단량체의 점유 오비탈을 모아 하나의 반대칭 행렬식으로 만들고(오비탈을 다시 최적화하지 않음), 그 에너지에서 단량체 에너지와 정전기를 뺍니다.
 4. **유도**: 복합체를 HF로 다시 풀면 오비탈이 서로의 전기장에 맞춰 이완합니다. 이 이완으로 내려간 몫입니다. 전하 이동(charge transfer)도 여기에 섞입니다.
-5. **상관**: MP2 상호작용에서 HF 상호작용을 뺍니다. 대부분 분산이지만 앞 세 성분에 대한 상관 보정도 들어 있습니다.
+5. **상관**: MP2 상호작용에서 HF 상호작용을 뺍니다. 분산과 함께 앞 세 성분에 대한 상관 보정이 들어 있어, 계에 따라 둘이 서로 상쇄됩니다.
 
 </Deeper>
 
-<Deeper level={3} title="장거리 거동과 대칭 적응 섭동 이론">
+<Deeper level={3} title="성분별 장거리 거동">
 
-중성 분자가 멀리 떨어져 있으면 각 성분은 거리 $R$에 따라 다르게 줄어듭니다. 쌍극자끼리의 정전기는 $R^{-3}$, 쌍극자–유도 쌍극자의 유도는 $R^{-6}$, 분산의 첫 항도 $R^{-6}$입니다. 교환 반발은 전자 구름의 겹침을 따라 지수 함수처럼 줄어듭니다{/* src: Stone, The Theory of Intermolecular Forces (장거리 전개의 거리 의존성) */}. 위 계산처럼 HF와 MP2의 차로 나누는 대신, 상호작용을 처음부터 섭동으로 전개해 각 성분을 정의하는 방법이 대칭 적응 섭동 이론(symmetry-adapted perturbation theory, SAPT)입니다. 더 일반적인 분해 방식은 [[energy-decomposition-analysis]]에서 다룹니다.
+중성 분자가 멀리 떨어져 있으면 각 성분은 거리 $R$에 따라 다르게 줄어듭니다. 쌍극자끼리의 정전기는 $R^{-3}$, 쌍극자–유도 쌍극자의 유도는 $R^{-6}$, 분산의 첫 항도 $R^{-6}$입니다. 교환 반발은 전자 구름의 겹침을 따라 지수 함수처럼 줄어듭니다{/* src: Stone, The Theory of Intermolecular Forces (장거리 전개의 거리 의존성) */}. 더 일반적인 분해 방식은 [[energy-decomposition-analysis]]에서 다룹니다.
 
 </Deeper>
 
 ## 직접 해 보기
 
-힘장은 수소 결합을 따로 항 없이 원자의 부분 전하와 레너드–존스 항으로 나타냅니다. 위젯은 **정전기** 탭에서 시작합니다.
+대부분의 현대 힘장은 수소 결합을 따로 항 없이 원자의 부분 전하와 레너드–존스 항으로 나타냅니다. 위젯은 **정전기** 탭에서 시작합니다.
 
-1. **전하 q₂**를 −0.50에서 −0.25로 바꾸고, E정전기(r = 4 Å)가 절반이 되는지 보세요. 정전기는 전하의 곱에 비례합니다.
+1. **전하 q₂**를 −0.50에서 −0.25로 바꾸고, E정전기(r = 4 Å)가 절반이 되는지 보세요.
 2. **LJ와 합친 곡선 보기**를 켠 채, "LJ + 정전기" 곡선의 최소가 "LJ" 곡선의 최소보다 깊고 더 안쪽에 있는지 보세요. 정전기 인력이 반발 벽 쪽으로 분자를 끌어당깁니다.
-3. **전하 q₁**과 **전하 q₂**를 같은 부호로 만들어 합친 곡선의 우물이 얕아지는지 보세요. 같은 분자 쌍도 방향(마주 보는 원자)에 따라 인력과 반발이 바뀌는 이유입니다.
+3. **전하 q₁**과 **전하 q₂**를 같은 부호로 만들어 보세요. 이 크기의 전하에서는 합친 곡선의 우물이 사라지고 모든 거리에서 반발이 됩니다.
 
 <ForceFieldTerms client:visible initialTab="elec" />
 
@@ -124,31 +127,27 @@ cp  = E(build(atoms, bas)) - E(build(atoms, bas, ghost=B)) - E(build(atoms, bas,
 
 {/* src: python/expected/noncovalent_water_dimer.txt (kcal/mol; 차이 = 보정 전 − CP, 출력의 BSSE 열) */}
 
-차이 열은 반올림 전 값의 차입니다. 보정 전 값은 모두 더 큰 결합을 줍니다. 상관 방법(MP2)의 중첩 오차가 HF보다 크고, 기저 집합이 커지면 줄어듭니다.
+차이 열은 반올림 전 값의 차입니다. 상관 방법(MP2)의 중첩 오차가 HF보다 크고, 기저 집합이 커지면 줄어듭니다.
 
 ## 계산화학 실무에서는
 
-방법 선택 가이드의 약한 상호작용 항목처럼, 분산 보정을 더한 혼성 범함수와 확산 함수가 붙은 triple-ζ 기저로 결합 에너지를 구하고, 작은 기저에서는 카운터포이즈 보정 전후를 비교합니다. 기준값이 필요하면 CCSD(T)를 큰 기저로 외삽합니다. 생체 분자처럼 큰 계는 [[force-fields|힘장]]으로 다룹니다.
+방법 선택 가이드의 약한 상호작용 항목처럼, 분산 보정을 더한 혼성 범함수와 확산 함수가 붙은 triple-ζ 기저로 결합 에너지를 구하고, 작은 기저에서는 카운터포이즈 보정 전후를 비교합니다. 기준값이 필요하면 CCSD(T)를 큰 기저로 외삽합니다.
 
 다음 경우에 결과가 체계적으로 틀어집니다.
 
 - **분산이 없는 방법**: HF와 분산 보정 없는 범함수는 벤젠 샌드위치처럼 분산이 붙잡는 복합체를 결합시키지 못합니다. [[dispersion-correction]]을 더합니다.
-- **작은 기저 집합**: 6-31G(d) MP2는 보정 전 −7.19, CP −5.33 kcal/mol로, 둘 다 aug-cc-pVDZ CCSD(T)의 −4.41 kcal/mol보다 결합이 강합니다{/* src: python/expected/noncovalent_water_dimer.txt */}. 확산 함수가 있는 큰 기저로 수렴을 확인합니다.
+- **작은 기저 집합**: 6-31G(d) MP2의 중첩 오차는 1.86 kcal/mol로 aug-cc-pVDZ(0.92 kcal/mol)의 두 배입니다{/* src: python/expected/noncovalent_water_dimer.txt (BSSE 열); 1.86/0.92 = 2.0 유도 */}. CP를 한 aug-cc-pVDZ CCSD(T) −4.41 kcal/mol도 기준값 −5.02 kcal/mol보다 얕아{/* src: Jurečka, Šponer, Černý & Hobza, Phys. Chem. Chem. Phys. 8, 1985 (2006), S22 물 이합체 −5.02 kcal/mol */}, 큰 기저로 수렴을 확인합니다.
 - **고정 전하 힘장**: 부분 전하가 환경에 따라 변하지 않아 유도 성분이 평균으로만 들어갑니다. 이온 주변처럼 전기장이 강하면 [[polarizable-force-field]]가 필요합니다.
 - **다체 효과와 용매**: 클러스터의 상호작용은 쌍의 합이 아니고, 용액에서는 용매가 정전기를 가립니다([[solvation-models]]).
 
 ## 흔한 오해
 
 <Callout type="misconception" title="분산 인력은 극성이 없는 분자에만 있다">
-분산은 전자를 가진 모든 분자 사이에 있습니다. 극성이 큰 물 이합체에서도 HF에 없는 상관 성분이 −0.80 kcal/mol을 보탭니다{/* src: python/expected/noncovalent_water_dimer.txt (corr (MP2 - HF)) */}. 무극성 분자에서는 정전기가 작아 분산이 주인공으로 드러날 뿐입니다.
+분산은 전자를 가진 모든 분자 사이에 있습니다. 극성이 큰 물 이합체에도 분산이 작용합니다. 표의 상관 성분 −0.80 kcal/mol은 분산과 다른 성분의 상관 보정이 상쇄된 값이라, 분산 자체는 이보다 큽니다. 무극성 분자에서는 정전기가 작아 분산이 주인공으로 드러날 뿐입니다.
 </Callout>
 
 <Callout type="misconception" title="카운터포이즈 보정을 하면 기저 집합 문제는 해결된다">
 보정은 복합체와 단량체가 쓰는 기저 함수의 불균형을 맞출 뿐, 기저 집합 자체의 부족함은 고치지 못합니다. 물 이합체 MP2의 CP 값은 6-31G(d)에서 −5.33, aug-cc-pVDZ에서 −4.46 kcal/mol로 여전히 0.87 kcal/mol 다릅니다{/* src: python/expected/noncovalent_water_dimer.txt; 차이는 유도 */}.
-</Callout>
-
-<Callout type="misconception" title="수소 결합은 짧은 공유 결합의 일종이다">
-수소 결합의 세기는 공유 결합보다 한 자릿수 이상 작고(물 이합체 4.41 kcal/mol 대 H₂ 103.56 kcal/mol){/* src: python/expected/noncovalent_water_dimer.txt (CCSD(T)/aug-cc-pVDZ, CP), python/expected/correlation_h2_summary.txt (De(FCI)) */}, 성분 분해에서 정전기와 유도가 대부분을 차지합니다. 전하 이동처럼 공유 결합을 닮은 기여도 있지만 주인공은 아닙니다.
 </Callout>
 
 ## 확인 문제
@@ -156,9 +155,9 @@ cp  = E(build(atoms, bas)) - E(build(atoms, bas, ghost=B)) - E(build(atoms, bas,
 <Quiz
   client:visible
   question="E(AB) = −152.07000 Ha, E(A) = E(B) = −76.03150 Ha이면 상호작용 에너지는? (1 Ha = 627.5 kcal/mol)"
-  options={['+4.39 kcal/mol', '−4.39 kcal/mol', '−0.70 kcal/mol', '−95427 kcal/mol']}
+  options={['+4.39 kcal/mol', '−4.39 kcal/mol', '−0.70 kcal/mol', '−95424 kcal/mol']}
   answer={1}
-  explanation="ΔE = −152.07000 − 2 × (−76.03150) = −0.00700 Ha이고, 627.5를 곱하면 −4.39 kcal/mol입니다. 복합체가 더 낮으므로 음수입니다. −95427 kcal/mol은 복합체의 총에너지를 환산한 값입니다."
+  explanation="ΔE = −152.07000 − 2 × (−76.03150) = −0.00700 Ha이고, 627.5를 곱하면 −4.39 kcal/mol입니다. 복합체가 더 낮으므로 음수입니다. −95424 kcal/mol은 복합체의 총에너지 −152.07000 Ha에 627.5를 곱한 값입니다."
 />
 
 <Quiz
@@ -179,7 +178,7 @@ cp  = E(build(atoms, bas)) - E(build(atoms, bas, ghost=B)) - E(build(atoms, bas,
     '카운터포이즈 보정이 결합을 반발로 바꾸었다',
   ]}
   answer={2}
-  explanation="HF에서는 교환 반발이 정전기·유도보다 커서 반발이고, 상관(대부분 분산) −5.40 kcal/mol이 더해져야 결합합니다. 정전기는 +0.28 kcal/mol로 거의 0이며, 카운터포이즈 보정은 결합을 약하게 할 뿐 부호를 만들어 내지 않습니다."
+  explanation="HF에서는 교환 반발이 정전기·유도보다 커서 반발이고, 상관 −5.40 kcal/mol이 더해져야 결합합니다. 정전기는 +0.28 kcal/mol로 거의 0입니다. HF가 반발인 까닭은 성분 분해에서 교환 반발 4.43 kcal/mol이 정전기·유도보다 크기 때문이지 카운터포이즈 보정 때문이 아닙니다."
 />
 
 <Quiz
