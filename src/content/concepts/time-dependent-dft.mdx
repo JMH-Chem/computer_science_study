@@ -149,7 +149,7 @@ f = td.oscillator_strength(gauge="length")
 
 - **TDA와 전체 응답**: 물 S1은 PBE에서 6.357과 6.346 eV로 0.011 eV 차이입니다. 에틸렌 B1u는 PBE에서 TDA 7.850, 전체 7.430 eV로 0.42 eV 차이이고 $f$도 0.3895와 0.2995로 다릅니다{/* src: python/expected/time_dependent_dft_small_molecules.txt (H2O PBE S1; C2H4 PBE B1u) */}. 결합이 강한 밝은 상태에서 차이가 커지는 것은 모형의 $K$ 경향과 같습니다.
 - **뤼드베리 들뜸과 이온화 문턱**: PBE의 물은 $-\varepsilon_{\text{HOMO}}$가 7.211 eV인데 S2가 7.691 eV로 그 위에 있습니다{/* src: python/expected/time_dependent_dft_small_molecules.txt (H2O PBE) */}. 순수 범함수의 퍼텐셜은 멀리서 너무 빨리 0으로 가서 퍼진 뤼드베리(Rydberg) 상태의 에너지를 낮게 주고, 문턱 위의 근은 연속 상태와 섞인 것으로 해석해야 합니다.
-- **전하 이동**: C₂H₄···C₂F₄를 마주 보게 놓은 짝에서 C₂H₄ → C₂F₄ 들뜸은 PBE에서 5, 7, 10 Å에 6.509, 6.446, 6.420 eV로 오비탈 에너지 차(6.512, 6.446, 6.420 eV)와 거의 같습니다. CAM-B3LYP는 5 Å에서 9.307 eV로 오비탈 차 11.190 eV보다 1.883 eV 낮습니다{/* src: python/expected/time_dependent_dft_charge_transfer.txt */}.
+- **전하 이동**: C₂H₄···C₂F₄를 마주 보게 놓은 짝에서 C₂H₄ → C₂F₄ 들뜸은 PBE에서 5, 7, 10 Å에 6.509, 6.446, 6.420 eV로 오비탈 에너지 차(6.512, 6.446, 6.420 eV)와 거의 같습니다. CAM-B3LYP는 5, 7, 10 Å에서 9.307, 9.769, 10.144 eV로 거리에 따라 올라가고, 오비탈 차보다 1.883, 1.341, 0.937 eV 낮습니다{/* src: python/expected/time_dependent_dft_charge_transfer.txt (gap 11.190, 11.110, 11.081 eV) */}. 이 차이는 장거리 교환 비율 0.65에 $14.400/R$을 곱한 1.872, 1.337, 0.936 eV와 가깝습니다{/* src: 유도 — 0.65 × 2.880, 2.057, 1.440 (같은 파일의 14.400/R 열); 0.65는 python/expected/xc_ladder_h2o.txt 의 CAM-B3LYP 긴 거리 값 */}. 전하 이동 상태를 고른 기준은 C₂H₄에 있는 점유 오비탈에서 C₂F₄에 있는 빈 오비탈로 가는 진폭이 90퍼센트를 넘는 가장 낮은 근입니다.
 
 ## 계산화학 실무에서는
 
