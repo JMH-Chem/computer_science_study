@@ -142,10 +142,10 @@ print(np.round(B, 4) + 0.0)
 
 그네를 미는 상황을 떠올려 보세요. 그네가 흔들리는 박자에 맞춰 밀면 작은 힘으로도 점점 크게 흔들리지만, 박자가 어긋나면 밀 때마다 효과가 서로 지워집니다. 비유가 틀리는 점은 양자계에서는 진폭이 연속으로 커지는 대신 "다른 상태에 있을 확률"이 커진다는 것입니다.
 
-- **공명**: 섭동의 진동수가 두 준위의 에너지 차를 플랑크 상수로 나눈 값과 맞을 때 전이가 쌓입니다.
+- **공명**(resonance): 섭동의 진동수가 두 준위의 에너지 차를 플랑크 상수로 나눈 값과 맞을 때 전이가 쌓입니다.
 - **1차 섭동의 범위**: 처음에는 전이 확률이 시간의 제곱으로 늘어납니다. 이 결과는 확률이 작을 때만 맞습니다. 오래 밀면 계는 두 상태 사이를 오가며(라비 진동, Rabi oscillation), 1차 식은 1을 넘는 확률을 냅니다.
 - **연속 상태로의 전이**: 도착할 상태가 촘촘한 띠를 이루면 각 상태와 오가는 박자가 서로 어긋나 지워지고, 일정한 전이 속도가 남습니다. 이것이 페르미 황금률(Fermi's golden rule)입니다.
-- **선택 규칙**: 두 상태를 잇는 섭동의 행렬 원소가 대칭 때문에 0이면 공명이어도 1차 전이가 일어나지 않습니다.
+- **선택 규칙**(selection rule): 두 상태를 잇는 섭동의 행렬 원소가 대칭 때문에 0이면 공명이어도 1차 전이가 일어나지 않습니다.
 
 ## 수식으로 보기
 
@@ -168,7 +168,7 @@ $$
 P_{i\to f}(t) \approx \frac{\lvert W_{fi}\rvert^2}{\hbar^2}\,\frac{\sin^2(\Delta t/2)}{\Delta^2}, \qquad \Delta = \omega_{fi} - \omega
 $$
 
-공명($\Delta = 0$)에서 확률은 $\lvert W_{fi}\rvert^2t^2/4\hbar^2$로 커지고, 봉우리의 첫 마디는 $\Delta = 2\pi/t$에 있습니다. 오래 기다릴수록 봉우리가 높고 좁아져 에너지 보존 $E_f = E_i + \hbar\omega$에 가까워집니다. 둘째 항은 $E_f = E_i - \hbar\omega$일 때의 유도 방출입니다.
+공명($\Delta = 0$)에서 확률은 $\lvert W_{fi}\rvert^2t^2/4\hbar^2$로 커지고, 봉우리의 첫 마디는 $\Delta = 2\pi/t$에 있습니다. 오래 기다릴수록 봉우리가 높고 좁아져 에너지 보존 $E_f = E_i + \hbar\omega$에 가까워집니다. 둘째 항은 $E_f = E_i - \hbar\omega$일 때의 유도 방출(stimulated emission)입니다.
 
 ### 페르미 황금률
 
@@ -201,7 +201,7 @@ $$
 
 ### 전이 쌍극자 모멘트와 선택 규칙
 
-파장이 분자보다 훨씬 긴 빛은 분자 위치에서 균일한 전기장 $\mathbf{E}_0\cos\omega t$로 볼 수 있습니다(쌍극자 근사). 그러면 $\hat V = -\hat{\boldsymbol\mu}\cdot\mathbf{E}_0\cos\omega t$이고, 흡수 속도는 전이 쌍극자 모멘트(transition dipole moment)의 제곱에 비례합니다.
+파장이 분자보다 훨씬 긴 빛은 분자 위치에서 균일한 전기장 $\mathbf{E}_0\cos\omega t$로 볼 수 있습니다(쌍극자 근사, dipole approximation). 그러면 $\hat V = -\hat{\boldsymbol\mu}\cdot\mathbf{E}_0\cos\omega t$이고, 흡수 속도는 전이 쌍극자 모멘트(transition dipole moment)의 제곱에 비례합니다.
 
 $$
 \boldsymbol\mu_{fi} = \langle f\vert\hat{\boldsymbol\mu}\vert i\rangle

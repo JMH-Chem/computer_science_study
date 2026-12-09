@@ -154,7 +154,7 @@ for tau in [1e-2, 1e-4, 1e-6, 1e-8]:
 
 ## 왜 중요한가
 
-행렬 분해(matrix decomposition)는 행렬 하나를 삼각 행렬, 직교 행렬, 대각 행렬처럼 다루기 쉬운 행렬의 곱으로 쪼개는 일입니다. [[eigenvalue-problem|고유값 분해]]도 그중 하나이고, 연립방정식(LU), 양의 정부호 행렬(촐레스키), 직교화와 최소 제곱(QR), 저차원 근사(특이값 분해)에는 저마다 맞는 분해가 있습니다. 양자화학에서는 [[generalized-eigenvalue-problem|겹침 행렬의 직교화]]와, 2전자 적분을 줄여 저장하는 [[density-fitting|밀도 맞춤]]·촐레스키 분해 적분이 이 위에 서 있습니다.
+행렬 분해(matrix decomposition)는 행렬 하나를 삼각 행렬, [[vector-and-matrix|직교 행렬]], 대각 행렬처럼 다루기 쉬운 행렬의 곱으로 쪼개는 일입니다. [[eigenvalue-problem|고유값 분해]]도 그중 하나입니다. LU 분해는 연립방정식, 촐레스키 분해(Cholesky decomposition)는 양의 정부호 행렬, QR 분해는 직교화와 최소 제곱(least squares), 특이값 분해(singular value decomposition, SVD)는 저차원 근사(low-rank approximation)에 주로 쓰입니다. 양자화학에서는 [[generalized-eigenvalue-problem|겹침 행렬의 직교화]]와, 2전자 적분을 줄여 저장하는 [[density-fitting|밀도 맞춤]]·촐레스키 분해 적분이 이 위에 서 있습니다.
 
 ## 직관으로 이해하기
 
@@ -214,7 +214,7 @@ $$
 
 ## 직접 해 보기
 
-[[generalized-eigenvalue-problem]] 본문의 s형 가우스 함수 겹침 행렬로 네 분해를 차례로 써 봅니다. **실행**을 누르고 다음을 확인하세요.
+일반화 고유값 문제 본문의 s형 가우스 함수 겹침 행렬로 네 분해를 차례로 써 봅니다. **실행**을 누르고 다음을 확인하세요.
 
 1. ratio 3.0에서 LU와 촐레스키가 같은 해를 오차 3.2×10⁻¹⁵, 1.6×10⁻¹⁴로 줍니다{/* src: python/expected/matrix_decomposition_four.txt */}.
 2. ratio를 1.4로 줄이면 $\kappa(\mathbf{S})$가 5.19×10¹⁰이 되고, 해의 상대 오차가 2.4×10⁻⁷로 커집니다. 어림 상한 $\kappa\varepsilon$ = 1.2×10⁻⁵보다는 작습니다{/* src: python/expected/matrix_decomposition_four.txt */}.

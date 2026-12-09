@@ -3,7 +3,7 @@
 scalar-relativistic X2C (PySCF).
 
 Evidence for the effective-core-potential page.
-Run without arguments:  python scripts/examples/effective_core_potential_mh.py   (about 6 minutes, 1 thread)
+Run without arguments:  python scripts/examples/effective_core_potential_mh.py   (about 6 CPU-minutes, 1 thread)
 Output (stdout) -> python/expected/effective_core_potential_mh.txt
 
 Settings (all fixed by this script, not taken from experiment):

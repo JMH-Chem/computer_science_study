@@ -1,0 +1,30 @@
+PySCF 2.15.1; RHF, charge 0, singlet; H basis def2-SVP
+ECP = def2-SVP + def2 ECP (scalar-relativistic); NR / X2C = all-electron dyall-v2z, non-relativistic / spin-free X2C
+
+[def2 ECP core sizes reported by PySCF]
+  Kr Z = 36: core electrons in ECP =  0, explicit electrons = 36
+  Rb Z = 37: core electrons in ECP = 28, explicit electrons =  9
+  Ag Z = 47: core electrons in ECP = 28, explicit electrons = 19
+  I  Z = 53: core electrons in ECP = 28, explicit electrons = 25
+  Cs Z = 55: core electrons in ECP = 46, explicit electrons =  9
+  Au Z = 79: core electrons in ECP = 60, explicit electrons = 19
+  Pb Z = 82: core electrons in ECP = 60, explicit electrons = 22
+
+[size of one calculation]
+  AgH ECP   : electrons treated = 20, basis functions = 36
+  AgH NR/X2C: electrons treated = 48, basis functions = 132
+  AuH ECP   : electrons treated = 20, basis functions = 37
+  AuH NR/X2C: electrons treated = 80, basis functions = 209
+
+[bond length r_e / A]
+  AgH ECP: r_e = 1.701   E(min point) = -146.625679 Ha   (13 SCF points)
+  AgH NR : r_e = 1.779   E(min point) = -5198.224919 Ha   (13 SCF points)
+  AgH X2C: r_e = 1.702   E(min point) = -5313.508192 Ha   (13 SCF points)
+  AuH ECP: r_e = 1.578   E(min point) = -135.343495 Ha   (8 SCF points)
+  AuH NR : r_e = 1.829   E(min point) = -17865.913421 Ha   (13 SCF points)
+  AuH X2C: r_e = 1.574   E(min point) = -19013.404598 Ha   (13 SCF points)
+
+[differences / A]
+  AgH: X2C - NR = -0.077   ECP - X2C = -0.001   ECP - NR = -0.078
+  AuH: X2C - NR = -0.255   ECP - X2C = +0.004   ECP - NR = -0.251
+Total energies of ECP and all-electron runs are NOT comparable (different numbers of electrons).
