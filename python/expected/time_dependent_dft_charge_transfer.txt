@@ -4,3 +4,4 @@ PySCF 2.15.1, single thread, roots = 6
 
   xc          R/A   CT root   CT weight   E_CT/eV   eps_vir(B)-eps_occ(A)/eV   14.400/R
   PBE          5.0   S3        0.995      6.509          6.512                2.880
+  PBE          7.0   S2        1.000      6.446          6.446                2.057
