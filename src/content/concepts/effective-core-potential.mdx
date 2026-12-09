@@ -1,0 +1,204 @@
+---
+title: 유효 코어 퍼텐셜
+titleEn: Effective core potentials
+aliases: [ECP, effective core potential, 상대론적 ECP, relativistic ECP, 코어 퍼텐셜]
+level: 3
+tracks: [electronic-structure, inorganic]
+summary: 무거운 원자의 핵심 전자를 퍼텐셜로 대체해 비용을 줄이고 상대론 효과를 일부 반영한다.
+prerequisites: [basis-sets, periodic-trend]
+related: [coordination-compound, spin-state-energetics]
+applications: [organometallic-reaction, catalytic-cycle-energy-span]
+contrasts: [scalar-relativistic-method]
+estimatedMinutes: 50
+references:
+  - text: "M. Dolg, X. Cao, Chemical Reviews 112, 403 (2012) (상대론적 의사퍼텐셜: 형식, 맞춤 방법, 큰 코어와 작은 코어, 적용 범위)"
+  - text: "P. Pyykkö, Chemical Reviews 88, 563 (1988) (구조 화학에서의 상대론 효과: s·p 수축과 d·f 팽창)"
+  - text: "D. Andrae, U. Häußermann, M. Dolg, H. Stoll, H. Preuß, Theoretica Chimica Acta 77, 123 (1990) (4d·5d 전이금속의 에너지 조정 의사퍼텐셜)"
+  - text: "F. Weigend, R. Ahlrichs, Physical Chemistry Chemical Physics 7, 3297 (2005) (def2 기저 집합과 짝이 되는 ECP)"
+  - text: "AgH·AuH의 ECP·비상대론·X2C 결합 길이 비교(RHF, PySCF): 이 사이트의 scripts/examples/effective_core_potential_mh.py, 출력 python/expected/effective_core_potential_mh.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import bohrExpected from '../../../python/expected/effective_core_potential_bohr.txt?raw';
+
+export const bohrCode = `import numpy as np
+
+# 보어 모형으로 어림한 1s 전자의 상대론 효과 (원자 단위).
+# 핵전하 Z 인 수소 닮은 1s 전자의 속력은 v = Z (원자 단위), 빛의 속력 c = 137.036.
+# 질량이 gamma = 1/sqrt(1 - (v/c)^2) 배로 커진 것처럼 보면, 반지름 ~ 1/m 이므로
+# 1s 반지름이 1/gamma 배로 줄어듭니다. 아주 거친 어림이며 방향과 크기 감각용입니다.
+c = 137.035999
+elements = [("H", 1), ("Cu", 29), ("Ag", 47), ("I", 53), ("Au", 79), ("Pb", 82)]
+
+print(" 원소   Z    v/c     gamma   1s 반지름 비(상대론/비상대론)")
+for el, Z in elements:
+    beta = Z / c
+    gamma = 1.0 / np.sqrt(1.0 - beta**2)
+    print(f" {el:3s}  {Z:3d}   {beta:.3f}   {gamma:.3f}   {1 / gamma:.3f}")
+
+# 같은 주기를 지나 은(5주기)에서 금(6주기)으로 갈 때
+r_ag = np.sqrt(1 - (47 / c) ** 2)
+r_au = np.sqrt(1 - (79 / c) ** 2)
+print()
+print(f"1s 수축: Ag {100 * (1 - r_ag):.1f} %, Au {100 * (1 - r_au):.1f} %")
+
+# 바꿔 보기
+#   ("Hg", 80), ("U", 92) 를 목록에 추가  → 수축은 몇 % 인가요?
+#   c 를 아주 크게(1e9) 바꾸면           → 비상대론 극한에서 비가 1 이 되나요?
+`;
+
+## 왜 중요한가
+
+유효 코어 퍼텐셜(effective core potential, ECP)은 원자의 안쪽 전자(코어 전자)를 계산에서 빼고, 그 전자들이 바깥 전자에 주는 효과를 퍼텐셜 하나로 대신하는 방법입니다. [[periodic-trend|주기율표]]의 5주기 이후 무거운 원소는 전자 수가 많아 [[basis-sets|기저 집합]]이 커지고, 안쪽 전자가 빨라 상대론 효과가 커집니다. ECP는 두 문제를 함께 다루므로 [[coordination-compound|배위 화합물]]과 촉매 계산에서 무거운 원소를 넣을 때 널리 쓰입니다.
+
+## 직관으로 이해하기
+
+멀리서 도시를 보면 시내 골목의 복잡한 구조는 보이지 않고, 도시가 주변에 주는 영향(교통량, 불빛)만 느껴집니다. 화학 결합도 비슷합니다. 결합과 반응에 참여하는 것은 바깥쪽 원자가 전자이고, 안쪽 전자는 핵 가까이에 단단히 묶여 분자 안에서도 원자 때와 거의 같습니다. 그렇다면 핵과 안쪽 전자를 묶어 "바깥에서 보이는 효과"만 남겨도 됩니다.
+
+- **전하를 가려막는 효과**: [[many-electron-atom|다전자 원자]]에서 보듯 핵 전하의 상당 부분이 안쪽 전자에 가려집니다. ECP는 이것을 줄어든 유효 전하로 나타냅니다.
+- **밀어내는 효과**: 원자가 전자는 파울리 원리 때문에 안쪽 전자의 자리로 들어갈 수 없습니다. ECP는 이것을 핵 근처의 반발로 흉내 내고, 덕분에 원자가 오비탈이 핵 근처에서 마디 없이 매끈해져 적은 기저 함수로 표현됩니다.
+- **상대론 효과**: 무거운 핵 근처의 전자는 빛의 속력에 견줄 만큼 빨라 오비탈 크기가 바뀝니다. ECP를 상대론 원자 계산에 맞춰 만들면 이 효과가 퍼텐셜 안에 들어갑니다.
+
+비유와 달리 코어는 분자 안에서 조금은 변합니다. ECP는 이 변화를 버리는 근사이며, 어느 껍질까지 코어로 볼지가 정확도를 가릅니다.
+
+## 수식으로 보기
+
+$N_c$개의 코어 전자를 뺀 원자가 전자 $n_v$개의 해밀토니안은 다음과 같습니다(원자 단위, 핵이 하나인 경우).
+
+$$
+\hat H_v = \sum_{i=1}^{n_v}\left[-\tfrac12\nabla_i^2 - \frac{Z - N_c}{r_i} + \hat V_\text{ECP}(i)\right] + \sum_{i<j}\frac{1}{r_{ij}}
+$$
+
+$$
+\hat V_\text{ECP} = V_L(r) + \sum_{l=0}^{L-1}\sum_{m=-l}^{l}\lvert lm\rangle\big[V_l(r) - V_L(r)\big]\langle lm\rvert
+$$
+
+- $Z - N_c$: 코어가 가린 뒤의 유효 핵전하.
+- $\lvert lm\rangle\langle lm\rvert$: 각운동량 $l$ 성분만 골라내는 투영 연산자. 코어에 s 전자는 있고 f 전자는 없으면 s 원자가 전자가 받는 반발과 f 전자가 받는 반발이 달라야 하므로 $l$마다 다른 $V_l(r)$을 씁니다.
+- $V_l(r)$: 몇 개의 가우스 함수 합으로 쓰고, 그 매개변수를 맞춤으로 정합니다. 상대론 전체 전자 원자 계산의 들뜸·이온화 에너지를 재현하게 맞추거나(에너지 조정), 핵에서 먼 곳의 원자가 오비탈 모양을 재현하게 맞춥니다(모양 일치).
+
+### 큰 코어와 작은 코어
+
+같은 원소라도 코어에 넣는 껍질 수가 다른 ECP가 있습니다. PySCF의 def2 설정에서 Kr($Z = 36$)까지는 ECP가 없고, Rb부터 붙습니다. 코어 전자 수는 Ag 28, I 28, Cs 46, Au 60, Pb 60이라, Au에서는 5s·5p·5d·6s의 19개를 직접 다룹니다{/* src: python/expected/effective_core_potential_mh.txt ([def2 ECP core sizes]) */}. 5s·5p는 5d와 공간적으로 겹치므로 원자가 쪽에 남깁니다. 이것이 작은 코어(small core)입니다. 5s·5p까지 코어에 넣는 큰 코어(large core)는 더 싸지만, 전이금속처럼 반쯤 안쪽 껍질(semicore)이 원자가 껍질과 겹치는 원소에서는 정확도가 떨어집니다.
+
+### 짝이 맞는 기저 집합
+
+ECP의 원자가 오비탈은 핵 근처가 매끈하도록 만들어졌으므로, 기저 집합도 그 ECP와 함께 최적화된 것을 써야 합니다. def2-SVP의 Au 기저는 60전자 ECP를 전제로 만든 것이라, ECP 없이 쓰면 전자가 79개인 원자를 기저가 담지 못합니다. 반대로 전체 전자용 기저에 ECP를 붙이면 코어 영역을 위한 함수가 쓸모없거나 해롭게 됩니다.
+
+<Deeper level={3} title="상대론 효과가 오비탈을 바꾸는 방식">
+
+1. 디랙 방정식에서 스핀–궤도 결합을 평균해 없앤 부분을 스칼라 상대론 효과라고 합니다. 질량–속도 항과 다윈 항이 주된 항입니다.
+2. **직접 효과**: 핵 근처에서 빠른 s·p 전자는 실효 질량이 커진 것처럼 행동해 핵 쪽으로 수축하고 에너지가 내려갑니다. 보어 모형의 어림은 1s에 대해 이것을 $\sqrt{1-(Z/c)^2}$배 수축으로 줍니다.
+3. **간접 효과**: 수축한 s·p 전자가 핵 전하를 더 잘 가려막아, d·f 전자는 핵을 덜 느끼고 팽창하며 에너지가 올라갑니다.
+4. 바깥 6s도 안쪽 s 오비탈들과 직교해야 하므로 함께 수축합니다. 금의 6s 수축이 AuH 결합을 짧게 만드는 주된 이유입니다.
+5. 스핀–궤도 결합은 이 스칼라 부분에 들어 있지 않습니다. ECP에 스핀–궤도 항을 따로 붙이거나 2성분 방법을 씁니다([[spin-orbit-coupling]]).
+
+</Deeper>
+
+<Deeper level={4} title="전체 전자 상대론 방법과의 대비">
+
+ECP 대신 모든 전자를 남기고 해밀토니안을 바꾸는 방법도 있습니다([[scalar-relativistic-method]]). 4성분 디랙 해밀토니안에서 양전자 해를 떼어 내 2성분으로 줄이는 방식이 방법마다 다릅니다. 더글러스–크롤–헤스(DKH)는 이를 차수별로 전개하고, ZORA는 핵 근처에서 문제가 되는 전개를 피한 0차 근사를 쓰며, X2C는 기저 집합 안에서 행렬로 정확히 분리합니다. 이 방법들은 코어 전자를 계산하므로 핵 근처의 밀도에 의존하는 성질도 다룰 수 있지만, 무거운 원자마다 수십 개의 코어 전자와 그것을 담을 큰 기저 집합이 필요합니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+보어 모형으로 1s 전자의 속력과 상대론 수축을 어림합니다. **실행**을 누르고 표의 마지막 열을 보세요.
+
+- 수소는 v/c가 0.007이라 비가 1.000입니다. 은은 0.939, 금은 0.817로, 금의 1s는 18.3 % 수축합니다{/* src: python/expected/effective_core_potential_bohr.txt */}.
+- 같은 11족인 은과 금 사이에서 수축이 6.1 %에서 18.3 %로 세 배 늘어납니다{/* src: python/expected/effective_core_potential_bohr.txt */}. 6주기에서 상대론 효과가 갑자기 커지는 이유가 $Z/c$의 제곱근 식에 있습니다.
+- 이 어림은 1s 하나의 크기 감각일 뿐이고, 결합에 미치는 영향은 아래 실제 계산으로 봅니다.
+
+<PyRunner client:visible code={bohrCode} expected={bohrExpected} title="보어 모형으로 본 1s 전자의 상대론 수축" />
+
+## 코드로 확인하기
+
+AgH와 AuH의 결합 길이를 세 가지로 계산했습니다. 모두 RHF, 전하 0, 일중항이고 H에는 def2-SVP를 씁니다. 금속은 ① def2-SVP와 def2 ECP, ② 전체 전자 dyall-v2z 기저와 비상대론 해밀토니안, ③ 같은 기저와 스핀을 뺀 X2C 해밀토니안입니다. 결합 길이는 퍼텐셜 곡선에 이차식을 맞춰 구했습니다.
+
+| 분자 | ECP | 비상대론 | X2C | X2C − 비상대론 | 다룬 전자 / 기저 함수 (ECP, 전체 전자) |
+|---|---|---|---|---|---|
+| AgH | 1.701 Å | 1.779 Å | 1.702 Å | −0.077 Å | 20 / 36, 48 / 132 |
+| AuH | 1.578 Å | 1.829 Å | 1.574 Å | −0.255 Å | 20 / 37, 80 / 209 |
+
+{/* src: python/expected/effective_core_potential_mh.txt ([bond length], [differences], [size of one calculation]) */}
+
+- 상대론 효과가 결합을 줄이는 크기가 금에서 은의 3배를 넘습니다. 보어 어림에서 본 5주기와 6주기의 차이와 방향이 같습니다.
+- ECP 결과는 X2C와 0.001–0.004 Å 차이로, 비상대론 결과보다 X2C에 훨씬 가깝습니다{/* src: python/expected/effective_core_potential_mh.txt (ECP − X2C = −0.001, +0.004) */}. 이 차이에는 기저 집합의 차이도 섞여 있습니다.
+- 전자 상관이 없는 HF 값이라 실험값과 비교하는 숫자가 아닙니다. 비교할 것은 세 처리 사이의 차이입니다. ECP와 전체 전자 계산의 총에너지는 다룬 전자 수가 달라 서로 비교할 수 없습니다.
+
+## 계산화학 실무에서는
+
+def2 같은 기저 집합에서는 Rb 이후 원소에 ECP가 짝으로 붙어 있어, 4d·5d 전이금속 착물, 요오드 화합물, 6p 원소 화합물의 구조와 반응 에너지 계산에 기본으로 쓰입니다. 스칼라 상대론 효과가 들어가므로 비상대론 전체 전자 계산보다 나은 출발점이 됩니다. 평면파 고체 계산의 [[pseudopotential|의사퍼텐셜]]도 같은 발상이지만, 평면파에 맞게 더 부드럽게 만든다는 점이 다릅니다. def2에서 ECP는 Rb부터 붙으므로, 철 착물을 def2-SVP로 계산한 [[spin-state-energetics|스핀 상태 에너지]]의 예는 ECP 없는 비상대론 전체 전자 계산입니다.
+
+- **핵 근처 성질**: 원자가 오비탈이 핵 근처에서 실제 모양이 아니므로, 무거운 원자 자체의 NMR 차폐, 초미세 결합, 코어 전자 분광은 ECP로 계산할 수 없습니다. 전체 전자 상대론 방법이 필요합니다.
+- **스핀–궤도 결합**: 스칼라 ECP에는 빠져 있습니다. 6p 원소의 결합 에너지나 무거운 원소가 낀 항간 교차처럼 스핀–궤도 효과가 큰 성질은 스핀–궤도 항을 추가해야 합니다.
+- **코어의 변형과 코어–원자가 상관**: 큰 코어 ECP는 코어가 분극하거나 원자가 전자와 상관하는 효과를 잃습니다. 높은 정확도가 필요하면 작은 코어를 고릅니다.
+- **짝이 안 맞는 조합**: ECP와 그것에 맞춰지지 않은 기저 집합을 섞거나, 같은 반응의 일부만 ECP로 계산하면 결과가 틀어집니다. 입력 파일에 기저와 ECP를 함께 적고 출력의 전자 수를 확인합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="ECP는 비용을 줄이려고 정확도를 버리는 근사일 뿐이다">
+비용을 줄이는 것은 맞지만, 상대론 원자 계산에 맞춘 ECP는 비상대론 전체 전자 계산에 없는 스칼라 상대론 효과를 넣습니다. 위 AuH 계산에서 ECP 결합 길이는 비상대론 전체 전자 값보다 X2C 값에 훨씬 가깝습니다. 버리는 것은 코어의 변형과 핵 근처의 실제 오비탈 모양입니다.
+</Callout>
+
+<Callout type="misconception" title="ECP 계산과 전체 전자 계산의 총에너지를 비교해 어느 쪽이 정확한지 알 수 있다">
+ECP 계산의 총에너지에는 코어 전자의 에너지가 없습니다. AuH에서 ECP 계산은 전자 20개, 전체 전자 계산은 80개를 다루므로 총에너지는 수만 Ha 차이가 나도 의미가 없습니다. 비교할 수 있는 것은 같은 처리로 얻은 상대 에너지와 구조입니다.
+</Callout>
+
+<Callout type="misconception" title="상대론 ECP를 쓰면 상대론 효과가 모두 들어간다">
+보통 쓰는 ECP는 스핀–궤도 결합을 평균한 스칼라 부분만 담습니다. 스핀–궤도 결합이 큰 성질에는 스핀–궤도 ECP 항이나 2성분 방법이 필요합니다. 핵 근처 밀도에 의존하는 상대론 효과도 ECP로는 볼 수 없습니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="def2 ECP에서 금(Z = 79)의 코어 전자는 60개입니다. 중성 AuH 분자 계산이 직접 다루는 전자 수는?"
+  options={['80개', '19개', '20개', '1개']}
+  answer={2}
+  explanation="금에서 79 − 60 = 19개, 수소에서 1개라 20개입니다. 출력의 'electrons treated = 20'과 같습니다. 80개는 전체 전자 계산의 전자 수이고, 19개는 금 원자만 센 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="ECP의 원자가 오비탈이 전체 전자 계산의 원자가 오비탈보다 적은 기저 함수로 표현되는 주된 이유는?"
+  options={[
+    '원자가 전자 수가 적기 때문',
+    'ECP가 핵 근처의 진동하는 마디 구조를 매끈한 모양으로 바꾸기 때문',
+    'ECP에는 상대론 효과가 들어 있기 때문',
+    '코어 전자가 원자가 전자와 상호작용하지 않기 때문',
+  ]}
+  answer={1}
+  explanation="실제 원자가 오비탈은 코어 오비탈과 직교하려고 핵 근처에서 여러 번 부호가 바뀝니다. ECP는 이 영역을 반발 퍼텐셜로 대신해 마디 없는 매끈한 오비탈을 주므로, 그것을 담는 데 지수가 큰 가우스 함수가 많이 필요하지 않습니다."
+/>
+
+<Quiz
+  client:visible
+  question="계산 표에서 X2C − 비상대론 결합 길이 차가 AgH −0.077 Å, AuH −0.255 Å입니다. 이 결과에서 바로 읽을 수 있는 것은?"
+  options={[
+    'AuH의 실험 결합 길이는 1.574 Å이다',
+    '스칼라 상대론 효과가 같은 족에서도 6주기 금에서 훨씬 크게 결합을 줄인다',
+    '비상대론 계산이 X2C보다 언제나 0.255 Å 긴 결합을 준다',
+    '두 분자 모두 상대론 효과가 결합을 늘린다',
+  ]}
+  answer={1}
+  explanation="같은 기저·같은 HF에서 해밀토니안만 바꾼 차이라 상대론 효과의 크기를 보여 주고, 금에서 은의 3배를 넘습니다. 전자 상관이 없는 HF 값이라 실험값이 아니며, 차이의 크기는 원소마다 다릅니다. 부호가 음수이므로 결합이 줄어듭니다."
+/>
+
+<Quiz
+  client:visible
+  question="수은 화합물에서 Hg 원자핵 자체의 NMR 차폐 상수를 계산하려고 합니다. 알맞은 선택은?"
+  options={[
+    'def2 ECP와 def2-TZVP',
+    '큰 코어 ECP로 비용을 줄인 계산',
+    '전체 전자 상대론 방법과 그에 맞는 기저 집합',
+    '비상대론 전체 전자 계산',
+  ]}
+  answer={2}
+  explanation="NMR 차폐는 핵 근처의 전자 밀도에 민감한데, ECP의 원자가 오비탈은 핵 근처가 실제 모양이 아닙니다. 수은은 상대론 효과도 크므로 비상대론 계산으로는 부족하고, 전체 전자 상대론 방법이 필요합니다."
+/>

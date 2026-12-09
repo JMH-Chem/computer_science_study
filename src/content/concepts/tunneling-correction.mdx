@@ -1,0 +1,94 @@
+---
+title: 터널링 보정
+titleEn: Tunneling corrections to reaction rates
+aliases: [터널링 인자, 위그너 보정, 에카르트 장벽, 작은 곡률 터널링, SCT, 교차 온도, tunneling correction, tunnelling correction, Wigner correction, Eckart barrier, small-curvature tunneling, crossover temperature]
+level: 4
+tracks: [physical-chemistry]
+summary: 가벼운 입자가 이동하는 반응에서 장벽 투과가 속도 상수에 주는 기여를 근사적으로 반영한다.
+prerequisites: [transition-state-theory, quantum-tunneling]
+related: [rrkm-theory, path-integral-molecular-dynamics, vibrational-analysis]
+applications: [enzyme-mechanism, reaction-mechanism-calculation]
+contrasts: []
+estimatedMinutes: 60
+references:
+  - text: "E. Wigner, Zeitschrift für physikalische Chemie B 19, 203 (1932) (장벽 꼭대기의 양자 보정, 위그너 보정)"
+  - text: "C. Eckart, Physical Review 35, 1303 (1930) (에카르트 퍼텐셜과 투과 확률의 해석해)"
+  - text: "R. P. Bell, The Tunnel Effect in Chemistry (포물선 장벽의 열평균 투과, 교차 온도, 동위원소 효과)"
+  - text: "Steinfeld, Francisco & Hase, Chemical Kinetics and Dynamics (전이상태 이론의 터널링 보정)"
+  - text: "HCN·DCN 이성질화의 장벽과 진동수(HF/6-31G(d), PySCF): 이 사이트의 scripts/examples/tunneling_correction_hcn.py, 출력 python/expected/tunneling_correction_hcn.txt; 에카르트 투과식 검산 scripts/examples/tunneling_correction_eckart_check.py, 출력 python/expected/tunneling_correction_eckart_check.txt"
+status: published
+reviewed: false
+---
+
+import ReactionProfile from '../../components/viz/ReactionProfile';
+import Chart from '../../components/viz/Chart';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import eckartExpected from '../../../python/expected/tunneling_correction_eckart.txt?raw';
+
+export const eckartCode = `import numpy as np
+
+# 단위 환산 (k_B, h, c, N_A 정의값으로 계산)
+CM_TO_KCAL = 2.85914354e-3    # 1 cm^-1 를 kcal/mol 로 (hcN_A/4184)
+KB_KCAL = 1.98720426e-3        # k_B N_A, kcal/(mol K)
+
+# HF/6-31G(d) 결과 (python/expected/tunneling_correction_hcn.txt), ZPE를 넣은 장벽
+data = {
+    "H": dict(V1=48.1674, V2=36.1786, nu=1227.0),   # HCN -> HNC
+    "D": dict(V1=48.9545, V2=36.9650, nu=929.9),    # DCN -> DNC
+}
+
+def eckart_P(E, V1, V2, hw):
+    """비대칭 에카르트 장벽의 투과 확률 P(E). E는 반응물 바닥에서 잰 에너지(> V1 - V2)."""
+    A = V1 - V2                                   # 생성물 쪽 점근선의 높이
+    B = (np.sqrt(V1) + np.sqrt(V2)) ** 2
+    c = (B * B - A * A) / (2 * hw * B ** 1.5)
+    a, b = c * np.sqrt(E), c * np.sqrt(E - A)
+    d2 = ((B * B - A * A) / (B * hw)) ** 2 - 1
+    # cosh 가 넘치지 않도록 분자·분모를 exp(2 pi (a + b))/2 로 나눈 꼴
+    s = 2 * np.pi * (a + b)
+    num = 1 - np.exp(-4 * np.pi * b) - np.exp(-4 * np.pi * a) + np.exp(-2 * s)
+    den = 1 + np.exp(-2 * s) + 2 * np.cosh(np.pi * np.sqrt(d2 + 0j)).real * np.exp(-s)   # d2 < 0 이면 cos
+    return num / den
+
+def kappa_eckart(T, V1, V2, nu, n=4001):
+    """kappa = exp(V1/kT)/kT * ∫ P(E) exp(-E/kT) dE  (사다리꼴 규칙, 격자 n 점)."""
+    kT, hw = KB_KCAL * T, nu * CM_TO_KCAL
+    E = np.linspace(V1 - V2 + 1e-9, V1 + 40 * kT, n)
+    f = eckart_P(E, V1, V2, hw) * np.exp((V1 - E) / kT) / kT
+    return np.sum((f[1:] + f[:-1]) * np.diff(E)) / 2, E[np.argmax(f)]
+
+def kappa_wigner(T, nu):
+    u = nu * CM_TO_KCAL / (KB_KCAL * T)          # h|nu|/k_BT
+    return 1 + u ** 2 / 24, u
+
+for iso, p in data.items():
+    Tc = p["nu"] * CM_TO_KCAL / (2 * np.pi * KB_KCAL)
+    print(f"[{iso}] nu = {p['nu']}i cm-1, hnu = {p['nu'] * CM_TO_KCAL:.4f} kcal/mol, T_c = {Tc:.1f} K")
+    print("     T/K    u=h|nu|/kT   kappa_W   kappa_Eckart   E_peak/(kcal/mol)")
+    for T in [250.0, 298.15, 350.0, 400.0, 500.0, 600.0, 800.0, 1000.0]:
+        kw, u = kappa_wigner(T, p["nu"])
+        ke, ep = kappa_eckart(T, p["V1"], p["V2"], p["nu"])
+        print(f"  {T:7.2f}   {u:9.3f}   {kw:8.3f}   {ke:11.3f}   {ep:10.2f}")
+
+# 적분 격자에 따른 수렴 (H, 298.15 K)
+print()
+for n in [11, 41, 401, 4001]:
+    print(f"  n = {n:6d}   kappa_Eckart(H, 298.15 K) = {kappa_eckart(298.15, **data['H'], n=n)[0]:.4f}")
+
+# 동위원소 효과: TST 비(같은 출력 파일) x 터널링 인자의 비
+kie_tst = 3.273
+kH = kappa_eckart(298.15, **data["H"])[0]
+kD = kappa_eckart(298.15, **data["D"])[0]
+wH, wD = kappa_wigner(298.15, 1227.0)[0], kappa_wigner(298.15, 929.9)[0]
+print()
+print(f"298.15 K: k_H/k_D  TST {kie_tst},  x Wigner {kie_tst * wH / wD:.2f},  x Eckart {kie_tst * kH / kD:.2f}")
+
+# 바꿔 보기
+#   data["H"]["V2"] = 48.1674    → 대칭 장벽이면 kappa_Eckart 는 커지나요, 작아지나요?
+#   nu 를 1500.0 으로             → 장벽이 좁아지면 T_c 와 kappa 는 어떻게 바뀌나요?
+#   kappa_eckart(..., n=11)       → 격자가 너무 성기면 어떤 값이 나오나요?
+`;
+
