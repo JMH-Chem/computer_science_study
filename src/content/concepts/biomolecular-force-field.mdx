@@ -1,0 +1,246 @@
+---
+title: 생체분자 힘장
+titleEn: Biomolecular force fields
+aliases: [단백질 힘장, 핵산 힘장, 지질 힘장, AMBER, CHARMM, OPLS, GROMOS, GAFF, 리간드 매개변수, 생체분자 힘장 계열, protein force field, nucleic acid force field, lipid force field, AMBER force field, CHARMM force field, OPLS-AA, GROMOS force field]
+level: 3
+tracks: [biomolecular, simulation]
+summary: 단백질, 핵산, 지질을 위한 힘장 계열의 구성과 선택, 리간드 매개변수 처리.
+prerequisites: [force-fields, amino-acid-and-protein-structure]
+related: [water-model, force-field-parameterization, long-range-electrostatics]
+applications: [binding-free-energy, quantum-mechanics-molecular-mechanics]
+contrasts: [polarizable-force-field, machine-learning-potential]
+estimatedMinutes: 45
+references:
+  - text: "Cornell et al., Journal of the American Chemical Society 117, 5179 (1995) (AMBER 계열 힘장의 원 논문: 함수형, RESP 전하 관행, 1–4 축척)"
+  - text: "MacKerell et al., Journal of Physical Chemistry B 102, 3586 (1998) (CHARMM 전원자 단백질 힘장)"
+  - text: "Jorgensen, Maxwell & Tirado-Rives, Journal of the American Chemical Society 118, 11225 (1996) (OPLS 전원자 힘장)"
+  - text: "Wang et al., Journal of Computational Chemistry 25, 1157 (2004) (일반 AMBER 힘장, GAFF)"
+  - text: "Leach, Molecular Modelling: Principles and Applications (생체분자 힘장의 구성과 계열별 설계 철학); Jensen, Introduction to Computational Chemistry (힘장 방법)"
+  - text: "이 페이지의 모형 값 계산: python/expected/biomolecular_force_field_mixing.txt, python/expected/biomolecular_force_field_residues.txt (특정 힘장의 매개변수가 아님)"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import mixingExpected from '../../../python/expected/biomolecular_force_field_mixing.txt?raw';
+import residuesExpected from '../../../python/expected/biomolecular_force_field_residues.txt?raw';
+
+export const mixingCode = `import numpy as np
+
+KE = 332.0637            # 쿨롱 상수, kcal·Å/(mol·e²) (이 사이트의 힘장 본문과 같은 값)
+
+# 모형 원자 유형 둘. 값은 임의의 예시이며 어떤 힘장의 매개변수도 아닙니다.
+types = {"X": (3.40, 0.10), "Y": (2.50, 0.04)}      # (sigma Å, epsilon kcal/mol)
+
+def lj(r, sigma, eps):
+    return 4 * eps * ((sigma / r) ** 12 - (sigma / r) ** 6)
+
+def mix_lb(a, b):        # Lorentz-Berthelot: sigma 는 산술 평균, epsilon 은 기하 평균
+    return (a[0] + b[0]) / 2, np.sqrt(a[1] * b[1])
+
+def mix_geo(a, b):       # 기하 평균 규칙: sigma 와 epsilon 모두 기하 평균
+    return np.sqrt(a[0] * b[0]), np.sqrt(a[1] * b[1])
+
+print("서로 다른 두 유형(X, Y)의 혼합 규칙 비교")
+for name, rule in (("산술(Lorentz-Berthelot)", mix_lb), ("기하 평균", mix_geo)):
+    s, e = rule(types["X"], types["Y"])
+    print(f"  {name:22s} sigma = {s:.4f} Å  eps = {e:.4f}  r_min = {2 ** (1 / 6) * s:.4f} Å  E(3.2 Å) = {lj(3.2, s, e):+.4f} kcal/mol")
+
+# 1-4 쌍(세 결합 떨어진 쌍)의 축척: 같은 쌍의 정전기와 LJ 에너지가 축척 인자에 따라 얼마나 줄어드는지
+q1, q2, r14 = +0.30, -0.40, 2.6                      # 모형 전하(e)와 거리(Å)
+s, e = mix_lb(types["X"], types["Y"])
+e_el = KE * q1 * q2 / r14
+e_lj = lj(r14, s, e)
+print()
+print(f"1-4 쌍 (q = {q1:+.2f}, {q2:+.2f}, r = {r14} Å): 축척 전 정전기 {e_el:+.3f}, LJ {e_lj:+.3f} kcal/mol")
+for name, (f_el, f_lj) in (("축척 없음", (1.0, 1.0)),
+                           ("AMBER 형(정전기 1/1.2, LJ 1/2)", (1 / 1.2, 0.5)),
+                           ("모두 1/2", (0.5, 0.5))):
+    print(f"  {name:30s} 정전기 {f_el * e_el:+.3f}  LJ {f_lj * e_lj:+.3f}  합 {f_el * e_el + f_lj * e_lj:+.3f} kcal/mol")
+
+# 바꿔 보기
+#   types 의 Y 의 sigma 를 3.40 으로 바꾸면 두 혼합 규칙의 결과는 어떻게 되나요?
+#   r14 를 2.6 에서 3.8 로 늘리면 두 항 가운데 어느 쪽 부호가 바뀌나요?
+`;
+
+export const residuesCode = `# 잔기 이름은 힘장마다 관례가 다릅니다. 이름 표로 순전하를 세고 계를 중화하는 데 필요한 이온 수를 구합니다.
+# 아래 순전하 표는 pH 7 근처의 통상적인 상태를 가정한 것이며 말단 전하는 세지 않았습니다.
+AMBER_STYLE = {"ALA": 0, "ASP": -1, "GLU": -1, "LYS": 1, "ARG": 1,
+               "HID": 0, "HIE": 0, "HIP": 1,       # His 의 세 가지 상태
+               "ASH": 0, "GLH": 0, "LYN": 0}       # 중성으로 양성자화된 Asp, Glu, Lys
+HIS_TO_CHARMM = {"HID": "HSD", "HIE": "HSE", "HIP": "HSP"}
+CHARMM_STYLE = {("HSD" if k == "HID" else "HSE" if k == "HIE" else "HSP" if k == "HIP" else k): v
+                for k, v in AMBER_STYLE.items()}
+
+def net_charge(seq, table):
+    unknown = [r for r in seq if r not in table]
+    return sum(table[r] for r in seq if r in table), unknown
+
+seq = ["LYS", "ASP", "HIP", "GLU", "HID", "ARG", "ALA", "HIS"]          # 임의의 서열
+q, unknown = net_charge(seq, AMBER_STYLE)
+print("서열:", " ".join(seq))
+print(f"그대로 세면: 순전하 {q:+d}(모르는 잔기는 세지 못함), 이름 표에 없는 잔기: {unknown}  -> 사람이 His 의 상태를 정해야 합니다")
+
+seq_fixed = ["HIE" if r == "HIS" else r for r in seq]                  # His 를 HIE 로 정한 경우
+q, unknown = net_charge(seq_fixed, AMBER_STYLE)
+print(f"His 를 HIE 로 정하면: 순전하 {q:+d}, 모르는 이름 {unknown}")
+
+# 같은 구조를 CHARMM 형 이름으로 바꿔도 순전하는 같아야 합니다.
+seq_charmm = [HIS_TO_CHARMM.get(r, r) for r in seq_fixed]
+q2, unknown2 = net_charge(seq_charmm, CHARMM_STYLE)
+print("CHARMM 형 이름:", " ".join(seq_charmm), f"-> 순전하 {q2:+d}")
+print("AMBER 형 이름표로 CHARMM 형 이름을 읽으면:", net_charge(seq_charmm, AMBER_STYLE)[1])
+
+# 주기 경계 조건의 에발트 계열 방법은 중성 상자를 가정하므로 반대 부호의 이온을 넣어 맞춥니다.
+n_counter = abs(q)
+print(f"상자를 중성으로 만들 {'음' if q > 0 else '양'}이온 수: {n_counter}")
+
+# 바꿔 보기
+#   seq 의 HIS 를 HIP 로 정하면 필요한 이온 수는 몇 개가 되나요?
+#   "ASH" 를 하나 더하면 순전하는 어떻게 바뀌나요?
+`;
+
+## 왜 중요한가
+
+생체분자 힘장(biomolecular force field)은 단백질, 핵산, 지질, 탄수화물을 구성하는 원자 유형의 매개변수를 한 묶음으로 정해 둔 [[force-fields|힘장]]입니다. 함수형은 어느 계열이나 거의 같고, 결과를 가르는 것은 숫자를 어떻게 정했는가입니다. [[protein-md-simulation|단백질 분자동역학]]과 [[binding-free-energy|결합 자유 에너지]] 계산의 신뢰도는 계열 선택과 그 계열에 맞는 물·이온·리간드 매개변수의 짝맞춤에 달려 있습니다. 대상이 되는 20가지 잔기와 입체 구조([[stereochemistry|입체화학]])는 [[amino-acid-and-protein-structure|아미노산과 단백질 구조]]가 바탕입니다.
+
+## 직관으로 이해하기
+
+같은 문장을 여러 번역가가 각자의 사전으로 옮긴다고 해 봅시다. 한 사전 안에서 낱말은 서로 맞물려 쓰이도록 고른 것이어서, 한 문장의 낱말을 두 사전에서 섞어 오면 뜻이 어긋납니다. 힘장 계열이 그런 사전입니다. 부분 전하, 비틀림, 반데르발스 항, 물 모형이 한 계열 안에서 함께 맞춰졌습니다. 비유와 달리 사전의 낱말은 서로 독립이지만 매개변수는 서로의 오차를 상쇄하도록 얽혀 있습니다.
+
+- **대표 계열은 AMBER, CHARMM, OPLS, GROMOS**입니다. 모두 결합·각·비틀림·비결합 항의 합이고, 이름이 같아도 버전마다 매개변수가 달라집니다.
+- **계열마다 설계 철학이 다릅니다.** 전하를 양자 계산의 정전기 퍼텐셜에 맞추는 쪽, 물과의 상호작용 에너지에 맞추는 쪽, 액체나 용매화의 열역학 자료에 맞추는 쪽이 있습니다.
+- **분자 종류마다 묶음이 있습니다.** 단백질, 핵산, 지질, 탄수화물, 이온이 따로 있고, 단백질 안의 [[noncovalent-interaction|비공유 상호작용]]까지 한 계열 안에서 서로 어울리도록 개발됩니다.
+- **약물 같은 소분자는 일반 힘장으로 다룹니다.** AMBER와 짝인 GAFF, CHARMM과 짝인 CGenFF가 대표적이고, 원자 유형을 자동으로 배정합니다.
+- **고정 전하입니다.** 환경에 따라 전하가 변하는 효과는 평균값으로만 들어 있습니다.
+
+## 수식으로 보기
+
+모든 계열의 에너지는 [[potential-energy-surface|퍼텐셜 에너지 곡면]]을 흉내 내는 같은 꼴로 쓸 수 있습니다. 1–2, 1–3 쌍은 비결합 합에서 빠지고, 세 결합 떨어진 1–4 쌍은 계열이 정한 인자 $f_{\mathrm{el}}$, $f_{\mathrm{LJ}}$로 줄여서 더합니다.
+
+$$
+\begin{aligned}
+E &= E_{\mathrm{bond}} + E_{\mathrm{angle}} + E_{\mathrm{torsion}} + E_{\mathrm{improper}} \\
+&\quad + \sum_{i<j}\left[\, f\,\frac{k_e q_i q_j}{r_{ij}} + f'\,4\varepsilon_{ij}\left(\frac{\sigma_{ij}^{12}}{r_{ij}^{12}} - \frac{\sigma_{ij}^{6}}{r_{ij}^{6}}\right)\right]
+\end{aligned}
+$$
+
+여기서 $f$, $f'$는 1–4 쌍에서 각각 $f_{\mathrm{el}}$, $f_{\mathrm{LJ}}$이고 그 밖의 쌍에서는 1, 1–2와 1–3 쌍에서는 0입니다. 서로 다른 유형의 $\sigma_{ij}$, $\varepsilon_{ij}$는 혼합 규칙으로 만듭니다.
+
+$$
+\text{산술(Lorentz–Berthelot)}:\ \sigma_{ij} = \tfrac{1}{2}(\sigma_i + \sigma_j),\ \varepsilon_{ij} = \sqrt{\varepsilon_i \varepsilon_j}
+\qquad
+\text{기하 평균}:\ \sigma_{ij} = \sqrt{\sigma_i \sigma_j}
+$$
+
+| 계열 | 원자 모형 | 전하를 정하는 방식 | 혼합·1–4 관행 | 짝으로 쓰는 물 모형 |
+|---|---|---|---|---|
+| AMBER | 전원자 | 양자 계산의 정전기 퍼텐셜에 맞춘 RESP, HF/6-31G(d) 관행 | 산술 혼합. 1–4 정전기 1/1.2, LJ 1/2 | TIP3P가 흔함 |
+| CHARMM | 전원자 | 소분자와 물 한 분자의 상호작용 에너지·거리에 맞춤 | 산술 혼합. 1–4 정전기 축척 없음 | 수소에도 LJ 중심을 둔 변형 TIP3P |
+| OPLS | 전원자(OPLS-AA) | 액체 성질(밀도, 증발 엔탈피)에 맞춰 조정 | 기하 평균. 1–4 모두 1/2 | TIP 계열 모형 |
+| GROMOS | 지방족 수소를 탄소에 합친 united-atom | 용매화·분배 같은 열역학 자료에 맞춤 | 자체 쌍 매개변수 | SPC 계열 |
+
+{/* src: 원 논문과 교재 — Cornell et al. 1995 (1–4 인자 1/1.2, 1/2, RESP 관행), MacKerell et al. 1998, Jorgensen et al. 1996 (1–4 인자 1/2, 기하 평균), Leach의 계열별 철학 개관. 이름이 같아도 버전과 프로그램에 따라 다를 수 있어 값은 관행의 요약이며 힘장 문서로 확인한다 */}
+
+식에서 읽히는 점이 둘 있습니다. 첫째, 비틀림 항은 1–4 비결합 항이 이미 들어 있는 상태에서 맞춘 나머지이므로 $f$와 $f'$는 비틀림 매개변수와 짝입니다([[force-field-parameterization|매개변수화]]). 둘째, 혼합 규칙도 힘장의 일부여서 프로그램의 기본값에 맡기면 계열이 어긋날 수 있습니다.
+
+<Deeper level={3} title="산술 평균이 기하 평균보다 작지 않은 이유">
+
+1. $\tfrac12(a+b) - \sqrt{ab} = \tfrac12(\sqrt a - \sqrt b)^2 \ge 0$이므로, 두 $\sigma$가 다르면 산술 혼합의 $\sigma_{ij}$가 기하 평균보다 큽니다.
+2. $\sigma$가 3.40 Å과 2.50 Å이면 $\tfrac12(\sqrt{3.40}-\sqrt{2.50})^2 = 0.0345$ Å로 코드의 두 값 2.9500과 2.9155의 차이와 같습니다{/* src: 유도 — (1.8439 − 1.5811)²/2 = 0.0345; python/expected/biomolecular_force_field_mixing.txt */}.
+3. $\varepsilon$는 두 규칙이 같으므로 차이는 $r_{\min} = 2^{1/6}\sigma_{ij}$가 0.039 Å 달라지는 것으로만 나타납니다{/* src: python/expected/biomolecular_force_field_mixing.txt (3.3113 − 3.2725) */}.
+
+</Deeper>
+
+<Deeper level={4} title="주쇄 보정(CMAP)과 고정 전하의 한계">
+
+1. $\phi$와 $\psi$는 이웃한 이면각이라 서로 상관이 있어, 각각의 코사인 급수 비틀림 항의 합만으로는 두 각의 결합 분포를 맞추기 어렵습니다.
+2. CHARMM 계열은 $(\phi, \psi)$ 격자에 보정 에너지를 두고 보간해 더하는 CMAP 항을 씁니다. AMBER 계열은 주쇄 비틀림 매개변수를 다시 맞추는 식으로 대응해 왔습니다{/* src: 교재 일반 결과 — Leach, Jensen의 힘장 개관 */}.
+3. 고정 전하는 이웃에 따른 전하 재분포를 평균으로만 담으므로, 이온 근처나 막 안쪽처럼 환경이 크게 다른 곳에서는 [[polarizable-force-field|분극 힘장]]이 필요해질 수 있습니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+먼저 손으로 풀어 보세요. $\sigma$가 3.40 Å과 2.50 Å인 두 유형의 산술 혼합 $\sigma_{ij}$는 $(3.40 + 2.50)/2 = 2.95$ Å이고, 기하 평균은 $\sqrt{3.40 \times 2.50} = 2.9155$ Å입니다{/* src: 유도 — 5.90/2 = 2.95, √8.5 = 2.9155 */}. 다음으로 1–4 쌍의 정전기 에너지 $-15.326$ kcal/mol에 AMBER 형 인자 $1/1.2$를 곱하면 얼마가 될지 예상한 뒤 아래 코드 출력과 비교하세요{/* src: 유도 — 15.326 / 1.2 = 12.772; python/expected/biomolecular_force_field_mixing.txt */}.
+
+## 코드로 확인하기
+
+첫 코드는 임의의 두 유형 X, Y로 두 혼합 규칙과 1–4 축척을 비교합니다. 값은 힘장의 매개변수가 아니라 모형입니다. 산술 혼합은 $\sigma$ 2.9500 Å, $r_{\min}$ 3.3113 Å이고 기하 평균은 2.9155 Å, 3.2725 Å입니다. 1–4 쌍(전하 +0.30, −0.40, 2.6 Å)의 정전기는 축척 없이 −15.326 kcal/mol이고 AMBER 형 인자를 적용하면 −12.772, 모두 1/2이면 −7.663입니다. 정전기가 LJ보다 한 자릿수 이상 큰 이 배치에서는 정전기 인자가 합을 거의 정합니다{/* src: python/expected/biomolecular_force_field_mixing.txt (이 모형 값에서만 성립) */}.
+
+<PyRunner client:visible code={mixingCode} expected={mixingExpected} title="혼합 규칙과 1–4 축척 (모형 값)" />
+
+둘째 코드는 잔기 이름 표로 순전하를 셉니다. 이름 표에 없는 `HIS`는 세지 못하고, 그 상태를 HIE로 정하면 순전하가 +1이어서 중화에 음이온 1개가 필요합니다. 같은 구조를 CHARMM 형 이름(HSD, HSE, HSP)으로 바꿔도 순전하는 +1로 같지만, AMBER 형 이름표로 읽으면 세 이름이 모두 미지의 잔기가 됩니다{/* src: python/expected/biomolecular_force_field_residues.txt */}.
+
+<PyRunner client:visible code={residuesCode} expected={residuesExpected} title="잔기 이름 관례와 순전하 (임의의 서열)" />
+
+## 계산화학 실무에서는
+
+계를 고를 때는 구성 요소(단백질, 핵산, 막, 리간드, 이온)를 한 계열 안에서 모두 지원하는지 먼저 봅니다. 그다음 그 계열이 권하는 [[water-model|물 모형]]과 이온 매개변수를 같이 씁니다. 이온의 LJ 매개변수도 특정 물 모형과 맞춰져 있기 때문입니다. 리간드는 일반 힘장으로 원자 유형을 배정하고, 부분 전하는 RESP나 AM1-BCC 같은 방법으로 구한 뒤, 매개변수가 없거나 유사성이 낮은 비틀림은 [[force-field-parameterization|양자 계산에 맞춰 직접 맞춥니다]]. 상자는 [[long-range-electrostatics|에발트 계열 방법]]을 위해 보통 이온을 넣어 중성으로 만듭니다. 결과를 보고할 때는 힘장 이름과 버전, 물·이온 모형, 프로그램을 함께 기록합니다.
+
+- **고정 전하**: 환경에 따라 달라지는 전하 분포는 평균값뿐입니다. 이온, 계면, 소수성 틈이 중요하면 분극 힘장이나 [[quantum-mechanics-molecular-mechanics|QM/MM]]을 검토합니다.
+- **금속 중심과 변형 잔기**: 전이금속 착물과 비표준 잔기는 매개변수가 없을 수 있고, 있어도 배위 구조가 바뀌면 틀립니다. 반응 중심은 양자 계산이 필요합니다.
+- **버전에 따른 구조 균형**: 나선과 가닥의 상대 안정성, 무질서 단백질의 퍼짐 정도가 버전마다 다르게 보고되어 왔으므로 대상 계로 확인합니다.
+- **짝이 깨진 조합**: 다른 계열의 단백질·지질·물 매개변수를 섞으면 매개변수화의 가정이 깨집니다.
+- **맞춘 조건 밖**: 상온·수용액의 성질에 맞춘 것이라 극단적 조건에서는 정확도가 보장되지 않습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="함수형이 같으니 AMBER와 CHARMM의 매개변수를 섞어 써도 된다">
+함수형이 같아도 전하, 비틀림, 혼합 규칙, 1–4 인자, 물 모형이 한 계열 안에서 서로의 오차를 상쇄하도록 맞춰져 있습니다. 섞으면 가정이 깨져 어떤 성질이 어긋날지 알 수 없습니다.
+</Callout>
+
+<Callout type="misconception" title="최신 버전이 모든 면에서 더 정확하다">
+새 버전은 알려진 약점(예: 특정 주쇄 분포나 곁사슬 비틀림)을 고치는 방향으로 재조정됩니다. 고친 부분은 나아져도 다른 성질이 같이 달라질 수 있으므로, 대상 계의 성질로 확인해야 합니다.
+</Callout>
+
+<Callout type="misconception" title="일반 힘장이 리간드 매개변수를 자동으로 만들어 주니 검증이 필요 없다">
+자동 배정은 원자 유형의 유사성에 기대므로 낯선 작용기에서는 비틀림이나 전하가 부정확할 수 있습니다. 누락·유사 매개변수 표시를 확인하고, 중요한 이면각은 양자 스캔과 비교합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="σ가 3.40 Å인 유형과 2.50 Å인 유형 사이에 산술 혼합 규칙을 쓰면 σij는?"
+  options={['2.92 Å', '2.95 Å', '8.50 Å', '0.90 Å']}
+  answer={1}
+  explanation="산술 평균은 (3.40 + 2.50)/2 = 2.95 Å입니다. 2.92는 기하 평균 √8.5 = 2.9155 Å를 반올림한 값이고, 8.50은 두 값의 곱이며 0.90은 차입니다."
+/>
+
+<Quiz
+  client:visible
+  question="1–4 쌍의 정전기 에너지가 −15.326 kcal/mol일 때 정전기 인자 1/1.2를 적용하면?"
+  options={['−7.66 kcal/mol', '−15.33 kcal/mol', '−18.39 kcal/mol', '−12.77 kcal/mol']}
+  answer={3}
+  explanation="−15.326 / 1.2 = −12.772입니다. −7.66은 인자 1/2를 곱한 값이고, −18.39는 1.2를 곱한 값이며, −15.33은 축척하지 않은 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="AMBER 계열 단백질 매개변수에 CHARMM 계열의 지질 매개변수를 얹어 막 단백질 계를 구성했습니다. 가장 근본적인 문제는?"
+  options={[
+    '함수형이 서로 달라 프로그램이 읽지 못한다',
+    '지질은 힘장으로 다룰 수 없다',
+    '각 계열의 전하·비틀림·혼합 규칙은 자기 계열 안에서 맞춰진 것이라 섞으면 가정이 깨진다',
+    '단백질 힘장은 지질과 상호작용하지 않는다'
+  ]}
+  answer={2}
+  explanation="두 계열 모두 같은 꼴의 함수형이라 읽히는 경우가 많지만, 매개변수는 한 계열의 전하 모형과 혼합 규칙, 물 모형을 전제로 맞춰져 있습니다. 섞으면 결과의 신뢰 범위를 알 수 없습니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력에서 HIS가 이름 표에 없다고 나온 이유로 알맞은 것은?"
+  options={[
+    'His의 양성자화 상태가 이름에 드러나지 않아 힘장의 이름 관례로 상태를 정해야 하기 때문',
+    'His는 힘장에 매개변수가 없는 잔기이기 때문',
+    'His는 항상 중성이라 표에 적을 필요가 없기 때문',
+    '표의 HID, HIE, HIP는 CHARMM 형 이름이기 때문'
+  ]}
+  answer={0}
+  explanation="His는 곁사슬 질소의 어느 쪽에 수소가 붙는지(또는 둘 다인지)에 따라 AMBER 형으로 HID, HIE, HIP로 구별해 적습니다. 매개변수는 있고, 상태는 pH와 환경으로 정합니다. CHARMM 형 이름은 HSD, HSE, HSP입니다."
+/>

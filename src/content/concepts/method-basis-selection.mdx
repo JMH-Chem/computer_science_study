@@ -1,0 +1,202 @@
+---
+title: 방법·기저 선택 전략
+titleEn: Choosing methods and basis sets
+aliases: [방법 선택, 기저 선택, 계산 수준 선택, 복합 방법, 덧셈 보정, 이중 슬래시 표기, model chemistry, level of theory, choosing a functional, choosing a basis set, composite approach, additivity correction]
+level: 3
+tracks: [practice]
+summary: 목표 성질, 계의 크기, 비용을 고려해 적절한 방법과 기저를 고르는 지침.
+prerequisites: [benchmarking, basis-set-superposition-error]
+related: [dispersion-correction, coupled-cluster-theory, quantum-chemistry-software]
+applications: [reaction-mechanism-calculation, high-throughput-screening]
+contrasts: []
+estimatedMinutes: 50
+references:
+  - text: "Jensen, Introduction to Computational Chemistry (방법과 기저 집합의 정확도·비용 비교, 기저 집합 외삽)"
+  - text: "Cramer, Essentials of Computational Chemistry (계산 수준의 선택과 복합 방법)"
+  - text: "T. Helgaker, W. Klopper, H. Koch & J. Noga, Journal of Chemical Physics 106, 9639 (1997) (상관 에너지의 기저 집합 수렴, X⁻³ 꼴)"
+  - text: "Goerigk, Hansen, Bauer, Ehrlich, Najibi & Grimme, Physical Chemistry Chemical Physics 19, 32184 (2017) (GMTKN55 벤치마크 집합)"
+  - text: "HCN → HNC 이성질화 에너지의 방법·기저·구조 수준 비교(PySCF): 이 사이트의 scripts/examples/method_basis_selection_hcn.py, 출력 python/expected/method_basis_selection_hcn.txt; 분석 python/expected/method_basis_selection_compare.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import compareExpected from '../../../python/expected/method_basis_selection_compare.txt?raw';
+
+export const compareCode = `import numpy as np
+
+# HCN -> HNC 이성질화 에너지 dE = E(HNC) - E(HCN), kcal/mol (전자 에너지, ZPE 없음)
+# 값은 python/expected/method_basis_selection_hcn.txt 의 PySCF 출력(구조: B3LYP/6-31G(d))
+bases = ["cc-pVDZ", "cc-pVTZ", "cc-pVQZ"]
+short = ["DZ", "TZ", "QZ"]
+n_ao = np.array([33, 74, 140])                 # HCN의 기저 함수 수
+dE = {
+    "HF":      np.array([10.964, 10.171, 10.046]),
+    "B3LYP":   np.array([15.022, 14.267, 14.103]),
+    "MP2":     np.array([18.628, 17.830, 17.743]),
+    "CCSD(T)": np.array([15.633, 14.926, 14.858]),
+}
+best = 14.900      # 이 계산의 최선 추정 CCSD(T)/CBS(T/Q) // B3LYP/6-31G(d), 같은 파일
+
+print("1) 기저를 바꿀 때와 방법을 바꿀 때 dE 가 움직이는 폭")
+for m, v in dE.items():
+    print(f"   {m:8s} DZ->QZ 변화 {v[2] - v[0]:+6.3f}   QZ 값 − 최선 추정 {v[2] - best:+6.3f}")
+qz = np.array([v[2] for v in dE.values()])
+print(f"   cc-pVQZ 에서 네 방법의 폭: {qz.min():.3f} ~ {qz.max():.3f} ({qz.max() - qz.min():.3f})")
+
+# 2) 덧셈 보정: 비싼 방법은 작은 기저, 기저 효과는 싼 방법(MP2)으로 빌려 오기
+#    E ≈ CCSD(T)/작은 기저 + [MP2/큰 기저 − MP2/작은 기저]
+print()
+print("2) 덧셈 보정 추정과 CCSD(T)/cc-pVQZ 직접 계산의 비교")
+for i in [0, 1]:
+    est = dE["CCSD(T)"][i] + (dE["MP2"][2] - dE["MP2"][i])
+    diff = est - dE["CCSD(T)"][2]
+    print(f"   CCSD(T)/{bases[i]} + MP2(QZ − {short[i]}) = {est:7.3f}   (직접 {dE['CCSD(T)'][2]:.3f}, 차 {diff:+.3f})")
+
+# 3) 형식적 비용: 기저 함수 수 n 의 거듭제곱(HF n^4, MP2 n^5, CCSD(T) n^7)으로 본 DZ 대비 비
+print()
+print("3) 형식적 비용 비 (DZ = 1)")
+for m, k in [("HF", 4), ("MP2", 5), ("CCSD(T)", 7)]:
+    r = (n_ao / n_ao[0]) ** k
+    print(f"   {m:8s} n^{k}: " + "  ".join(f"{b} {x:10.0f}" for b, x in zip(bases, r)))
+
+# 바꿔 보기
+#   덧셈 보정에서 MP2 대신 HF 의 기저 효과를 빌려 오면 차이가 커지나요, 작아지나요?
+#   best 를 CCSD(T)/cc-pVQZ 값 14.858 로 바꾸면 결론(방법 효과 > 기저 효과)이 달라지나요?
+`;
+
+## 왜 중요한가
+
+방법·기저 선택(choosing methods and basis sets)은 알고 싶은 성질, 계의 크기, 쓸 수 있는 자원에 맞춰 전자 구조 방법과 [[basis-sets|기저 집합]]의 조합을 정하는 일입니다. 같은 분자라도 조합에 따라 상대 에너지가 몇 kcal/mol씩 달라지고 비용은 몇 자릿수가 달라집니다. 이 페이지는 [[benchmarking|벤치마킹]]과 [[basis-set-superposition-error|기저 외삽과 보정]]을 묶어 선택 절차로 정리합니다. 계의 종류와 목적별 출발점은 사이트의 "방법 선택 가이드" 페이지에 있고, 여기서는 그 권고가 나오는 이유와 확인하는 방법을 다룹니다.
+
+## 직관으로 이해하기
+
+여행 계획을 세울 때 나라 지도로 경로를 잡고, 도착한 도시에서만 골목 지도를 펼치는 것과 비슷합니다. 처음부터 모든 길을 골목 지도로 보면 시간이 모자라고, 나라 지도만으로는 숙소 문 앞을 찾지 못합니다. 계산도 단계마다 필요한 정밀도가 다릅니다. 비유가 틀리는 곳도 있습니다. 지도는 축척이 클수록 늘 더 정확하지만, 계산 방법은 비싸다고 늘 더 정확하지는 않습니다.
+
+- **질문이 먼저입니다.** 평형 구조, 반응 에너지, 활성화 장벽, 들뜬 상태, 약한 상호작용은 오차에 민감한 부분이 서로 다릅니다.
+- **오차의 원천을 나눕니다.** 방법, 기저 집합, 구조, 환경(용매·열 보정)은 따로 바꿔 보며 각각의 영향을 잽니다.
+- **비싼 계산은 마지막에 한 번 합니다.** 구조와 진동수는 저렴한 수준으로, 최종 에너지만 높은 수준의 단일점 계산으로 얻는 방식이 흔합니다.
+- **고른 조합은 가설입니다.** 비슷한 계의 벤치마크나 더 높은 수준의 단일점 계산으로 확인해야 결론이 됩니다.
+
+## 수식으로 보기
+
+### 계산 수준의 표기
+
+"에너지 수준 // 구조 수준"으로 씁니다. 예를 들어 CCSD(T)/cc-pVTZ//B3LYP/6-31G(d)는 B3LYP/6-31G(d)로 최적화한 구조에서 CCSD(T)/cc-pVTZ 단일점 에너지를 계산했다는 뜻입니다. 진동수와 열 보정은 구조를 최적화한 수준과 같은 수준에서 계산합니다. 진동수는 그 수준의 정류점에서만 의미가 있기 때문입니다.
+
+### 비용과 외삽
+
+기저 함수 수 $n$에 대한 형식적 비용은 HF가 $n^4$, MP2가 $n^5$, CCSD(T)가 $n^7$입니다{/* src: src/content/concepts/post-hf-methods.mdx 비용 표; tests/scaling.test.ts */}. [[post-hf-methods|상관 방법]]의 상관 에너지는 기저 크기 $X$(DZ = 2, TZ = 3, QZ = 4)에 대해 대략 $X^{-3}$으로 수렴한다고 보고, 두 기저로 완전 기저 극한을 외삽합니다.
+
+$$
+E_\text{corr}^\text{CBS} \approx \frac{X^3 E_\text{corr}(X) - Y^3 E_\text{corr}(Y)}{X^3 - Y^3}
+$$
+
+- $X > Y$: 두 상관 일치 기저의 크기 번호. HF 부분은 이 식으로 외삽하지 않고 큰 기저 값이나 다른 꼴의 외삽을 씁니다.
+- 이 꼴은 상관 일치 기저 집합(cc-pVXZ 계열)에 맞춘 경험적 꼴입니다.
+
+### 덧셈 보정
+
+비싼 방법의 기저 효과를 싼 방법으로 빌려 오는 근사입니다.
+
+$$
+\begin{aligned}
+E &\approx E_\text{CCSD(T)}^\text{small} \\
+&\quad + \left[E_\text{MP2}^\text{large} - E_\text{MP2}^\text{small}\right]
+\end{aligned}
+$$
+
+두 방법의 기저 의존성이 비슷하다는 가정에 기댑니다. 가정이 맞는지는 기저를 한 단계 바꿔 확인합니다.
+
+<Deeper level={3} title="오차를 나누어 재는 절차">
+
+1. 기준 조합 하나(예: B3LYP-D3(BJ)/def2-TZVP//B3LYP-D3(BJ)/def2-SVP)를 정합니다.
+2. 한 번에 하나씩 바꿉니다. 기저만 한 단계 키우고, 범함수만 다른 계열로 바꾸고, 구조만 더 큰 기저로 다시 최적화합니다.
+3. 각 변화가 결론(순위, 장벽의 차)을 바꾸는지 봅니다. 결론을 바꾸는 요인에 계산 자원을 씁니다.
+4. 대표 구조 몇 개만 골라 CCSD(T)와 기저 외삽으로 단일점을 계산하고, 고른 방법의 오차를 그 값과 비교합니다. 다참조 성격이 의심되면 T1 진단 같은 지표로 CCSD(T)가 기준이 될 수 있는지부터 확인합니다([[coupled-cluster-theory|결합 클러스터]]).
+5. 비교한 계가 몇 개뿐이면 그 범위의 결론으로 한정합니다. 오차 통계의 뜻은 [[probability-and-statistics|확률과 통계]]와 벤치마킹 본문에서 다룹니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+HCN → HNC 이성질화 에너지(전자 에너지만, 영점 에너지 제외)를 네 방법과 세 기저로 계산했습니다. 구조는 모두 B3LYP/6-31G(d)로 최적화했고, 전하 0인 일중항, 상관 방법은 C·N 1s를 얼립니다{/* src: python/expected/method_basis_selection_hcn.txt */}.
+
+| 기저 | HF | B3LYP | MP2 | CCSD(T) |
+|---|---|---|---|---|
+| cc-pVDZ | 10.964 | 15.022 | 18.628 | 15.633 |
+| cc-pVTZ | 10.171 | 14.267 | 17.830 | 14.926 |
+| cc-pVQZ | 10.046 | 14.103 | 17.743 | 14.858 |
+
+{/* src: python/expected/method_basis_selection_hcn.txt ([2], kcal/mol) */}
+
+1. 한 열 안에서 DZ → QZ 변화와, 한 행 안에서 방법 사이의 차이를 비교해 보세요. 이 반응에서는 어느 쪽이 큰가요?
+2. CCSD(T)/cc-pVTZ 단일점을 B3LYP/cc-pVTZ 구조로 바꾸면 14.926에서 14.819로 0.107 kcal/mol 움직입니다{/* src: python/expected/method_basis_selection_hcn.txt ([3]) */}. 구조 수준의 영향을 1번의 두 차이와 견주어 보세요.
+
+## 코드로 확인하기
+
+표의 값으로 세 가지를 계산합니다. 기저를 DZ에서 QZ로 키우면 네 방법 모두 0.775–0.919 kcal/mol 내려가지만, cc-pVQZ에서 방법 사이의 폭은 10.046–17.743으로 7.697 kcal/mol입니다{/* src: python/expected/method_basis_selection_compare.txt */}. 이 계산의 최선 추정 CCSD(T)/CBS(T/Q)는 14.900입니다{/* src: python/expected/method_basis_selection_hcn.txt ([4]) */}. 덧셈 보정 CCSD(T)/cc-pVDZ + MP2(QZ − DZ)는 14.748로, CCSD(T)/cc-pVQZ 직접 계산과 0.110 차이입니다. 형식적 비용으로는 CCSD(T)/cc-pVQZ가 cc-pVDZ의 24734배입니다{/* src: python/expected/method_basis_selection_compare.txt */}.
+
+<PyRunner client:visible code={compareCode} expected={compareExpected} title="방법 효과, 기저 효과, 덧셈 보정" />
+
+## 계산화학 실무에서는
+
+목적별 출발점은 방법 선택 가이드와 같습니다. 닫힌 껍질 분자의 구조는 분산 보정 혼성 범함수와 분극 함수를 포함한 double-ζ 기저로, 상대 에너지와 장벽은 triple-ζ 단일점으로 다시 계산합니다. 장벽은 범함수의 HF 교환 비율에 민감하므로 계열이 다른 범함수로 결론을 확인합니다([[xc-functionals|교환–상관 범함수]]). 들뜬 상태는 [[time-dependent-dft|TDDFT]]에서 혼성·범위 분리 혼성 범함수를 쓰고, 리드베리 성격이면 확산 함수를 더합니다. [[noncovalent-interaction|약한 상호작용]]은 [[dispersion-correction|분산 보정]]과 확산 함수를 포함한 triple-ζ, 작은 기저에서는 카운터포이즈 보정을 씁니다.
+
+언제 실패하는가:
+
+- **한 예의 순서를 일반화하기**: 위 HCN 예에서는 방법 효과가 기저 효과보다 컸습니다. 물 이합체의 MP2 결합 에너지는 cc-pVDZ 보정 전 −7.416에서 CBS(T/Q) 보정 후 −4.997 kcal/mol로, 기저와 BSSE가 결합 에너지의 큰 몫을 바꿉니다{/* src: python/expected/basis_set_superposition_error_water_dimer.txt (MP2 raw cc-pVDZ; MP2/CBS CP cc-pVTZ/cc-pVQZ) */}. 순서는 성질과 계마다 다릅니다.
+- **기준 방법이 맞지 않는 계**: 결합이 끊어지거나 준축퇴한 계, 많은 전이금속 계에서는 CCSD(T)도 기준값으로 믿기 어렵습니다([[spin-state-energetics|스핀 상태 에너지]]).
+- **평평한 곡면의 구조**: 약한 복합체나 무른 비틀림이 있는 분자는 구조 수준에 따라 다른 극소로 갈 수 있어, 단일점만 높여서는 해결되지 않습니다([[conformational-analysis|형태 분석]]).
+- **비교 조건의 불일치**: 반응물과 생성물을 다른 방법·기저·용매 모형으로 계산하거나, 기준값과 다른 보정을 섞으면 오차 통계가 뜻을 잃습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="비싼 방법과 큰 기저를 쓸수록 항상 더 정확하다">
+더 정확해지는 것은 같은 계열 안에서 체계적으로 수준을 올릴 때의 경향입니다. HCN 예에서 MP2/cc-pVQZ는 CCSD(T)/CBS 추정과 +2.843 kcal/mol 차이로, 더 싼 B3LYP/cc-pVQZ의 −0.797보다 멀었습니다. 작은 기저의 CCSD(T)는 큰 기저의 DFT보다 나쁠 수 있습니다.
+</Callout>
+
+<Callout type="misconception" title="벤치마크 평균 오차가 작은 범함수는 내 계에서도 정확하다">
+평균은 집합에 들어 있는 반응 종류의 비율을 따라갑니다. 자기 계와 닮은 항목이 적거나 최대 오차가 크면 평균은 자기 계의 오차를 알려 주지 않습니다. 비슷한 계의 부분 집합 결과를 보고, 대표 구조 몇 개를 상위 방법 단일점으로 확인합니다.
+</Callout>
+
+<Callout type="misconception" title="구조와 에너지는 같은 수준으로 계산해야 한다">
+닫힌 껍질 분자의 결합 길이는 에너지 차보다 수준에 덜 민감해서, 낮은 수준 구조에 높은 수준 단일점을 얹는 조합이 널리 쓰입니다. HCN 예에서 구조 수준을 바꾼 효과는 0.107 kcal/mol이었습니다. 같은 수준이 필요한 것은 진동수와 열 보정이고, 곡면이 평평한 계에서는 구조 수준도 따로 확인합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="CCSD(T)의 상관 에너지 기여가 cc-pVTZ에서 4.755, cc-pVQZ에서 4.813 kcal/mol입니다. X⁻³ 2점 외삽으로 얻은 CBS 상관 기여는?"
+  options={['4.784', '4.888', '4.855', '4.813']}
+  answer={2}
+  explanation="(4³ × 4.813 − 3³ × 4.755) / (4³ − 3³) = (308.03 − 128.39) / 37 = 4.855입니다. 여기에 HF 부분 10.046을 더하면 14.901입니다. 반올림 전 값으로 계산한 실행 출력 14.900과는 끝자리만 다릅니다. 4.888은 지수를 2로 쓴 값, 4.784는 두 값의 평균, 4.813은 외삽하지 않은 cc-pVQZ 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="CCSD(T)/cc-pVTZ = 14.926, MP2/cc-pVTZ = 17.830, MP2/cc-pVQZ = 17.743 kcal/mol입니다. 덧셈 보정으로 추정한 CCSD(T)/cc-pVQZ 값은?"
+  options={['14.839', '14.926', '17.743', '15.013']}
+  answer={0}
+  explanation="14.926 + (17.743 − 17.830) = 14.926 − 0.087 = 14.839입니다. 직접 계산한 14.858과 0.019 차이입니다. 15.013은 MP2 기저 효과의 부호를 뒤집어 더한 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="표기 PBE0/def2-TZVP//PBE0/def2-SVP의 뜻은?"
+  options={['def2-TZVP로 최적화한 구조에서 def2-SVP 단일점', '두 기저의 평균 에너지', 'def2-SVP로 최적화한 구조에서 def2-TZVP 단일점', 'def2-SVP로 진동수, def2-TZVP로 구조 최적화']}
+  answer={2}
+  explanation="// 앞이 에너지 수준, 뒤가 구조 수준입니다. 진동수와 열 보정은 구조를 최적화한 PBE0/def2-SVP 수준에서 계산하는 것이 원칙입니다."
+/>
+
+<Quiz
+  client:visible
+  question="HCN 예에서 B3LYP/cc-pVQZ가 CCSD(T)/CBS 추정과 0.797 kcal/mol 차이였습니다. 다른 이성질화 반응에 B3LYP를 쓰려 할 때 알맞은 태도는?"
+  options={['B3LYP는 이성질화 에너지에서 1 kcal/mol 안으로 정확하다고 결론 낸다', '그 반응과 닮은 계의 벤치마크를 보고, 대표 구조 몇 개를 상위 방법 단일점으로 확인한다', 'MP2가 더 비싸므로 MP2를 쓴다', '기저만 키우면 같은 정확도가 보장된다']}
+  answer={1}
+  explanation="반응 하나의 결과는 다른 반응의 오차를 보장하지 않습니다. 비슷한 계의 벤치마크와 직접 한 검증이 근거가 됩니다. 이 예에서 MP2는 B3LYP보다 비싸지만 더 멀었고, 기저를 키우는 것은 방법 오차를 줄이지 못합니다."
+/>

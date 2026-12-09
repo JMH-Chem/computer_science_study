@@ -10,7 +10,7 @@ Fixed idealised monomer geometries (not optimised): C2H4 C=C 1.334 A, C-H 1.086 
 H-C-H 117.0 deg; C2F4 C=C 1.330 A, C-F 1.330 A, F-C-F 112.0 deg. Both molecules lie in
 planes parallel to yz, stacked face to face along x at separation R (C=C axes parallel).
 Basis 6-31G(d). Functionals PBE (no exact exchange) and CAM-B3LYP (range separated).
-TDA, singlets, 12 roots. The CT state is the root with the largest weight of
+TDA, singlets, 6 roots. The CT state is the lowest root with weight > 0.9 in
 (occupied MO on C2H4) -> (virtual MO on C2F4), where an MO "belongs" to the fragment
 that carries most of its Mulliken population.
 Reference behaviour: an exact CT energy at large R goes as IP(D) - EA(A) - 1/R;
@@ -27,7 +27,7 @@ from pyscf.data import nist  # noqa: E402
 
 lib.num_threads(1)
 HA2EV = nist.HARTREE2EV
-NROOTS = 12
+NROOTS = 6
 
 
 def monomer(x, cc, cx, angle, sub):
@@ -65,11 +65,12 @@ def run(R, xc):
     td.conv_tol = 1e-7
     td.kernel()
     best = None
-    for k in range(NROOTS):
+    for k in range(NROOTS):                  # lowest root that is mostly C2H4 -> C2F4
         x = np.asarray(td.xy[k][0])
         w = 2 * np.sum((x ** 2)[np.ix_(occ_on_a, vir_on_b)])
-        if best is None or w > best[1]:
+        if w > 0.9:
             best = (k, w, td.e[k] * HA2EV)
+            break
     # orbital-energy estimate: highest occupied on C2H4 -> lowest virtual on C2F4
     eo = mf.mo_energy[:nocc][occ_on_a].max()
     ev = mf.mo_energy[nocc:][vir_on_b].min()
@@ -85,7 +86,11 @@ def main():
     print("  xc          R/A   CT root   CT weight   E_CT/eV   eps_vir(B)-eps_occ(A)/eV   14.400/R")
     for xc in ("PBE", "CAM-B3LYP"):
         for R in (5.0, 7.0, 10.0):
-            (k, w, e), gap = run(R, xc)
+            best, gap = run(R, xc)
+            if best is None:
+                print(f"  {xc:10s} {R:5.1f}   no root with CT weight > 0.9 among {NROOTS}; gap {gap:.3f}")
+                continue
+            k, w, e = best
             print(f"  {xc:10s} {R:5.1f}   S{k + 1:<3d}     {w:6.3f}    {e:7.3f}        {gap:7.3f}"
                   f"               {k_coul / R:6.3f}")
 

@@ -1,0 +1,315 @@
+---
+title: 단백질 구조 데이터와 PDB
+titleEn: Protein structure data and the Protein Data Bank
+aliases: [PDB, 단백질 데이터 은행, 단백질 구조 데이터베이스, PDB 파일, 분해능, R 인자, R free, B 인자, 온도 인자, wwPDB, Protein Data Bank, PDB entry, resolution, R-factor, B-factor, temperature factor]
+level: 2
+tracks: [biomolecular, practice]
+summary: 실험 구조 데이터베이스에서 구조를 찾고 품질을 판단해 계산용으로 정리하는 방법.
+prerequisites: [amino-acid-and-protein-structure, molecular-file-format]
+related: [protein-ligand-binding, biomolecular-force-field, numpy-scientific-computing]
+applications: [protein-md-simulation, drug-design-workflow]
+contrasts: []
+estimatedMinutes: 40
+references:
+  - text: "Berman et al., The Protein Data Bank, Nucleic Acids Research 28, 235 (2000) (PDB의 구성과 자료 형식)"
+  - text: "wwPDB, Protein Data Bank Contents Guide: Atomic Coordinate Entry Format Description (ATOM·HETATM 레코드의 열 정의, 대체 위치와 점유율)"
+  - text: "Rupp, Biomolecular Crystallography: Principles, Practice, and Application to Structural Biology (분해능, R 인자와 R free, B 인자, 정밀화)"
+  - text: "이 페이지의 PDB 조각은 열 위치만 규격을 따른 직접 만든 모형이며 실제 항목이 아닙니다. 코드 출력: python/expected/protein_data_bank_parse.txt, python/expected/protein_data_bank_quality.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import parseExpected from '../../../python/expected/protein_data_bank_parse.txt?raw';
+import qualityExpected from '../../../python/expected/protein_data_bank_quality.txt?raw';
+
+export const parseCode = `import numpy as np
+
+# 직접 만든 모형 PDB 조각입니다(실제 항목이 아니며 좌표·B 값·서열은 임의의 값입니다).
+# 열 위치는 PDB 형식 규격을 따릅니다.
+pdb = """
+ATOM      1  N   ALA A   1      10.000  10.000  10.000  1.00 14.20           N
+ATOM      2  CA  ALA A   1      11.458  10.000  10.000  1.00 13.80           C
+ATOM      3  C   ALA A   1      12.009  11.420  10.000  1.00 13.10           C
+ATOM      4  O   ALA A   1      11.250  12.390  10.050  1.00 14.60           O
+ATOM      5  CB  ALA A   1      11.986   9.250  11.220  1.00 16.90           C
+ATOM      6  N   GLY A   2      13.339  11.540  10.000  1.00 13.50           N
+ATOM      7  CA  GLY A   2      14.010  12.830  10.010  1.00 13.90           C
+ATOM      8  C   GLY A   2      15.520  12.640  10.020  1.00 14.40           C
+ATOM      9  O   GLY A   2      16.050  11.530  10.030  1.00 15.70           O
+ATOM     10  N   SER A   3      16.260  13.760  10.010  1.00 15.10           N
+ATOM     11  CA  SER A   3      17.710  13.760  10.000  1.00 15.60           C
+ATOM     12  C   SER A   3      18.250  15.180  10.000  1.00 16.30           C
+ATOM     13  O   SER A   3      17.520  16.170  10.020  1.00 18.40           O
+ATOM     14  CB  SER A   3      18.230  13.020  11.230  1.00 22.50           C
+ATOM     15  OG ASER A   3      17.800  11.720  11.250  0.60 27.80           O
+ATOM     16  OG BSER A   3      19.590  13.080  11.310  0.40 31.40           O
+ATOM     17  N   LYS A   6      24.100  18.300  10.000  1.00 41.70           N
+ATOM     18  CA  LYS A   6      25.540  18.320  10.020  1.00 44.30           C
+HETATM   19 ZN    ZN A 201      17.120  11.450  12.930  1.00 17.60          ZN
+HETATM   20  O   HOH A 101      20.400   9.100   8.200  1.00 46.80           O
+"""
+
+atoms = []
+for line in pdb.strip().splitlines():
+    line = line.ljust(80)                       # 끝의 빈 열을 채워 슬라이스가 안전하게 합니다
+    atoms.append({
+        "rec": line[0:6].strip(),               # 1-6열 레코드 이름
+        "name": line[12:16].strip(),            # 13-16열 원자 이름
+        "alt": line[16].strip(),                # 17열 대체 위치 표시
+        "res": line[17:20].strip(),             # 18-20열 잔기 이름
+        "seq": int(line[22:26]),                # 23-26열 잔기 번호
+        "xyz": [float(line[30:38]), float(line[38:46]), float(line[46:54])],   # 31-54열
+        "occ": float(line[54:60]),              # 55-60열 점유율
+        "b": float(line[60:66]),                # 61-66열 B 인자(Å²)
+        "el": line[76:78].strip(),              # 77-78열 원소 기호
+    })
+
+n_atom = sum(a["rec"] == "ATOM" for a in atoms)
+n_het = sum(a["rec"] == "HETATM" for a in atoms)
+n_h = sum(a["el"] == "H" for a in atoms)
+print(f"ATOM {n_atom}개, HETATM {n_het}개, 수소 {n_h}개")
+
+# 1) 대체 형태: 같은 (레코드, 잔기 번호, 원자 이름)이 둘 이상이면 점유율이 큰 쪽만 남깁니다.
+#    (사슬이 여럿인 파일에서는 사슬 식별자도 키에 넣어야 합니다.)
+kept = {}
+for a in atoms:
+    key = (a["rec"], a["seq"], a["name"])
+    if key not in kept or a["occ"] > kept[key]["occ"]:
+        kept[key] = a
+alts = [a for a in atoms if a["alt"]]
+print("대체 형태:", ", ".join(f'{a["name"]} 대체 {a["alt"]}(점유율 {a["occ"]:.2f})' for a in alts),
+      f"-> 점유율 합 {sum(a['occ'] for a in alts):.2f}")
+print(f"대체 형태를 정리한 뒤 원자 수: {len(kept)} (줄 수 {len(atoms)})")
+
+# 2) 빠진 잔기와 빠진 원자
+HEAVY = {"ALA": 5, "GLY": 4, "SER": 6, "LYS": 9}      # 표준 잔기의 중원자 수(주쇄 O 포함, OXT 제외)
+prot = [a for a in kept.values() if a["rec"] == "ATOM"]
+seqs = sorted({a["seq"] for a in prot})
+gaps = [n for n in range(seqs[0], seqs[-1] + 1) if n not in seqs]
+print("잔기 번호:", seqs, " 비어 있는 번호:", gaps)
+for s in seqs:
+    rows = [a for a in prot if a["seq"] == s]
+    res = rows[0]["res"]
+    miss = HEAVY[res] - len(rows)
+    print(f"  {res} {s}: 중원자 {len(rows)}개 / 표준 {HEAVY[res]}개" + (f" -> {miss}개 빠짐" if miss else ""))
+
+# 3) 좌표로 하는 기본 점검
+def xyz_of(seq, name):
+    return np.array(kept[("ATOM", seq, name)]["xyz"])
+c_n = np.linalg.norm(xyz_of(1, "C") - xyz_of(2, "N"))
+ca_gap = np.linalg.norm(xyz_of(3, "CA") - xyz_of(6, "CA"))
+print(f"잔기 1의 C - 잔기 2의 N 거리: {c_n:.3f} Å")
+print(f"잔기 3과 6의 Cα 거리: {ca_gap:.2f} Å (잔기 둘이 빠진 구간이면 최대 3 x 3.8 = 11.4 Å)")
+
+# 4) B 인자: 잔기별 평균과 B = 8 pi^2 <u^2> 에서 읽은 한 방향 변위
+print("잔기별 평균 B(Å²)와 한 방향 변위의 제곱평균제곱근 u(Å):")
+for s in seqs:
+    b = np.mean([a["b"] for a in prot if a["seq"] == s])
+    print(f"  {s}: B = {b:5.1f}  u = {np.sqrt(b / (8 * np.pi**2)):.2f}")
+
+# 바꿔 보기
+#   OG 두 줄의 점유율을 0.50 / 0.50 으로 바꾸면 어느 쪽이 남나요? 어떤 규칙이 더 필요한가요?
+#   ZN 줄의 원소 열(77-78열)을 지우면 el 은 무엇이 되나요?
+#   잔기 6 의 이름을 PRO 로 바꾸려면 HEAVY 에 무엇을 더해야 하나요?
+`;
+
+export const qualityCode = `import numpy as np
+
+# 1) 해상도: 브래그 조건 d = lambda / (2 sin theta). 더 큰 각까지 신호를 재면 d 가 작아집니다.
+lam = 1.0                                   # 모형 값(Å). 실제 X선 파장은 실험마다 다릅니다.
+print("브래그 조건 d = lambda / (2 sin theta), lambda = 1.0 Å (모형)")
+for theta in (20.0, 30.0, 45.0, 60.0):
+    d = lam / (2 * np.sin(np.radians(theta)))
+    print(f"  theta_max = {theta:4.1f} 도 -> d_min = {d:.3f} Å")
+
+# 2) R 인자: R = sum | |F_obs| - |F_calc| | / sum |F_obs|  (모형 반사 8개와 4개, 임의의 값)
+f_obs_work = np.array([100.0, 80.0, 60.0, 45.0, 30.0, 22.0, 15.0, 10.0])
+f_calc_work = np.array([96.0, 85.0, 57.0, 47.0, 28.0, 24.0, 13.0, 11.5])
+f_obs_test = np.array([70.0, 40.0, 25.0, 12.0])        # 정밀화에 쓰지 않고 따로 둔 반사
+f_calc_test = np.array([60.0, 46.0, 21.0, 14.0])
+
+def r_factor(fo, fc):
+    return np.abs(fo - fc).sum() / fo.sum()
+
+print()
+print(f"R_work = {np.abs(f_obs_work - f_calc_work).sum():.1f} / {f_obs_work.sum():.1f} = {r_factor(f_obs_work, f_calc_work):.4f}")
+print(f"R_free = {np.abs(f_obs_test - f_calc_test).sum():.1f} / {f_obs_test.sum():.1f} = {r_factor(f_obs_test, f_calc_test):.4f}")
+
+# 3) B 인자와 변위: B = 8 pi^2 <u^2>
+print()
+print("B(Å²)   <u^2>(Å²)   u(Å)  (한 방향, 제곱평균제곱근)")
+for b in (10.0, 20.0, 40.0, 80.0):
+    u2 = b / (8 * np.pi**2)
+    print(f"{b:5.1f}   {u2:8.4f}   {np.sqrt(u2):6.3f}")
+
+# 바꿔 보기
+#   f_calc_work 를 f_obs_work 와 같게 하면 R_work 는 얼마가 되나요? 그때 R_free 는 어떻게 되나요?
+#   theta_max 를 90 도로 올리면 d_min 은 lambda 의 몇 배인가요?
+`;
+
+## 왜 중요한가
+
+단백질 데이터 은행(Protein Data Bank, PDB)은 X선 결정학, 핵자기 공명(NMR), 극저온 전자 현미경(cryo-electron microscopy, cryo-EM)으로 풀어낸 생체 거대분자의 3차원 구조를 모아 둔 공개 저장소입니다. [[molecular-docking|도킹]], [[homology-modeling|호몰로지 모델링]], [[protein-md-simulation|단백질 분자동역학]]의 출발 구조는 대개 여기서 옵니다. 다만 이 파일은 계산에 그대로 넣을 완성된 모형이 아니라 실험 자료에 맞춰 만든 모형과 품질 정보입니다. [[molecular-file-format|분자 파일 형식]]에서 본 PDB 줄의 숫자를 어떻게 읽고 계산 전에 무엇을 고쳐야 하는지가 이 페이지의 주제입니다.
+
+## 직관으로 이해하기
+
+안개 낀 날 멀리서 찍은 흐릿한 사진 위에 사람이 스케치를 덧그린 그림을 떠올려 보세요. 사진이 실험으로 얻은 전자 밀도 지도이고, 스케치가 원자 좌표입니다. 사진이 선명한 곳은 스케치가 믿을 만하고, 안개가 짙은 곳은 스케치가 부정확하거나 아예 비어 있습니다. 비유와 달리 결정 속 분자는 수많은 복사본의 평균이어서, 복사본마다 조금씩 다른 위치가 흐릿함으로 나타납니다.
+
+- **해상도**(resolution)는 지도에서 구분할 수 있는 가장 작은 간격으로, 단위는 Å입니다. 값이 작을수록 세밀한 특징이 보입니다. 같은 항목 안에서도 움직이는 고리는 흐릿합니다.
+- **R 인자**(R-factor)는 모형이 실험 자료를 얼마나 재현하는지의 척도입니다. 모형을 다듬는 데 쓰지 않고 따로 떼어 둔 자료로 다시 구한 값이 **R free**이고, 모형이 자료에 과하게 맞춰졌는지 가려 냅니다.
+- **B 인자**(B-factor, 온도 인자)는 원자 위치가 평균 둘레에 얼마나 퍼져 있는지를 Å² 단위로 나타냅니다. 열운동뿐 아니라 복사본마다 위치가 다른 정적 무질서와 모형의 오차도 섞여 있습니다.
+- **실험 방법마다 파일이 다릅니다.** X선 구조는 결정에서 얻고 수소가 거의 보이지 않습니다. 수소는 전자가 하나뿐이라 X선을 약하게 흩뜨립니다. NMR 구조는 용액에서 얻고 조건을 만족하는 여러 모형이 한 항목에 함께 들어 있습니다. cryo-EM 구조는 지도의 해상도가 부분마다 다를 수 있습니다.
+
+## 수식으로 보기
+
+PDB의 좌표 줄은 열 위치로 읽습니다. 이 페이지의 코드가 쓰는 열을 모았습니다. `ATOM`은 표준 아미노산·핵산 잔기의 원자, `HETATM`은 물·이온·리간드·비표준 잔기의 원자입니다.
+
+| 열 | 내용 |
+|---|---|
+| 1–6 | 레코드 이름(ATOM, HETATM) |
+| 7–11 | 원자 일련번호 |
+| 13–16 | 원자 이름(원소 한 글자면 14열에서 시작) |
+| 17 | 대체 위치(alternate location) 표시 |
+| 18–20 | 잔기 이름 |
+| 22 | 사슬 식별자 |
+| 23–26 | 잔기 번호 |
+| 31–38, 39–46, 47–54 | x, y, z (Å) |
+| 55–60 | 점유율(occupancy) |
+| 61–66 | B 인자 (Å²) |
+| 77–78 | 원소 기호 |
+| 79–80 | 원자별 형식 전하 |
+
+{/* src: wwPDB Atomic Coordinate Entry Format Description. 같은 열 정의가 molecular-file-format 본문과 이 페이지의 코드 슬라이스(line[30:38] 등)에 쓰인다 */}
+
+품질 지표 세 가지는 식으로 정의됩니다. 먼저 R 인자는 반사마다 관측한 구조 인자(structure factor)의 크기 $F_{\mathrm{obs}}$와 모형에서 계산한 $F_{\mathrm{calc}}$의 차이를 모아 상대 오차로 만든 값입니다.
+
+$$
+R = \frac{\sum_{hkl} \bigl\lvert\, \lvert F_{\mathrm{obs}} \rvert - \lvert F_{\mathrm{calc}} \rvert \,\bigr\rvert}{\sum_{hkl} \lvert F_{\mathrm{obs}} \rvert}
+$$
+
+합은 반사 $hkl$ 전체이고, $R_{\mathrm{free}}$는 같은 식을 정밀화(refinement)에 쓰지 않은 반사에만 적용한 값입니다. 다음으로 등방성 근사에서 B 인자는 한 방향의 평균 제곱 변위 $\langle u^2\rangle$와 다음 관계에 있습니다.
+
+$$
+B = 8\pi^2 \langle u^2 \rangle, \qquad u_{\mathrm{rms}} = \sqrt{\frac{B}{8\pi^2}}
+$$
+
+$B = 20$ Å²이면 $\langle u^2\rangle = 0.2533$ Å²이고 $u_{\mathrm{rms}} = 0.503$ Å입니다{/* src: 유도 — 20 / (8π²) = 0.2533, 제곱근 0.5033; python/expected/protein_data_bank_quality.txt (B = 20.0 줄) */}. 이방성 변위는 `ANISOU` 레코드에 따로 적습니다. 마지막으로 해상도는 브래그 조건 $d = \lambda / (2\sin\theta)$에서 신호가 관측된 가장 큰 각 $\theta_{\max}$로 정해집니다. 더 큰 각까지 측정할수록 $d_{\min}$이 작아집니다. cryo-EM의 지도 해상도는 다른 방식으로 정의됩니다.
+
+<Deeper level={2} title="B 인자는 왜 8π²⟨u²⟩인가">
+
+1. 원자 위치가 평균 둘레에서 가우스 분포로 퍼지면, 그 원자의 산란 진폭에는 산란 벡터 크기 $q = 2\sin\theta/\lambda$에 대해 $\exp(-2\pi^2\langle u^2\rangle q^2)$가 곱해집니다.
+2. $q = 2s$($s = \sin\theta/\lambda$)를 넣으면 $\exp(-8\pi^2\langle u^2\rangle s^2) = \exp(-B s^2)$입니다{/* src: 유도 — 2π²·(2s)² = 8π²s²; 결정학 교재의 Debye–Waller 인자(Rupp 등) */}.
+3. 그래서 B가 큰 원자는 큰 각의 반사에 기여가 빨리 줄어듭니다.
+4. 정밀화는 B를 원자마다 맞추므로 열운동 이외에 모형 오차와 복사본 사이의 차이까지 B가 흡수합니다. 온도의 직접 측정처럼 읽으면 안 되는 이유입니다.
+
+</Deeper>
+
+<Deeper level={3} title="R 인자가 낮아도 모형이 맞는다고 할 수 없는 이유">
+
+1. 모형의 매개변수가 자료 수에 비해 많으면 오차까지 맞추어 $R$이 내려갑니다(과적합, [[regression-and-classification|회귀]]의 같은 문제).
+2. 정밀화에 쓰지 않은 반사의 $R_{\mathrm{free}}$는 과적합에 걸리지 않으므로 $R_{\mathrm{work}}$보다 크게 높으면 과적합의 신호로 읽습니다.
+3. 두 값이 가까워도 틀린 곁사슬 방향이나 잘못 놓은 리간드는 남을 수 있어, 항목의 검증 보고서와 관심 부위의 밀도 적합을 따로 봅니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+먼저 손으로 풀어 보세요. B 인자가 30 Å²인 원자의 $u_{\mathrm{rms}}$는 $\sqrt{30/78.96} = 0.616$ Å입니다{/* src: 유도 — 8π² = 78.957, 30 / 78.957 = 0.3800, 제곱근 0.6164 */}. B가 두 배가 되면 $u$는 몇 배가 될지 예상한 뒤 코드의 B 표에서 확인하세요.
+
+다음은 아래 한 줄을 열 번호로 읽어 보세요. 17열의 문자, 55–60열의 점유율, 61–66열의 B 인자를 찾습니다. 같은 줄이 아래 코드의 조각에도 있습니다.
+
+```text
+ATOM     15  OG ASER A   3      17.800  11.720  11.250  0.60 27.80           O
+```
+
+17열은 A, 점유율은 0.60, B는 27.80입니다{/* src: 위 모형 줄의 열 슬라이스(line[16], line[54:60], line[60:66]); python/expected/protein_data_bank_parse.txt 의 대체 형태 줄 */}.
+
+## 코드로 확인하기
+
+첫 코드는 직접 만든 20줄 조각을 열 위치로 잘라 [[numpy-scientific-computing|NumPy]]로 점검합니다. `ATOM` 18개, `HETATM` 2개, 수소 0개입니다. 세린 3번의 OG는 대체 형태 A(점유율 0.60)와 B(0.40)로 두 줄이고 합이 1.00이므로 점유율이 큰 쪽만 남기면 원자가 줄 수 20에서 19개로 줄어듭니다. 잔기 번호 1, 2, 3, 6에서 4, 5번이 비어 있고, 잔기 6은 중원자가 2개뿐이라 표준 9개에서 7개가 빠졌습니다{/* src: python/expected/protein_data_bank_parse.txt */}. 잔기 3과 6의 Cα 사이는 9.06 Å이고, 이웃한 Cα는 trans 펩타이드에서 3.8 Å 남짓이므로{/* src: python/expected/amino_acid_and_protein_structure_dihedral.txt (모형으로 쌓은 trans 펩타이드의 값 3.805 Å) */}, 두 잔기가 빠진 구간의 최대 거리 3 × 3.8 = 11.4 Å 안에 듭니다{/* src: 유도 — 3 × 3.8 */}. 이 조각의 좌표와 B는 임의의 값이라 잔기별 평균 B 14.5, 14.4, 19.3, 43.0 Å²는 절차를 보이려고 꾸민 숫자입니다{/* src: python/expected/protein_data_bank_parse.txt */}.
+
+<PyRunner client:visible code={parseCode} expected={parseExpected} title="모형 PDB 조각 읽기와 계산 전 점검" />
+
+둘째 코드는 품질 지표의 식을 모형 값으로 계산합니다. $\lambda = 1.0$ Å로 가정하면 $\theta_{\max}$가 30°에서 $d_{\min} = 1.000$ Å, 45°에서 0.707 Å입니다. 모형 반사 8개에서 $R_{\mathrm{work}} = 21.5/362.0 = 0.0594$, 따로 둔 4개에서 $R_{\mathrm{free}} = 22.0/147.0 = 0.1497$입니다{/* src: python/expected/protein_data_bank_quality.txt (모형 값, 반사 수가 너무 적어 실제 항목과 비교할 수 없음) */}. R free가 더 큰 것은 식을 읽는 연습일 뿐 실제 경향의 증거가 아닙니다. B가 10에서 40 Å²로 4배가 되면 $u$는 0.356에서 0.712 Å으로 2배가 됩니다{/* src: python/expected/protein_data_bank_quality.txt */}.
+
+<PyRunner client:visible code={qualityCode} expected={qualityExpected} title="해상도, R 인자, B 인자 계산 (모형 값)" />
+
+## 계산화학 실무에서는
+
+구조를 고를 때는 결합 자리의 리간드가 있는지, 해상도와 R free가 쓸 만한지, 관심 부위의 밀도 지도 적합이 좋은지를 봅니다. 파일은 [[linux-command-line|명령줄]]의 `head`, `grep`으로 훑은 뒤 코드로 읽고, 계산 전 준비를 다음 순서로 합니다.
+
+1. **모델·사슬·대체 형태를 고릅니다.** NMR 항목은 대표 모형을 고르거나 여러 모형을 모두 계산하고, 대체 형태는 점유율과 환경을 보고 정합니다. 비대칭 단위가 기능하는 생물학적 집합체와 다를 수 있습니다.
+2. **물·이온·첨가제·리간드를 가려냅니다.** 결정화 첨가제도 `HETATM`이므로 활성 부위의 금속 이온처럼 남길 것과 지울 것을 근거를 두고 정합니다.
+3. **빠진 잔기와 원자를 채웁니다.** 헤더의 `SEQRES`(전체 서열)와 좌표의 잔기를 대조해 빠진 구간을 찾고, 빠진 곁사슬과 고리는 모델링으로 복원합니다.
+4. **수소를 더하고 양성자화 상태를 정합니다.** His는 AMBER 계열에서 HID, HIE, HIP, CHARMM 계열에서 HSD, HSE, HSP처럼 이름 관례가 힘장마다 다릅니다. 환경에 따라 pKa가 달라지는 잔기는 [[pka-calculation|pKa 계산]]([[acid-base-chemistry|산과 염기]])으로 정하고, Asn, Gln, His 곁사슬은 N와 O를 밀도로 구별하기 어려워 수소 결합 그물로 방향을 점검합니다.
+5. **말단·이황화 결합·비표준 잔기를 처리합니다.** 변형 잔기와 리간드는 [[biomolecular-force-field|생체분자 힘장]]에 매개변수가 없을 수 있습니다.
+6. **카이랄성([[stereochemistry|입체화학]])과 충돌을 점검하고** 위치 속박을 건 [[energy-minimization|에너지 최소화]]를 한 뒤 본 계산을 시작합니다.
+
+다음 경우에는 조심해야 합니다.
+
+- **결정 구조는 결정 환경의 평균입니다.** 결정 접촉과 결정화 조건이 용액 속 구조와 다른 형태를 고를 수 있습니다.
+- **좋은 전체 지표가 국소 정확성을 보장하지 않습니다.** 리간드 방향이나 표면 곁사슬은 근거가 약할 수 있어, [[protein-ligand-binding|결합]] 계산이라면 결합 자리의 밀도 적합을 따로 봅니다.
+- **수소와 양성자화 상태는 파일에 없습니다.** 이 선택이 수소 결합과 전하 분포를 바꿉니다.
+- **B 인자 열이 언제나 온도 인자는 아닙니다.** 일부 예측 모델 파일은 이 열에 신뢰도 점수를 넣으므로 출처를 확인합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="PDB 구조는 단백질의 실제 모양을 찍은 사진이다">
+PDB 좌표는 전자 밀도 같은 실험 자료에 맞춰 만든 모형입니다. 결정 속 수많은 분자의 평균이고 흐릿한 부분은 사람이 판단해 놓은 곳도 있습니다. 같은 단백질의 다른 항목끼리 구조가 다른 것은 조건과 모형의 차이일 수 있습니다.
+</Callout>
+
+<Callout type="misconception" title="해상도가 작으면 그 항목은 어디나 믿을 수 있다">
+해상도는 자료 전체의 값입니다. 해상도가 좋은 항목에도 거의 보이지 않는 고리와 근거가 약한 리간드가 있으므로 관심 부위의 밀도 지도 적합, R free, 검증 보고서를 함께 봅니다.
+</Callout>
+
+<Callout type="misconception" title="B 인자가 크다는 것은 그 원자가 실제로 뜨겁다는 뜻이다">
+B 인자는 위치가 퍼진 정도의 척도이고 단위는 Å²입니다. 열운동뿐 아니라 복사본마다 다른 위치와 모형 오차까지 포함하므로, 코드의 표에서 20 Å²이 0.503 Å인 것처럼 온도가 아니라 변위로 읽습니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="B 인자가 20 Å²인 원자의 한 방향 변위 제곱평균제곱근은? (8π² = 78.96)"
+  options={['0.25 Å', '0.50 Å', '1.58 Å', '4.47 Å']}
+  answer={1}
+  explanation="u = √(B / 8π²) = √(20 / 78.96) = √0.2533 = 0.503 Å입니다. 0.25는 제곱근을 취하지 않은 평균 제곱 변위 0.2533 Å²의 숫자이고, 1.58은 π²를 빼고 √(20/8)을 한 값, 4.47은 √20입니다."
+/>
+
+<Quiz
+  client:visible
+  question="PDB 좌표 줄에서 점유율이 들어 있는 열은?"
+  options={['31–38열', '61–66열', '77–78열', '55–60열']}
+  answer={3}
+  explanation="점유율은 55–60열, B 인자는 61–66열입니다. 31–38열은 x 좌표이고, 77–78열은 원소 기호입니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력에서 세린 3번의 OG는 대체 형태 A(0.60)와 B(0.40) 두 줄입니다. 점유율을 무시하고 모든 줄을 그대로 읽으면?"
+  options={[
+    '점유율 합이 1.00이라 아무 문제가 없다',
+    '한 원자가 서로 가까운 두 자리에 겹쳐 놓여 가짜 원자가 하나 더 생긴다',
+    'B 인자가 두 배가 된다',
+    '원소 기호가 바뀐다'
+  ]}
+  answer={1}
+  explanation="두 줄은 같은 원자의 서로 다른 위치 후보이고 점유율은 그 비중입니다. 둘 다 원자로 읽으면 원자 수가 하나 늘고, 한 원자의 두 후보 위치에 산소가 둘 놓여 서로 비정상적으로 가까워지므로 힘장 계산이 큰 반발을 줍니다. 점유율이 큰 쪽만 남기면 19개입니다."
+/>
+
+<Quiz
+  client:visible
+  question="X선 결정 구조에서 가져온 단백질을 계산에 쓰기 전에 수소를 직접 더하고 양성자화 상태를 정해야 하는 이유는?"
+  options={[
+    '수소는 전자가 하나뿐이라 X선으로 잘 보이지 않고, His 같은 잔기의 상태는 파일에 없기 때문',
+    'PDB 형식이 수소를 적을 수 없는 형식이기 때문',
+    '수소는 계산에 영향을 주지 않기 때문',
+    '모든 단백질은 pH와 상관없이 같은 양성자화 상태이기 때문'
+  ]}
+  answer={0}
+  explanation="수소는 X선 산란이 약해 좌표가 거의 없습니다. His의 호변이성체와 Asp, Glu의 양성자화는 수소 결합과 전하를 바꾸므로 사람이 정해야 합니다. PDB 형식은 수소 줄을 적을 수 있고(NMR 항목에는 흔함), 수소는 수소 결합을 통해 계산에 큰 영향을 줍니다."
+/>

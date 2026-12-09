@@ -3,7 +3,7 @@
 
 Evidence for the pka-calculation page.
 Run without arguments:  python scripts/examples/pka_calculation_cycle.py
-Output -> python/expected/pka_calculation_cycle.txt   (about 10 min, single thread)
+Output -> python/expected/pka_calculation_cycle.txt   (about 10 min CPU, single thread)
 
 Level: B3LYP/6-31+G(d), grid level 3, closed shell (no density fitting), the same level as
 scripts/examples/acid_base_chemistry_deprotonation.py. HA charge 0, A- charge -1.

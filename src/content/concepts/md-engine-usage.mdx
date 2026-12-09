@@ -1,0 +1,220 @@
+---
+title: MD 프로그램 사용
+titleEn: Using molecular dynamics engines
+aliases: [MD 엔진, MD 프로그램, MD 실행, MD 작업 흐름, 평형화, 생산 계산, 궤적 분석, MD engine, molecular dynamics software, MD workflow, equilibration, production run, trajectory analysis]
+level: 3
+tracks: [practice, simulation]
+summary: 생체분자·재료용 MD 프로그램으로 계를 준비하고 시뮬레이션을 실행·분석한다.
+prerequisites: [molecular-dynamics, hpc-job-scheduler]
+related: [thermostat-barostat, long-range-electrostatics, water-model]
+applications: [protein-md-simulation, free-energy-perturbation]
+contrasts: []
+estimatedMinutes: 50
+references:
+  - text: "Frenkel & Smit, Understanding Molecular Simulation (분자동역학의 실행, 평형화와 시간 평균, 오차 추정)"
+  - text: "Allen & Tildesley, Computer Simulation of Liquids (시간 간격, 결합 길이 제약, 궤적 분석)"
+  - text: "J.-P. Ryckaert, G. Ciccotti & H. J. C. Berendsen, Journal of Computational Physics 23, 327 (1977) (SHAKE: 결합 길이 제약을 지키는 적분)"
+  - text: "T. Darden, D. York & L. Pedersen, Journal of Chemical Physics 98, 10089 (1993) (입자–격자 에발트, PME)"
+  - text: "실행 계획 산수와 모형 시계열의 평형화·통계 비효율 분석: 이 사이트의 python/expected/md_engine_usage_plan.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import planExpected from '../../../python/expected/md_engine_usage_plan.txt?raw';
+
+export const planCode = `import numpy as np
+
+# 1) 실행 계획의 산수: 시간 간격, 길이, 출력 간격 → 걸음 수, 프레임 수, 궤적 크기
+n_atoms = 50000          # 가정: 작은 단백질을 물 상자에 넣은 정도의 원자 수
+dt_fs = 2.0              # X–H 결합 제약을 쓴다고 가정한 시간 간격
+length_ns = 100.0
+steps = length_ns * 1e6 / dt_fs
+print(f"원자 {n_atoms}개, dt = {dt_fs} fs, {length_ns:.0f} ns -> {steps:.0f} 걸음")
+print("출력 간격(ps)  간격(걸음)    프레임 수   좌표만 저장(GB, 단정밀도·무압축)")
+for out_ps in [0.01, 1.0, 10.0, 100.0]:
+    every = out_ps * 1000 / dt_fs
+    frames = length_ns * 1000 / out_ps
+    gb = frames * n_atoms * 3 * 4 / 1e9
+    print(f"{out_ps:10.2f}   {every:10.0f}   {frames:10.0f}   {gb:12.2f}")
+
+# 2) 모형으로 꾸민 관측량 시계열(예: 상자 부피나 퍼텐셜 에너지를 흉내 낸 무차원 값)
+#    처음에는 이완(평형화가 덜 됨), 그다음은 상관 시간 tau_c 의 요동입니다.
+rng = np.random.default_rng(7)
+n, tau_c, tau_relax = 20000, 50.0, 1500.0
+phi = np.exp(-1 / tau_c)
+x = np.empty(n)
+x[0] = 0.0
+noise = rng.normal(0.0, np.sqrt(1 - phi**2), n)
+for i in range(1, n):
+    x[i] = phi * x[i - 1] + noise[i]
+t = np.arange(n)
+a = 10.0 + 4.0 * np.exp(-t / tau_relax) + x       # 참 평균은 10
+
+def inefficiency(y):
+    # 통계 비효율 g = 1 + 2 Σ ρ(k), 자기상관 ρ 가 처음 0 아래로 내려가기 전까지 더함
+    y = y - y.mean()
+    f = np.fft.rfft(y, 2 * len(y))
+    acf = np.fft.irfft(f * np.conj(f))[: len(y)]
+    acf /= acf[0]
+    cut = np.argmax(acf < 0)
+    return 1 + 2 * acf[1:cut].sum()
+
+print()
+print("앞부분 버림   평균      g    독립 표본 수   표준 오차")
+for drop in [0, 2000, 8000]:
+    y = a[drop:]
+    g = inefficiency(y)
+    print(f"{drop:8d}   {y.mean():7.3f} {g:6.1f} {len(y) / g:10.0f}   {y.std() * np.sqrt(g / len(y)):8.4f}")
+
+print()
+print("저장 간격(걸음)  저장 프레임   g    독립 표본 수   표준 오차   (앞 8000 버림)")
+y0 = a[8000:]
+for stride in [1, 10, 50, 200]:
+    y = y0[::stride]
+    g = inefficiency(y)
+    print(f"{stride:10d}   {len(y):10d} {g:6.1f} {len(y) / g:10.0f}   {y.std() * np.sqrt(g / len(y)):10.4f}")
+
+# 바꿔 보기
+#   tau_relax 를 4000 으로 늘리면 앞 8000 걸음을 버린 평균이 참값 10 에 얼마나 가까운가요?
+#   tau_c 를 200 으로 늘리면 저장 간격 50 에서 독립 표본 수가 어떻게 바뀌나요?
+`;
+
+## 왜 중요한가
+
+MD 프로그램(MD engine)은 [[molecular-dynamics|분자동역학]]의 운동 방정식을 큰 계에서 빠르게 적분하도록 만든 소프트웨어입니다. 생체분자 쪽에서는 GROMACS, AMBER, NAMD, OpenMM, CHARMM 등이, 재료 쪽에서는 LAMMPS 등이 널리 쓰입니다. 엔진마다 입력 형식은 다르지만 준비 → 최소화 → 평형화 → 생산 → 분석의 흐름과 설정을 고르는 근거는 같습니다. 이 페이지는 그 공통 부분을 다룹니다. 입력 문법은 엔진과 버전마다 다르므로 각 엔진의 공식 문서를 따릅니다. 큰 계는 [[hpc-job-scheduler|작업 스케줄러]]로 클러스터에 제출해 돌립니다.
+
+## 직관으로 이해하기
+
+새 수족관을 꾸미는 일과 비슷합니다. 물고기를 넣기 전에 바닥을 고르고(구조 준비), 물을 채워 거품과 소용돌이가 가라앉기를 기다리고(최소화와 평형화), 그다음에야 물고기를 관찰하며 기록합니다(생산 계산). 물이 아직 출렁일 때 기록한 행동은 수족관의 평소 모습이 아닙니다. 비유가 틀리는 곳도 있습니다. 시뮬레이션에서는 "가라앉았다"를 눈으로 보지 않고, 에너지·온도·부피 같은 값의 시간 변화로 판단합니다.
+
+- **입력은 세 가지입니다.** 원자 좌표, 힘장 매개변수와 결합 목록을 담은 토폴로지(topology), 그리고 시간 간격·온도·출력 주기 같은 실행 매개변수입니다.
+- **단계마다 목적이 다릅니다.** 최소화는 부딪힌 원자를 떼어 놓고, 평형화는 온도와 밀도를 맞추고, 생산 계산만 분석에 씁니다.
+- **설정에는 근거가 있습니다.** 시간 간격은 가장 빠른 진동이, 절단 반경은 힘장과 상자 크기가, 출력 주기는 보고 싶은 현상의 시간 규모가 정합니다.
+- **궤적 하나는 표본 하나입니다.** 결론은 충분히 긴 궤적이나 여러 독립 궤적의 통계로 냅니다.
+
+## 수식으로 보기
+
+### 시간 간격과 결합 길이 제약
+
+시간 간격 $\Delta t$는 가장 빠른 진동 주기보다 충분히 작아야 합니다. 분자동역학 본문에서 본 것처럼 O–H 신축의 주기는 8.68 fs라, 제약이 없으면 1 fs가 통상의 선택이고 X–H 결합 길이를 고정하면 2 fs까지 늘립니다{/* src: src/content/concepts/molecular-dynamics.mdx (시간 간격과 상자 절; 진동수는 public/data/h2o_normal_modes.json, B3LYP/6-31G(d)) */}. 결합 길이 제약(constraint)은 SHAKE·LINCS 같은 알고리즘으로 매 걸음 다음 조건을 맞춥니다.
+
+$$
+\lvert \mathbf r_i - \mathbf r_j \rvert^2 - d_{ij}^2 = 0
+$$
+
+- $d_{ij}$: 고정할 결합 길이. 3점 강체 물 모형은 세 원자 사이의 거리 셋을 모두 고정합니다([[water-model|물 모형]]).
+- 제약은 그 결합의 진동 자유도를 없앱니다. 운동 에너지로 온도를 계산할 때 자유도 수가 그만큼 줄어듭니다.
+
+### 상자 크기와 절단 반경
+
+[[periodic-boundary-condition|주기 경계 조건]]에서 절단 반경 $r_c$는 상자 길이의 절반보다 작아야 합니다. 용질 둘레에 두께 $d$의 용매층을 두면 용질과 그 복사본 사이의 가장 가까운 거리는 $2d$입니다. 이 거리가 $r_c$보다 커야 용질이 자기 복사본과 직접 상호작용하지 않습니다{/* src: 유도 — 이웃 상자의 복사본은 양쪽 용매층 두께의 합 2d 만큼 떨어짐 */}.
+
+$$
+L \ge \ell_\text{solute} + 2d, \qquad 2d > r_c
+$$
+
+절단 반경은 그 [[force-fields|힘장]]을 매개변수화할 때 쓴 값을 따르는 것이 원칙입니다. 정전기는 단순히 자르지 않고 PME로 실공간과 역공간을 나누어 계산하며([[long-range-electrostatics]]), 상자의 알짜 전하가 0이 되도록 반대 이온을 넣습니다. 알짜 전하가 남으면 균일 배경 보정이 에너지에 인공 항을 남깁니다.
+
+<Deeper level={3} title="평형화 판단과 통계 비효율">
+
+1. 관측량 $A$의 시계열에서 자기상관 함수 $\rho(k)$를 구하고, 통계 비효율(statistical inefficiency)을 다음처럼 정의합니다.
+
+$$
+g = 1 + 2\sum_{k\ge1}\rho(k)
+$$
+
+2. 프레임 $n$개의 평균의 표준 오차는 $\sigma_A\sqrt{g/n}$이고, $n/g$가 독립 표본 수입니다([[probability-and-statistics|확률과 통계]]의 상관된 표본).
+3. 평형화가 덜 된 앞부분이 남아 있으면 시계열에 느린 추세가 섞여 $g$가 크게 부풀고 평균이 치우칩니다. 앞부분을 버려 가며 평균과 $g$가 안정해지는 지점을 찾습니다.
+4. 저장 간격이 상관 시간보다 짧으면 프레임을 늘려도 $n/g$는 거의 그대로입니다. 상관 시간보다 훨씬 길면 독립 표본이 줄어듭니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+엔진마다 이름은 달라도 실행 매개변수 파일에서 정하는 항목은 비슷합니다. 아래 표는 특정 엔진의 문법이 아니라 정해야 할 항목과 근거의 목록입니다. 표의 항목마다 자기가 쓰는 엔진의 문서에서 해당하는 설정 이름과 기본값을 찾아 적어 보세요. 기본값이 그 힘장의 권장 설정과 같은지도 확인하세요.
+
+| 항목 | 정하는 근거 | 점검할 출력 |
+|---|---|---|
+| 적분법과 시간 간격 | 가장 빠른 진동, 결합 길이 제약 여부 | NVE 짧은 시험의 총 에너지 표류 |
+| 제약 대상 | X–H 결합만, 또는 모든 결합, 강체 물 모형 | 제약 알고리즘의 경고 |
+| 비결합 절단 반경 | 힘장이 매개변수화된 값, 상자 길이의 절반 미만 | 절단 근처의 에너지 불연속 |
+| 정전기 | PME의 실공간 절단·격자 간격·보간 차수 | 격자를 바꿨을 때의 힘·에너지 변화 |
+| 온도·압력 조절 | 평형화와 생산 계산의 목적 | 온도·압력·밀도의 평균과 요동 |
+| 출력 주기 | 보고 싶은 현상의 시간 규모, 디스크 용량 | 궤적 크기, 프레임 사이 상관 |
+
+## 코드로 확인하기
+
+첫 부분은 실행 계획의 산수입니다. 원자 5만 개, 2 fs, 100 ns이면 5천만 걸음이고, 좌표를 1 ps마다 단정밀도로 저장하면 압축 없이 60.00 GB, 10 fs마다 저장하면 6000.00 GB입니다{/* src: python/expected/md_engine_usage_plan.txt */}. 둘째 부분은 모형으로 꾸민 관측량 시계열입니다(참 평균 10, 상관 시간 50걸음). 앞부분을 버리지 않으면 평균 10.235, $g$ = 783.0이고, 8000걸음을 버리면 10.025, $g$ = 119.2입니다. 저장 간격을 1에서 50걸음으로 늘려도 독립 표본 수는 101에서 97로 거의 같지만, 200걸음에서는 52로 줄어듭니다{/* src: python/expected/md_engine_usage_plan.txt */}.
+
+<PyRunner client:visible code={planCode} expected={planExpected} title="MD 실행 계획과 평형화·출력 주기 점검" />
+
+## 계산화학 실무에서는
+
+용액 속 단백질을 예로 든 흔한 흐름은 다음과 같습니다.
+
+1. **구조 준비**: [[protein-data-bank|PDB]] 구조의 빠진 원자, 수소, 히스티딘 같은 잔기의 양성자화 상태를 정하고, 리간드에는 따로 매개변수를 만듭니다.
+2. **용매와 이온**: 상자를 정하고 물을 채운 뒤, 알짜 전하를 없애고 원하는 농도가 되게 이온을 넣습니다.
+3. **[[energy-minimization|에너지 최소화]]**: 최급강하법 등으로 겹친 원자를 풉니다.
+4. **평형화**: 용질 무거운 원자에 위치 구속(position restraint)을 걸고 NVT로 온도를, NPT로 밀도를 맞춘 뒤 구속을 풉니다([[thermostat-barostat|온도·압력 조절]]).
+5. **생산 계산**: [[statistical-ensemble|정준 분포]]를 주는 온도 조절로 돌리고, 초기 속도만 다른 독립 궤적을 여러 개 만듭니다.
+6. **분석**: 정렬한 뒤의 RMSD, 잔기별 요동, $g(r)$, 수소 결합, 확산 계수를 구하고 블록 평균으로 오차를 붙입니다.
+
+언제 실패하는가:
+
+- **평형화를 생산 계산으로 착각**: 에너지·부피·RMSD에 아직 추세가 있는데 평균을 내면 값이 치우칩니다. 실습처럼 앞부분을 버리며 평균이 안정한지 봅니다.
+- **잘못된 재시작**: 좌표만으로 다시 시작하면 속도와 온도 조절 변수가 사라집니다. 체크포인트 파일로 이어서 돌립니다.
+- **주기 경계에서 끊긴 분자**: 상자 밖으로 나간 원자는 반대편에 그려져 분자가 쪼개져 보입니다. RMSD를 내기 전에 분자를 이어 붙이고 정렬합니다.
+- **엔진 기본값 그대로**: 절단 방식, 분산 꼬리 보정, PME 정밀도 기본값이 힘장의 권장 설정과 다를 수 있습니다. 엔진과 버전, 전체 입력을 기록합니다.
+- **병렬 설정**: 코어 수를 바꾸면 덧셈 순서가 달라져 궤적이 갈라집니다. 성능은 [[parallel-computing|병렬 계산]] 방식으로 짧게 재고 고릅니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="결합 길이 제약과 위치 구속은 같은 것이다">
+제약(constraint)은 결합 길이 같은 값을 정확히 고정해 그 자유도를 없앱니다. 구속(restraint)은 기준 위치에서 벗어나면 조화 퍼텐셜로 끌어당길 뿐이라 자유도는 남고 에너지에 항이 더해집니다. 한국어 문헌에서는 두 말이 섞여 쓰이므로 영어 이름을 함께 확인합니다. 평형화의 위치 구속은 생산 계산 전에 풉니다.
+</Callout>
+
+<Callout type="misconception" title="프레임을 자주 저장할수록 평균이 정확해진다">
+이웃 프레임은 서로 상관되어 있어 새 정보가 거의 없습니다. 실습에서 저장 간격을 1걸음에서 50걸음으로 늘려도 독립 표본 수는 101에서 97로 거의 같았습니다. 정확도는 독립 표본 수, 곧 전체 시간 길이와 독립 궤적 수가 정합니다.
+</Callout>
+
+<Callout type="misconception" title="엔진이 오류 없이 끝났으면 시뮬레이션이 맞다">
+엔진은 입력대로 적분할 뿐이라 잘못된 양성자화 상태, 빠진 이온, 맞지 않는 절단 설정이 있어도 끝까지 돌 수 있습니다. 온도·밀도·에너지 표류 같은 기본 출력과 구조의 화학적 타당성을 직접 확인해야 합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="원자 2만 개 계를 2 fs 간격으로 50 ns 돌리며 좌표를 10 ps마다 단정밀도(원자당 12바이트)로 압축 없이 저장합니다. 궤적 크기는?"
+  options={['1.2 GB', '0.24 GB', '12 GB', '1.2 TB']}
+  answer={0}
+  explanation="프레임 수는 50 000 ps / 10 ps = 5000이고, 5000 × 20 000 × 12 B = 1.2×10⁹ B = 1.2 GB입니다. 12 GB는 1 ps마다, 1.2 TB는 10 fs마다 저장한 값입니다. 0.24 GB는 프레임을 1000개(50 ps 간격)로 센 값입니다. 시간 간격 2 fs는 걸음 수만 정하고 프레임 수에는 들어가지 않습니다."
+/>
+
+<Quiz
+  client:visible
+  question="용질 둘레에 용매층 두께 d를 두고 절단 반경 r_c = 1.2 nm를 씁니다. 용질이 자기 복사본과 직접 상호작용하지 않으려면 d는 최소한 얼마보다 커야 하나요?"
+  options={['1.2 nm', '0.3 nm', '2.4 nm', '0.6 nm']}
+  answer={3}
+  explanation="용질과 복사본 사이의 가장 가까운 거리는 양쪽 용매층의 합 2d이므로 2d > r_c, 곧 d > 0.6 nm입니다. 1.2 nm는 d 하나가 r_c보다 커야 한다고 본 값이고 2.4 nm는 그 두 배입니다. 실제로는 용질의 움직임과 회전을 생각해 이보다 여유를 둡니다."
+/>
+
+<Quiz
+  client:visible
+  question="실습에서 앞부분을 버리지 않았을 때 통계 비효율 g가 783.0, 8000걸음을 버렸을 때 119.2였습니다. 가장 알맞은 해석은?"
+  options={['상관 시간이 실제로 바뀌었다', '버린 부분이 커서 표본이 부족해졌다', '평형화가 덜 된 앞부분의 느린 추세가 자기상관을 부풀렸다', '난수 시드가 달라졌다']}
+  answer={2}
+  explanation="모형의 상관 시간은 50걸음으로 고정입니다. 앞부분의 이완 추세는 느린 변화라 자기상관을 길게 남겨 g를 부풀리고 평균도 10.235로 치우치게 합니다. 시드는 같은 값(7)을 씁니다."
+/>
+
+<Quiz
+  client:visible
+  question="NPT 생산 계산에 쓸 온도 조절 방법으로 가장 문제가 되는 선택은?"
+  options={['노제–후버 사슬', '확률적 속도 재조정', '랑주뱅 동역학', '베렌센 약한 결합']}
+  answer={3}
+  explanation="베렌센 방법은 온도를 목표로 빠르게 끌어당기지만 정준 분포의 요동을 주지 않아 평형화에 주로 씁니다. 나머지 셋은 정준 분포를 주는 방법입니다. 다만 랑주뱅 마찰은 확산 같은 동역학 성질을 바꿀 수 있어 목적에 맞게 고릅니다."
+/>

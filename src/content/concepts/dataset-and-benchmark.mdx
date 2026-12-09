@@ -1,0 +1,225 @@
+---
+title: 화학 데이터셋과 벤치마크
+titleEn: Chemical datasets and benchmarks
+aliases: [화학 데이터셋, 화학 자료 집합, 데이터셋, 자료 집합, 벤치마크, 벤치마크 과적합, 순위표, QM9, MoleculeNet, MD17, ChEMBL, PDBbind, chemical dataset, dataset, benchmark, benchmark overfitting, leaderboard, winner's curse]
+level: 3
+tracks: [data-ml]
+summary: 공개 분자·물성 데이터셋의 구성과 편향, 공정한 비교를 위한 벤치마크 설계.
+prerequisites: [model-validation, smiles-notation]
+related: [benchmarking, molecular-fingerprint, neural-network]
+applications: [machine-learning-potential, drug-design-workflow]
+contrasts: []
+estimatedMinutes: 50
+references:
+  - text: "Ramakrishnan, Dral, Rupp & von Lilienfeld, Scientific Data 1, 140022 (2014) (QM9: 작은 유기 분자의 양자화학 성질 모음)"
+  - text: "Wu 외, Chemical Science 9, 513 (2018) (MoleculeNet: 분자 기계 학습을 위한 벤치마크 모음)"
+  - text: "Chmiela 외, Science Advances 3, e1603015 (2017) (MD17: 분자 동역학 궤적의 에너지와 힘)"
+  - text: "Jurečka, Šponer, Černý & Hobza, Physical Chemistry Chemical Physics 8, 1985 (2006) (S22); Goerigk 외, Physical Chemistry Chemical Physics 19, 32184 (2017) (GMTKN55) (방법 벤치마크 집합, 계산 방법 비교는 계산 방법 벤치마킹 본문)"
+  - text: "Hastie, Tibshirani & Friedman, The Elements of Statistical Learning, 7장 (모형 평가와 선택)"
+  - text: "이 페이지의 코드 출력: python/expected/dataset_and_benchmark_metrics.txt, python/expected/dataset_and_benchmark_winner.txt (모두 시드를 고정한 합성 오차이며 실제 모형의 결과가 아님)"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import metricsExpected from '../../../python/expected/dataset_and_benchmark_metrics.txt?raw';
+import winnerExpected from '../../../python/expected/dataset_and_benchmark_winner.txt?raw';
+
+export const metricsCode = `import numpy as np
+
+# 0) 본문의 손 계산 예: 오차 5개
+e = np.array([0.2, -0.1, 0.3, -0.4, 2.0])
+print(f"손 계산: MAE {np.mean(np.abs(e)):.2f}, RMSE {np.sqrt(np.mean(e ** 2)):.4f}, 최대 오차 {np.max(np.abs(e)):.1f}")
+e4 = e[:4]
+print(f"        큰 오차 하나를 빼면: MAE {np.mean(np.abs(e4)):.2f}, RMSE {np.sqrt(np.mean(e4 ** 2)):.4f}")
+print()
+
+# 합성 오차(실제 모형의 오차가 아님): 시험 분자 1000개에 대한 두 가상 모형의 예측 오차.
+# 모형 A: 오차가 표준 편차 0.50인 정규 분포.
+# 모형 B: 95 %는 표준 편차 0.30, 나머지 5 %는 표준 편차 2.5인 정규 분포(가끔 크게 틀림).
+def errors(seed, n=1000):
+    rng = np.random.default_rng(seed)
+    a = rng.normal(0.0, 0.50, n)
+    big = rng.random(n) < 0.05
+    b = np.where(big, rng.normal(0.0, 2.5, n), rng.normal(0.0, 0.30, n))
+    return a, b
+
+stats = lambda e: (np.mean(np.abs(e)), np.sqrt(np.mean(e ** 2)), np.max(np.abs(e)))
+print("시드 | 모형 A: MAE   RMSE   최대 | 모형 B: MAE   RMSE   최대 | MAE 순위  RMSE 순위")
+tab = []
+for seed in range(5):
+    a, b = errors(seed)
+    sa, sb = stats(a), stats(b)
+    tab.append(sa + sb)
+    print(f"{seed:3d}  | {sa[0]:12.3f} {sa[1]:6.3f} {sa[2]:6.2f} | {sb[0]:12.3f} {sb[1]:6.3f} {sb[2]:6.2f} | {'B 우세' if sb[0] < sa[0] else 'A 우세':>7s}  {'B 우세' if sb[1] < sa[1] else 'A 우세':>7s}")
+m = np.mean(tab, axis=0)
+print(f"평균 | {m[0]:12.3f} {m[1]:6.3f} {m[2]:6.2f} | {m[3]:12.3f} {m[4]:6.3f} {m[5]:6.2f}")
+print(f"MAE/RMSE: A {m[0] / m[1]:.3f}, B {m[3] / m[4]:.3f}  (정규 분포의 기대값 sqrt(2/pi) = {np.sqrt(2 / np.pi):.3f})")
+
+# 바꿔 보기
+#   5 %를 1 %나 20 %로 바꾸면 두 지표의 순위는 어떻게 되나요?
+#   n=1000을 50으로 줄이면 시드마다 순위가 뒤집히는 일이 생기나요?
+`;
+
+export const winnerCode = `import numpy as np
+
+# 합성 시험(실제 모형이 아님): 실력이 같은 가상 모형 M개. 모형마다 예측 오차는 표준 편차 0.50인 정규 분포(서로 독립)입니다.
+# 시험 자료 n개로 잰 MAE가 가장 낮은 모형을 "1등"으로 뽑고, 그 모형을 새 시험 자료 n개에서 다시 잽니다.
+# 이 시험을 200번 되풀이해 평균 ± 표준 편차를 냅니다.
+sigma = 0.50
+true_mae = sigma * np.sqrt(2 / np.pi)
+EMAX = {10: 1.539, 100: 2.508}                         # 표준 정규 분포에서 M개를 뽑았을 때 최댓값의 기댓값(수치 적분)
+print(f"모든 모형의 참 MAE = {true_mae:.3f}")
+print("모형 수 M  시험 크기 n | 1등의 시험 MAE   1등의 새 자료 MAE   (200번 평균 ± 표준 편차) | 정규 근사 예측")
+for M in [10, 100]:
+    for n in [50, 200, 1000]:
+        rng = np.random.default_rng(1000 + n + M)
+        top, fresh = [], []
+        for _ in range(200):
+            mae = np.mean(np.abs(rng.normal(0.0, sigma, (M, n))), axis=1)
+            top.append(mae.min())
+            fresh.append(np.mean(np.abs(rng.normal(0.0, sigma, n))))   # 같은 오차 분포의 모형을 새 자료에서 잰 값
+        sd_mae = sigma * np.sqrt(1 - 2 / np.pi) / np.sqrt(n)           # MAE 추정값 하나의 표준 편차
+        print(f"{M:9d} {n:10d} | {np.mean(top):.3f} ± {np.std(top, ddof=1):.3f}    {np.mean(fresh):.3f} ± {np.std(fresh, ddof=1):.3f}"
+              f"                        | {true_mae - EMAX[M] * sd_mae:.3f}")
+
+# 바꿔 보기
+#   M을 1000으로 늘리면 n=50에서 1등의 시험 MAE는 더 내려가나요?
+#   n이 커지면 1등의 시험 MAE와 새 자료 MAE의 차이는 어떻게 되나요?
+`;
+
+## 왜 중요한가
+
+화학에 기계 학습을 쓸 때 모형만큼 결정적인 것이 자료입니다. 데이터셋(dataset)은 분자나 구조와 거기에 붙은 값(레이블)의 모음이고, 벤치마크(benchmark)는 데이터셋에 분할 방식과 평가 지표를 묶어 모형들을 같은 조건에서 비교하게 한 약속입니다. 분자를 문자열로 적는 [[smiles-notation|SMILES]]는 자료를 모으고 합칠 때 쓰이는 공통 표기이고, 점수가 정직한지는 [[model-validation|모델 검증]]의 분할 규칙이 정합니다. 계산 방법을 비교하는 [[benchmarking|계산 방법 벤치마킹]]과 같은 통계 언어를 쓰지만, 여기서는 기계 학습 모형을 다루는 자료와 평가의 문제를 다룹니다.
+
+## 직관으로 이해하기
+
+여러 학생의 실력을 비교하려면 모두 같은 문제집으로 같은 방식으로 시험을 쳐야 합니다. 그래야 점수 차이가 실력 차이를 뜻합니다. 비유가 틀리는 곳이 둘 있습니다. 문제집에 정답이 틀린 문제가 섞여 있어도 학생은 알 수 없고, 같은 문제집으로 해마다 시험 전략을 고치면 점수는 오르는데 실력은 그대로일 수 있습니다. 화학 자료에서는 정답(레이블)이 계산 근사의 결과이거나 잡음이 섞인 측정값이고, 같은 시험 집합으로 모형을 거듭 고르면 그 집합이 선택에 쓰입니다.
+
+- **레이블의 출처**: 양자화학 계산값이면 그 방법(범함수, 기저 집합)의 오차를 레이블이 이미 담고 있고, 실험값이면 측정 조건과 불확도가 따라옵니다. 모형의 점수는 어느 쪽에 대한 오차인지를 밝히고 읽습니다.
+- **자료의 범위**: 어떤 원소, 크기, 작용기를 담았는지가 모형이 믿을 수 있는 영역입니다. 크다고 대표성이 좋지 않고, 큰 자료도 좁은 영역일 수 있습니다.
+- **분할과 중복**: 같은 자료도 무작위 분할, 골격 분할, 시간 분할에 따라 점수가 다릅니다. 같은 분자가 다른 표기로 양쪽에 있어도 자료 누출입니다.
+- **지표**: MAE, RMSE, 최대 오차는 서로 다른 것을 알려 줍니다. 하나로 줄이면 드문 큰 실패가 가려집니다.
+- **벤치마크 과적합**: 같은 시험 집합에서 모형 수십 개를 비교해 1등을 고르면, 그 1등의 점수는 새 자료에서의 실력보다 후합니다.
+
+## 수식으로 보기
+
+시험 자료 $n$개에서 [[regression-and-classification|회귀 모형]]의 오차를 $e_i=\hat y_i-y_i$라 하면 세 지표는 다음과 같습니다.
+
+$$
+\mathrm{MAE}=\frac1n\sum_{i}\lvert e_i\rvert,
+\qquad
+\mathrm{RMSE}=\sqrt{\frac1n\sum_{i}e_i^2},
+\qquad
+\mathrm{MaxE}=\max_i\lvert e_i\rvert
+$$
+
+항상 $\mathrm{MAE}\le\mathrm{RMSE}\le\mathrm{MaxE}$입니다. 오차가 평균 0, 표준 편차 $\sigma$인 정규 분포를 따르면 $\mathrm{MAE}=\sigma\sqrt{2/\pi}$이고 비 $\mathrm{MAE}/\mathrm{RMSE}=\sqrt{2/\pi}=0.798$입니다. 이 비가 그보다 많이 작으면 소수의 큰 오차가 RMSE를 끌어올린 것입니다. 시험 자료가 유한하다는 사실이 만드는 불확도([[probability-and-statistics|표준 오차]]의 일종)는 같은 정규 가정에서 다음과 같습니다.
+
+$$
+\mathrm{sd}(\widehat{\mathrm{MAE}}) = \frac{\sigma}{\sqrt n}\sqrt{1-\frac{2}{\pi}}
+$$
+
+실력이 같은 모형 $M$개를 같은 시험 자료로 비교해 가장 낮은 MAE를 고르면, 그 값은 참 MAE보다 평균적으로 $c_M\,\mathrm{sd}(\widehat{\mathrm{MAE}})$만큼 낮습니다. $c_M$은 표준 정규 분포에서 $M$개를 뽑았을 때 최댓값의 기댓값으로, $M=10$에서 1.539, $M=100$에서 2.508입니다{/* src: 유도 — 표준 정규 분포의 순서 통계량 E[max]를 수치 적분(trapezoid)으로 계산 */}. 이 식에서 읽히는 결론은 세 가지입니다.
+
+- 1등의 점수가 후한 정도는 모형 수 $M$이 늘수록 커지고, 시험 자료 크기 $n$이 커지면 $1/\sqrt n$로 줄어듭니다.
+- 두 모형의 MAE 차이가 $\mathrm{sd}(\widehat{\mathrm{MAE}})$보다 작으면 순위를 정하지 않습니다.
+- 어느 지표로 순위를 매기는지가 결론을 바꿀 수 있습니다. 같은 모형 쌍이 MAE로는 B가, RMSE로는 A가 더 좋을 수 있습니다.
+
+<Deeper level={3} title="정규 근사 식이 나오는 과정과 그 한계">
+
+1. 정규 오차 $e\sim N(0,\sigma^2)$에서 $\lvert e\rvert$의 평균은 $\sigma\sqrt{2/\pi}$이고 $E[\lvert e\rvert^2]=\sigma^2$이므로 분산은 $\sigma^2(1-2/\pi)$입니다.
+2. $n$개의 독립 표본 평균의 표준 편차는 $\sqrt{n}$으로 나눈 값이므로 위의 $\mathrm{sd}(\widehat{\mathrm{MAE}})$가 나옵니다.
+3. 모형 $M$개의 MAE 추정값이 서로 독립이고 근사적으로 정규 분포라면, 그 최솟값의 기댓값은 참값에서 표준 편차의 $c_M$배를 뺀 값입니다.
+4. 실제 벤치마크에서는 모형들이 같은 시험 집합에서 같은 분자를 같이 틀리는 경향이 있어 오차가 서로 상관됩니다. 그러면 1등의 점수가 후한 정도는 위 식보다 작아질 수 있지만, 같은 집합을 선택에 거듭 썼다는 사실은 그대로입니다.
+5. 오차의 분포가 정규에서 멀수록(꼬리가 긴 경우) MAE의 표준 편차와 최솟값의 분포가 달라집니다. 이 식은 크기를 가늠하는 용도입니다.
+
+</Deeper>
+
+### 대표적인 공개 데이터셋
+
+아래 표는 이름과 성격만 적습니다. 크기와 세부는 출처 논문과 배포처에서 확인합니다.
+
+| 이름 | 담은 것 | 레이블의 출처 | 읽을 때 주의 |
+|---|---|---|---|
+| QM9 | 무거운 원자 9개 이하의 작은 유기 분자 13만 개가 넘는 구조와 성질 | DFT(B3LYP 범함수) 계산값 | 원소와 크기가 좁아 큰 분자나 금속 착물로 옮겨지지 않음. 점수는 DFT 값에 대한 오차 |
+| MD17 | 작은 분자 몇 종의 분자동역학 궤적에서 뽑은 구조의 에너지와 힘 | DFT 계산값 | 한 분자의 궤적 프레임은 서로 닮아 무작위 분할이 후함 |
+| MoleculeNet | 양자역학, 물리화학, 생물물리, 생리학 범주의 여러 데이터셋을 같은 인터페이스로 묶은 모음 | 데이터셋마다 다름(계산값과 실험값이 섞임) | 데이터셋마다 크기와 잡음이 크게 다르고, 지정된 분할을 따라야 비교됨 |
+| ChEMBL | 문헌에서 모은 생체 활성 측정값 | 서로 다른 연구실과 검정법의 실험값 | 이종 측정이 섞여 있어 단위와 조건을 맞춰야 함 |
+| PDBbind | 단백질–리간드 복합체 구조와 결합 친화도 | 실험값 | 구조의 질과 친화도 측정 조건이 제각각 |
+| S22, GMTKN55 | 방법 비교용 에너지 집합(22개 이합체, 55개 부분 집합) | 고수준 계산 기준값이 중심 | 계산 방법을 평가하는 집합이라 기계 학습 모형의 일반 성능과는 목적이 다름 |
+
+{/* src: Ramakrishnan 외, Sci. Data 1, 140022 (2014); Wu 외, Chem. Sci. 9, 513 (2018); Chmiela 외, Sci. Adv. 3, e1603015 (2017); Jurečka 외 (2006); Goerigk 외 (2017). 표의 크기는 "13만 개가 넘는" 수준과 이름이 뜻하는 22, 55만 적음 */}
+
+## 직접 해 보기
+
+오차 다섯 개 0.2, −0.1, 0.3, −0.4, 2.0으로 세 지표를 손으로 구해 봅니다. MAE는 $(0.2+0.1+0.3+0.4+2.0)/5=0.60$이고, RMSE는 $\sqrt{(0.04+0.01+0.09+0.16+4.00)/5}=\sqrt{0.86}=0.9274$, 최대 오차는 2.0입니다. 큰 오차 2.0 하나를 빼면 MAE는 $1.0/4=0.25$로 절반 아래이고, RMSE는 $\sqrt{0.30/4}=0.2739$로 크게 줄어듭니다{/* src: 유도 — 손 계산, python/expected/dataset_and_benchmark_metrics.txt 첫 두 줄과 일치 */}. 오차 하나가 RMSE에 MAE보다 훨씬 크게 반영된다는 점을 확인하세요. 이어서 아래 코드의 첫 줄들이 같은 값을 내는지 봅니다.
+
+## 코드로 확인하기
+
+두 합성 실험입니다. 모두 가상의 오차이며 실제 모형의 결과가 아닙니다. 첫째는 두 모형 A(오차가 표준 편차 0.50인 정규 분포)와 B(95 %는 0.30, 5 %는 2.5로 가끔 크게 틀림)를 시험 분자 1000개로 비교합니다. 시드 5개 모두에서 MAE로는 B가, RMSE로는 A가 우세했고, 평균 MAE는 A 0.397, B 0.339, 평균 RMSE는 A 0.500, B 0.649, 평균 최대 오차는 A 1.74, B 6.32였습니다. MAE/RMSE 비는 A가 0.795로 정규 분포의 0.798에 가까웠고 B는 0.522로 훨씬 작았습니다{/* src: python/expected/dataset_and_benchmark_metrics.txt */}. 둘째는 실력이 같은 가상 모형 M개 가운데 시험 MAE가 가장 낮은 모형을 1등으로 뽑는 실험입니다. 이 실행에서 M = 100, n = 50이면 1등의 시험 MAE는 평균 0.298이었지만 같은 모형을 새 자료에서 잰 값은 0.402였고, 참 MAE는 0.399입니다. n = 1000이면 0.375와 0.399로 차이가 줄었습니다{/* src: python/expected/dataset_and_benchmark_winner.txt */}. 오른쪽 열의 정규 근사 예측(0.292, 0.345, 0.375 등)이 모의 결과와 가깝다는 것도 확인하세요.
+
+<PyRunner client:visible code={metricsCode} expected={metricsExpected} title="MAE, RMSE, 최대 오차: 지표에 따라 뒤집히는 순위" />
+
+<PyRunner client:visible code={winnerCode} expected={winnerExpected} title="1등의 점수는 후하다: 시험 집합 재사용의 효과" />
+
+## 계산화학 실무에서는
+
+데이터셋을 쓸 때는 먼저 레이블이 무엇인지부터 확인합니다. 에너지와 힘을 담은 자료는 [[machine-learning-potential|머신러닝 퍼텐셜]]의 훈련 자료로, 구조에서 만든 [[molecular-fingerprint|지문]]과 활성값의 쌍은 QSAR의 훈련 자료로 쓰입니다. 계산값이면 어떤 방법과 기저 집합인지, 실험값이면 어떤 조건인지를 보고, 모형의 오차가 그 레이블에 대한 오차라는 점을 보고서에 적습니다. 이어서 구조를 정준화해 중복을 제거하고, 분할을 지정한 채로 보고하며, 오차는 MAE와 RMSE와 최대 오차를 함께, 시드 여러 개의 평균과 흩어짐으로 냅니다. 최종 평가를 위한 시험 집합은 모형 선택에 쓰지 않고 따로 아껴 둡니다. 관례적인 화학적 정확도의 눈금이 1 kcal/mol인데, 이것이 약 0.0434 eV라는 환산을 알아 두면 에너지 단위가 eV인 자료와 kcal/mol인 자료를 비교하기 쉽습니다{/* src: 유도 — 1 eV = 23.06 kcal/mol 환산 */}.
+
+- **범위 밖 일반화**: 작은 분자만 담은 자료에서 얻은 점수는 큰 분자나 다른 원소로 옮겨진다는 보증이 아닙니다. 새 문제의 분자가 자료의 분포 안에 드는지를 먼저 봅니다([[quantitative-structure-activity-relationship|적용 영역]]).
+- **레이블 오차**: 계산 레이블은 그 방법의 오차를, 실험 레이블은 측정 잡음을 담고 있어 모형 오차가 그 아래로 내려가지 않거나 내려가도 의미가 다릅니다.
+- **벤치마크 과적합**: 같은 시험 집합에서 모형을 거듭 고르면 그 집합이 선택에 쓰입니다. 이 페이지의 합성 실험에서 1등의 점수는 새 자료보다 후했고, 시험 집합이 작을수록 더 그랬습니다.
+- **분할과 중복**: 분할 방식을 밝히지 않은 점수는 비교할 수 없습니다. 같은 분자의 다른 표기나 같은 궤적의 인접 프레임이 양쪽에 있으면 누출입니다.
+- **지표 하나로 요약**: MAE만 보고하면 드문 큰 실패가 가려지고, 이 페이지의 합성 실험처럼 지표에 따라 순위가 뒤집힙니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="공개 벤치마크에서 점수가 가장 좋은 모형이 내 문제에도 가장 좋다">
+벤치마크 점수는 그 데이터셋의 분포와 분할 아래에서 얻은 값입니다. 내 문제의 분자가 그 분포 밖이면 순위가 달라질 수 있고, 같은 시험 집합에서 많은 모형을 비교해 고른 1등의 점수는 후합니다. 모형 값으로 꾸민 합성 실험에서 실력이 같은 100개 중 1등의 시험 MAE는 0.298이었지만 새 자료에서는 0.402였습니다{/* src: python/expected/dataset_and_benchmark_winner.txt (M = 100, n = 50) */}. 쓸 모형은 내 문제와 닮은 자료로 다시 검증해 고릅니다.
+</Callout>
+
+<Callout type="misconception" title="MAE가 더 낮은 모형이 더 좋은 모형이다">
+MAE는 전형적인 오차 크기이고 RMSE와 최대 오차는 드문 큰 오차를 더 반영합니다. 이 합성 실험에서 시드 5개 모두 MAE는 B가 낮았지만 RMSE와 최대 오차는 A가 낮았습니다{/* src: python/expected/dataset_and_benchmark_metrics.txt */}. 쓰임새에 따라 어느 지표가 중요한지를 정하고 세 지표를 함께 보고합니다.
+</Callout>
+
+<Callout type="misconception" title="데이터셋이 크면 어떤 분자에도 대표성이 있다">
+분자 수와 대표성은 다릅니다. QM9은 13만 개가 넘지만 무거운 원자 9개 이하의 작은 유기 분자만 담았습니다{/* src: Ramakrishnan 외, Sci. Data 1, 140022 (2014) */}. 큰 자료도 원소, 크기, 작용기의 범위가 좁을 수 있어서, 자료의 범위를 점수와 함께 확인합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="시험 분자 5개의 오차가 0.2, −0.1, 0.3, −0.4, 2.0입니다. RMSE에 가장 가까운 값은?"
+  options={['0.60', '0.93', '2.00', '0.86']}
+  answer={1}
+  explanation="제곱의 평균은 (0.04 + 0.01 + 0.09 + 0.16 + 4.00)/5 = 0.86이고 제곱근은 0.9274, 곧 0.93입니다. 0.60은 MAE이고, 0.86은 제곱근을 취하기 전의 값(MSE)이며, 2.00은 최대 오차입니다."
+/>
+
+<Quiz
+  client:visible
+  question="실력이 같은 가상 모형 100개를 시험 분자 50개로 비교해 1등을 뽑는 일을 200번 되풀이했습니다. 1등의 시험 MAE 평균은 0.298, 같은 모형을 새 자료 50개에서 잰 값은 0.402, 참 MAE는 0.399입니다. 가장 알맞은 해석은?"
+  options={['1등 모형이 새 자료에서 오히려 나빠졌으므로 모형이 과적합했다', '새 자료의 시험 오차가 항상 시험 자료보다 크다', '모형들의 실력이 같았으므로 1등의 낮은 점수는 같은 시험 집합에서 가장 잘 나온 값을 고른 선택 효과이다', '시험 크기를 1000으로 키워도 차이는 줄지 않는다']}
+  answer={2}
+  explanation="이 가상 실험에서는 모든 모형의 참 MAE가 같으므로 1등의 우위는 실력이 아니라 선택의 결과입니다. 시험 크기를 1000으로 키우면 같은 설정에서 0.375와 0.399로 차이가 줄었습니다. 모형이 과적합했다는 설명은 이 실험의 가정(모형이 같음)과 맞지 않습니다."
+/>
+
+<Quiz
+  client:visible
+  question="DFT(B3LYP) 계산값을 레이블로 하는 데이터셋에서 어떤 모형의 MAE가 DFT 값에 대해 매우 작았습니다. 이 점수가 직접 뜻하는 것은?"
+  options={['모형이 DFT 레이블을 잘 재현한다는 것이고, 실험값에 대한 오차는 DFT 방법 자체의 오차를 따로 고려해야 한다', '모형이 실험값을 DFT보다 정확하게 예측한다', '모형이 모든 원소와 크기의 분자에서 정확하다', '레이블의 오차가 모형 오차에 영향을 주지 않는다']}
+  answer={0}
+  explanation="점수는 레이블에 대한 오차입니다. 레이블이 DFT 계산값이면 그 방법의 근사 오차가 레이블에 이미 들어 있어 모형이 DFT보다 실험에 가까워진다는 보증이 없습니다. 자료의 원소와 크기 범위 밖의 일반화도 이 점수로는 알 수 없습니다."
+/>
+
+<Quiz
+  client:visible
+  question="합성 실험에서 모형 A는 MAE 0.397, RMSE 0.500, 최대 오차 1.74이고 모형 B는 MAE 0.339, RMSE 0.649, 최대 오차 6.32입니다. 드물게라도 크게 틀리면 안 되는 용도에서 더 알맞은 선택은?"
+  options={['모형 B, MAE가 더 낮으므로', '두 모형은 구별할 수 없다', '모형 B, 최대 오차가 더 크므로 더 많은 정보를 담고 있다', '모형 A, RMSE와 최대 오차가 작아 드문 큰 실패가 적으므로']}
+  answer={3}
+  explanation="큰 오차를 피해야 하면 RMSE와 최대 오차를 봅니다. 모형 A의 최대 오차 1.74는 B의 6.32보다 훨씬 작습니다. MAE만 보면 B가 낫지만 그것은 전형적인 오차의 크기이고 드문 큰 실패를 가리지 못합니다. 이 비교는 합성 오차에 대한 것입니다."
+/>

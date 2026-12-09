@@ -1,0 +1,231 @@
+---
+title: 유기금속 기본 반응
+titleEn: Elementary organometallic reactions
+aliases: [산화성 첨가, 환원성 제거, 이동 삽입, 베타 수소 제거, 금속 교환, 유기금속 반응, 촉매 기본 단계, oxidative addition, reductive elimination, migratory insertion, beta-hydride elimination, transmetalation, organometallic elementary steps]
+level: 2
+tracks: [inorganic, organic]
+summary: 산화성 첨가, 환원성 제거, 이동 삽입 등 촉매 사이클을 이루는 기본 단계.
+prerequisites: [eighteen-electron-rule, reaction-mechanism-basics]
+related: [transition-state, spin-state-energetics, dispersion-correction]
+applications: [reaction-mechanism-calculation]
+contrasts: []
+estimatedMinutes: 40
+references:
+  - text: "Crabtree, The Organometallic Chemistry of the Transition Metals (기본 반응 단계: 산화성 첨가, 환원성 제거, 삽입과 제거, 금속 교환과 전자 수·산화수의 변화)"
+  - text: "Hartwig, Organotransition Metal Chemistry: From Bonding to Catalysis (유기금속 기본 단계와 촉매 사이클)"
+  - text: "Miessler, Fischer & Tarr, Inorganic Chemistry (유기금속 화학: 반응 단계와 18전자 규칙)"
+  - text: "이 페이지의 장부 계산과 표준 상태 보정: python/expected/organometallic_reaction_steps.txt, python/expected/organometallic_reaction_standard_state.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import stepsExpected from '../../../python/expected/organometallic_reaction_steps.txt?raw';
+import standardExpected from '../../../python/expected/organometallic_reaction_standard_state.txt?raw';
+
+export const stepsCode = `# 유기금속 기본 단계를 전자 수 장부로 따라가 봅니다(중성 착물만 다룹니다).
+# 리간드는 L형(중성 전자쌍 주개: CO, PR3, 알켄)과 X형(H, Cl, 알킬, 아릴, 아실)으로 셉니다.
+GROUP = {"Mn": 7, "Rh": 9, "Ir": 9, "Pd": 10}
+
+def book(metal, n_L, n_X):
+    """공유 모형의 전자 수, 산화수(X 하나가 X-), d 전자 수, 배위수(알켄은 한 자리로 셈)."""
+    g = GROUP[metal]
+    return {"e": g + 2 * n_L + n_X, "os": n_X, "d": g - n_X, "cn": n_L + n_X}
+
+# (단계 이름, 금속, 이전 상태 이름, (n_L, n_X), 이후 상태 이름, (n_L, n_X))
+STEPS = [
+    ("산화성 첨가 (H2)",   "Ir", "IrCl(CO)(PR3)2",          (3, 1), "IrH2Cl(CO)(PR3)2",     (3, 3)),
+    ("산화성 첨가 (Ar-X)", "Pd", "Pd(PR3)2",                (2, 0), "Pd(Ar)(X)(PR3)2",      (2, 2)),
+    ("금속 교환 (X -> R)", "Pd", "Pd(Ar)(X)(PR3)2",         (2, 2), "Pd(Ar)(R)(PR3)2",      (2, 2)),
+    ("환원성 제거 (Ar-R)", "Pd", "Pd(Ar)(R)(PR3)2",         (2, 2), "Pd(PR3)2",             (2, 0)),
+    ("이동 삽입 (알켄)",   "Rh", "RhH(CO)(PR3)2(C2H4)",     (4, 1), "Rh(C2H5)(CO)(PR3)2",   (3, 1)),
+    ("beta-수소 제거",     "Rh", "Rh(C2H5)(CO)(PR3)2",      (3, 1), "RhH(CO)(PR3)2(C2H4)",  (4, 1)),
+    ("이동 삽입 (CO)",     "Mn", "Mn(CH3)(CO)5",            (5, 1), "Mn(C(O)CH3)(CO)4",     (4, 1)),
+]
+
+print("각 단계의 전후 상태: 전자 수, 산화수, d 전자 수, 배위수")
+for name, metal, a, la, b, lb in STEPS:
+    x, y = book(metal, *la), book(metal, *lb)
+    print(f"{name}: {a} -> {b}")
+    print(f"    전자 수 {x['e']} -> {y['e']},  산화수 +{x['os']} -> +{y['os']},  d{x['d']} -> d{y['d']},  배위수 {x['cn']} -> {y['cn']}")
+
+def fmt(n):
+    return "0" if n == 0 else f"{n:+d}"
+
+print()
+print("단계별 변화량 (이후 - 이전)")
+for name, metal, a, la, b, lb in STEPS:
+    x, y = book(metal, *la), book(metal, *lb)
+    print(f"{name:20s} 전자 수 {fmt(y['e'] - x['e'])}  산화수 {fmt(y['os'] - x['os'])}  배위수 {fmt(y['cn'] - x['cn'])}")
+
+# 바꿔 보기
+#   ("Rh", (4, 1)) 대신 (4, 0) 으로 놓으면 몇 전자이고 어떤 상태일까요? (왜 이런 착물이 18 에 못 미치나요?)
+#   Ir 대신 group 이 10 인 Pt 를 GROUP 에 넣고 (3, 1) 을 세면 전자 수와 산화수는 어떻게 되나요?
+`;
+
+export const standardCode = `import math
+
+# 기체상 열화학(1 atm)을 용액 열화학(1 mol/L)에 맞추는 표준 상태 보정
+R = 8.314462618                    # J/(mol K)
+T = 298.15                         # K
+P0 = 101325.0                      # Pa (1 atm)
+RT = R * T / 4184.0                # kcal/mol
+v_molar = R * T / P0 * 1000.0      # 이상 기체 1 mol 의 부피, L (1 atm 에서)
+corr = RT * math.log(v_molar / 1.0)    # 화학종 하나당 G 의 증가, kcal/mol
+
+print(f"RT = {RT:.4f} kcal/mol,  1 atm 의 이상 기체 몰 부피 = {v_molar:.3f} L")
+print(f"화학종 하나당 1 atm -> 1 mol/L 보정 RT ln({v_molar:.3f}) = {corr:+.3f} kcal/mol")
+
+# 화학종 수가 바뀌는 단계의 보정: 반응 자유 에너지에 (생성물 수 - 반응물 수) x corr 를 더합니다.
+steps = [("산화성 첨가 A + H2 -> B (2 -> 1)", -1),
+         ("리간드 해리 B -> A + L (1 -> 2)", +1),
+         ("이동 삽입 (1 -> 1)", 0)]
+print()
+for name, dn in steps:
+    shift = dn * corr
+    print(f"{name:34s} 보정 {shift:+.3f} kcal/mol, 평형 상수는 {math.exp(-shift / RT):.3f} 배")
+
+# 1 atm 기준으로 ΔG = +3.0 kcal/mol 이던 결합 반응(2 -> 1) 이 1 mol/L 기준으로는
+dg_atm = 3.0
+print()
+print(f"예: 결합 반응 ΔG(1 atm) = {dg_atm:+.1f} -> ΔG(1 mol/L) = {dg_atm - corr:+.3f} kcal/mol")
+print(f"참고: RT ln 10 = {RT * math.log(10):.3f} kcal/mol (298.15 K 에서 속도·평형 상수 10 배)")
+
+# 바꿔 보기
+#   T 를 350 K 로 바꾸면 corr 는 얼마가 되나요? (몰 부피도 함께 변합니다)
+#   산화성 첨가에서 두 반응물이 모두 분자(2 -> 1)인 것과, 한 분자가 쪼개지는 해리(1 -> 2)의 부호를 비교해 보세요.
+`;
+
+## 왜 중요한가
+
+유기금속 기본 반응(elementary organometallic reactions)은 금속 촉매의 한 바퀴(사이클)를 이루는 단계의 목록입니다. 산화성 첨가, 환원성 제거, 이동 삽입, β-수소 제거, 금속 교환을 알면 교차 결합이나 수소화 같은 사이클을 단계로 쪼개어, [[reaction-mechanism-calculation|반응 메커니즘 계산]]에서 어떤 정류점과 [[transition-state|전이상태]]를 구해야 하는지 정할 수 있습니다. 각 단계는 [[eighteen-electron-rule|18전자 규칙]]의 전자 수와 산화수를 정해진 만큼 바꾸므로, 구한 구조가 그럴듯한지 장부로 검산하는 데에도 쓰입니다. 단계들의 자유 에너지를 이어 붙이는 일은 [[catalytic-cycle-energy-span|촉매 사이클의 자유 에너지 프로필]]에서 다룹니다.
+
+## 직관으로 이해하기
+
+금속을 작업대, 리간드를 대 위에 걸린 부품이라고 해 봅시다. 다섯 가지 동작이 이 작업대에서 일어납니다. 비유와 달리 작업대에는 전자 수와 산화수라는 장부가 있어서, 어떤 동작이든 장부가 맞아야 합니다.
+
+- **산화성 첨가**(oxidative addition): 작업대가 분자 X–Y를 둘로 끊어 두 조각을 모두 자기 쪽에 겁니다. 금속의 산화수가 올라갑니다.
+- **환원성 제거**(reductive elimination): 반대로 걸린 두 조각을 서로 이어 붙여 떼어 냅니다. 산화수가 내려갑니다.
+- **이동 삽입**(migratory insertion): 걸려 있는 부품 하나(알킬 등)가 이웃한 부품(CO나 알켄)으로 옮겨 붙어 새 부품이 됩니다. 걸린 자리가 하나 줄고 빈 자리가 생깁니다.
+- **β-수소 제거**(β-hydride elimination): 알킬에서 금속 쪽으로 한 칸 건넌 탄소의 수소가 금속으로 옮겨 가며 알켄이 만들어집니다. 알켄 삽입의 거꾸로입니다.
+- **금속 교환**(transmetalation): 두 금속 사이에서 부품(알킬, 아릴)을 주고받습니다.
+
+정리하면 산화성 첨가와 환원성 제거는 산화수가 바뀌는 단계이고, 이동 삽입과 β-수소 제거는 산화수가 그대로이면서 전자 수와 빈 자리가 바뀌는 단계입니다. 금속 교환은 이 금속의 산화수와 전자 수를 바꾸지 않습니다. 전자 수를 늘리는 단계(산화성 첨가, β-수소 제거)는 빈 자리가 있는 16전자 이하의 상태에서 시작하거나 리간드가 먼저 떨어진 뒤에 일어납니다. 전자 수를 줄이는 단계(환원성 제거, 이동 삽입)는 반대로 빈 자리를 남깁니다.
+
+## 수식으로 보기
+
+세는 규칙은 18전자 규칙 본문과 같습니다. 중성 착물에서 L형 리간드(CO, PR₃, 알켄)가 $n_L$개, X형 리간드(H, Cl, 알킬, 아릴, 아실)가 $n_X$개이면 다음과 같습니다. 알켄은 한 자리로 셉니다.
+
+$$
+\mathrm{OS} = n_X,\qquad n_d = N_{\mathrm{group}} - \mathrm{OS},\qquad N_{\mathrm{cov}} = N_{\mathrm{group}} + 2n_L + n_X
+$$
+
+$N_{\mathrm{group}}$은 금속의 족 번호, $\mathrm{OS}$는 X형을 $\mathrm{X}^-$로 센 산화수, $N_{\mathrm{cov}}$는 공유 모형의 전자 수이고, 배위수는 $n_L + n_X$입니다. 한 금속 중심에서 일어나는 2전자 단계를 이 식에 넣으면 다음 표가 나옵니다.
+
+| 단계 | 산화수 | 전자 수 | 배위수 | d 전자 수 |
+|---|---|---|---|---|
+| 산화성 첨가 (X–Y가 두 X형으로) | +2 | +2 | +2 | −2 |
+| 환원성 제거 | −2 | −2 | −2 | +2 |
+| 이동 삽입 (L형과 X형이 새 X형 하나로) | 0 | −2 | −1 | 0 |
+| β-수소 제거 (X형 알킬이 X형 H와 L형 알켄으로) | 0 | +2 | +1 | 0 |
+| 금속 교환 (X형이 다른 X형으로) | 0 | 0 | 0 | 0 |
+
+{/* src: 유도 — 위 세 식에 n_L, n_X의 변화를 넣은 값. 일곱 단계의 구체적 착물로 검산한 출력은 python/expected/organometallic_reaction_steps.txt */}
+
+식에서 읽히는 점이 있습니다. 이동 삽입에서 L형과 X형 둘($2 + 1 = 3$전자)이 X형 하나(1전자)로 바뀌므로 전자 수가 2 줄고 자리가 하나 비며, 이 빈 자리가 뒤따르는 리간드 결합이나 β-수소 제거를 가능하게 합니다. 이 표는 두 전자가 한 금속에서 움직이는 단계의 값이고, 금속 둘이 전자 하나씩 주고받는 경로는 다르게 셉니다.
+
+<Deeper level={2} title="이리듐 착물의 산화성 첨가를 두 모형으로 세기">
+
+1. 공유 모형: IrCl(CO)(PR₃)₂는 $9 + 1 + 2 + 2 \times 2 = 16$전자입니다. H₂가 H 두 개로 갈라 붙으면 X형이 둘 늘어 $16 + 2 = 18$입니다.
+2. 이온 모형: Ir(I)이고 d⁸입니다. Cl⁻ 2, CO 2, PR₃ 4를 더해 $8 + 2 + 2 + 4 = 16$입니다. H⁻ 둘이 붙으면 Ir(III), d⁶이고 $6 + 2 + 2 + 4 + 4 = 18$입니다{/* src: 유도; python/expected/organometallic_reaction_steps.txt (16 → 18, +1 → +3, d8 → d6) */}.
+3. 두 모형이 같은 18을 주는 것은 18전자 규칙 본문의 일반 증명과 같습니다.
+
+</Deeper>
+
+<Deeper level={3} title="β-수소 제거가 일어나려면 필요한 것">
+
+1. 알킬의 β 탄소에 수소가 있어야 합니다. 메틸이나 네오펜틸은 β-수소가 없어 이 경로가 막혀 있습니다.
+2. 금속에 인접(cis)한 빈 자리가 있어야 하고, 보통 M–C–C–H가 한 평면 위에서 같은 쪽에 놓이는 배치가 필요합니다. 표에서 이 단계의 전자 수가 +2이므로, 18을 넘는 착물이 드물다는 점에서 출발 상태는 16전자 이하여야 합니다.
+3. 18전자 알킬 착물은 리간드가 먼저 떨어져 빈 자리를 만들어야 하므로, 같은 알킬이어도 리간드가 많은 착물이 더 안정한 경우가 있습니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+손으로 세어 보세요. Mn(CH₃)(CO)₅는 $7 + 1 + 10 = 18$전자이고 Mn(I), d⁶입니다. CH₃가 이웃한 CO의 탄소로 옮겨 아실 Mn(C(O)CH₃)(CO)₄가 되면 전자 수와 산화수가 어떻게 바뀔지 예상한 뒤 아래 코드 마지막 상태와 비교하세요. 이어서 Pd 사이클 네 상태에서 산화수가 바뀌는 단계가 몇 개인지 세어 보고, 금속 교환에서는 왜 아무것도 변하지 않는지 설명해 보세요.
+
+## 코드로 확인하기
+
+첫 코드는 같은 장부 식으로 일곱 단계를 세어 줍니다. IrCl(CO)(PR₃)₂ + H₂는 16전자에서 18전자로, 산화수는 +1에서 +3으로, d⁸에서 d⁶로 바뀝니다. Pd(PR₃)₂의 사이클은 14 → 16 → 16 → 14전자이고 산화수는 +0 → +2 → +2 → +0으로, 금속 교환에서는 전자 수·산화수·배위수가 모두 그대로입니다{/* src: python/expected/organometallic_reaction_steps.txt */}. 이동 삽입(알켄과 CO)은 전자 수 −2, 산화수 0, 배위수 −1이고 β-수소 제거는 +2, 0, +1입니다. Mn(CH₃)(CO)₅는 18에서 16전자로, 산화수 +1은 유지됩니다{/* src: python/expected/organometallic_reaction_steps.txt */}. 착물의 리간드 구성은 단계를 예시하기 위한 모형이며 특정 실험 계의 구조를 옮긴 것이 아닙니다.
+
+<PyRunner client:visible code={stepsCode} expected={stepsExpected} title="기본 단계의 전자 수·산화수 장부" />
+
+둘째 코드는 계산 결과를 용액 반응에 쓸 때 필요한 표준 상태 보정을 셉니다. 298.15 K에서 $RT = 0.5925$ kcal/mol이고 1 atm 이상 기체의 몰 부피는 24.465 L이므로 화학종 하나당 1 atm에서 1 mol/L로 가는 보정은 $RT\ln 24.465 = 1.894$ kcal/mol입니다{/* src: python/expected/organometallic_reaction_standard_state.txt; pka-calculation 본문의 1.894 kcal/mol과 같은 값 */}. 두 분자가 하나로 합쳐지는 산화성 첨가는 반응 자유 에너지가 −1.894 kcal/mol 달라져 평형 상수가 24.465배가 되고, 해리는 반대로 +1.894 kcal/mol입니다. 1 atm 기준 +3.0 kcal/mol인 결합 반응은 1 mol/L 기준 +1.106 kcal/mol입니다{/* src: python/expected/organometallic_reaction_standard_state.txt (모형 값 +3.0 사용) */}.
+
+<PyRunner client:visible code={standardCode} expected={standardExpected} title="표준 상태 보정 (1 atm → 1 mol/L)" />
+
+## 계산화학 실무에서는
+
+촉매 사이클을 계산할 때는 단계마다 반응물 착물, 전이상태, 생성물 착물을 최적화하고 진동수로 확인한 뒤 자유 에너지를 구합니다. 이때 위의 장부는 후보 구조가 단계의 규칙(전자 수, 산화수, cis 배치)을 지키는지, 놓친 중간체(리간드 해리로 만든 16전자 종 등)가 없는지 점검하는 길잡이입니다. 어느 경로가 낮은지는 계산이 정합니다.
+
+- **스핀 상태**: 3d 금속은 단계마다 스핀 상태가 달라질 수 있어 가능한 상태를 모두 계산해 비교해야 하고, 장부는 스핀을 정하지 않습니다([[spin-state-energetics]]).
+- **분산과 입체**: 부피가 큰 리간드는 접촉이 많아 [[dispersion-correction|분산 보정]]의 유무에 따라 결합·해리 에너지가 크게 달라질 수 있습니다.
+- **용매와 표준 상태**: 용액 반응은 [[solvation-models|용매화 모형]]과 위의 표준 상태 보정이 필요하고, 용매 분자가 직접 배위하면 명시적 분자로 넣습니다.
+- **무거운 금속**: 4d, 5d 금속은 [[effective-core-potential|유효 코어 퍼텐셜]]과 상대론 효과를 고려해야 합니다.
+- **장부가 맞지 않는 경로**: 금속 둘이 전자 하나씩 움직이는 경로, 라디칼 경로, 앞전이금속의 18전자에 못 미치는 착물에서는 위 표를 그대로 쓸 수 없고, 범함수 의존성은 [[benchmarking|벤치마크]]로 확인합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="산화성 첨가의 산화는 금속이 산소와 반응한다는 뜻이다">
+여기서 산화는 금속의 산화수가 올라간다는 장부 용어입니다. 반응물이 H₂나 Ar–X여도 두 조각을 금속이 X형 리간드로 가져가며 산화수가 2 오르므로 산화성 첨가라고 부릅니다. 산소의 참여와는 관계가 없습니다.
+</Callout>
+
+<Callout type="misconception" title="산화수가 +3이면 금속이 실제로 +3의 전하를 갖는다">
+산화수는 전자를 모두 리간드에게 돌려주는 가정에서 센 장부 값입니다. [Co(NH₃)₆]³⁺의 Co는 산화수 +3이지만 IAO 부분 전하는 +1.15입니다{/* src: python/expected/coordination_compound.txt (IAO 전하 +1.15, 이 사이트의 B3LYP/def2-SVP 계산) */}. 산화성 첨가로 산화수가 2 올라도 금속의 실제 전하가 2 늘지는 않습니다.
+</Callout>
+
+<Callout type="misconception" title="알킬 금속 착물이면 β-수소 제거는 언제나 일어난다">
+β 탄소에 수소가 없는 메틸이나 네오펜틸에서는 이 경로가 없고, 금속에 빈 cis 자리가 없는 포화 18전자 착물에서는 리간드가 먼저 떨어져야 합니다. 표에서 이 단계의 전자 수가 +2인 것이 그 조건을 알려 줍니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="평면 사각형 16전자 Ir(I), d⁸ 착물이 H₂와 산화성 첨가를 하면 생성물의 산화수, d 전자 수, 전자 수는?"
+  options={['Ir(I), d⁶, 18전자', 'Ir(III), d⁸, 18전자', 'Ir(III), d⁶, 18전자', 'Ir(III), d⁶, 20전자']}
+  answer={2}
+  explanation="산화성 첨가는 산화수 +2, d 전자 수 −2, 전자 수 +2입니다. Ir(I), d⁸, 16전자에서 Ir(III), d⁶, 18전자가 됩니다. d⁸을 유지하는 것은 산화수가 오르지 않았다는 뜻이라 모순이고, 20전자는 2를 두 번 더한 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="Mn(CH₃)(CO)₅(18전자)에서 CH₃가 인접한 CO로 이동해 아실 Mn(C(O)CH₃)(CO)₄가 될 때 바뀌는 것은?"
+  options={[
+    '전자 수 16, 산화수 +1 유지, 빈 자리 하나 생김',
+    '전자 수 18 유지, 산화수 +3',
+    '전자 수 20, 산화수 −1',
+    '전자 수 16, 산화수 +3'
+  ]}
+  answer={0}
+  explanation="L형 CO(2전자)와 X형 CH₃(1전자)가 X형 아실(1전자) 하나가 되어 전자 수가 2 줄어 16이 되고 자리가 하나 빕니다. 산화수는 X형 하나가 X형 하나로 바뀔 뿐이라 +1 그대로입니다. 코드 출력의 마지막 단계가 18 → 16, +1 → +1입니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력의 Pd 사이클(Pd(PR₃)₂ → Pd(Ar)(X) → Pd(Ar)(R) → 되돌아옴)에서 금속의 산화수가 바뀌지 않는 단계는?"
+  options={['산화성 첨가', '환원성 제거', '세 단계 모두 산화수가 바뀐다', '금속 교환']}
+  answer={3}
+  explanation="산화성 첨가는 +0에서 +2로, 환원성 제거는 +2에서 +0으로 바뀝니다. 금속 교환은 X형 하나를 다른 X형 하나로 바꿀 뿐이라 전자 수 16, 산화수 +2가 그대로입니다."
+/>
+
+<Quiz
+  client:visible
+  question="두 분자가 하나로 합쳐지는 단계의 계산 ΔG가 1 atm 기준으로 +3.0 kcal/mol입니다. 298.15 K에서 1 mol/L 기준 값은? (RT ln 24.465 = 1.894 kcal/mol)"
+  options={['+4.9 kcal/mol', '+1.1 kcal/mol', '+3.0 kcal/mol', '−1.9 kcal/mol']}
+  answer={1}
+  explanation="화학종이 2개에서 1개로 줄어 ΔG(1 mol/L) = +3.0 − 1.894 = +1.106 kcal/mol입니다. +4.9는 부호를 거꾸로 더한 값(해리 단계에 쓰는 방향), +3.0은 보정을 빼먹은 값입니다."
+/>

@@ -50,3 +50,11 @@ symmetrised geometry used below / Angstrom:
   H     0.00000   -0.93796   -1.11616
 point group C2v, basis functions 64, occupied MOs 8
 -- PBE: -eps_HOMO = 6.229 eV, eps_LUMO - eps_HOMO = 3.538 eV
+   state  irrep  E_full/eV   f_full    E_TDA/eV   f_TDA    main i->a (weight, full)
+   S1     ???       1.925    0.0183      3.815    0.0000   6->19 (0.33)
+   S2     ???       3.796    0.0000      5.813    0.0307   8->9 (1.00)
+   S3     ???       3.806    0.0064      6.666    0.0446   7->33 (0.27)
+   S4     B2        5.807    0.0286      6.956    0.0249   8->10 (1.00)
+   S5     A1        6.657    0.0423      7.560    0.0000   8->11 (1.00)
+   S6     ???       6.782    0.0089      8.906    0.0184   2->37 (0.16)
+-- B3LYP: -eps_HOMO = 7.639 eV, eps_LUMO - eps_HOMO = 5.853 eV

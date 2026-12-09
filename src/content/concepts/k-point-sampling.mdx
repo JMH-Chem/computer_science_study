@@ -1,0 +1,283 @@
+---
+title: k점 샘플링
+titleEn: k-point sampling
+aliases: [k점 격자, k점 표본화, 브릴루앙 영역 적분, 몽크호스트–팩 격자, 번짐, k-point mesh, k-point grid, Monkhorst–Pack grid, Brillouin zone sampling, smearing]
+level: 3
+tracks: [solid-state]
+summary: 역공간 기본 영역에 대한 적분을 유한한 k점 격자로 근사하는 방법과 수렴 점검.
+prerequisites: [bloch-theorem, numerical-integration]
+related: [reciprocal-lattice, periodic-boundary-condition]
+applications: [surface-slab-model]
+contrasts: []
+estimatedMinutes: 50
+references:
+  - text: "H. J. Monkhorst & J. D. Pack, Physical Review B 13, 5188 (1976) (브릴루앙 영역 적분의 특수점, 몽크호스트–팩 격자)"
+  - text: "Richard M. Martin, Electronic Structure: Basic Theory and Practical Methods (Cambridge University Press) (브릴루앙 영역 적분, k점 격자, 금속의 번짐)"
+  - text: "Ashcroft & Mermin, Solid State Physics (블로흐 정리와 주기 경계 조건의 k 집합)"
+  - text: "이 페이지의 수치: 이 사이트의 python/expected/k_point_sampling_sampling.txt, python/expected/k_point_sampling_supercell.txt (NumPy, 사슬 매개변수와 격자 상수는 모두 모형 값), 비교 python/expected/bloch_theorem_check.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import samplingExpected from '../../../python/expected/k_point_sampling_sampling.txt?raw';
+import supercellExpected from '../../../python/expected/k_point_sampling_supercell.txt?raw';
+
+export const samplingCode = `import math
+import numpy as np
+
+# 1차원 사슬, 격자 상수 a (길이 단위), 에너지는 |β| 단위. 균일한 k점 N 개: k = 2π m / (N a) (Γ 중심), 가중치는 모두 같음
+alpha, beta = 0.0, -1.0
+
+# (1) 절연체: 이원자 기저, 이웃 사이 결합이 번갈아 β1, β2 (모형 값). 아래 띠 하나가 가득 참 (세포당 전자 2개)
+b1, b2 = -1.2, -0.8
+def lower_band(ka):
+    return -np.abs(b1 + b2 * np.exp(1j * ka))      # E_- = -|β1 + β2 e^{ika}|
+
+def insulator_energy(N):
+    ka = 2 * np.pi * np.arange(N) / N
+    return 2 * np.mean(lower_band(ka))             # 스핀 2, 세포당 에너지
+
+ref_i = insulator_energy(4000)
+print(f"이량화 사슬의 밴드 갭 (ka = π): 2|β1 - β2| = {2 * abs(lower_band(np.pi)):.4f} |β|")
+print()
+
+# (2) 금속: 원자 하나 기저의 E = 2β cos(ka), 세포당 전자 1개 (띠의 절반이 참). T = 0 정확한 값은 4β/π
+ref_m = 4 * beta / np.pi
+def metal_energy(N, sigma):
+    ka = 2 * np.pi * np.arange(N) / N
+    ka = np.where(ka > np.pi, ka - 2 * np.pi, ka)
+    eps = 2 * beta * np.cos(ka)
+    if sigma == 0.0:
+        # 낮은 준위부터 전자를 채움: 스핀 2, 세포당 전자 1개 → 준위 N/2 개 (축퇴 쌍이 걸치면 같은 점유율로 나눔)
+        order = np.argsort(eps, kind="stable")
+        nel = N * 1.0
+        occ = np.zeros(N)
+        e_sorted = eps[order]
+        left = nel
+        i = 0
+        while left > 1e-12:
+            j = i
+            while j + 1 < N and abs(e_sorted[j + 1] - e_sorted[i]) < 1e-12:
+                j += 1
+            g = j - i + 1
+            take = min(2.0 * g, left)
+            occ[order[i:j + 1]] = take / g
+            left -= take
+            i = j + 1
+        return np.sum(occ * eps) / N
+    # 가우스 번짐: f = erfc((ε - μ)/σ) / 2 (0..1), 2 f 개씩 점유, 전자 수를 맞추는 μ 는 이분법
+    f = lambda mu: np.array([0.5 * math.erfc((e - mu) / sigma) for e in eps])
+    lo, hi = -5.0, 5.0
+    for _ in range(200):
+        mu = 0.5 * (lo + hi)
+        if np.sum(2 * f(mu)) / N > 1.0:
+            hi = mu
+        else:
+            lo = mu
+    return np.sum(2 * f(mu) * eps) / N
+
+print("세포당 에너지의 오차 E(N) - E(기준), 단위 |β|   (균일한 k점 N 개)")
+print("  N      절연체(이량화 사슬)   금속, 번짐 없음   금속, σ = 0.2   금속, σ = 0.05")
+refs = {s: metal_energy(4000, s) for s in (0.2, 0.05)}
+for N in [4, 6, 8, 10, 12, 16, 32, 64, 128]:
+    e_i = insulator_energy(N) - ref_i
+    e_0 = metal_energy(N, 0.0) - ref_m
+    e_a = metal_energy(N, 0.2) - refs[0.2]
+    e_b = metal_energy(N, 0.05) - refs[0.05]
+    fmt = lambda e: f"{e:+.1e}" if abs(e) > 1e-10 else " <1e-10 "
+    print(f"{N:4d}      {fmt(e_i)}            {fmt(e_0)}        {fmt(e_a)}      {fmt(e_b)}")
+print(f"기준: 절연체 N = 4000 → {ref_i:.6f},  금속 T = 0 정확값 4β/π = {ref_m:.6f}")
+print(f"번짐이 있는 금속의 N = 4000 값: σ = 0.2 → {refs[0.2]:.6f},  σ = 0.05 → {refs[0.05]:.6f}  (T = 0 값과의 차이 {refs[0.2] - ref_m:+.1e}, {refs[0.05] - ref_m:+.1e})")
+
+# 바꿔 보기
+#   σ = 0.5 로 바꾸면 → N 이 커졌을 때 오차가 가는 값(번짐의 편향)은 어떻게 달라지나요?
+#   b2 = -1.2 로 바꾸면 (밴드 갭이 닫힘) → 절연체 열의 수렴은 어떻게 되나요?
+`;
+
+export const supercellCode = `import numpy as np
+
+# (1) 초세포와 k점: bloch-theorem 본문과 같은 1차원 모형 (V(x) = 2 V1 cos(Gx), a = 4.0 bohr, V1 = 0.05 Ha, 원자 단위)
+a, V1, M = 4.0, 0.05, 10
+G = 2 * np.pi / a
+
+def supercell_band1(s, nk):
+    # 세포 s 개를 묶은 초세포(길이 s a)에서 k' 점 nk 개 (Γ 중심 균일 격자), 낮은 s 개 고유값의 합 / s = 단위 세포당 밴드 1 에너지
+    ms = np.arange(-M * s, M * s + 1)
+    tot = 0.0
+    for j in range(nk):
+        kp = 2 * np.pi * j / (nk * s * a)
+        H = np.diag(0.5 * (kp + ms * G / s) ** 2) + V1 * (np.eye(len(ms), k=s) + np.eye(len(ms), k=-s))
+        tot += np.sum(np.linalg.eigvalsh(H)[:s]) / s
+    return tot / nk
+
+print("초세포 세포 수 s, 초세포 안의 k점 수 nk, 같은 간격의 단위 세포 격자 N = s * nk, 밴드 1 평균 에너지 (Ha)")
+print("  s   nk    N     초세포 계산     단위 세포(s = 1)에서 같은 N")
+for s, nk in [(1, 8), (2, 4), (4, 2), (8, 1), (2, 8), (4, 4)]:
+    print(f"  {s}   {nk:2d}   {s * nk:3d}    {supercell_band1(s, nk):.6f}      {supercell_band1(1, s * nk):.6f}")
+
+# (2) 기약 k점 수: 단순 입방 격자, 입방 점군(48 연산)과 시간 반전. 좌표는 분율(b 단위)의 분자 / (2N)
+def irreducible(N, shifted):
+    pts = set()
+    for i in range(N):
+        for j in range(N):
+            for l in range(N):
+                if shifted:                    # 몽크호스트-팩 형태: (2n - N - 1) / (2N), n = 1..N 중 N 이 짝수이면 Γ 를 지나지 않음
+                    num = [2 * (n + 1) - N - 1 for n in (i, j, l)]
+                else:                          # Γ 중심: m / N
+                    num = [2 * n for n in (i, j, l)]
+                num = [min(x % (2 * N), (-x) % (2 * N)) for x in num]   # 부호와 역격자 벡터 차이를 접음
+                pts.add(tuple(sorted(num)))                              # 축 교환을 접음
+    return len(pts)
+
+print()
+print("  N    전체 N^3   기약 점 (Γ 중심)   기약 점 (이동 격자, 짝수 N 에서 Γ 제외)")
+for N in [2, 4, 6, 8]:
+    print(f" {N:2d}    {N ** 3:5d}        {irreducible(N, False):3d}                {irreducible(N, True):3d}")
+
+# (3) k 간격 기준 격자 크기: N_i = ceil(|b_i| / Δk), |b| = 2π / a (2π 포함 관례, Å^-1)
+dk = 0.3
+print()
+print(f"k 간격 {dk} Å^-1 이하가 되는 한 방향 점 수 (입방 세포):")
+for L in [4.0, 8.0, 16.0]:
+    b = 2 * np.pi / L
+    print(f"  a = {L:4.1f} Å: |b| = {b:.4f} Å^-1 → N = {int(np.ceil(b / dk))}")
+
+# 바꿔 보기
+#   supercell_band1(3, 4) 와 supercell_band1(1, 12) 를 비교하면 → 같은가요?
+#   V1 = 0.5 로 바꿔 (s = 2, nk = 4) 와 (s = 1, nk = 8) 를 비교하면 → 여전히 같은가요?
+`;
+
+## 왜 중요한가
+
+k점 샘플링(k-point sampling)은 [[bloch-theorem|블로흐 정리]]가 주는 파동 벡터 $\mathbf k$에 대한 연속 적분을 $\mathbf k$점 몇 개의 가중합으로 바꾸는 절차입니다. 전자 밀도와 총에너지가 브릴루앙 영역 전체의 적분으로 정의되므로, [[periodic-dft|주기 DFT]] 계산의 정밀도는 [[plane-wave-basis|평면파 기저]]의 차단 에너지와 이 격자 두 가지로 정해집니다. 이 선택은 [[numerical-integration|수치 적분]]의 구적법 선택과 같은 문제이고, 금속과 절연체에서 수렴 양상이 크게 다릅니다.
+
+## 직관으로 이해하기
+
+도시의 평균 기온을 알고 싶은데 측정소를 몇 곳밖에 둘 수 없다고 합시다. 기온이 도시 전체에서 완만하게 변하면 고르게 흩어진 몇 곳의 평균만으로도 충분합니다. 강이나 호수처럼 기온이 갑자기 달라지는 경계가 있으면 그 경계 근처에 측정소가 더 필요합니다. k점은 이 측정소에 해당합니다. 비유와 달리 측정 대상은 도시가 아니라 파동 벡터 공간(브릴루앙 영역)이고, 경계에 해당하는 것이 금속의 페르미 면입니다.
+
+- **부드러운 함수는 균일한 격자로 빠르게 수렴합니다.** 가득 찬 밴드나 빈 밴드만 있는 절연체가 이 경우입니다.
+- **점유가 갑자기 바뀌는 곳이 있으면 느리게 수렴합니다.** 금속은 채워진 상태와 빈 상태의 경계가 밴드를 가로지릅니다.
+- **번짐(smearing)은 그 경계를 일부러 부드럽게 만듭니다.** 대가로 에너지가 번짐의 폭에 따라 달라집니다.
+- **세포가 클수록 k점이 적게 필요합니다.** 실공간 세포가 커지면 브릴루앙 영역이 작아지므로 같은 간격에 점이 적습니다.
+- **대칭이 같은 k점은 한 번만 계산합니다.** 점 수가 크게 줄어듭니다.
+- **분자 하나를 상자에 넣은 계산은 Γ 한 점입니다.** 상자가 충분히 크면 상자 안의 밴드가 거의 평평합니다.
+
+## 수식으로 보기
+
+브릴루앙 영역의 부피는 $\Omega_{\text{BZ}} = (2\pi)^3/\Omega$입니다. 영역 평균을 점 $\mathbf k_i$와 가중치 $w_i$의 합으로 바꿉니다.
+
+$$
+\bar f = \frac{1}{\Omega_{\text{BZ}}}\int_{\text{BZ}} f(\mathbf k)\,d\mathbf k \;\approx\; \sum_i w_i\,f(\mathbf k_i), \qquad \sum_i w_i = 1
+$$
+
+독립 전자 그림에서 스핀 비분극 계의 세포당 밴드 에너지는 $E = 2\sum_n \overline{f_n\varepsilon_n}$(윗줄은 영역 평균)입니다. 점유율 $f_n(\mathbf k)$가 0이나 1로 갑자기 바뀌는 곳이 금속의 페르미 면이고, 여기서 적분이 어려워집니다.
+
+균일 격자는 역격자 벡터 $\mathbf b_j$를 $N_j$ 등분합니다. 가장 단순한 Γ 중심 격자와 몽크호스트–팩의 원래 식은 다음과 같습니다.
+
+$$
+\mathbf k = \sum_j \frac{m_j}{N_j}\,\mathbf b_j \;(m_j = 0,\dots,N_j-1), \qquad \mathbf k = \sum_j \frac{2n_j - N_j - 1}{2N_j}\,\mathbf b_j \;(n_j = 1,\dots,N_j)
+$$
+
+- 앞의 식은 블로흐 정리의 [[periodic-boundary-condition|주기 경계 조건]]에서 세포 $N$개일 때 허용되는 $\mathbf k$ 집합과 같습니다. 균일 격자 $N$점은 결정을 $N$개 세포의 초세포(supercell)로 본 것입니다.
+- 몽크호스트–팩 식은 $N_j$가 홀수이면 Γ를 포함하고 짝수이면 Γ를 지나지 않게 이동한 격자입니다. 프로그램마다 짝수일 때 이동하는지 Γ 중심인지 기본값이 다르므로 문서를 확인해야 합니다.
+- 점 수는 간격으로 정합니다. $N_j = \lceil \lvert\mathbf b_j\rvert/\Delta k\rceil$이고, 2π를 포함한 [[reciprocal-lattice|역격자]] 관례의 $\lvert\mathbf b\rvert = 2\pi/a$입니다. $\Delta k$ = 0.3 Å⁻¹이면 입방 세포 $a$ = 4.0, 8.0, 16.0 Å에서 한 방향 점이 6, 3, 2개입니다{/* src: python/expected/k_point_sampling_supercell.txt (둘째 표 아래 세 줄), 유도 — ceil(1.5708/0.3) = 6, ceil(0.7854/0.3) = 3, ceil(0.3927/0.3) = 2 */}.
+
+수렴의 모습은 [[tight-binding-model|밀착 결합 모형]]의 1차원 사슬로 볼 수 있습니다. 절연체는 이웃 결합이 번갈아 $\beta_1 = -1.2$, $\beta_2 = -0.8$($\lvert\beta\rvert$ 단위)인 이량화 사슬로, 아래쪽 밴드가 가득 찹니다. 밴드 갭은 $2\lvert\beta_1 - \beta_2\rvert$ = 0.8입니다. 금속은 원자당 오비탈 하나이고 세포당 전자 1개인 사슬이며, 0 K의 정확한 에너지는 $4\beta/\pi$ = −1.273240입니다. 세포당 에너지의 오차는 다음과 같습니다{/* src: python/expected/k_point_sampling_sampling.txt (단위 |β|, 기준: 절연체 N = 4000, 금속 4β/π 또는 번짐 N = 4000) */}.
+
+| $N$ | 절연체 | 금속, 번짐 없음 | 금속, $\sigma$ = 0.2 | 금속, $\sigma$ = 0.05 |
+|---|---|---|---|---|
+| 8 | +2.0×10⁻³ | +6.6×10⁻² | +6.3×10⁻² | +6.6×10⁻² |
+| 16 | +2.5×10⁻⁵ | +1.6×10⁻² | +1.3×10⁻² | +1.6×10⁻² |
+| 32 | +1.3×10⁻⁸ | +4.1×10⁻³ | +1.2×10⁻³ | +3.9×10⁻³ |
+| 64 | <10⁻¹⁰ | +1.0×10⁻³ | +6.0×10⁻⁷ | +8.2×10⁻⁴ |
+| 128 | <10⁻¹⁰ | +2.6×10⁻⁴ | <10⁻¹⁰ | +7.4×10⁻⁵ |
+
+{/* src: python/expected/k_point_sampling_sampling.txt */}
+
+이 모형에서 절연체의 오차는 $N$이 두 배가 될 때마다 급격히 줄어 $N$ = 32에서 1.3×10⁻⁸입니다. 번짐 없는 금속은 64에서 128로 갈 때 1.0×10⁻³에서 2.6×10⁻⁴로 약 4분의 1이 되어 $1/N^2$에 가깝게 느리게 줄어듭니다. 가우스 번짐 $\sigma$ = 0.2는 $N$ = 128에서 오차가 10⁻¹⁰ 아래이지만, 수렴한 값 자체가 0 K의 값보다 +3.2×10⁻³ 높습니다. $\sigma$ = 0.05는 편향이 +2.0×10⁻⁴이고 수렴이 느립니다. 편향이 $\sigma$를 4배 줄일 때 16배 줄어든 것은 이 모형에서 편향이 $\sigma^2$에 비례하는 모습과 맞습니다{/* src: python/expected/k_point_sampling_sampling.txt (마지막 줄: σ = 0.2 → +3.2e-03, σ = 0.05 → +2.0e-04, 비 16 = (0.2/0.05)^2) */}.
+
+<Deeper level={3} title="균일 격자의 오차는 실공간에서 N개 세포 떨어진 항이다">
+
+1. 1차원에서 적분할 함수 $g(k) = f(k)\varepsilon(k)$는 $k$의 주기 함수여서 $g(k) = \sum_R \hat g_R e^{ikRa}$로 쓸 수 있습니다. $\hat g_R$은 $R$개 세포 떨어진 오비탈 사이의 결합(밀착 결합 모형의 $\beta$와 같은 종류)에 해당합니다.
+2. 영역 평균은 $\hat g_0$입니다. $N$개 균일한 점의 평균은 $R$이 $N$의 정수배인 항을 모두 더해 $\sum_j \hat g_{jN}$이 됩니다. 나머지 $R$의 항은 위상이 서로 상쇄합니다.
+3. 따라서 오차는 $\sum_{j\ne0}\hat g_{jN}$이고, $N$개 세포 이상 떨어진 성분만 남습니다.
+4. 가득 찬 밴드만 있는 절연체에서는 $\hat g_R$이 $R$에 따라 지수적으로 줄어 오차도 지수적으로 줄어듭니다. 점유가 갑자기 바뀌는 금속에서는 $\hat g_R$이 거듭제곱으로 줄어 느립니다{/* src: 교재 일반 결과 — 균일 격자 적분의 푸리에 해석, 이 사이트의 출력은 1차원 모형 하나의 사례 */}.
+
+</Deeper>
+
+## 직접 해 보기
+
+위젯 대신 NumPy로 위 표를 만들어 봅니다. **실행**을 누르고 세 가지를 보세요. 첫째, 첫 줄에 이량화 사슬의 밴드 갭이 0.8000으로 나옵니다. 둘째, 절연체 열은 $N$ = 4에서 3.3×10⁻²이고 $N$ = 32에서 1.3×10⁻⁸까지 내려갑니다. 셋째, 금속의 번짐 없음 열은 $N$ = 6에서 부호가 −6.0×10⁻²로 바뀌는 등 $N$ 값에 따라 오차가 들쭉날쭉합니다{/* src: python/expected/k_point_sampling_sampling.txt (N = 4 +2.7e-01, N = 6 −6.0e-02, N = 8 +6.6e-02) */}. 페르미 준위가 격자점 사이의 어디에 놓이는지가 $N$마다 달라서인 것으로 볼 수 있습니다. 주석대로 $\beta_2$를 −1.2로 바꾸어 밴드 갭을 닫고 절연체 열이 어떻게 변하는지 예측해 보세요.
+
+<PyRunner client:visible code={samplingCode} expected={samplingExpected} title="절연체와 금속의 k점 수렴, 번짐" />
+
+## 코드로 확인하기
+
+둘째 코드는 세 가지를 확인합니다. 먼저 블로흐 정리 본문의 1차원 모형(격자 상수 4.0 bohr, $V_1$ = 0.05 Ha)에서 세포 $s$개를 묶은 초세포로 계산해도, 점 수가 $N = s \times n_k$로 같으면 단위 세포의 $N$점 격자와 첫째 밴드 평균 에너지가 같습니다. $N$ = 8이면 $s$ = 1, 2, 4, 8 모두 0.094460 Ha이고, $N$ = 16이면 0.093927 Ha로 블로흐 정리 본문의 표와 같은 값입니다{/* src: python/expected/k_point_sampling_supercell.txt; 비교 python/expected/bloch_theorem_check.txt (N = 8: 0.094460, N = 16: 0.093927) */}. 이 모형은 첫째 밴드와 둘째 밴드 사이에 갭이 있어 초세포의 낮은 $s$개 고유값이 단위 세포의 첫째 밴드에 대응합니다. 초세포를 키운 만큼 k점을 줄여야 같은 표본이 된다는 뜻입니다.
+
+둘째로 단순 입방 격자의 기약 k점 수를 셉니다. $N$ = 2, 4, 6, 8에서 전체 $N^3$ = 8, 64, 216, 512점이 Γ 중심 격자에서는 4, 10, 20, 35점, 이동한 격자에서는 1, 4, 10, 20점으로 줄어듭니다{/* src: python/expected/k_point_sampling_supercell.txt (입방 점군 48 연산과 시간 반전을 쓴 셈) */}. 원자 배치가 입방 대칭일 때의 값이고, 대칭이 낮은 계에서는 기약 점이 더 많습니다. 주석대로 $V_1$ = 0.5로 바꿔도 $(s, n_k) = (2, 4)$와 $(1, 8)$이 같은지 확인해 보세요.
+
+<PyRunner client:visible code={supercellCode} expected={supercellExpected} title="초세포와 k점의 관계, 기약 k점 수" />
+
+## 계산화학 실무에서는
+
+주기 DFT 계산에서는 차단 에너지를 먼저 정한 뒤 k 격자를 한 방향씩 늘려 가며 구하려는 양(에너지 차, 격자 상수 등)이 허용 오차 안에서 변하지 않을 때까지 올립니다. 허용 오차는 목적에 따라 사용자가 정합니다. 점 수를 정하는 기준으로는 점 수 자체보다 k 간격을 쓰는 것이 세포가 달라도 비교하기 쉽습니다. 금속에는 번짐 방법(페르미–디랙, 가우스, 메트페셀–팍스톤 등)과 폭을 함께 기록합니다. [[surface-slab-model|표면 슬랩 모형]]은 진공 방향 점을 1개로 두고 면 안쪽 점만 늘립니다. [[band-structure|밴드 구조]]는 균일 격자가 아니라 고대칭 경로를 따라 별도의 계산으로 그립니다.
+
+**언제 실패하는가, 한계.**
+
+- **금속과 작은 갭 계**: 번짐이 없으면 수렴이 느리고, 갭이 작을수록 절연체의 지수 감소도 느려집니다{/* src: 교재 일반 결과, 이 사이트의 출력은 갭 하나(0.8 |β|)만 확인 */}.
+- **번짐의 편향**: 번짐을 쓴 에너지는 번짐 폭에 의존하고, 폭이 크면 위 표처럼 0 K 값에서 벗어납니다. 번짐 폭을 줄이며 확인하거나 외삽해야 합니다.
+- **대칭 가정**: 자성 배열이나 원자 변위가 대칭을 낮추면 기약 점이 늘어납니다. 프로그램이 대칭을 잘못 인식하면 점 수가 어긋납니다.
+- **격자 이동의 기본값**: 짝수 격자에서 Γ를 포함하는지가 프로그램마다 달라, 같은 이름의 격자라도 점이 다를 수 있습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="절연체나 반도체는 Γ점 하나로 충분하다">
+1차원 이량화 사슬(밴드 갭 0.8 $\lvert\beta\rvert$)에서도 $N$ = 4의 오차가 3.3×10⁻², $N$ = 16의 오차가 2.5×10⁻⁵이고 $N$ = 32에서야 10⁻⁸ 수준입니다. 절연체는 금속보다 빨리 수렴할 뿐입니다. Γ 하나가 충분한 것은 세포가 충분히 커서 브릴루앙 영역이 아주 작을 때입니다.
+</Callout>
+
+<Callout type="misconception" title="세포를 키워도 k점은 같은 수가 필요하다">
+초세포를 키우면 브릴루앙 영역이 접혀 작아지므로, 같은 k 간격이면 점이 줄어듭니다. 위 출력에서 8세포 초세포의 Γ 한 점($s = 8$, $n_k = 1$)은 단위 세포 8점 격자와 같은 0.094460 Ha입니다. 점 수를 그대로 쓰면 필요 이상으로 촘촘한 격자가 됩니다.
+</Callout>
+
+<Callout type="misconception" title="번짐 폭을 크게 잡으면 수렴이 빠르니 좋다">
+위 표에서 $\sigma$ = 0.2는 $N$ = 64에서 오차가 6.0×10⁻⁷로 빠르게 수렴하지만, 수렴한 값이 0 K의 정확값보다 +3.2×10⁻³ 높습니다. 폭을 4분의 1로 줄인 $\sigma$ = 0.05는 편향이 +2.0×10⁻⁴이지만 $N$ = 128에서도 오차가 7.4×10⁻⁵입니다. 수렴 속도와 편향이 맞바뀌므로 폭을 바꿔 가며 확인해야 합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="입방 세포 a = 8.0 Å에서 2π를 포함한 |b| = 0.7854 Å⁻¹입니다. k 간격을 0.2 Å⁻¹ 이하로 하려면 한 방향 점은 최소 몇 개인가요?"
+  options={['3개', '4개', '8개', '2개']}
+  answer={1}
+  explanation="N = ceil(|b|/Δk) = ceil(0.7854/0.2) = ceil(3.93) = 4입니다. 3개이면 간격이 0.7854/3 = 0.262 Å⁻¹로 기준을 넘습니다. 8개는 a 값을 점 수로 착각한 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="몽크호스트–팩의 원래 식 (2n − N − 1)/(2N), n = 1..N에서 N = 4일 때 한 방향 분율 좌표는?"
+  options={['0, 1/4, 1/2, 3/4', '1/8, 3/8, 5/8, 7/8', '0, ±1/4, 1/2', '−3/8, −1/8, 1/8, 3/8']}
+  answer={3}
+  explanation="(2n − 5)/8에서 n = 1, 2, 3, 4이면 −3/8, −1/8, 1/8, 3/8입니다. N이 짝수이므로 Γ(0)가 없습니다. 첫째와 셋째 보기는 Γ를 포함하는 Γ 중심 격자의 좌표입니다."
+/>
+
+<Quiz
+  client:visible
+  question="블로흐 정리 본문의 1차원 모형에서 세포 4개짜리 초세포(s = 4)에 k점 2개(n_k = 2)를 썼습니다. 단위 세포의 균일 격자 몇 점과 같은 첫째 밴드 평균 에너지를 주나요?"
+  options={['2점', '4점', '8점', '16점']}
+  answer={2}
+  explanation="N = s × n_k = 4 × 2 = 8점입니다. 출력에서 (s, n_k) = (4, 2)와 (1, 8)이 모두 0.094460 Ha입니다. 2점은 n_k만 본 값이고 16점은 (4, 4)에 해당합니다."
+/>
+
+<Quiz
+  client:visible
+  question="번짐 σ = 0.2의 금속 계산이 N = 128에서 오차 10⁻¹⁰ 아래로 수렴했는데, 0 K 정확값 −1.273240과는 +3.2×10⁻³만큼 다릅니다. 가장 알맞은 설명은?"
+  options={['번짐을 넣은 계산이 수렴한 값은 번짐 폭에 의존해서 0 K 값에서 벗어나 있다', 'k점이 더 필요하다', '금속은 번짐 없이도 같은 값에 수렴한다', '프로그램의 버그이다']}
+  answer={0}
+  explanation="오차 열은 같은 번짐의 N = 4000 값에 대한 것이므로 N에 대해서는 수렴했지만, 그 값은 σ에 따라 달라지는 번짐 계산의 값이어서 0 K 값과 +3.2×10⁻³ 차이가 납니다. σ = 0.05에서 +2.0×10⁻⁴로 줄어드는 것이 증거입니다. k점을 늘려도 이 편향은 없어지지 않습니다."
+/>

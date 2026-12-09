@@ -3,7 +3,7 @@
 
 Evidence for the substituent-effect page.
 Run without arguments:  python scripts/examples/substituent_effect_acetic_acids.py
-Output -> python/expected/substituent_effect_acetic_acids.txt   (about 15 min, single thread)
+Output -> python/expected/substituent_effect_acetic_acids.txt   (about 25 min CPU, single thread)
 
 Level: B3LYP/6-31+G(d), grid level 3, density fitting (RI-JK, PySCF default auxiliary basis), closed shell,
 acid HA charge 0, anion A- charge -1. Same functional/basis as scripts/examples/acid_base_chemistry_deprotonation.py

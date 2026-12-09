@@ -1,0 +1,6 @@
+서열: LYS ASP HIP GLU HID ARG ALA HIS
+그대로 세면: 순전하 +1(모르는 잔기는 세지 못함), 이름 표에 없는 잔기: ['HIS']  -> 사람이 His 의 상태를 정해야 합니다
+His 를 HIE 로 정하면: 순전하 +1, 모르는 이름 []
+CHARMM 형 이름: LYS ASP HSP GLU HSD ARG ALA HSE -> 순전하 +1
+AMBER 형 이름표로 CHARMM 형 이름을 읽으면: ['HSP', 'HSD', 'HSE']
+상자를 중성으로 만들 음이온 수: 1

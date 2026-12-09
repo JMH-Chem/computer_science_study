@@ -1,0 +1,26 @@
+B3LYP/6-31+G(d) (density fitting), PySCF 2.15.1, closed shell; HA charge 0, A- charge -1; gas-phase geometries optimized with geomeTRIC
+dE = E(A-) - E(HA), electronic only (no ZPE, no thermal, no entropy); water = IEF-PCM single point at the gas geometry
+
+[acid conformers]  dihedral X-C-C=O of the optimized acid (first atom of X)
+  CH3COOH       syn    E =    -229.092600 Ha   X-C-C=O =    -0.0 deg
+  FCH2COOH      syn    E =    -328.320067 Ha   X-C-C=O =    -0.0 deg
+  FCH2COOH      anti   E =    -328.320132 Ha   X-C-C=O =   180.0 deg
+    -> lower: anti
+  ClCH2COOH     syn    E =    -688.674686 Ha   X-C-C=O =    -0.0 deg
+  ClCH2COOH     anti   E =    -688.674376 Ha   X-C-C=O =   180.0 deg
+    -> lower: syn
+  NCCH2COOH     syn    E =    -321.322331 Ha   X-C-C=O =     0.0 deg
+  NCCH2COOH     anti   E =    -321.322290 Ha   X-C-C=O =   180.0 deg
+    -> lower: syn
+  ClCH2CH2COOH  anti   E =    -727.996221 Ha   X-C-C=O =  -180.0 deg
+
+acid HA             E(HA)/Ha      E(A-)/Ha   dE gas  ddE gas   dE PCM  ddE PCM   (kcal/mol)
+CH3COOH          -229.092600   -228.535742    349.4      0.0    288.7      0.0
+FCH2COOH         -328.320132   -327.781545    338.0    -11.5    281.7     -7.0
+ClCH2COOH        -688.674686   -688.140418    335.3    -14.2    282.1     -6.6
+NCCH2COOH        -321.322331   -320.796192    330.2    -19.3    281.3     -7.4
+ClCH2CH2COOH     -727.996221   -727.459145    337.0    -12.4    285.4     -3.3
+
+least-squares line through the origin: ddE(PCM) = 0.416 x ddE(gas),  correlation r = 0.879
+ddE / (RT ln 10) with RT ln 10 = 1.364 kcal/mol (only if ZPE/thermal terms cancel):
+  CH3COOH gas +0.0 / PCM +0.0,  FCH2COOH gas -8.4 / PCM -5.1,  ClCH2COOH gas -10.4 / PCM -4.8,  NCCH2COOH gas -14.1 / PCM -5.4,  ClCH2CH2COOH gas -9.1 / PCM -2.4

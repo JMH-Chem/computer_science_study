@@ -105,7 +105,7 @@ for V1 in [0.05, 0.2, 0.5, 1.0]:
 
 ## 왜 중요한가
 
-밀착 결합 모형(tight-binding model)은 결정 속 전자의 상태를 각 원자에 붙은 오비탈의 선형 결합으로 쓰는 모형입니다. [[huckel-theory|휘켈 이론]]이 분자 하나에서 하던 일을 끝없이 반복되는 격자로 옮긴 것이어서, 원자 사이의 결합 하나가 밴드(band)의 폭이 되고 원자 종류의 차이가 밴드 갭(band gap)이 되는 과정을 손으로 따라갈 수 있습니다. [[bloch-theorem|블로흐 정리]]가 주는 파동 벡터 $k$를 이름표로 쓰기 때문에, 오비탈이 에너지 밴드로 바뀌는 첫 모형입니다. 결과는 [[band-structure|밴드 구조]]를 읽는 감각의 바탕이고, [[semiempirical-method|반경험적 방법]]의 확장 휘켈이나 DFTB 같은 방법도 이 틀에 서 있습니다.
+밀착 결합 모형(tight-binding model)은 결정 속 전자의 상태를 각 원자에 붙은 오비탈의 선형 결합([[lcao-molecular-orbitals|LCAO]])으로 쓰는 모형입니다. [[huckel-theory|휘켈 이론]]이 분자 하나에서 하던 일을 끝없이 반복되는 격자로 옮긴 것이어서, 원자 사이의 결합 하나가 밴드(band)의 폭이 되고 원자 종류의 차이가 밴드 갭(band gap)이 되는 과정을 손으로 따라갈 수 있습니다. [[bloch-theorem|블로흐 정리]]가 주는 파동 벡터 $k$를 이름표로 쓰기 때문에, 오비탈이 에너지 밴드로 바뀌는 첫 모형입니다. 결과는 [[band-structure|밴드 구조]]를 읽는 감각의 바탕이고, [[semiempirical-method|반경험적 방법]]의 확장 휘켈이나 DFTB 같은 방법도 이 틀에 서 있습니다.
 
 ## 직관으로 이해하기
 
@@ -135,13 +135,13 @@ $$
 E_{\pm}(k) = \alpha \pm \sqrt{\Delta^2 + 4\beta^2\cos^2(ka/2)}
 $$
 
-$ka = \pi$에서 두 밴드의 간격이 $2\Delta$로 가장 좁고, 이것이 밴드 갭입니다. $\Delta = 0$이면 갭이 닫히고 원자 간격 $a/2$인 단일 사슬의 밴드를 접어 놓은 모양이 됩니다. 이웃 결합이 번갈아 $\beta_1$, $\beta_2$(같은 부호)인 사슬에서는 $E_{\pm} = \alpha \pm\lvert\beta_1 + \beta_2 e^{ika}\rvert$이므로 $ka=\pi$의 갭이 $2\lvert\beta_1 - \beta_2\rvert$입니다. 자리 에너지가 같아도 결합이 번갈아 다르면 갭이 열립니다{/* src: 유도 — |β1 + β2 e^{iπ}| = |β1 − β2| */}.
+$ka = \pi$(브릴루앙 영역의 경계)에서 두 밴드의 간격이 $2\Delta$로 가장 좁고, 이것이 밴드 갭입니다. $\Delta = 0$이면 갭이 닫히고 원자 간격 $a/2$인 단일 사슬의 밴드를 접어 놓은 모양이 됩니다. 이웃 결합이 번갈아 $\beta_1$, $\beta_2$(같은 부호)인 사슬에서는 $E_{\pm} = \alpha \pm\lvert\beta_1 + \beta_2 e^{ika}\rvert$이므로 $ka=\pi$의 갭이 $2\lvert\beta_1 - \beta_2\rvert$입니다. 자리 에너지가 같아도 결합이 번갈아 다르면 갭이 열립니다{/* src: 유도 — |β1 + β2 e^{iπ}| = |β1 − β2| */}.
 
-그래핀(graphene)은 같은 원자 둘이 벌집 격자 한 세포를 이루는 2원자 기저입니다. 최근접 이웃 $\pi$ 오비탈만 쓰는 이 모형에서는 두 밴드가 브릴루앙 영역의 모서리인 K점에서 만난다는 결과가 나옵니다{/* src: 교재 일반 결과(최근접 이웃 π 모형), 이 사이트에서는 계산하지 않음 */}.
+그래핀(graphene)은 같은 원자 둘이 벌집 격자 한 세포를 이루는 2원자 기저입니다. 최근접 이웃 $\pi$ 오비탈만 쓰는 이 모형에서는 두 밴드가 [[reciprocal-lattice|브릴루앙 영역]]의 모서리인 K점에서 만난다는 결과가 나옵니다{/* src: 교재 일반 결과(최근접 이웃 π 모형), 이 사이트에서는 계산하지 않음 */}.
 
 <Deeper level={2} title="블로흐 합으로 E(k) 유도하기">
 
-1. 원자 $n$의 오비탈을 $\lvert n\rangle$이라 하고, 블로흐 합 $\lvert k\rangle = N^{-1/2}\sum_n e^{ikna}\lvert n\rangle$을 만듭니다. 한 칸 이동하면 $e^{ika}$만 곱해지므로 [[bloch-theorem|블로흐 정리]]의 조건을 만족합니다.
+1. 원자 $n$의 오비탈을 $\lvert n\rangle$이라 하고, 블로흐 합 $\lvert k\rangle = N^{-1/2}\sum_n e^{ikna}\lvert n\rangle$을 만듭니다. 한 칸 이동하면 $e^{ika}$만 곱해지므로 블로흐 정리의 조건을 만족합니다.
 2. 겹침을 무시하면 $\langle n\vert m\rangle = \delta_{nm}$이므로 $\lvert k\rangle$는 규격화되어 있고, $H_{nn} = \alpha$, $H_{n,n\pm1} = \beta$, 그 밖은 0입니다.
 3. $\langle k\vert H\vert k\rangle = N^{-1}\sum_{n,m} e^{ik(m-n)a}H_{nm} = \alpha + \beta(e^{ika} + e^{-ika}) = \alpha + 2\beta\cos ka$입니다.
 4. 같은 $k$를 가진 블로흐 합은 이것 하나뿐이어서(오비탈이 원자당 하나이므로) $\lvert k\rangle$가 이미 고유 상태이고, 계산한 값이 곧 고유값입니다.

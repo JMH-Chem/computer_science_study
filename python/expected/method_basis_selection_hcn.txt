@@ -1,0 +1,28 @@
+HCN -> HNC, PySCF 2.15.1, neutral singlets (charge 0, spin 0), single thread
+dE = E(HNC) - E(HCN), electronic energy only (no ZPE), kcal/mol; correlated methods freeze C 1s and N 1s
+B3LYP grid level 4; structures optimized with geomeTRIC from linear guesses
+
+[1] B3LYP geometries (Angstrom)
+level               molecule   r(H-X)    r(C-N)
+B3LYP/6-31G(d)     HCN        1.0702    1.1570
+B3LYP/6-31G(d)     HNC        1.0002    1.1766
+B3LYP/cc-pVTZ      HCN        1.0653    1.1463
+B3LYP/cc-pVTZ      HNC        0.9964    1.1646
+
+[2] single points on the B3LYP/6-31G(d) structures: dE / kcal/mol
+basis      n_AO(HCN)      HF    B3LYP      MP2   CCSD(T)
+cc-pVDZ        33     10.964   15.022   18.628   15.633   (wall     9 s)
+cc-pVTZ        74     10.171   14.267   17.830   14.926   (wall    32 s)
+cc-pVQZ       140     10.046   14.103   17.743   14.858   (wall   218 s)
+
+[3] geometry level: CCSD(T)/cc-pVTZ single point on two sets of B3LYP structures
+  CCSD(T)/cc-pVTZ // B3LYP/6-31G(d):   14.926
+  CCSD(T)/cc-pVTZ // B3LYP/cc-pVTZ:    14.819
+  difference:                           -0.107
+
+[4] CCSD(T) basis set extrapolation on the B3LYP/6-31G(d) structures
+  HF part (cc-pVQZ):                    10.046
+  correlation part: cc-pVDZ   4.669  cc-pVTZ   4.755  cc-pVQZ   4.813
+  CCSD(T)/CBS(T/Q) // B3LYP/6-31G(d):   14.900
+
+total wall time 335 s (single thread)

@@ -1,0 +1,15 @@
+1) 기저를 바꿀 때와 방법을 바꿀 때 dE 가 움직이는 폭
+   HF       DZ->QZ 변화 -0.918   QZ 값 − 최선 추정 -4.854
+   B3LYP    DZ->QZ 변화 -0.919   QZ 값 − 최선 추정 -0.797
+   MP2      DZ->QZ 변화 -0.885   QZ 값 − 최선 추정 +2.843
+   CCSD(T)  DZ->QZ 변화 -0.775   QZ 값 − 최선 추정 -0.042
+   cc-pVQZ 에서 네 방법의 폭: 10.046 ~ 17.743 (7.697)
+
+2) 덧셈 보정 추정과 CCSD(T)/cc-pVQZ 직접 계산의 비교
+   CCSD(T)/cc-pVDZ + MP2(QZ − DZ) =  14.748   (직접 14.858, 차 -0.110)
+   CCSD(T)/cc-pVTZ + MP2(QZ − TZ) =  14.839   (직접 14.858, 차 -0.019)
+
+3) 형식적 비용 비 (DZ = 1)
+   HF       n^4: cc-pVDZ          1  cc-pVTZ         25  cc-pVQZ        324
+   MP2      n^5: cc-pVDZ          1  cc-pVTZ         57  cc-pVQZ       1374
+   CCSD(T)  n^7: cc-pVDZ          1  cc-pVTZ        285  cc-pVQZ      24734

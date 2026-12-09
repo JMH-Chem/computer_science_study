@@ -1,0 +1,258 @@
+---
+title: 정량적 구조–활성 관계(QSAR)
+titleEn: Quantitative structure–activity relationship (QSAR)
+aliases: [QSAR, QSPR, 정량적 구조 활성 관계, 정량적 구조–물성 관계, 구조–활성 관계, 활성 절벽, 적용 영역, 레버리지, structure-activity relationship, SAR, quantitative structure-property relationship, activity cliff, applicability domain, leverage, Hansch analysis]
+level: 3
+tracks: [data-ml, biomolecular]
+summary: 분자 기술자와 활성·물성 사이의 통계 모델을 만들어 새 분자의 성질을 예측한다.
+prerequisites: [molecular-fingerprint, model-validation]
+related: [gaussian-process-regression, substituent-effect, neural-network]
+applications: [high-throughput-screening]
+contrasts: [protein-ligand-binding]
+estimatedMinutes: 55
+references:
+  - text: "Hansch & Fujita, Journal of the American Chemical Society 86, 1616 (1964) (ρ–σ–π 분석: 소수성·전자 효과 상수로 활성을 맞추는 방법)"
+  - text: "Leach & Gillet, An Introduction to Chemoinformatics (QSAR 모형의 구성, 기술자 선택, 검증)"
+  - text: "Maggiora, Journal of Medicinal Chemistry 49, 6656 (2006) (이상점과 활성 절벽: QSAR이 자주 실망시키는 까닭)"
+  - text: "Hastie, Tibshirani & Friedman, The Elements of Statistical Learning, 3장 (선형 회귀와 규제), 7장 (모형 평가와 선택)"
+  - text: "이 페이지의 코드 출력: python/expected/quantitative_structure_activity_relationship_domain.txt, python/expected/quantitative_structure_activity_relationship_cliff.txt (모두 시드를 고정한 합성(모형) 자료이며 실제 분자와 실험 활성값이 아님)"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import domainExpected from '../../../python/expected/quantitative_structure_activity_relationship_domain.txt?raw';
+import cliffExpected from '../../../python/expected/quantitative_structure_activity_relationship_cliff.txt?raw';
+
+export const domainCode = `import numpy as np
+
+# 합성(모형) 자료: 실제 분자도 실험 활성값도 아닙니다.
+# 기술자 d1(소수성 비슷한 양), d2, d3. 활성은 d1에 대해 포화하는 S자 곡선 + d2, d3의 선형 항 + 잡음입니다.
+def activity(d, rng=None, noise=0.3):
+    y = 4.0 / (1.0 + np.exp(-1.5 * (d[:, 0] - 2.0))) + 0.8 * d[:, 1] - 0.3 * d[:, 2]
+    return y if rng is None else y + rng.normal(0.0, noise, len(y))
+
+def sample(rng, n, lo, hi):
+    d = rng.normal(size=(n, 3))
+    d[:, 0] = rng.uniform(lo, hi, n)
+    return d
+
+def krr_fit(d, y, ell=1.5, lam=0.1):
+    """RBF 핵 릿지 회귀. 기술자는 훈련 평균과 표준 편차로 표준화합니다."""
+    mu, sd = d.mean(0), d.std(0)
+    z = (d - mu) / sd
+    K = np.exp(-0.5 * ((z[:, None, :] - z[None, :, :]) ** 2).sum(-1) / ell ** 2)
+    alpha = np.linalg.solve(K + lam * np.eye(len(z)), y - y.mean())
+    def predict(dn):
+        zn = (dn - mu) / sd
+        Kn = np.exp(-0.5 * ((zn[:, None, :] - z[None, :, :]) ** 2).sum(-1) / ell ** 2)
+        return y.mean() + Kn @ alpha
+    return predict
+
+rmse = lambda a, b: np.sqrt(np.mean((a - b) ** 2))
+one = lambda d: np.column_stack([np.ones(len(d)), d])      # 절편 열을 붙인 설계 행렬
+
+# 0) 본문의 손 계산 예: 훈련 x = 0, 1, 2, 3 (n = 4), 직선 모형(열 2개)의 지렛대 값
+xt = np.array([0.0, 1.0, 2.0, 3.0])
+Xt = np.column_stack([np.ones(4), xt])
+print(f"손 계산: h* = 3 * 2 / 4 = {3 * 2 / 4:.2f}")
+for xs in [1.5, 0.0, 4.0, 5.0]:
+    v = np.array([1.0, xs])
+    print(f"  x* = {xs:.1f}: h = {v @ np.linalg.inv(Xt.T @ Xt) @ v:.2f}")
+
+# 1) 선형 모형과 커널 릿지, 적용 영역 안과 밖 (시드 5개)
+print()
+print("시드  영역 안 비율 | 선형 모형 RMSE: 안     밖 | 커널 릿지 RMSE: 안     밖")
+res = []
+for seed in range(5):
+    rng = np.random.default_rng(seed)
+    dtr = sample(rng, 80, 0.0, 4.0)                    # 훈련 80개: d1은 0-4 구간
+    ytr = activity(dtr, rng)
+    dte = sample(rng, 400, -2.0, 7.0)                  # 시험 400개: d1이 -2-7로 훈련 구간 밖까지 퍼짐
+    yte = activity(dte)                                # 잡음 없는 참값과 비교
+    X = one(dtr)
+    hstar = 3 * X.shape[1] / len(dtr)                  # 윌리엄스 도표에서 쓰는 관례적 문턱 3(p+1)/n
+    h = np.einsum("ij,jk,ik->i", one(dte), np.linalg.inv(X.T @ X), one(dte))     # 지렛대 값
+    inside = h <= hstar
+    w = np.linalg.lstsq(X, ytr, rcond=None)[0]
+    p_lin, p_krr = one(dte) @ w, krr_fit(dtr, ytr)(dte)
+    r = [inside.mean(), rmse(p_lin[inside], yte[inside]), rmse(p_lin[~inside], yte[~inside]),
+         rmse(p_krr[inside], yte[inside]), rmse(p_krr[~inside], yte[~inside])]
+    res.append(r)
+    print(f"{seed:4d}  {r[0]:10.2f}  | {r[1]:16.3f} {r[2]:6.3f} | {r[3]:16.3f} {r[4]:6.3f}")
+m = np.mean(res, axis=0)
+print(f"평균  {m[0]:10.2f}  | {m[1]:16.3f} {m[2]:6.3f} | {m[3]:16.3f} {m[4]:6.3f}")
+print(f"(지렛대 문턱 h* = 3(p+1)/n = {hstar:.3f}, 훈련 {len(dtr)}개, 훈련 잡음의 표준 편차 0.3)")
+
+# 바꿔 보기
+#   훈련 개수 80을 20으로 줄이면 안과 밖의 RMSE는 어떻게 되나요? 영역 안 비율은요?
+#   krr_fit의 ell=1.5를 0.3이나 5.0으로 바꾸면 안쪽 RMSE는?
+#   sample(rng, 400, -2.0, 7.0)을 (0.0, 4.0)으로 바꾸면 영역 밖 쌍이 사라지나요?
+`;
+
+export const cliffCode = `import numpy as np
+
+# 합성(모형) 자료: 128비트 지문을 가진 가상의 분자 계열 6개(각 40개). 실제 분자가 아닙니다.
+# 활성 = 비트마다 작은 기여(-0.1 ~ +0.1)의 합 + (7번 비트가 켜져 있으면 +3.0) + 잡음.
+# 7번 비트는 "활성에 결정적인 작용기" 하나를 흉내 내며, 분자의 10 %에만 있습니다. 절벽을 일부러 심은 자료입니다.
+rng = np.random.default_rng(3)
+n_bits, n_fam, per = 128, 6, 40
+w = rng.uniform(-0.1, 0.1, n_bits)
+w[7] = 0.0
+fps = []
+for f in range(n_fam):
+    base = rng.random(n_bits) < 0.3                    # 계열의 공통 골격에 해당하는 비트 패턴
+    base[7] = False
+    for _ in range(per):
+        x = base.copy()
+        flip = rng.choice(np.delete(np.arange(n_bits), 7), 3, replace=False)    # 곁가지 비트 3개를 뒤집음
+        x[flip] = ~x[flip]
+        x[7] = rng.random() < 0.1                      # 결정적 작용기는 10 %의 분자에만 있음
+        fps.append(x)
+X = np.array(fps)
+y = X @ w + 3.0 * X[:, 7] + rng.normal(0.0, 0.1, len(X))
+
+inter = X.astype(int) @ X.astype(int).T
+union = X.sum(1)[:, None] + X.sum(1)[None, :] - inter
+T = inter / union                                      # 타니모토 유사도
+iu = np.triu_indices(len(X), 1)
+t, dy = T[iu], np.abs(y[:, None] - y[None, :])[iu]
+differ7 = (X[:, 7][:, None] != X[:, 7][None, :])[iu]
+
+print(f"분자 {len(X)}개, 전체 쌍 {len(t)}개")
+for lo, hi in [(0.0, 0.8), (0.8, 1.01)]:
+    s = (t >= lo) & (t < hi)
+    print(f"  타니모토 {lo:.1f}-{min(hi, 1.0):.1f}: 쌍 {s.sum():5d}개, |Δ활성| 중앙값 {np.median(dy[s]):.2f}, 2.0 초과 비율 {np.mean(dy[s] > 2.0):.2f}")
+hi = t >= 0.8
+print(f"유사도 0.8 이상 쌍 중 7번 비트가 같은 쌍 {np.sum(hi & ~differ7)}개: |Δ활성| 중앙값 {np.median(dy[hi & ~differ7]):.2f}")
+print(f"유사도 0.8 이상 쌍 중 7번 비트가 다른 쌍 {np.sum(hi & differ7)}개: |Δ활성| 중앙값 {np.median(dy[hi & differ7]):.2f}")
+
+# 가장 닮은 다른 분자의 활성으로 예측(1-최근접 이웃, 자기 자신 제외)했을 때의 오차
+T2 = T.copy(); np.fill_diagonal(T2, -1.0)
+err = np.abs(y[np.argmax(T2, axis=1)] - y)
+print()
+print(f"최근접 이웃 예측 {len(y)}개: MAE {err.mean():.2f}, RMSE {np.sqrt(np.mean(err ** 2)):.2f}, 최대 오차 {err.max():.2f}, 오차 1.0 초과 {np.sum(err > 1.0)}개")
+
+# 바꿔 보기
+#   0.1을 0.5나 0.02로 바꾸면 절벽 쌍의 비율과 MAE, RMSE의 차이는 어떻게 달라지나요?
+#   3.0을 0.5로 줄이면(작용기의 효과가 작아지면) 절벽 쌍은 어떻게 되나요?
+#   rng = np.random.default_rng(3)의 시드를 바꿔도 결론이 같은지 확인해 보세요.
+`;
+
+## 왜 중요한가
+
+정량적 구조–활성 관계(quantitative structure–activity relationship, QSAR)는 분자 구조에서 얻은 수치(기술자, descriptor)와 활성이나 물성 사이를 통계 모형으로 잇는 일입니다. 합성하거나 측정하기 전에 후보 분자의 용해도, 독성, 결합 세기를 예측해 어느 분자를 먼저 만들지 고르는 데 쓰이며, [[drug-design-workflow|신약 설계]]의 앞단이 됩니다. 분자를 수치로 바꾸는 방법은 [[molecular-fingerprint|분자 지문]]이, 모형은 [[regression-and-classification|회귀와 분류]]가, 예측을 얼마나 믿을지는 [[model-validation|모델 검증]]이 맡습니다.
+
+## 직관으로 이해하기
+
+요리 평가 점수를 예측한다고 해 보세요. 재료의 성분표만 보고 맛 점수를 맞히려는 것입니다. 성분표가 닮은 요리는 닮은 맛이 나리라 기대하고, 점수를 아는 요리들에서 규칙을 찾아 새 요리에 적용합니다. 비유가 틀리는 곳은 기대의 예외입니다. 소금 한 꼬집이나 한 가지 향신료가 전체 맛을 바꾸듯이, 분자에서도 작용기 하나가 활성을 크게 바꿀 수 있습니다.
+
+- **기술자**는 분자를 수치로 옮긴 것입니다. 소수성, 크기, 전하 분포 같은 물리화학적 양일 수도 있고 부분 구조 유무를 적은 지문일 수도 있습니다.
+- **유사성 원리**는 닮은 분자가 닮은 활성을 가진다는 가정입니다. 평균적으로는 성립하지만, 구조가 조금 달라졌을 뿐인데 활성이 크게 변하는 활성 절벽(activity cliff)에서 깨집니다.
+- **선형에서 비선형으로**: 활성이 기술자에 직선으로 비례하는 일은 드뭅니다. 어느 수준에서 포화하거나 중간에서 최적점을 가지므로 비선형 항이나 비선형 모형이 필요합니다.
+- **적용 영역**(applicability domain)은 모형이 근거를 가지고 예측할 수 있는 입력의 범위입니다. 훈련 분자와 동떨어진 새 분자의 예측은 점수가 높은 모형이라도 보증이 없습니다.
+
+## 수식으로 보기
+
+활성은 보통 농도의 상용로그 음수 $p=-\log_{10}C$ 꼴(pIC₅₀ 등)로 씁니다. 1 단위가 농도 10배의 차이입니다. 고전적인 Hansch 분석은 소수성 $\log P$와 전자 효과 상수 $\sigma$로 다음 꼴의 식을 맞춥니다.
+
+$$
+p = a\,\log P - b\,(\log P)^2 + c\,\sigma + d
+$$
+
+$\log P$의 제곱 항이 있어 활성이 $\log P=a/(2b)$에서 최적점을 갖습니다($b>0$일 때). 선형 모형 $p=\mathbf w^{\mathsf T}\mathbf d+w_0$의 일반화이고, 더 나아가 [[gaussian-process-regression|커널 방법]]이나 [[neural-network|신경망]]은 기술자의 비선형 함수 $p=f(\mathbf d)$를 직접 배웁니다. 오차는 $p$ 단위로 보고합니다. 온도 298.15 K에서 $RT\ln10=1.36$ kcal/mol이므로, 평형 결합 상수로 읽을 수 있는 활성이라면 $p$ 단위 1이 자유 에너지 1.36 kcal/mol에 대응합니다{/* src: 유도 — R = 1.9872×10⁻³ kcal/(mol K), T = 298.15 K, RT ln 10 = 1.364 kcal/mol */}. 적용 영역은 훈련 설계 행렬 $\mathbf X$(절편 열 포함, $n\times(p+1)$)로 만든 지렛대 값(leverage)으로 가늠할 수 있습니다.
+
+$$
+h(\mathbf x_*) = \mathbf x_*^{\mathsf T}\bigl(\mathbf X^{\mathsf T}\mathbf X\bigr)^{-1}\mathbf x_*,
+\qquad
+h^* = \frac{3\,(p+1)}{n}
+$$
+
+$h^*$는 윌리엄스 도표(Williams plot)에서 흔히 쓰는 관례적 문턱이며 절대적인 기준이 아닙니다. 이 식에서 읽히는 결론은 다음과 같습니다.
+
+- $h$는 새 입력이 훈련 입력의 퍼짐 중심에서 얼마나 먼지를 재는 값입니다. $h>h^*$이면 훈련 자료가 덮지 않은 방향으로 외삽하는 것입니다.
+- $h$는 기술자만으로 정해지고 활성값을 쓰지 않습니다. 그래서 예측 전에 계산할 수 있고, 예측이 맞는지는 알려 주지 않습니다.
+- 모형이 선형이 아니어도 지렛대 값은 입력 분포의 범위를 가늠하는 한 가지 눈금으로 쓰입니다. 비선형 모형의 적용 영역에는 최근접 훈련 분자와의 유사도 같은 눈금을 함께 씁니다.
+
+<Deeper level={3} title="지렛대 값이 왜 입력의 거리를 재는가">
+
+1. 선형 최소 제곱의 예측은 $\hat{\mathbf y}=\mathbf H\mathbf y$로 쓰이고, 모자 행렬(hat matrix)은 $\mathbf H=\mathbf X(\mathbf X^{\mathsf T}\mathbf X)^{-1}\mathbf X^{\mathsf T}$입니다. 대각 원소 $H_{ii}$가 훈련 시료 $i$의 지렛대 값 $h_i$입니다.
+2. $h_i$는 시료 $i$의 활성이 자신의 예측값을 얼마나 끌어당기는지를 나타내는 가중치입니다. 값이 1에 가까우면 모형이 그 점을 사실상 그대로 지나갑니다.
+3. $\mathrm{tr}\,\mathbf H=p+1$이므로 훈련 시료들의 지렛대 값의 평균은 $(p+1)/n$입니다. 관례 문턱 $h^*=3(p+1)/n$은 평균의 3배입니다.
+4. 특성이 하나이고 절편이 있으면 $h(x_*)=1/n+(x_*-\bar x)^2/S_{xx}$($S_{xx}=\sum(x_i-\bar x)^2$)로 정리됩니다. 평균 $\bar x$에서 멀수록 제곱으로 커지므로, 거리를 재는 값이라는 해석이 나옵니다.
+5. 새 입력의 $h(\mathbf x_*)$도 같은 식을 쓰며, 이때 예측의 분산이 $\sigma^2(1+h)$에 비례해 커집니다. 잡음 분산 $\sigma^2$을 가정한 선형 모형에서 성립하는 사실입니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+지렛대 값을 손으로 계산해 봅니다. 훈련 입력이 $x=0,1,2,3$이고($n=4$) 직선 모형(열 2개)이면 $h^*=3\times2/4=1.5$입니다. $\bar x=1.5$, $S_{xx}=2.25+0.25+0.25+2.25=5$이므로 $h(x_*)=0.25+(x_*-1.5)^2/5$입니다. $x_*=1.5$에서 0.25, $x_*=0$에서 $0.25+2.25/5=0.70$으로 모두 문턱 안입니다. $x_*=4$에서 $0.25+6.25/5=1.50$으로 문턱과 같고, $x_*=5$에서는 $0.25+12.25/5=2.70$이라 영역 밖입니다{/* src: 유도 — 손 계산, python/expected/quantitative_structure_activity_relationship_domain.txt 첫 줄들과 일치 */}. 훈련 구간 끝(3)에서 1만큼 벗어나면 경계에 닿고 2만큼 벗어나면 확실히 밖이라는 감각을 얻을 수 있습니다. 이 문턱은 관례이므로 경계 근처의 점은 판정보다 연속적인 거리로 읽습니다.
+
+## 코드로 확인하기
+
+합성 자료로 확인합니다. 훈련 80개는 소수성 비슷한 기술자 d1이 0–4 구간이고, 활성은 d1에 대해 포화하는 S자 곡선에 d2, d3의 선형 항과 잡음을 더해 만들었습니다. 시험 400개는 d1이 −2에서 7까지 훈련 구간 밖까지 퍼져 있습니다. 시드 5개에서 지렛대 문턱 안에 든 시험 분자의 비율은 0.71–0.78(평균 0.75)이었습니다. 선형 모형의 RMSE는 영역 안에서 평균 0.742, 밖에서 2.272였고, 커널 릿지는 안 0.450, 밖 1.375였습니다{/* src: python/expected/quantitative_structure_activity_relationship_domain.txt */}. 비선형 모형이 안쪽에서는 선형보다 낮았지만 이 합성 자료의 영역 밖에서는 둘 다 안쪽보다 크게 틀렸습니다. 이어서 두 번째 코드는 분자 계열 6개의 가상 지문으로 활성 절벽을 보입니다. 작용기 하나를 나타내는 비트 하나가 활성을 3.0 올리도록 일부러 만든 자료이므로, 절벽이 얼마나 흔한지가 아니라 절벽이 오차 통계에 미치는 영향을 보는 실습입니다. 타니모토 유사도 0.8 이상인 쌍 가운데 이 비트가 같은 3528쌍은 활성 차이의 중앙값이 0.14이고 다른 1148쌍은 3.02였습니다. 가장 닮은 분자의 활성으로 예측하면 MAE 0.51, RMSE 1.10, 최대 오차 3.53이었습니다{/* src: python/expected/quantitative_structure_activity_relationship_cliff.txt */}.
+
+<PyRunner client:visible code={domainCode} expected={domainExpected} title="적용 영역: 지렛대 값과 안팎의 오차" />
+
+<PyRunner client:visible code={cliffCode} expected={cliffExpected} title="활성 절벽과 최근접 이웃 예측의 오차 통계" />
+
+## 계산화학 실무에서는
+
+QSAR 작업은 대개 분자와 활성값을 모으고, 단위(pIC₅₀ 등)와 측정 조건을 맞추고, 구조를 [[smiles-notation|정준화]]해 중복을 없앤 뒤, 기술자나 지문을 만들어 모형을 맞추는 순서입니다. 평가는 목적에 맞는 분할로 하고(새 골격이 목표이면 골격 분할), 결과를 낼 때 적용 영역을 함께 보고합니다. 용해도나 녹는점처럼 물성을 다루면 같은 틀을 QSPR(구조–물성 관계)이라 부릅니다. [[substituent-effect|하메트 식]]도 이 틀의 선구적인 형태입니다.
+
+- **활성 절벽**: 유사성 원리가 깨지는 곳에서는 최근접 예측이 크게 틀리고, 평균 오차는 작아도 RMSE와 최대 오차가 커집니다. 이 페이지의 합성 실습이 그 효과를 보입니다.
+- **적용 영역 밖**: 훈련 분자와 동떨어진 새 분자의 예측은 근거가 없습니다. 같은 시험에서 안과 밖의 오차를 따로 보고합니다.
+- **자료의 질**: 실험 활성값에는 재현성 한계가 있고, 다른 연구실이나 다른 측정 방법의 값을 섞으면 그 차이가 잡음이 됩니다. 이 잡음 아래로 오차를 낮출 수 없습니다.
+- **우연한 상관**: 기술자가 시료보다 많으면 우연히 활성과 맞는 기술자가 생기므로, 기술자 선택까지 교차 검증 안에서 하지 않으면 자료 누출이 됩니다.
+- **상관이지 인과가 아님**: 모형이 쓰는 기술자가 활성의 원인이라는 보증은 없습니다. 작용 기전은 구조 기반 방법([[protein-ligand-binding|단백질–리간드 결합]])과 함께 해석합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="교차 검증 점수가 좋으면 어떤 새 분자에도 그만큼 맞는다">
+교차 검증은 훈련 분포 안의 새 시료를 예측하는 점수입니다. 이 합성 실습에서 적용 영역 안의 선형 모형 RMSE는 0.742였지만 영역 밖에서는 2.272였습니다{/* src: python/expected/quantitative_structure_activity_relationship_domain.txt */}. 점수를 낼 때 영역 안과 밖을 나눠 보고합니다.
+</Callout>
+
+<Callout type="misconception" title="구조가 닮은 분자는 항상 비슷한 활성을 가진다">
+유사성 원리는 평균적인 경향입니다. 모형 값으로 꾸민 이 합성 자료에서 타니모토 유사도 0.8 이상인 쌍은 작용기 비트가 같으면 활성 차이의 중앙값이 0.14이지만 다르면 3.02였습니다{/* src: python/expected/quantitative_structure_activity_relationship_cliff.txt */}. 작용기 하나를 일부러 결정적으로 만든 자료이므로 실제 절벽의 빈도를 말해 주지는 않습니다. 다만 지문 유사도가 높다는 사실만으로 활성이 같다고 가정하면 안 됩니다.
+</Callout>
+
+<Callout type="misconception" title="비선형 모형을 쓰면 적용 영역 문제가 사라진다">
+비선형 모형은 훈련 영역 안의 곡선 모양을 더 잘 맞출 뿐입니다. 이 실습에서 커널 릿지의 안쪽 RMSE는 0.450으로 선형 모형의 0.742보다 낮았지만, 영역 밖은 1.375로 안쪽의 세 배 남짓이었습니다{/* src: python/expected/quantitative_structure_activity_relationship_domain.txt */}. 영역 밖 예측에는 모형 종류와 무관하게 근거가 부족합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="QSAR 모형의 예측 RMSE가 0.5 pIC₅₀ 단위입니다. 농도로 바꾸면 전형적인 예측 오차는 몇 배 정도의 차이에 해당하나요? (10^0.5 = 3.16)"
+  options={['약 3.2배', '약 5배', '약 0.5배', '약 10배']}
+  answer={0}
+  explanation="pIC₅₀은 −log₁₀(농도)이므로 0.5 단위의 차이는 농도 비로 10^0.5 = 3.16배입니다. 1 단위가 10배이고, 0.5 단위를 0.5배나 5배로 읽는 것은 로그 눈금을 선형으로 착각한 것입니다."
+/>
+
+<Quiz
+  client:visible
+  question="훈련 입력이 x = 0, 1, 2, 3(n = 4)이고 절편이 있는 직선 모형입니다. 문턱 h* = 3(p+1)/n = 1.5일 때 새 입력 x* = 5의 지렛대 값과 판정은?"
+  options={['h = 0.25, 영역 안', 'h = 1.50, 영역 안', 'h = 4.30, 영역 안', 'h = 2.70, 영역 밖']}
+  answer={3}
+  explanation="h = 1/4 + (5 − 1.5)²/5 = 0.25 + 12.25/5 = 2.70이고 문턱 1.5보다 커서 영역 밖입니다. 0.25는 x* = 1.5(중심)의 값이고, 1.50은 x* = 4의 값, 4.30은 x* = 6의 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="활성 절벽 실습에서 유사도 0.8 이상 쌍의 활성 차이 중앙값은 작용기 비트가 같으면 0.14, 다르면 3.02였고 최근접 이웃 예측의 MAE는 0.51, RMSE는 1.10, 최대 오차는 3.53이었습니다. 가장 알맞은 해석은?"
+  options={['지문 유사도가 높으면 활성도 거의 같으므로 최근접 이웃 예측은 안전하다', '이 합성 자료에서는 비트 하나의 차이가 큰 오차를 만들어 MAE보다 RMSE와 최대 오차가 훨씬 커졌고, 이는 절벽을 일부러 심은 결과이다', '실제 분자에서도 활성 절벽은 전체 쌍의 4분의 1을 차지한다', 'RMSE가 MAE보다 큰 것은 계산 오류이다']}
+  answer={1}
+  explanation="RMSE는 큰 오차에 더 큰 비중을 두므로 소수의 큰 오차(절벽)가 있으면 MAE(0.51)보다 커집니다(1.10, 최대 3.53). 이 자료는 절벽을 일부러 만들었으므로 실제 빈도를 말하지 못하고, RMSE ≥ MAE는 항상 성립하는 정의상의 부등식이라 오류가 아닙니다."
+/>
+
+<Quiz
+  client:visible
+  question="새로운 골격의 분자 후보를 예측하는 데 쓸 QSAR 모형을 평가합니다. 가장 알맞은 분할은?"
+  options={['모든 분자를 섞어 무작위로 80 대 20으로 나눈다', '시험 자료로 기술자를 골라 점수를 올린 뒤 같은 자료로 보고한다', '골격 단위로 나누어 시험 골격이 훈련에 없게 하고, 시험 분자의 적용 영역도 함께 보고한다', '활성이 높은 분자만 훈련에 쓴다']}
+  answer={2}
+  explanation="목표가 새 골격이라면 골격 분할이 그 상황을 흉내 냅니다. 무작위 분할은 같은 골격의 분자가 양쪽에 있어 점수가 후하게 나오고, 시험 자료로 기술자를 고르면 자료 누출입니다. 활성이 높은 분자만 쓰면 훈련 분포가 치우칩니다."
+/>
