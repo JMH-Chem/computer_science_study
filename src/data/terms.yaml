@@ -1733,3 +1733,186 @@ terms:
     avoid:
       - 헨더슨–하젤바흐
     def: pH와 pKa, 산과 짝염기의 농도 비를 잇는 식.
+  - ko: 차폐
+    en: shielding
+    def: 자기장 속에서 전자가 만드는 유도 자기장이 핵이 느끼는 자기장을 줄이는 효과. 핵전하의 가려막기(screening)와 구분해 쓴다.
+  - ko: 화학적 이동
+    en: chemical shift
+    def: 기준 물질에 대한 공명 진동수의 상대적 차이로, 기준의 차폐에서 시료의 차폐를 뺀 값에 가깝다.
+  - ko: 라머 진동수
+    en: Larmor frequency
+    def: 자기 모멘트가 자기장 둘레를 세차 운동하는 진동수로, 자기 회전비와 자기장의 곱이다.
+  - ko: 자기 회전비
+    en: gyromagnetic ratio
+    def: 핵이나 전자의 자기 모멘트와 각운동량의 비.
+  - ko: 제만 분리
+    en: Zeeman splitting
+    def: 자기장 안에서 스핀 방향에 따라 준위가 갈라지는 현상.
+  - ko: 스핀–스핀 결합
+    en: spin–spin coupling
+    def: 핵 스핀끼리 결합 전자를 거쳐 주고받는 상호작용으로, NMR 신호의 갈라짐을 만든다.
+  - ko: 보어 마그네톤
+    en: Bohr magneton
+    def: 전자 자기 모멘트의 자연 단위.
+  - ko: 위그너–자이츠 세포
+    en: Wigner–Seitz cell
+    def: 한 격자점에 다른 어느 격자점보다 가까운 점들의 영역.
+  - ko: 결정 운동량
+    en: crystal momentum
+    def: 블로흐 상태를 가르는 파동 벡터에 ħ를 곱한 양으로, 역격자 벡터만큼의 차이를 빼고 정해진다.
+  - ko: 밴드
+    en: band
+    def: 결정에서 파동 벡터에 따라 이어지는 에너지 준위의 띠.
+  - ko: 초세포
+    en: supercell
+    def: 기본 단위 세포를 여러 번 이어 붙여 만든 큰 세포.
+  - ko: 몽크호스트–팩 격자
+    en: Monkhorst–Pack grid
+    def: 브릴루앙 영역을 균일하게 나누는 k점 격자.
+  - ko: 번짐
+    en: smearing
+    def: 페르미 준위 근처의 점유를 매끄러운 함수로 바꿔 금속의 k점 수렴을 돕는 기법.
+  - ko: 밀착 결합 모형
+    en: tight-binding model
+    def: 원자 오비탈과 이웃 사이의 결합 적분으로 고체의 밴드를 기술하는 모형.
+  - ko: 자리 에너지
+    en: on-site energy
+    def: 밀착 결합 모형에서 한 자리의 오비탈이 갖는 에너지.
+  - ko: 분자 지문
+    en: molecular fingerprint
+    def: 분자의 부분 구조 유무를 고정 길이의 비트 벡터로 나타낸 것.
+  - ko: 타니모토 유사도
+    en: Tanimoto similarity
+    def: 두 지문에 공통으로 켜진 비트 수를 어느 한쪽에라도 켜진 비트 수로 나눈 값.
+  - ko: 교차 검증
+    en: cross-validation
+    def: 자료를 여러 겹으로 나눠 번갈아 검증용으로 쓰며 일반화 오차를 추정하는 방법.
+  - ko: 자료 누출
+    en: data leakage
+    def: 시험 자료의 정보가 훈련이나 모형 선택 과정에 새어 들어가 평가가 낙관적으로 치우치는 일.
+  - ko: 골격 분할
+    en: scaffold split
+    def: 같은 분자 골격을 가진 분자가 훈련과 시험에 함께 들어가지 않게 나누는 분할.
+  - ko: 적용 영역
+    en: applicability domain
+    def: 모형의 예측을 믿을 수 있는 입력의 범위.
+  - ko: 하이퍼매개변수
+    en: hyperparameter
+    def: 훈련으로 정해지지 않고 학습 전에 사람이 정하거나 검증으로 고르는 설정값.
+  - ko: 해리 상수
+    en: dissociation constant
+    def: 복합체가 구성 성분으로 떨어지는 평형의 평형 상수.
+  - ko: 유도 적합
+    en: induced fit
+    def: 리간드가 붙으면서 단백질의 형태가 바뀌어 맞춰진다는 결합 모형.
+  - ko: 형태 선택
+    en: conformational selection
+    def: 단백질이 이미 오가던 여러 형태 가운데 맞는 형태에 리간드가 붙는다는 결합 모형.
+  - ko: 마이어 결합 차수
+    en: Mayer bond order
+    def: 밀도 행렬과 겹침 행렬의 곱에서 두 원자 사이 성분을 모아 정의한 결합 차수.
+  - ko: 위버그 결합 지수
+    en: Wiberg bond index
+    def: 직교 기저에서 두 원자 사이 밀도 행렬 성분의 제곱을 더한 결합 지수.
+  - ko: 국소화 오비탈
+    en: localized orbital
+    def: 점유 오비탈을 유니터리 변환해 결합이나 고립 전자쌍 자리에 모이게 한 오비탈.
+  - ko: 자연 결합 오비탈
+    en: natural bond orbital
+    def: 밀도 행렬에서 루이스 구조에 가장 가깝도록 만든 국소화 오비탈.
+  - ko: 결합 임계점
+    en: bond critical point
+    def: 두 원자 사이에서 전자 밀도의 기울기가 0이 되는 안장점.
+  - ko: 에발트 합
+    en: Ewald summation
+    def: 주기계의 쿨롱 합을 빠르게 수렴하는 실공간 합과 역공간 합으로 나눠 계산하는 방법.
+  - ko: 마델룽 상수
+    en: Madelung constant
+    def: 이온 결정에서 한 이온이 느끼는 정전기 퍼텐셜을 가장 가까운 이웃 거리 기준으로 나타낸 무차원 수.
+  - ko: 조건부 수렴
+    en: conditional convergence
+    def: 더하는 순서에 따라 합의 값이 달라지는 수렴.
+  - ko: 쿨롱 계량
+    en: Coulomb metric
+    def: 밀도 맞춤에서 오차를 쿨롱 상호작용 에너지로 재는 기준.
+  - ko: 3중심 적분
+    en: three-center integral
+    def: 기저 함수 둘과 보조 함수 하나가 들어가는 전자 반발 적분.
+  - ko: 작업 스케줄러
+    en: job scheduler
+    def: 클러스터에서 작업의 순서와 자원 배분을 관리하는 프로그램.
+  - ko: 암달 법칙
+    en: Amdahl's law
+    def: 병렬화되지 않는 부분이 속도 향상의 상한을 정한다는 법칙.
+  - ko: 병렬 효율
+    en: parallel efficiency
+    def: 속도 향상을 코어 수로 나눈 값.
+  - ko: 벽시계 시간
+    en: wall time
+    def: 계산이 시작해서 끝날 때까지 실제로 흐른 시간.
+  - ko: 유도 효과
+    en: inductive effect
+    def: 치환기가 σ 결합과 공간을 통해 전자를 끌거나 미는 효과.
+  - ko: 공명 효과
+    en: resonance effect
+    def: 치환기가 π 계의 비편재화를 통해 전자를 주거나 받는 효과.
+  - ko: 하메트 식
+    en: Hammett equation
+    def: 치환기 상수와 반응 상수의 곱으로 평형 상수나 속도 상수의 로그 변화를 나타내는 식.
+  - ko: 선형 자유 에너지 관계
+    en: linear free energy relationship
+    def: 한 반응의 자유 에너지 변화가 다른 반응의 것과 선형으로 이어지는 관계.
+  - ko: 고리화 첨가
+    en: cycloaddition
+    def: 두 π 계가 새 σ 결합 둘을 만들며 고리를 이루는 반응.
+  - ko: 우드워드–호프만 규칙
+    en: Woodward–Hoffmann rules
+    def: 오비탈 대칭 보존으로 주기환 반응의 허용과 금지를 가리는 규칙.
+  - ko: 열역학 순환
+    en: thermodynamic cycle
+    def: 직접 구하기 어려운 자유 에너지 변화를 다른 경로의 합으로 구하는 닫힌 경로.
+  - ko: 유효 장벽
+    en: effective barrier
+    def: 여러 단계 반응에서 전체 속도를 정하는, 전이상태와 그 앞의 가장 낮은 상태 사이의 자유 에너지 차의 최댓값.
+  - ko: 분해능
+    en: resolution
+    def: 서로 가까운 두 구조나 신호를 가를 수 있는 한계.
+  - ko: 커널
+    en: kernel
+    def: 두 입력의 유사도를 주는 함수로, 가우스 과정의 공분산을 정한다.
+  - ko: 불확도
+    en: uncertainty
+    def: 추정값이나 예측값이 참값에서 벗어날 수 있는 정도.
+  - ko: 역전파
+    en: backpropagation
+    def: 연쇄 법칙으로 손실의 기울기를 출력층에서 입력층 쪽으로 차례로 구하는 알고리즘.
+  - ko: 활성화 함수
+    en: activation function
+    def: 신경망의 각 노드에서 선형 결합 뒤에 적용하는 비선형 함수.
+  - ko: 활성 절벽
+    en: activity cliff
+    def: 구조가 아주 비슷한 두 분자의 활성이 크게 다른 경우.
+  - ko: 산화성 첨가
+    en: oxidative addition
+    def: 금속이 결합 하나를 끊고 두 조각과 새 결합을 만들며 산화수가 2 오르는 단계.
+  - ko: 환원성 제거
+    en: reductive elimination
+    def: 금속에 붙은 두 리간드가 서로 결합해 떨어져 나가며 산화수가 2 내리는 단계.
+  - ko: 이동 삽입
+    en: migratory insertion
+    def: 금속에 붙은 리간드 하나가 이웃한 불포화 리간드로 옮겨 가 새 결합을 만드는 단계.
+  - ko: 금속 교환
+    en: transmetalation
+    def: 한 금속에 붙은 유기기가 다른 금속으로 옮겨 가는 단계.
+  - ko: 혼합 규칙
+    en: combining rule
+    def: 서로 다른 원자 유형 사이의 레너드–존스 매개변수를 각 유형의 값에서 만드는 규칙.
+  - ko: 강한 스케일링
+    en: strong scaling
+    def: 문제 크기를 고정하고 코어 수를 늘릴 때의 속도 향상.
+  - ko: 약한 스케일링
+    en: weak scaling
+    def: 코어당 문제 크기를 고정하고 코어 수와 문제 크기를 함께 늘릴 때의 성능.
+  - ko: 과다 구독
+    en: oversubscription
+    def: 물리 코어 수보다 많은 스레드나 프로세스를 띄워 성능이 떨어지는 상황.

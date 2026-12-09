@@ -14,6 +14,7 @@ references:
   - text: "Larsen et al., Journal of Physics: Condensed Matter 29, 273002 (2017) (The atomic simulation environment: ASE의 설계, Atoms 객체와 계산기)"
   - text: "RDKit 공식 문서, Getting Started with the RDKit in Python (Mol 객체, SMILES 읽기, 수소 추가, 3차원 구조 생성, 분자 지문)"
   - text: "ASE 공식 문서 (Atoms, ase.io, 계산기, 최적화 알고리즘)"
+  - text: "이 사이트의 환산 상수와 구조: src/lib/units.ts, public/data/xyz/h2o.xyz"
   - text: "이 페이지의 NumPy 모의 코드 출력: python/expected/ase_and_rdkit_atoms.txt, python/expected/ase_and_rdkit_graph.txt. 두 라이브러리의 코드 블록은 실행하지 않았다"
 status: published
 reviewed: false
@@ -29,7 +30,7 @@ import graphExpected from '../../../python/expected/ase_and_rdkit_graph.txt?raw'
 export const atomsCode = `import numpy as np
 
 # ASE 가 아니라 NumPy 로 "원자 구조 객체가 안에 가진 것"을 흉내 낸 것입니다.
-# 원자 번호, 위치(Å), 셀(행이 격자 벡터), 주기 경계 여부가 전부입니다. 결합 정보는 없습니다.
+# 원자 번호, 위치(Å), 셀(행이 격자 벡터), 주기 경계 여부가 핵심입니다. 결합 정보는 없습니다.
 numbers = np.array([8, 1, 1])                                     # O, H, H
 positions = np.array([[0.000000, 0.000000, 0.0],
                       [0.757481, 0.586504, 0.0],
@@ -105,7 +106,7 @@ ASE(Atomic Simulation Environment)와 RDKit은 [[python-basics|파이썬]]에서
 
 같은 도시를 지하철 노선도와 위성 사진으로 볼 수 있습니다. 노선도는 어느 역이 어느 역과 이어지는지만 또렷하고 거리는 왜곡되어 있습니다. 위성 사진은 위치가 정확하지만 어느 역이 연결되는지는 사진만으로 알 수 없습니다. RDKit이 다루는 분자는 노선도에, ASE가 다루는 구조는 위성 사진에 가깝습니다. 비유와 달리 RDKit의 분자에도 원하면 좌표를 붙일 수 있습니다.
 
-- **ASE의 Atoms 객체**는 원자 번호, 위치(Å), 셀과 주기 경계 여부를 담습니다. 결합 목록은 없습니다. 에너지와 힘은 `Atoms`에 붙인 계산기(calculator)가 줍니다.
+- **ASE의 Atoms 객체**의 핵심은 원자 번호, 위치(Å), 셀과 주기 경계 여부이고 결합 목록은 없습니다(질량, 구속 조건 등도 담을 수 있습니다). 에너지와 힘은 `Atoms`에 붙인 계산기(calculator)가 줍니다.
 - **RDKit의 Mol 객체**는 원자, 결합(차수, 방향족), 형식 전하, 수소 개수, 입체 정보를 담습니다. SMILES에서 만든 `Mol`에는 좌표가 없습니다.
 - **둘 다 전자 구조를 직접 풀지 않습니다.** ASE는 외부 계산 프로그램을 감싸고, RDKit이 직접 하는 최적화는 [[force-fields|힘장]] 수준입니다.
 - **두 라이브러리는 단위와 관례가 다릅니다.** ASE는 에너지를 eV, 힘을 eV/Å로 다룹니다.
@@ -124,19 +125,19 @@ $$
 \mathbf A' = \mathbf P\,\mathbf A\,\mathbf P^{\mathsf T}, \qquad n_{\mathrm{H}} = v - \sum_j b_j
 $$
 
-$v$는 원자가, $b_j$는 그 원자의 결합 차수입니다. 순열로 변하지 않는 값(결합 수, 차수의 정렬, 고유값)은 같고, 정준 SMILES는 이런 값으로 원자 순서를 하나로 정한 문자열입니다. 다만 이 불변량이 같다고 같은 분자임이 증명되지는 않습니다. 단위는 $1\ \text{eV} = 23.0605$ kcal/mol이고 $1\ \text{Ha} = 27.2114$ eV입니다{/* src: src/lib/units.ts (EV_IN_KCAL_PER_MOL = 23.060547831, HARTREE_IN_EV = 27.211386245988) */}.
+이 식은 대괄호 밖의 유기 부분집합 원자에 쓰며, $v$는 원자가(허용 원자가가 여럿이면 결합 차수 합 이상인 가장 작은 값), $b_j$는 그 원자의 결합 차수입니다. 순열로 변하지 않는 값(결합 수, 차수의 정렬, 고유값)은 같고, 정준 SMILES는 이런 값으로 원자 순서를 하나로 정한 문자열입니다. 다만 이 불변량이 같다고 같은 분자임이 증명되지는 않습니다. 단위는 $1\ \text{eV} = 23.0605$ kcal/mol이고 $1\ \text{Ha} = 27.2114$ eV입니다{/* src: src/lib/units.ts (EV_IN_KCAL_PER_MOL = 23.060547831, HARTREE_IN_EV = 27.211386245988) */}.
 
 <Deeper level={2} title="분율 좌표로 셀 안에 접기">
 
 1. 한 변이 5 Å인 정육면체 셀이면 $\mathbf C = \mathrm{diag}(5, 5, 5)$이고, 분율 좌표 $(0.5, 0.5, 0.5)$는 직교 좌표 $(2.5, 2.5, 2.5)$ Å입니다.
-2. 분율 좌표 $(1.25, -0.10, 0.50)$는 한 칸 밖과 반대쪽 밖에 있습니다. 1로 나눈 나머지를 취하면 $(0.25, 0.90, 0.50)$이고 같은 격자점을 가리키므로 셀 안의 대표가 됩니다.
+2. 분율 좌표 $(1.25, -0.10, 0.50)$는 한 칸 밖과 반대쪽 밖에 있습니다. 1로 나눈 나머지를 취하면 $(0.25, 0.90, 0.50)$이고 주기 경계에서 같은 위치이므로 셀 안의 대표가 됩니다.
 3. 셀 부피는 $\lvert\det\mathbf C\rvert = 125$ Å³입니다{/* src: 유도 — 5 × 5 × 5; python/expected/ase_and_rdkit_atoms.txt */}. 접기는 주기계에서만 쓰며 고립 분자에는 적용하지 않습니다.
 
 </Deeper>
 
 <Deeper level={3} title="계산기가 하는 일">
 
-1. 계산기는 `Atoms`의 원자 번호, 위치, 셀을 외부 프로그램의 입력 형식으로 씁니다.
+1. 파일 입출력형 계산기는 `Atoms`의 원자 번호, 위치, 셀을 외부 프로그램의 입력 형식으로 씁니다.
 2. 프로그램을 실행하고 출력 파일에서 에너지와 힘을 읽습니다.
 3. 읽은 값을 ASE의 단위(eV, eV/Å)로 바꾸어 돌려줍니다. 최적화기는 이 힘만 보고 위치를 갱신하므로 같은 최적화 코드가 어느 프로그램에나 쓰입니다.
 4. 전하와 스핀 다중도는 `Atoms`가 아니라 계산기 설정에서 정하는 경우가 많습니다. 같은 `Atoms`도 설정에 따라 다른 계가 됩니다. 이 설정은 계산기마다 다르므로 문서로 확인합니다.
@@ -161,7 +162,7 @@ print(atoms.get_chemical_symbols())      # 원소 기호 목록
 print(atoms.get_positions())             # (N, 3) 배열, 단위 Å
 print(atoms.get_distance(0, 1))          # 원자 0과 1 사이의 거리(Å)
 
-atoms.calc = calculator                  # 계산기 객체는 따로 만들어 붙입니다(ase.calculators 또는 외부 프로그램 연결)
+atoms.calc = calculator                  # calculator 는 자리표시자입니다. 계산기 객체(ase.calculators의 내장 계산기나 외부 프로그램 연결)를 따로 만들어 붙입니다
 energy = atoms.get_potential_energy()    # 에너지, 단위 eV
 forces = atoms.get_forces()              # 힘, 단위 eV/Å
 
@@ -230,7 +231,7 @@ ASE는 좌표와 계산기를 다루는 원자 구조 도구이고, RDKit은 결
 </Callout>
 
 <Callout type="misconception" title="ASE로 구한 에너지는 ASE가 계산한 값이다">
-ASE는 에너지를 계산하지 않고 붙인 계산기를 통해 외부 프로그램의 값을 받아 단위를 바꿔 줍니다. 값의 정확도는 그 프로그램의 방법, 기저 집합, 전하와 스핀 설정이 정합니다.
+대부분의 계산기는 외부 프로그램을 감싸며(간단한 내장 계산기도 있습니다), ASE는 붙인 계산기가 주는 값을 받아 단위를 맞춥니다. 값의 정확도는 그 프로그램의 방법, 기저 집합, 전하와 스핀 설정이 정합니다.
 </Callout>
 
 ## 확인 문제
@@ -256,7 +257,7 @@ ASE는 에너지를 계산하지 않고 붙인 계산기를 통해 외부 프로
   question="RDKit 분자의 좌표와 원소 기호로 ASE의 Atoms를 만들면 따라오지 않는 것은?"
   options={['결합 차수와 같은 결합 정보', '원소 기호', '3차원 좌표', '원자의 개수']}
   answer={0}
-  explanation="Atoms는 원자 번호, 위치, 셀을 담고 결합 목록이 없습니다. 원소, 좌표, 원자 수는 그대로 옮겨집니다. 전하와 스핀 다중도도 따로 정해야 합니다."
+  explanation="Atoms의 핵심은 원자 번호, 위치, 셀이고 결합 목록은 없습니다. 원소, 좌표, 원자 수는 그대로 옮겨집니다. 전하와 스핀 다중도도 따로 정해야 합니다."
 />
 
 <Quiz

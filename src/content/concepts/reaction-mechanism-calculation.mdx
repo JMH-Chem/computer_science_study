@@ -44,18 +44,21 @@ print()
 # 2) 모형 프로필: 반응물 R, 전이상태 TS1, 중간체 I, 전이상태 TS2, 생성물 P (값은 모형)
 names = ["R", "TS1", "I", "TS2", "P"]
 is_ts = [False, True, False, True, False]
-for G_I in (-6.0, 3.0):
-    G = np.array([0.0, 12.0, G_I, 15.0, -10.0])
-    t = max((i for i in range(5) if is_ts[i]), key=lambda i: G[i])   # 가장 높은 전이상태
-    m = min(range(t), key=lambda i: G[i])                             # 그 앞의 가장 낮은 상태
-    eff = G[t] - G[m]
-    print(f"G(I) = {G_I:+.1f}:  가장 높은 TS = {names[t]} ({G[t]:.1f}), 그 앞의 가장 낮은 상태 = {names[m]} ({G[m]:.1f})")
+profiles = [[0.0, 12.0, -6.0, 15.0, -10.0],
+            [0.0, 12.0, 3.0, 15.0, -10.0]]
+for G in map(np.array, profiles):
+    # 전이상태 j 마다 그 앞의 가장 낮은 상태에서 잰 높이; 그중 가장 큰 것이 유효 장벽
+    spans = {j: (G[j] - G[:j].min(), int(np.argmin(G[:j]))) for j in range(5) if is_ts[j]}
+    t = max(spans, key=lambda j: spans[j][0])
+    eff, m = spans[t]
+    top = max(G[j] for j in spans)                                    # R 기준으로 읽은 가장 높은 TS
+    print(f"G(I) = {G[2]:+.1f}:  속도를 정하는 TS = {names[t]} ({G[t]:.1f}), 그 앞의 가장 낮은 상태 = {names[m]} ({G[m]:.1f})")
     print(f"   유효 장벽 = {eff:.1f} kcal/mol, k = {eyring(eff):.3e} s^-1;  "
-          f"R 기준으로 읽은 장벽 {G[t]:.1f} 이면 k = {eyring(G[t]):.3e} s^-1")
+          f"R 기준으로 읽은 장벽 {top:.1f} 이면 k = {eyring(top):.3e} s^-1")
 
 # 바꿔 보기
-#   G_I 를 -2.0 으로 두면 유효 장벽은 얼마인가요? 속도 결정 상태는 무엇인가요?
-#   TS1 을 22.0 으로 올리면 가장 높은 전이상태가 바뀌나요?
+#   profiles 에 [0.0, 12.0, -2.0, 15.0, -10.0] 을 더하면 유효 장벽과 속도 결정 상태는 무엇인가요?
+#   [0.0, 20.0, -30.0, -5.0, -40.0] 을 더해 보세요. 가장 높은 TS(TS1)가 아니라 TS2 가 속도를 정하나요?
 `;
 
 ## 왜 중요한가
@@ -95,7 +98,7 @@ $\Delta G^{\circ\to *}$는 1 atm에서 1 mol/L로 바꾸는 보정으로, 298.15
 | 정류점 | 허수 진동수 | $\Delta E$ | $\Delta$ZPE | $\Delta G$ 기체 | $\Delta G$ 물(PCM) |
 |---|---|---|---|---|---|
 | HCN | 0 | 0 | 0 | 0 | 0 |
-| TS | 1 (1227.0i) | 52.159 | −3.991 | 47.126 | 49.864 |
+| TS | 1 (1227.0i{/* src: JSON에 소수 다섯째 자리로 저장된 좌표를 쓴 값; 최적화 직후 좌표로는 1226.9i (python/expected/ts_hcn_irc.txt, transition-state 본문) */}) | 52.159 | −3.991 | 47.126 | 49.864 |
 | HNC | 0 | 12.594 | −0.606 | 11.919 | 12.874 |
 
 {/* src: python/expected/reaction_mechanism_calculation_hcn.txt (RHF/6-31G(d), 298.15 K, 1 atm, kcal/mol, HCN 기준; 구조는 public/data/hcn_isomerization.json) */}
@@ -104,17 +107,17 @@ $\Delta G^{\circ\to *}$는 1 atm에서 1 mol/L로 바꾸는 보정으로, 298.15
 
 ### 속도 결정 상태
 
-여러 단계의 프로필에서 관측 속도를 정하는 유효 장벽은, 앞선 단계들이 빠르게 평형에 이르고 계가 가장 낮은 상태에 모여 있다는 조건에서 다음과 같습니다.
+단계가 한 줄로 이어지고 역반응을 무시할 수 있으며, 계가 각 전이상태 앞의 가장 낮은 상태에 모여 있다고 볼 수 있을 때 관측 속도를 정하는 유효 장벽은 다음 어림으로 구합니다.
 
 $$
-\Delta G^{\ddagger}_{\text{eff}} = G(\text{TS}_{\max}) - \min_{i\,\text{before}\,\text{TS}_{\max}} G(i)
+\Delta G^{\ddagger}_{\text{eff}} = \max_{j}\Big[\,G(\text{TS}_j) - \min_{i\,<\,j} G(i)\Big]
 $$
 
-두 상태를 속도 결정 상태라 부릅니다. 촉매 순환처럼 경로가 되돌아오는 경우는 [[catalytic-cycle-energy-span]]에서 다룹니다.
+$i < j$는 경로에서 $\text{TS}_j$보다 앞에 있는 상태입니다. 최댓값을 주는 전이상태와 그 앞의 가장 낮은 상태를 속도 결정 상태라 부릅니다. 가장 높은 전이상태가 속도를 정한다는 보장은 없습니다. R 0, TS1 20, I −30, TS2 −5, P −40 kcal/mol이면 TS1 − R = 20보다 TS2 − I = 25가 큽니다{/* src: 유도 — 모형 값 */}. 촉매 순환처럼 경로가 되돌아오는 경우는 [[catalytic-cycle-energy-span]]에서 다룹니다.
 
 <Deeper level={3} title="비정류점에서 진동수를 계산하면 생기는 일">
 
-1. 조화 진동수는 기울기가 0인 점에서 에너지를 이차식으로 전개할 때만 정의됩니다. 기울기가 남아 있으면 헤시안에서 병진·회전을 깨끗이 떼어 낼 수 없고, 고유값이 전개의 곡률을 뜻하지 않습니다.
+1. 조화 진동수는 기울기가 0인 점에서 에너지를 이차식으로 전개할 때만 정의됩니다. 기울기가 남아 있으면 헤시안에서 회전을 깨끗이 떼어 낼 수 없고, 고유값이 전개의 곡률을 뜻하지 않습니다.
 2. HCN 이완 스캔의 75° 점은 허수 진동수가 1205.4i 하나로 나오지만 최대 기울기가 4.6×10⁻³ Ha/bohr로, 최적화한 TS의 6.3×10⁻⁵ Ha/bohr보다 70배 넘게 큽니다{/* src: python/expected/reaction_mechanism_calculation_hcn.txt ([scan 75 deg], [TS] max|g|); 4.6e-3 / 6.3e-5 = 73 유도 */}.
 3. 허수 진동수 하나라는 조건은 기울기 수렴을 확인한 뒤에야 의미가 있습니다. 열 보정도 정류점에서만 계산합니다.
 
@@ -137,7 +140,7 @@ $$
 
 아래 위젯은 HCN → HNC의 이완 스캔이며, 곡선은 전자 에너지만 보여 줍니다.
 
-1. **H–C–N 각도** 슬라이더를 75.0°로 옮기세요. 판독 상자의 "장벽 (스캔 최대점 − HCN)"이 52.02 kcal/mol, "전이상태 최적화로 구한 장벽"이 52.16 kcal/mol입니다{/* src: public/data/hcn_isomerization.json (meta.maxPoint 52.0236, meta.ts 52.1585; 위젯은 소수 둘째 자리) */}. 위 표의 $\Delta G$ 47.126과 비교해 열화학이 장벽을 얼마나 바꾸는지 보세요.
+1. **H–C–N 각도** 슬라이더를 75.0°로 옮기고, 판독 상자의 "현재 상대 에너지"가 고정값 "장벽 (스캔 최대점 − HCN)" 52.02 kcal/mol과 같아지는지 보세요. "전이상태 최적화로 구한 장벽" 52.16 kcal/mol도 슬라이더와 무관한 고정값입니다{/* src: public/data/hcn_isomerization.json (meta.maxPoint 52.0236, meta.ts 52.1585; 위젯은 소수 둘째 자리) */}. 위 표의 $\Delta G$ 47.126과 비교해 열화학이 장벽을 얼마나 바꾸는지 보세요.
 2. "반응 에너지 (HNC − HCN)" 12.59 kcal/mol을 표의 $\Delta G$ 11.919, 물에서의 12.874와 비교하세요{/* src: public/data/hcn_isomerization.json (meta.product.relEnergy 12.5944); python/expected/reaction_mechanism_calculation_hcn.txt */}.
 
 <ReactionProfile client:visible />
@@ -161,7 +164,7 @@ $$
 ## 흔한 오해
 
 <Callout type="misconception" title="장벽은 언제나 반응물에서 가장 높은 전이상태까지의 높이다">
-반응물보다 낮은 중간체가 있으면 계는 그 중간체에 모입니다. 그러면 유효 장벽은 그 중간체에서 다음의 가장 높은 전이상태까지입니다. 위 모형에서 15.0과 21.0 kcal/mol은 속도로 2.50×10⁴배 다릅니다.
+반응물보다 낮은 중간체가 있으면 계는 그 중간체에 모입니다. 그러면 그 뒤의 전이상태는 중간체에서 재야 하고, 유효 장벽은 각 전이상태를 그 앞의 가장 낮은 상태에서 잰 높이 가운데 가장 큰 값입니다. 위 모형에서 15.0과 21.0 kcal/mol은 속도로 2.50×10⁴배 다릅니다.
 </Callout>
 
 <Callout type="misconception" title="허수 진동수가 하나 나오면 전이상태를 찾은 것이다">
@@ -169,7 +172,7 @@ HCN 스캔의 75° 점은 허수 진동수가 하나지만 기울기가 남아 �
 </Callout>
 
 <Callout type="misconception" title="용매 효과는 전하를 띤 화학종에만 중요하다">
-HCN → HNC는 모든 정류점이 중성인데도 PCM이 장벽을 2.738 kcal/mol 바꿔 속도가 100배 넘게 달라집니다. 정류점 사이의 극성 차이가 용매 항을 만듭니다.
+HCN → HNC는 모든 정류점이 중성인데도 PCM이 장벽을 2.738 kcal/mol 바꿔 속도가 100배 넘게 달라집니다. 정류점 사이의 극성 차이가 용매 항을 만든 것으로 해석됩니다.
 </Callout>
 
 ## 확인 문제
@@ -179,7 +182,7 @@ HCN → HNC는 모든 정류점이 중성인데도 PCM이 장벽을 2.738 kcal/m
   question="프로필 R 0, TS1 12, I −6, TS2 15, P −10 kcal/mol에서 유효 장벽은? (앞선 단계는 빠르게 평형)"
   options={['15 kcal/mol', '12 kcal/mol', '18 kcal/mol', '21 kcal/mol']}
   answer={3}
-  explanation="가장 높은 전이상태는 TS2(15)이고 그 앞의 가장 낮은 상태는 I(−6)이므로 15 − (−6) = 21 kcal/mol입니다. 15는 반응물 기준으로 잰 값, 12는 첫 단계 장벽, 18은 TS1 − I입니다."
+  explanation="TS1은 그 앞의 가장 낮은 상태 R에서 12, TS2는 그 앞의 가장 낮은 상태 I(−6)에서 15 − (−6) = 21이므로 큰 쪽인 21 kcal/mol입니다. 15는 반응물 기준으로 잰 값, 12는 첫 단계 장벽, 18은 TS1 − I입니다."
 />
 
 <Quiz
