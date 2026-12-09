@@ -108,14 +108,17 @@ for name, (nA, nB, bonds) in cases.items():
 분자 A의 점유 오비탈 $r$과 분자 B의 비점유 오비탈 $s$가 새 결합 원자 쌍 $(a,b)$에서 공명 적분 $\beta_{ab}$로 상호작용하면, [[perturbation-theory|2차 섭동]]의 안정화 에너지는 다음과 같습니다(겹침과 전하 항을 무시한 휘켈 수준).
 
 $$
-\Delta E^{(2)} = \sum_{r}^{\text{occ}}\sum_{s}^{\text{unocc}} \frac{2\left(\sum_{ab} c_{ra}\,c_{sb}\,\beta_{ab}\right)^2}{E_r - E_s} \;+\; (\mathrm{A}\leftrightarrow\mathrm{B})
+\begin{gathered}
+\Delta E^{(2)} = \sum_{r}^{\text{occ}}\sum_{s}^{\text{unocc}} \frac{2\left(\sum_{ab} c_{ra}\,c_{sb}\,\beta_{ab}\right)^2}{E_r - E_s} \\
++\; (\mathrm{A}\leftrightarrow\mathrm{B})
+\end{gathered}
 $$
 
-- $c_{ra}$: 오비탈 $r$의 원자 $a$ 계수. 분자는 2: 오비탈마다 전자 두 개.
+- $c_{ra}$: 오비탈 $r$의 원자 $a$ 계수. 앞의 인자 2는 점유 오비탈에 전자가 두 개라는 뜻입니다.
 - $E_r - E_s$가 음수이므로 $\Delta E^{(2)}$는 음수(안정화)입니다.
 - 분모가 가장 작은 HOMO–LUMO 항만 남긴 것이 FMO 근사입니다.
 
-분자의 합 $\sum_{ab} c_{ra}c_{sb}\beta_{ab}$에서 두 결합의 기여가 서로 지우면 그 쌍은 분모와 무관하게 0입니다. 이것이 고리화 첨가(cycloaddition)의 오비탈 대칭(orbital symmetry) 조건입니다. 같은 면에서 두 결합을 만드는 열 반응에서 부타디엔 HOMO는 양 끝 계수의 부호가 반대이고 에틸렌 LUMO도 반대라 두 기여가 더해집니다(허용). 에틸렌 두 개의 [2+2]에서는 HOMO 양 끝이 같은 부호, LUMO가 반대 부호라 기여가 지워집니다(금지). 우드워드–호프만(Woodward–Hoffmann) 규칙은 오비탈 대칭 보존으로 같은 결론을 얻고, FMO는 그것을 HOMO–LUMO 한 쌍으로 읽는 지름길입니다. 빛으로 들뜬 상태에서는 전자 하나가 LUMO로 올라가 새 HOMO가 되므로 두 반응의 허용·금지가 뒤바뀝니다. 자세한 분류는 [[pericyclic-reaction]]에서 다룹니다.
+분수 위쪽의 합 $\sum_{ab} c_{ra}c_{sb}\beta_{ab}$에서 두 결합의 기여가 서로 지우면 그 쌍은 분모와 무관하게 0입니다. 이것이 고리화 첨가(cycloaddition)의 오비탈 대칭(orbital symmetry) 조건입니다. 같은 면에서 두 결합을 만드는 열 반응에서 부타디엔 HOMO는 양 끝 계수의 부호가 반대이고 에틸렌 LUMO도 반대라 두 기여가 더해집니다(허용). 에틸렌 두 개의 [2+2]에서는 HOMO 양 끝이 같은 부호, LUMO가 반대 부호라 기여가 지워집니다(금지). 우드워드–호프만(Woodward–Hoffmann) 규칙은 오비탈 대칭 보존으로 같은 결론을 얻고, FMO는 그것을 HOMO–LUMO 한 쌍으로 읽는 지름길입니다. 빛으로 들뜬 상태에서는 전자 하나가 LUMO로 올라가 새 HOMO가 되므로 두 반응의 허용·금지가 뒤바뀝니다. 자세한 분류는 [[pericyclic-reaction]]에서 다룹니다.
 
 <Deeper level={2} title="두 준위 섞임에서 2차 안정화 식까지">
 
@@ -182,7 +185,7 @@ DFT나 HF 계산 뒤 HOMO·LUMO의 모양과 에너지를 보고 반응 위치�
 </Callout>
 
 <Callout type="misconception" title="계산 프로그램이 출력한 HOMO 모양이 곧 반응 위치다">
-정준 오비탈은 퍼져 있고, 거의 축퇴된 오비탈 둘이 임의로 섞여 출력될 수 있습니다. 계수를 원자별로 비교하고, 전하와 입체 요인을 함께 보고, 필요하면 전이상태를 직접 찾습니다.
+정준 오비탈은 퍼져 있고, 축퇴된 오비탈 둘은 임의로 섞여 출력될 수 있습니다. 계수를 원자별로 비교하고, 전하와 입체 요인을 함께 보고, 필요하면 전이상태를 직접 찾습니다.
 </Callout>
 
 ## 확인 문제

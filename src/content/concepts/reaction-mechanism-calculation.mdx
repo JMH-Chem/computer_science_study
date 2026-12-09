@@ -1,0 +1,212 @@
+---
+title: 반응 메커니즘 계산
+titleEn: Computational study of reaction mechanisms
+aliases: [메커니즘 계산, 반응 경로 계산, 자유 에너지 프로필, free energy profile, computational mechanism study, reaction mechanism calculation]
+level: 3
+tracks: [organic]
+summary: 치환·제거 반응 등의 전이상태와 자유 에너지 프로필을 계산해 메커니즘을 판별한다.
+prerequisites: [transition-state, solvation-models, reaction-mechanism-basics]
+related: [conformational-analysis, statistical-thermochemistry, transition-state-theory]
+applications: [catalytic-cycle-energy-span, organocatalysis-modeling]
+contrasts: []
+estimatedMinutes: 55
+references:
+  - text: "Jensen, Introduction to Computational Chemistry (정류점 최적화, 전이상태와 반응 경로, 열역학 보정)"
+  - text: "Cramer, Essentials of Computational Chemistry (전이상태의 확인과 반응 경로, 용매화 모형, 표준 상태)"
+  - text: "HCN ⇌ HNC 작업 흐름(RHF/6-31G(d), PySCF 2.15.1): 이 사이트의 public/data/hcn_isomerization.json, python/expected/ts_hcn_irc.txt, scripts/examples/reaction_mechanism_calculation_hcn.py와 출력 python/expected/reaction_mechanism_calculation_hcn.txt"
+status: published
+reviewed: false
+---
+
+import ReactionProfile from '../../components/viz/ReactionProfile';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import profileExpected from '../../../python/expected/reaction_mechanism_calculation_profile.txt?raw';
+
+export const profileCode = `import numpy as np
+
+KB, H, NA = 1.380649e-23, 6.62607015e-34, 6.02214076e23   # SI 정의값
+T = 298.15
+RT = KB * T * NA / 4184      # 0.5925 kcal/mol
+KT_H = KB * T / H            # 6.2124e12 s^-1
+
+def eyring(dG):
+    return KT_H * np.exp(-dG / RT)   # 단분자 단계, 전달 계수 1
+
+# 1) HCN -> HNC 의 자유 에너지 장벽 (python/expected/reaction_mechanism_calculation_hcn.txt)
+for label, dG in (("기체", 47.126), ("물(PCM)", 49.864)):
+    print(f"{label:8s} dG(TS) = {dG:.3f} kcal/mol -> k = {eyring(dG):.3e} s^-1")
+print(f"용매 항 2.738 kcal/mol 의 속도 비 = {np.exp(2.738 / RT):.1f}")
+print()
+
+# 2) 모형 프로필: 반응물 R, 전이상태 TS1, 중간체 I, 전이상태 TS2, 생성물 P (값은 모형)
+names = ["R", "TS1", "I", "TS2", "P"]
+is_ts = [False, True, False, True, False]
+for G_I in (-6.0, 3.0):
+    G = np.array([0.0, 12.0, G_I, 15.0, -10.0])
+    t = max((i for i in range(5) if is_ts[i]), key=lambda i: G[i])   # 가장 높은 전이상태
+    m = min(range(t), key=lambda i: G[i])                             # 그 앞의 가장 낮은 상태
+    eff = G[t] - G[m]
+    print(f"G(I) = {G_I:+.1f}:  가장 높은 TS = {names[t]} ({G[t]:.1f}), 그 앞의 가장 낮은 상태 = {names[m]} ({G[m]:.1f})")
+    print(f"   유효 장벽 = {eff:.1f} kcal/mol, k = {eyring(eff):.3e} s^-1;  "
+          f"R 기준으로 읽은 장벽 {G[t]:.1f} 이면 k = {eyring(G[t]):.3e} s^-1")
+
+# 바꿔 보기
+#   G_I 를 -2.0 으로 두면 유효 장벽은 얼마인가요? 속도 결정 상태는 무엇인가요?
+#   TS1 을 22.0 으로 올리면 가장 높은 전이상태가 바뀌나요?
+`;
+
+## 왜 중요한가
+
+반응 메커니즘 계산(computational study of reaction mechanisms)은 후보 경로마다 반응물, 중간체, [[transition-state|전이상태]], 생성물의 구조와 자유 에너지를 구해 어느 경로가 실제로 빠른지 판별하는 작업입니다. [[reaction-mechanism-basics|굽은 화살표 그림]]이 계산할 정류점의 목록을 주고, 계산은 그 그림이 에너지로 가능한지 답합니다. 결과는 속도를 정하는 상태, 선택성, 촉매 설계의 근거가 됩니다.
+
+## 직관으로 이해하기
+
+등산로 조사단을 떠올려 보세요. 출발 마을과 도착 마을의 높이를 재고, 가능한 고개마다 가장 낮은 지점을 찾아 높이를 잽니다. 고개를 하나 찾으면 그 고개가 정말 두 마을을 잇는지 양쪽으로 내려가 확인합니다. 마지막으로 날씨와 짐(온도, 엔트로피, 용매)을 반영해 실제로 걸리는 수고를 계산합니다. 비유와 달리 분자는 여러 길을 동시에 시도하고, 각 길을 지나는 비율은 높이 차의 지수 함수로 정해집니다.
+
+- 장벽의 높이는 출발점이 아니라 **그 고개 앞의 가장 낮은 골짜기**에서 잽니다. 중간체가 반응물보다 깊으면 계는 그곳에 고여 있다가 다음 고개를 넘습니다.
+- 한 구조만 쓰면 안 됩니다. 분자가 여러 [[conformational-analysis|형태]]를 가지면 가장 낮은 형태를 찾아야 하고, 그것을 놓치면 모든 높이가 어긋납니다.
+- 검증 단계(진동수, IRC)를 건너뛰면 엉뚱한 고개를 재고도 모를 수 있습니다.
+
+## 수식으로 보기
+
+### 작업 흐름
+
+1. **형태 탐색**(conformational search): 반응물, 중간체, 전이상태 각각의 낮은 형태를 찾습니다.
+2. **극소 최적화**: 반응물·중간체·생성물을 [[geometry-optimization|구조 최적화]]합니다.
+3. **전이상태 탐색**: 스캔이나 사슬 방법으로 추측하고 안장점으로 최적화합니다.
+4. **진동수 계산**: 극소는 허수 진동수 0개, 전이상태는 1개이며 그 모드가 반응 방향인지 봅니다.
+5. **IRC**: 전이상태 양쪽이 의도한 두 극소로 이어지는지 확인합니다.
+6. **열화학**: [[statistical-thermochemistry|RRHO 분배함수]]로 영점 에너지와 열 보정을 더합니다.
+7. **용매와 고수준 에너지**: 높은 수준의 단일점 에너지와 [[solvation-models|용매화 자유 에너지]]를 더하고 표준 상태를 맞춥니다.
+
+각 정류점의 자유 에너지는 이 단계들의 합입니다. 아래 식은 이상 기체 RRHO 열 보정을 쓰고, 용매 효과를 기체상 구조의 단일점으로 더한다고 가정합니다.
+
+$$
+G = E_{\text{elec}} + G_{\text{corr}}(T) + \Delta G_{\text{solv}} + \Delta G^{\circ\to *}
+$$
+
+$\Delta G^{\circ\to *}$는 1 atm에서 1 mol/L로 바꾸는 보정으로, 298.15 K에서 화학종마다 1.894 kcal/mol입니다{/* src: python/expected/thermo_h2o_vib.txt (보정 1.894) */}. 단분자 단계에서는 장벽에서 지워집니다.
+
+### HCN → HNC로 본 각 단계의 몫
+
+| 정류점 | 허수 진동수 | $\Delta E$ | $\Delta$ZPE | $\Delta G$ 기체 | $\Delta G$ 물(PCM) |
+|---|---|---|---|---|---|
+| HCN | 0 | 0 | 0 | 0 | 0 |
+| TS | 1 (1227.0i) | 52.159 | −3.991 | 47.126 | 49.864 |
+| HNC | 0 | 12.594 | −0.606 | 11.919 | 12.874 |
+
+{/* src: python/expected/reaction_mechanism_calculation_hcn.txt (RHF/6-31G(d), 298.15 K, 1 atm, kcal/mol, HCN 기준; 구조는 public/data/hcn_isomerization.json) */}
+
+전자 에너지 장벽 52.159 kcal/mol이 열화학 뒤 47.126 kcal/mol이 되고, 이 값은 [[transition-state-theory]] 본문의 $\Delta G^{\ddagger}$와 같습니다{/* src: python/expected/transition_state_theory_hcn.txt (pyscf thermo dG = 47.1261) */}. IEF-PCM은 HCN을 TS보다 2.738 kcal/mol 더 안정시켜 장벽을 49.864 kcal/mol로 올립니다. 298.15 K에서 이 차이는 속도 101.6배입니다{/* src: python/expected/reaction_mechanism_calculation_profile.txt */}. 이 수치는 정류점의 극성 차이만 담은 암시적 용매 모형의 결과이고, 물이 양성자를 옮겨 주는 다른 경로는 이 계산에 들어 있지 않습니다.
+
+### 속도 결정 상태
+
+여러 단계의 프로필에서 관측 속도를 정하는 유효 장벽은, 앞선 단계들이 빠르게 평형에 이르고 계가 가장 낮은 상태에 모여 있다는 조건에서 다음과 같습니다.
+
+$$
+\Delta G^{\ddagger}_{\text{eff}} = G(\text{TS}_{\max}) - \min_{i\,\text{before}\,\text{TS}_{\max}} G(i)
+$$
+
+두 상태를 속도 결정 상태라 부릅니다. 촉매 순환처럼 경로가 되돌아오는 경우는 [[catalytic-cycle-energy-span]]에서 다룹니다.
+
+<Deeper level={3} title="비정류점에서 진동수를 계산하면 생기는 일">
+
+1. 조화 진동수는 기울기가 0인 점에서 에너지를 이차식으로 전개할 때만 정의됩니다. 기울기가 남아 있으면 헤시안에서 병진·회전을 깨끗이 떼어 낼 수 없고, 고유값이 전개의 곡률을 뜻하지 않습니다.
+2. HCN 이완 스캔의 75° 점은 허수 진동수가 1205.4i 하나로 나오지만 최대 기울기가 4.6×10⁻³ Ha/bohr로, 최적화한 TS의 6.3×10⁻⁵ Ha/bohr보다 70배 넘게 큽니다{/* src: python/expected/reaction_mechanism_calculation_hcn.txt ([scan 75 deg], [TS] max|g|); 4.6e-3 / 6.3e-5 = 73 유도 */}.
+3. 허수 진동수 하나라는 조건은 기울기 수렴을 확인한 뒤에야 의미가 있습니다. 열 보정도 정류점에서만 계산합니다.
+
+</Deeper>
+
+<Deeper level={4} title="형태가 여럿일 때의 자유 에너지">
+
+1. 같은 화학종의 형태 $i$가 자유 에너지 $G_i$를 갖고 서로 빠르게 바뀐다면 화학종 전체의 자유 에너지는 볼츠만 합입니다.
+
+$$
+G_{\text{eff}} = -RT\ln\sum_i e^{-G_i/RT}
+$$
+
+2. 가장 낮은 형태 하나보다 낮거나 같으며, 낮은 형태가 여럿이면 그 차이가 커집니다.
+3. 전이상태에도 같은 합을 쓰며, 서로 다른 형태의 전이상태가 모두 같은 생성물로 가면 경로가 여럿인 것으로 셉니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 위젯은 HCN → HNC의 이완 스캔이며, 곡선은 전자 에너지만 보여 줍니다.
+
+1. **H–C–N 각도** 슬라이더를 75.0°로 옮기세요. 판독 상자의 "장벽 (스캔 최대점 − HCN)"이 52.02 kcal/mol, "전이상태 최적화로 구한 장벽"이 52.16 kcal/mol입니다{/* src: public/data/hcn_isomerization.json (meta.maxPoint 52.0236, meta.ts 52.1585; 위젯은 소수 둘째 자리) */}. 위 표의 $\Delta G$ 47.126과 비교해 열화학이 장벽을 얼마나 바꾸는지 보세요.
+2. "반응 에너지 (HNC − HCN)" 12.59 kcal/mol을 표의 $\Delta G$ 11.919, 물에서의 12.874와 비교하세요{/* src: public/data/hcn_isomerization.json (meta.product.relEnergy 12.5944); python/expected/reaction_mechanism_calculation_hcn.txt */}.
+
+<ReactionProfile client:visible />
+
+## 코드로 확인하기
+
+앞부분은 표의 $\Delta G$를 아이링 식에 넣어 기체와 물의 속도 상수를 비교합니다. 출력에서 $k$가 1.777×10⁻²²와 1.749×10⁻²⁴ s⁻¹입니다{/* src: python/expected/reaction_mechanism_calculation_profile.txt */}. 뒷부분은 모형 프로필입니다. 중간체가 −6.0이면 유효 장벽은 TS2 − I = 21.0 kcal/mol이고, 반응물 기준으로 15.0을 쓰면 속도를 2.50×10⁴배 과대평가합니다. 중간체가 +3.0이면 반응물이 가장 낮아 유효 장벽이 15.0입니다{/* src: python/expected/reaction_mechanism_calculation_profile.txt (6.283e+01 / 2.513e-03 = 2.50e4 유도) */}.
+
+<PyRunner client:visible code={profileCode} expected={profileExpected} title="자유 에너지 프로필과 속도 결정 상태" />
+
+## 계산화학 실무에서는
+
+흔한 구성은 DFT로 구조·진동수를 구하고, 더 높은 수준의 단일점 에너지와 암시적 용매 모형을 더한 뒤 후보 경로들의 자유 에너지 프로필을 비교하는 것입니다. 경로 사이의 차이는 지수로 증폭되므로 298.15 K에서 1.364 kcal/mol이 속도 10배입니다{/* src: python/expected/ts_eyring.txt (RT ln 10) */}.
+
+- **잘못된 TS**: 허수 진동수가 하나여도 다른 반응의 안장점이거나, 위 75° 점처럼 정류점이 아닐 수 있습니다. 기울기 수렴, 허수 모드의 모양, IRC 두 끝을 모두 확인합니다.
+- **낮은 진동수 모드**: 수십 cm⁻¹ 모드는 조화 근사에서 엔트로피가 부풀려집니다. 준-RRHO 처방을 쓰고 그 선택을 기록합니다.
+- **표준 상태**: 이분자 단계에서 1 atm 기준 $\Delta G$를 그대로 쓰면 1.894 kcal/mol씩 어긋납니다. 용액 반응은 1 mol/L로 맞춥니다.
+- **형태를 놓침**: 반응물만 낮은 형태로 찾고 전이상태는 한 형태만 쓰면 장벽이 체계적으로 높게 나옵니다.
+- **용매가 참여하는 경로**: 암시적 용매 모형은 물 분자가 양성자를 옮기는 경로를 만들지 못합니다. 그런 후보는 명시적 용매 분자를 넣어 따로 계산합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="장벽은 언제나 반응물에서 가장 높은 전이상태까지의 높이다">
+반응물보다 낮은 중간체가 있으면 계는 그 중간체에 모입니다. 그러면 유효 장벽은 그 중간체에서 다음의 가장 높은 전이상태까지입니다. 위 모형에서 15.0과 21.0 kcal/mol은 속도로 2.50×10⁴배 다릅니다.
+</Callout>
+
+<Callout type="misconception" title="허수 진동수가 하나 나오면 전이상태를 찾은 것이다">
+HCN 스캔의 75° 점은 허수 진동수가 하나지만 기울기가 남아 있는 비정류점입니다. 허수 진동수의 개수는 기울기가 수렴한 구조에서만 판정 기준이 되고, 그 뒤에도 IRC로 두 끝을 확인해야 합니다.
+</Callout>
+
+<Callout type="misconception" title="용매 효과는 전하를 띤 화학종에만 중요하다">
+HCN → HNC는 모든 정류점이 중성인데도 PCM이 장벽을 2.738 kcal/mol 바꿔 속도가 100배 넘게 달라집니다. 정류점 사이의 극성 차이가 용매 항을 만듭니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="프로필 R 0, TS1 12, I −6, TS2 15, P −10 kcal/mol에서 유효 장벽은? (앞선 단계는 빠르게 평형)"
+  options={['15 kcal/mol', '12 kcal/mol', '18 kcal/mol', '21 kcal/mol']}
+  answer={3}
+  explanation="가장 높은 전이상태는 TS2(15)이고 그 앞의 가장 낮은 상태는 I(−6)이므로 15 − (−6) = 21 kcal/mol입니다. 15는 반응물 기준으로 잰 값, 12는 첫 단계 장벽, 18은 TS1 − I입니다."
+/>
+
+<Quiz
+  client:visible
+  question="표에서 HCN → HNC의 장벽이 ΔE 52.159에서 ΔG 47.126 kcal/mol로 낮아졌습니다. 낮아진 5.03 kcal/mol 가운데 영점 에너지의 몫은?"
+  options={['−0.606 kcal/mol', '−3.991 kcal/mol', '−5.033 kcal/mol', '+2.738 kcal/mol']}
+  answer={1}
+  explanation="표의 ΔZPE가 −3.991 kcal/mol이고, 나머지 −1.04 kcal/mol은 열 에너지와 엔트로피 항입니다(52.159 − 3.991 = 48.168, 48.168 − 47.126 = 1.042). −0.606은 HNC의 ΔZPE, +2.738은 PCM 용매 항입니다."
+/>
+
+<Quiz
+  client:visible
+  question="최적화한 구조에서 허수 진동수 1개가 나왔지만 최대 기울기가 수렴 기준보다 100배 큽니다. 먼저 할 일은?"
+  options={[
+    '기울기가 수렴할 때까지 TS 최적화를 계속한다',
+    '허수 진동수가 1개이므로 바로 IRC를 계산한다',
+    '열 보정을 계산해 ΔG‡를 보고한다',
+    '허수 모드를 무시하고 극소로 취급한다',
+  ]}
+  answer={0}
+  explanation="진동수와 열 보정은 기울기가 0인 정류점에서만 뜻이 있습니다. HCN 스캔의 75° 점처럼 비정류점에서도 허수 진동수가 하나 나올 수 있습니다. 수렴한 뒤 허수 모드와 IRC를 확인합니다."
+/>
+
+<Quiz
+  client:visible
+  question="이분자 단계 A + B → TS의 ΔG‡를 1 atm 기준 기체상 값으로 계산했습니다. 용액 반응과 비교하려면 298.15 K에서 어떻게 바꾸나요?"
+  options={['그대로 쓴다', '1.894 kcal/mol 높인다', '3.788 kcal/mol 낮춘다', '1.894 kcal/mol 낮춘다']}
+  answer={3}
+  explanation="화학종마다 G에 1.894 kcal/mol을 더하므로 ΔG‡ = G(TS) − G(A) − G(B)는 1.894 − 2 × 1.894 = −1.894 kcal/mol 바뀝니다. '그대로 쓴다'는 화학종 수가 같은 단분자 단계에만 맞습니다."
+/>

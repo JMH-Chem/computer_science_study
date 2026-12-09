@@ -1,7 +1,7 @@
 ---
 title: 블로흐 정리
 titleEn: Bloch's theorem
-aliases: [블로흐 파동함수, 블로흐 함수, 결정 운동량, 밴드, 띠, 밴드 갭, 블로흐 파, Bloch function, Bloch wave, crystal momentum, energy band, band gap, Bloch theorem]
+aliases: [블로흐 파동함수, 블로흐 함수, 결정 운동량, 밴드 갭, 블로흐 파, Bloch function, Bloch wave, crystal momentum, band gap, Bloch theorem]
 level: 2
 tracks: [solid-state]
 summary: 주기 퍼텐셜 속 전자 파동함수가 평면파와 주기 함수의 곱으로 쓰인다는 정리.
@@ -11,7 +11,7 @@ applications: [band-structure, periodic-dft]
 contrasts: []
 estimatedMinutes: 45
 references:
-  - text: "Ashcroft & Mermin, Solid State Physics, 8장 (주기 퍼텐셜 속 전자 준위, 블로흐 정리)와 9장 (약한 주기 퍼텐셜 속 전자, 밴드 갭)"
+  - text: "Ashcroft & Mermin, Solid State Physics (주기 퍼텐셜 속 전자 준위, 블로흐 정리, 약한 주기 퍼텐셜과 밴드 갭)"
   - text: "Kittel, Introduction to Solid State Physics (에너지 밴드, 블로흐 정리, 거의 자유로운 전자 모형)"
   - text: "이 페이지의 수치: 이 사이트의 python/expected/bloch_theorem_bands.txt, python/expected/bloch_theorem_check.txt, 그래프 데이터 python/expected/bloch_theorem_band_curve.txt (scripts/examples/bloch_theorem_band_curve.py). NumPy, 퍼텐셜과 격자 상수는 모두 모형 값"
 status: published
@@ -83,7 +83,7 @@ print("k 와 k + G 의 낮은 4 개 에너지 (Ha):")
 print("  E(k)     ", np.round(E0, 5))
 print("  E(k + G) ", np.round(E1, 5), " 같은가:", bool(np.allclose(E0, E1, atol=1e-9)))
 
-# (3) 균일한 k 점 N 개 (주기 경계 조건의 세포 N 개에 대응) 에 대한 첫 번째 밴드의 평균 에너지
+# (3) 균일한 k점 N 개 (주기 경계 조건의 세포 N 개에 대응) 에 대한 첫 번째 밴드의 평균 에너지
 print()
 print("  N    k = 2π m / (N a),  m = 0..N-1  (-π/a < k ≤ π/a 로 접음) 에서 첫 번째 밴드 평균 (Ha)")
 for N in [1, 2, 4, 8, 16, 32]:
@@ -98,22 +98,22 @@ for N in [1, 2, 4, 8, 16, 32]:
 
 ## 왜 중요한가
 
-블로흐 정리(Bloch's theorem)는 격자와 같은 주기를 가진 퍼텐셜 속 전자의 고유 상태가 평면파와 주기 함수의 곱이라는 정리입니다. 결정 전체를 다루는 문제가 단위 세포 하나와 파동 벡터 $\mathbf k$ 하나의 문제로 줄어듭니다. [[reciprocal-lattice|역격자]]의 브릴루앙 영역에서 $\mathbf k$를 훑으면 에너지 밴드(band)가 되고, [[plane-wave-basis|평면파 기저]], [[tight-binding-model|밀착 결합 모형]], [[k-point-sampling|k점 샘플링]]이 모두 이 정리 위에 서 있습니다. [[particle-in-a-box|상자 속 입자]]의 정상파를 [[periodic-boundary-condition|주기 경계 조건]]에서 다시 보는 일이기도 합니다.
+블로흐 정리(Bloch's theorem)는 격자와 같은 주기를 가진 퍼텐셜 속 전자의 고유 상태를 평면파와 주기 함수의 곱으로 고를 수 있다는 정리입니다. 결정 전체를 다루는 문제가 단위 세포 하나와 파동 벡터 $\mathbf k$ 하나의 문제로 줄어듭니다. [[reciprocal-lattice|역격자]]의 브릴루앙 영역에서 $\mathbf k$를 훑으면 에너지 밴드(band)가 되고, [[plane-wave-basis|평면파 기저]], [[tight-binding-model|밀착 결합 모형]], [[k-point-sampling|k점 샘플링]]이 모두 이 정리 위에 서 있습니다. [[particle-in-a-box|상자 속 입자]]의 정상파를 [[periodic-boundary-condition|주기 경계 조건]]에서 다시 보는 일이기도 합니다.
 
 ## 직관으로 이해하기
 
-똑같은 모양의 방이 끝없이 이어진 복도를 걷는다고 해 보세요. 방이 모두 같으니, 어느 방에서든 어디에 얼마나 머무는지의 모습은 같아야 합니다. 다만 방을 하나 지날 때마다 파동의 위상은 일정한 각도만큼 돌아갈 수 있습니다. 이 각도가 파동 벡터 $\mathbf k$가 정합니다. 비유와 달리 방 사이에 벽이 없어서 전자는 방마다 갇히지 않고 복도 전체에 퍼져 있습니다.
+똑같은 모양의 방이 끝없이 이어진 복도를 걷는다고 해 보세요. 방이 모두 같으니, 어느 방에서든 어디에 얼마나 머무는지의 모습은 같아야 합니다. 다만 방을 하나 지날 때마다 파동의 위상은 일정한 각도만큼 돌아갈 수 있습니다. 이 각도를 정하는 것이 파동 벡터 $\mathbf k$입니다. 비유와 달리 방 사이에 벽이 없어서 전자는 방마다 갇히지 않고 복도 전체에 퍼져 있습니다.
 
 - **전자 밀도는 격자와 같은 주기를 가집니다.** 방 하나의 모습이 모든 방에서 반복됩니다.
 - **상태에 $\mathbf k$ 이름표가 붙습니다.** 방 하나를 지날 때 위상이 얼마나 도는지가 $\mathbf k$입니다.
 - **$\mathbf k$와 $\mathbf k + \mathbf G$는 같은 상태 묶음입니다.** 위상이 $2\pi$ 돌면 처음과 같기 때문에, $\mathbf k$는 브릴루앙 영역 안에서만 보면 됩니다.
 - **같은 $\mathbf k$에도 에너지가 여러 개입니다.** 낮은 것부터 밴드 1, 2, 3 …이고, $\mathbf k$에 따라 이어지는 곡선이 밴드입니다.
 - **$\mathbf k$는 결정 운동량(crystal momentum)입니다.** 퍼텐셜이 있으면 전자는 운동량의 고유 상태가 아니고, $\hbar\mathbf k$는 진짜 운동량과 다릅니다.
-- **밴드 사이에 전자가 있을 수 없는 에너지 구간이 생깁니다.** 이 구간이 밴드 갭(band gap)입니다. 주기 퍼텐셜이 격자와 맞는 파장의 파동을 반사해 두 평면파를 섞기 때문입니다.
+- **밴드 사이에 전자가 있을 수 없는 에너지 구간이 생길 수 있습니다.** 1차원에서는 항상이고 3차원에서는 밴드가 겹치지 않을 때입니다. 이 구간이 밴드 갭(band gap)입니다. 주기 퍼텐셜이 격자와 맞는 파장의 파동을 반사해 두 평면파를 섞기 때문입니다.
 
 ## 수식으로 보기
 
-퍼텐셜이 $V(\mathbf r + \mathbf R) = V(\mathbf r)$인 결정(모든 격자 벡터 $\mathbf R$에 대해)에서 전자 하나의 해밀토니안의 고유 상태는 다음 꼴로 쓸 수 있습니다. 다전자 계에서는 [[periodic-dft|주기 DFT]]처럼 평균장으로 바꾼 유효 한 전자 해밀토니안에 적용됩니다.
+퍼텐셜이 $V(\mathbf r + \mathbf R) = V(\mathbf r)$인 결정(모든 격자 벡터 $\mathbf R$에 대해)에서 전자 하나의 해밀토니안의 고유 상태를 다음 꼴로 고를 수 있습니다(에너지가 축퇴하면 블로흐 꼴이 아닌 고유 상태도 있습니다). 다전자 계에서는 [[periodic-dft|주기 DFT]]처럼 평균장으로 바꾼 유효 한 전자 해밀토니안에 적용됩니다.
 
 $$
 \psi_{n\mathbf k}(\mathbf r) = e^{i\mathbf k\cdot\mathbf r}\,u_{n\mathbf k}(\mathbf r), \qquad u_{n\mathbf k}(\mathbf r + \mathbf R) = u_{n\mathbf k}(\mathbf r)
@@ -155,7 +155,7 @@ $V_1 = 0$의 0.3084 Ha는 자유 전자의 $(\pi/a)^2/2$입니다. 갭은 $2V_1$
 <Deeper level={3} title="밴드 갭의 크기: 축퇴 섭동으로 2|V_G|">
 
 1. $k = \pi/a$에서 $m = 0$과 $m = -1$의 평면파 에너지는 모두 $(\pi/a)^2/2$로 같습니다. 축퇴한 두 상태에 대해 $V$를 섭동으로 보면 $2\times2$ 행렬이 $\begin{pmatrix} E_0 & V_1 \\ V_1 & E_0 \end{pmatrix}$입니다.
-2. 고유값은 $E_0 \pm V_1$이고, 갭은 $2V_1$입니다. 일반적으로 갭은 퍼텐셜의 푸리에 성분 $\lvert V_{\mathbf G}\rvert$의 2배입니다.
+2. 고유값은 $E_0 \pm V_1$이고, 갭은 $2V_1$입니다. 약한 퍼텐셜($\lvert V_{\mathbf G}\rvert$가 다른 평면파와의 에너지 차보다 훨씬 작을 때)에서 1차까지 갭은 푸리에 성분 $\lvert V_{\mathbf G}\rvert$의 2배입니다.
 3. 이 모형은 $V$에 $\pm G$ 성분만 있어서 $E_2$와 $E_3$ 사이의 $k=0$ 갭은 2차 이상의 효과입니다. $V_1 = 0.05$ Ha에서 0.0041 Ha입니다{/* src: python/expected/bloch_theorem_bands.txt (E2(Γ) = 1.2330, E3(Γ) = 1.2371) */}.
 4. $V_1$이 커지면 다른 평면파와의 섞임이 늘어 갭이 $2V_1$에서 벗어납니다. 표의 0.3974는 $2V_1$ = 0.40보다 작습니다.
 
@@ -182,30 +182,30 @@ $V_1 = 0$의 0.3084 Ha는 자유 전자의 $(\pi/a)^2/2$입니다. 갭은 $2V_1$
 
 ## 코드로 확인하기
 
-둘째 코드는 같은 모형에서 세 가지를 확인합니다. 첫째, 고유 벡터로 만든 $\psi(x)$가 $\psi(x+a) = e^{ika}\psi(x)$를 3개 밴드에서 모두 만족합니다(차이 최댓값이 10⁻¹² 미만). 둘째, $k$와 $k+G$의 낮은 4개 에너지가 같아서 $E(k) = E(k+G)$입니다. 셋째, 주기 경계 조건의 세포 $N$개에 대응하는 균일한 $k$ 점 $N$개로 밴드 1의 평균을 내면 $N$ = 1, 2, 4, 8, 16, 32에서 −0.004041, 0.126696, 0.099216, 0.094460, 0.093927, 0.093904 Ha입니다{/* src: python/expected/bloch_theorem_check.txt (V1 = 0.05, a = 4.0 bohr 모형) */}. 이 모형의 밴드 1은 매끄러워서 $N$ = 16과 32의 차이가 2.3×10⁻⁵ Ha입니다. 얼마나 촘촘해야 하는지는 계마다 다르고, 금속은 더 촘촘한 격자가 필요합니다. 주석대로 $V_1 = 0$으로 바꿔 평균이 어떻게 달라지는지 예측해 보세요.
+둘째 코드는 같은 모형에서 세 가지를 확인합니다. 첫째, 고유 벡터로 만든 $\psi(x)$가 $\psi(x+a) = e^{ika}\psi(x)$를 3개 밴드에서 모두 만족합니다(차이 최댓값이 10⁻¹² 미만). 둘째, $k$와 $k+G$의 낮은 4개 에너지가 같아서 $E(k) = E(k+G)$입니다. 셋째, 주기 경계 조건의 세포 $N$개에 대응하는 균일한 $k$점 $N$개로 밴드 1의 평균을 내면 $N$ = 1, 2, 4, 8, 16, 32에서 −0.004041, 0.126696, 0.099216, 0.094460, 0.093927, 0.093904 Ha입니다{/* src: python/expected/bloch_theorem_check.txt (V1 = 0.05, a = 4.0 bohr 모형) */}. 이 모형의 밴드 1은 매끄러워서 $N$ = 16과 32의 차이가 2.3×10⁻⁵ Ha입니다. 얼마나 촘촘해야 하는지는 계마다 다르고, 금속은 더 촘촘한 격자가 필요합니다. 주석대로 $V_1 = 0$으로 바꿔 평균이 어떻게 달라지는지 예측해 보세요.
 
 <PyRunner client:visible code={checkCode} expected={checkExpected} title="블로흐 형태 확인, k 와 k+G, k점 수에 따른 평균" />
 
 ## 계산화학 실무에서는
 
-주기 DFT 계산은 코언–샴 오비탈을 $\psi_{n\mathbf k}$로 놓고, 단위 세포 하나에서 $\mathbf k$ 점 몇 개에 대해 $u_{n\mathbf k}$를 평면파 합으로 풉니다. [[band-structure|밴드 구조]]는 $\mathbf k$를 브릴루앙 영역의 고대칭 경로를 따라 훑어 $E_n(\mathbf k)$를 그린 것이고, 밴드 갭은 가득 찬 밴드와 빈 밴드 사이의 간격입니다.
+주기 DFT 계산은 콘–샴 오비탈을 $\psi_{n\mathbf k}$로 놓고, 단위 세포 하나에서 $\mathbf k$점 몇 개에 대해 풉니다. 평면파 코드에서는 $u_{n\mathbf k}$를 평면파 합으로 전개합니다. [[band-structure|밴드 구조]]는 $\mathbf k$를 브릴루앙 영역의 고대칭 경로를 따라 훑어 $E_n(\mathbf k)$를 그린 것이고, 밴드 갭은 가득 찬 밴드와 빈 밴드 사이의 간격입니다.
 
 **언제 실패하는가, 한계.**
 
-- **주기성이 깨진 계**: 점 결함, 표면, 불순물, 무질서가 있으면 정리가 정확히 성립하지 않습니다. 큰 슈퍼셀을 주기적으로 반복하는 근사로 다루고, 결함끼리 서로 느끼는 인공 상호작용이 남습니다.
+- **주기성이 깨진 계**: 점 결함, 표면, 불순물, 무질서가 있으면 정리가 정확히 성립하지 않습니다. 큰 초세포(supercell)를 주기적으로 반복하는 근사로 다루고, 결함끼리 서로 느끼는 인공 상호작용이 남습니다.
 - **약한 주기 퍼텐셜은 정성적 모형입니다**: 실제 결정의 퍼텐셜은 핵 근처에서 강해서 평면파가 많이 필요하고, 위 표의 갭 값은 어떤 물질의 값도 아닙니다.
-- **밴드는 독립 전자 그림입니다**: 코언–샴 고유값의 밴드 갭이 실험 갭과 정량적으로 맞는다는 보장은 없고, 표준 반국소 범함수로는 작게 나오는 경우가 많습니다. 정확한 갭에는 더 높은 방법이 필요합니다.
+- **밴드는 독립 전자 그림입니다**: 콘–샴 고유값의 밴드 갭이 실험 갭과 정량적으로 맞는다는 보장은 없고, 표준 반국소 범함수로는 작게 나오는 경우가 많습니다. 정확한 갭에는 더 높은 방법이 필요합니다.
 - **금속에서의 $\mathbf k$ 표본**: 전자가 채워진 경계가 밴드를 가로지르면 촘촘한 $\mathbf k$ 격자가 필요합니다.
-- **$\hbar\mathbf k$는 운동량이 아닙니다**: 결정 운동량은 $\mathbf G$의 정수배만큼 모호하고, 격자가 $\hbar\mathbf G$를 흡수할 수 있습니다.
+- **$\hbar\mathbf k$는 운동량이 아닙니다**: 결정 운동량은 역격자 벡터 $\mathbf G$만큼 모호하고, 격자가 $\hbar\mathbf G$를 흡수할 수 있습니다.
 
 ## 흔한 오해
 
 <Callout type="misconception" title="블로흐 상태의 k는 전자의 실제 운동량 ħk이다">
-$\psi = e^{i\mathbf k\cdot\mathbf r}u$에서 $u$가 $\mathbf G$ 성분의 평면파를 섞고 있어서, 운동량 연산자의 고유 상태가 아닙니다. $\mathbf k$와 $\mathbf k + \mathbf G$가 같은 상태 묶음인 것이 단서입니다. $\hbar\mathbf k$는 결정 운동량이고 $\hbar\mathbf G$ 단위로만 정해집니다.
+$\psi = e^{i\mathbf k\cdot\mathbf r}u$에서 $u$가 $\mathbf G$ 성분의 평면파를 섞고 있어서, 운동량 연산자의 고유 상태가 아닙니다. $\mathbf k$와 $\mathbf k + \mathbf G$가 같은 상태 묶음인 것이 단서입니다. $\hbar\mathbf k$는 결정 운동량이고 $\hbar\mathbf G$만큼의 차이를 빼고 정해집니다.
 </Callout>
 
 <Callout type="misconception" title="밴드 갭은 퍼텐셜이 강한 원자 위치에 전자가 들어가지 못해서 생긴다">
-위 모형에서 퍼텐셜이 없으면($V_1 = 0$) 갭이 0이고, $V_1$ = 0.05 Ha의 약한 퍼텐셜에서도 0.1000 Ha의 갭이 열렸습니다. 갭은 격자가 반사하는 파장의 두 평면파가 섞여 갈라지는 간섭 효과이고, 퍼텐셜의 푸리에 성분 $V_{\mathbf G}$가 크기를 정합니다.
+위 모형에서 퍼텐셜이 없으면($V_1 = 0$) 갭이 0이고, $V_1$ = 0.05 Ha의 약한 퍼텐셜에서도 0.1000 Ha의 갭이 열렸습니다. 갭은 격자가 반사하는 파장의 두 평면파가 섞여 갈라지는 간섭 효과이고, 약한 주기 퍼텐셜 그림에서는 퍼텐셜의 푸리에 성분 $V_{\mathbf G}$가 크기를 정합니다.
 </Callout>
 
 <Callout type="misconception" title="블로흐 정리는 전자 밀도가 결정 어디서나 같다는 뜻이다">
@@ -240,7 +240,7 @@ $\lvert\psi\rvert^2 = \lvert u\rvert^2$은 단위 세포 안에서 변하고, �
 
 <Quiz
   client:visible
-  question="출력에서 균일한 k 점 16개와 32개의 첫 밴드 평균 에너지는 0.093927 Ha, 0.093904 Ha입니다. 둘의 차이는?"
+  question="출력에서 균일한 k점 16개와 32개의 첫 밴드 평균 에너지는 0.093927 Ha, 0.093904 Ha입니다. 둘의 차이는?"
   options={['2.3×10⁻³ Ha', '2.3×10⁻⁷ Ha', '2.3×10⁻⁵ Ha', '0.0230 Ha']}
   answer={2}
   explanation="0.093927 − 0.093904 = 0.000023 Ha = 2.3×10⁻⁵ Ha입니다. 0.0230은 소수점을 세 칸 잘못 옮긴 값이고, 2.3×10⁻³은 두 칸 잘못 옮긴 값입니다."
