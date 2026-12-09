@@ -9,7 +9,7 @@ Systems: H2O, H2CO, C2H4, all neutral closed-shell singlets (charge 0, spin 0).
 Geometries: optimised in this script at RKS B3LYP/6-31G(d) (geomeTRIC, default criteria),
 starting from idealised structures; the optimised coordinates are printed.
 Excitations: aug-cc-pVDZ, functionals PBE, B3LYP, CAM-B3LYP, singlet excitations only,
-full linear response (Casida, "RPA" in PySCF) and Tamm-Dancoff (TDA).
+full linear response (Casida, "RPA" in PySCF) and Tamm-Dancoff (TDA), both solved by dense\ndiagonalisation of the A and B matrices from td.get_ab() (each list sorted by its own energies).
 Comparison: EOM-EE-CCSD singlets in the same basis (a higher-level method, NOT an exact
 reference; the basis lacks extra Rydberg functions).
 Symmetry labels come from PySCF's own axis convention (B1/B2 depend on the plane choice).
@@ -86,27 +86,42 @@ def dominant(td, x):
 
 
 def run_td(mf, tda):
-    # extra roots help the Davidson solver; only NSTATES are reported. If one of the reported
-    # roots is not converged, solve again with more roots.
-    for extra in (3, 6, 10):
-        td = mf.TDA() if tda else mf.TDDFT()
-        td.nstates = NSTATES + extra
-        td.singlet = True
-        td.conv_tol = 1e-6
-        td.max_cycle = 300
-        td.kernel()
-        if np.all(np.atleast_1d(td.converged)[:NSTATES]):
-            break
+    """Solve the singlet linear-response problem by dense diagonalisation of A and B
+    (td.get_ab(); small molecules only), so that no root is missed or duplicated."""
+    td = mf.TDA() if tda else mf.TDDFT()
+    td.singlet = True
+    a, b = td.get_ab()
+    nocc, nvir = a.shape[:2]
+    n = nocc * nvir
+    a = a.reshape(n, n)
+    b = b.reshape(n, n)
+    if tda:
+        w, v = np.linalg.eigh(a)
+        xs = [(v[:, k] * np.sqrt(0.5)).reshape(nocc, nvir) for k in range(NSTATES)]
+        xy = [(x, 0 * x) for x in xs]
     else:
-        raise RuntimeError(f"TD{'A' if tda else 'DFT'} roots not converged: {td.converged}")
+        # real orbitals: (A-B)^1/2 (A+B) (A-B)^1/2 T = w^2 T
+        d, u = np.linalg.eigh(a - b)
+        amb_h = (u * np.sqrt(d)) @ u.T
+        w2, t = np.linalg.eigh(amb_h @ (a + b) @ amb_h)
+        w = np.sqrt(w2)
+        xy = []
+        for k in range(NSTATES):
+            xpy = amb_h @ t[:, k] / np.sqrt(w[k])          # X + Y
+            xmy = w[k] * np.linalg.solve(amb_h, t[:, k]) / np.sqrt(w[k])  # X - Y
+            x, y = (xpy + xmy) / 2, (xpy - xmy) / 2       # (X+Y).(X-Y) = 1
+            xy.append((x.reshape(nocc, nvir) * np.sqrt(0.5), y.reshape(nocc, nvir) * np.sqrt(0.5)))
+    td.e = w[:NSTATES]
+    td.xy = xy                                            # PySCF normalisation: X.X - Y.Y = 1/2
+    td.converged = np.ones(NSTATES, dtype=bool)
     f = td.oscillator_strength(gauge="length")
     xsym = td_rhf._get_x_sym_table(td)
     rows = []
     for k in range(NSTATES):
         x = td.xy[k][0]
         sym = td_rhf._analyze_wfnsym(td, xsym, x)
-        pair, w = dominant(td, x)
-        rows.append((td.e[k] * HA2EV, f[k], sym, pair, w))
+        pair, wt = dominant(td, x)
+        rows.append((td.e[k] * HA2EV, f[k], sym, pair, wt))
     return rows
 
 
@@ -133,13 +148,11 @@ def main():
             homo = mf.mo_energy[mol.nelectron // 2 - 1] * HA2EV
             lumo = mf.mo_energy[mol.nelectron // 2] * HA2EV
             print(f"-- {xc}: -eps_HOMO = {-homo:.3f} eV, eps_LUMO - eps_HOMO = {lumo - homo:.3f} eV")
-            full = run_td(mf, tda=False)
-            tda = run_td(mf, tda=True)
-            print("   state  irrep  E_full/eV   f_full    E_TDA/eV   f_TDA    main i->a (weight, full)")
-            for k in range(NSTATES):
-                e, f, sym, pair, w = full[k]
-                et, ft = tda[k][0], tda[k][1]
-                print(f"   S{k + 1}     {sym:5s} {e:9.3f}  {f:8.4f}  {et:9.3f}  {ft:8.4f}   {pair} ({w:.2f})")
+            for label, tda in (("full (Casida)", False), ("TDA", True)):
+                rows = run_td(mf, tda=tda)
+                print(f"   {label}: state  irrep   E/eV      f       main i->a (weight 2|X|^2)")
+                for k, (e, f, sym, pair, wt) in enumerate(rows):
+                    print(f"      S{k + 1}   {sym:5s} {e:8.3f}  {f:8.4f}   {pair} ({wt:.2f})")
         mf = scf.RHF(mol)
         mf.conv_tol = 1e-10
         mf.kernel()

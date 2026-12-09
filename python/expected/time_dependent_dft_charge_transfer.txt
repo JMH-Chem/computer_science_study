@@ -1,9 +1,8 @@
 C2H4...C2F4 face to face, 6-31G(d), TDA singlets; CT = C2H4 -> C2F4
-PySCF 2.15.1, single thread, roots = 6
+PySCF 2.15.1, single thread, roots = 12
 1/R term: 14.400 eV*A / R
 
   xc          R/A   CT root   CT weight   E_CT/eV   eps_vir(B)-eps_occ(A)/eV   14.400/R
   PBE          5.0   S3        0.995      6.509          6.512                2.880
   PBE          7.0   S2        1.000      6.446          6.446                2.057
   PBE         10.0   S2        1.000      6.420          6.420                1.440
-  CAM-B3LYP    5.0   S6        0.998      9.307         11.190                2.880

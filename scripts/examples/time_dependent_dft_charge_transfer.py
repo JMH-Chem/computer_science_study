@@ -10,7 +10,7 @@ Fixed idealised monomer geometries (not optimised): C2H4 C=C 1.334 A, C-H 1.086 
 H-C-H 117.0 deg; C2F4 C=C 1.330 A, C-F 1.330 A, F-C-F 112.0 deg. Both molecules lie in
 planes parallel to yz, stacked face to face along x at separation R (C=C axes parallel).
 Basis 6-31G(d). Functionals PBE (no exact exchange) and CAM-B3LYP (range separated).
-TDA, singlets, 6 roots. The CT state is the lowest root with weight > 0.9 in
+TDA, singlets, 12 roots. The CT state is the lowest root with weight > 0.9 in
 (occupied MO on C2H4) -> (virtual MO on C2F4), where an MO "belongs" to the fragment
 that carries most of its Mulliken population.
 Reference behaviour: an exact CT energy at large R goes as IP(D) - EA(A) - 1/R;
@@ -27,7 +27,7 @@ from pyscf.data import nist  # noqa: E402
 
 lib.num_threads(1)
 HA2EV = nist.HARTREE2EV
-NROOTS = 6
+NROOTS = 12
 
 
 def monomer(x, cc, cx, angle, sub):
