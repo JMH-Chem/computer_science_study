@@ -1,0 +1,249 @@
+---
+title: 밀착 결합 모형
+titleEn: Tight-binding model
+aliases: [TB 모형, 밀착 결합 근사, 강한 결합 근사, 밀착 결합 방법, tight-binding approximation, tight binding, TB model, LCAO band theory]
+level: 2
+tracks: [solid-state]
+summary: 원자 오비탈의 결합으로 고체의 띠를 만드는 모형으로, 분자 오비탈 이론의 주기계 확장이다.
+prerequisites: [huckel-theory, bloch-theorem]
+related: [lcao-molecular-orbitals, reciprocal-lattice]
+applications: [semiempirical-method]
+contrasts: [plane-wave-basis]
+estimatedMinutes: 40
+references:
+  - text: "Ashcroft & Mermin, Solid State Physics (밀착 결합 방법, 원자 준위에서 밴드로, 겹침이 있는 경우)"
+  - text: "Kittel, Introduction to Solid State Physics (밀착 결합 근사, 에너지 밴드)"
+  - text: "R. Hoffmann, Solids and Surfaces: A Chemist's View of Bonding in Extended Structures (VCH, 1988) (분자 오비탈에서 밴드로, 화학자의 관점)"
+  - text: "이 페이지의 수치: 이 사이트의 python/expected/tight_binding_model_chain.txt, python/expected/tight_binding_model_deep.txt, 그래프 데이터 python/expected/tight_binding_model_curve.txt (scripts/examples/tight_binding_model_curve.py). NumPy, 매개변수와 격자 상수는 모두 모형 값"
+status: published
+reviewed: false
+---
+
+import Chart from '../../components/viz/Chart';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import chainExpected from '../../../python/expected/tight_binding_model_chain.txt?raw';
+import deepExpected from '../../../python/expected/tight_binding_model_deep.txt?raw';
+
+export const chainCode = `import numpy as np
+
+# 에너지는 |β| 단위, α = 0, β = -1 (β < 0). 최근접 이웃 사이만 β, 겹침은 무시합니다. 모두 모형 값입니다.
+alpha, beta = 0.0, -1.0
+
+def ring(n):
+    # 원자 n 개의 고리: 연결 행렬 A 로 H = α 1 + β A (휘켈 이론과 같은 행렬)
+    A = np.zeros((n, n))
+    for i in range(n):
+        A[i, (i + 1) % n] = A[(i + 1) % n, i] = 1.0
+    return alpha * np.eye(n) + beta * A
+
+# (1) 고리의 고유값 = 세포 N 개의 주기 경계 조건에서 허용되는 k 의 E(k) = α + 2β cos(ka), k = 2πj/(Na)
+print("원자 N 개 고리 (휘켈 H)의 고유값과 E(k) = α + 2β cos(ka), k = 2πj/(Na)  (단위 |β|)")
+for N in [4, 6, 10]:
+    E = np.linalg.eigvalsh(ring(N))
+    ka = 2 * np.pi * np.arange(N) / N
+    Ek = np.sort(alpha + 2 * beta * np.cos(ka))
+    print(f"  N = {N:2d}: 고유값 ", np.round(E, 4) + 0.0)
+    print(f"         공식      ", np.round(Ek, 4) + 0.0, " 같은가:", bool(np.allclose(E, Ek)))
+
+# (2) N 이 커지면 준위가 채우는 밴드: 폭 4|β|
+N = 200
+E = np.linalg.eigvalsh(ring(N))
+print()
+print(f"N = {N}: 가장 낮은 준위 {E[0]:.4f}, 가장 높은 준위 {E[-1]:.4f}, 밴드 폭 {E[-1] - E[0]:.4f}, 준위 간격 평균 {np.mean(np.diff(E)):.4f}")
+
+# (3) 2원자 기저: 원자 A, B 의 자리 에너지가 각각 +Δ, -Δ 이고 모든 이웃 사이는 β. 세포(A + B) 하나의 길이가 a
+def two_atom_bands(ka, delta):
+    off = beta * (1 + np.exp(-1j * ka))
+    H = np.array([[alpha + delta, off], [np.conj(off), alpha - delta]])
+    return np.round(np.linalg.eigvalsh(H), 10) + 0.0
+
+print()
+print("2원자 기저의 (낮은 밴드, 높은 밴드), ka = 0, π/2, π  (단위 |β|)")
+for delta in [0.0, 0.5, 1.0]:
+    rows = [two_atom_bands(ka, delta) for ka in (0.0, np.pi / 2, np.pi)]
+    kk = np.linspace(-np.pi, np.pi, 401)
+    allb = np.array([two_atom_bands(x, delta) for x in kk])
+    gap = allb[:, 1].min() - allb[:, 0].max()
+    print(f"  Δ = {delta:.1f}:", "  ".join(f"({r[0]:+.4f}, {r[1]:+.4f})" for r in rows), f"  밴드 갭 = {gap:.4f},  2Δ = {2 * delta:.1f}")
+
+# 바꿔 보기
+#   alpha = -5.0         → 모든 준위가 어떻게 달라지고, 밴드 폭은 달라지나요?
+#   N = 6 에서 beta = -2.0 → 준위 간격과 밴드 폭은 어떻게 변하나요?
+#   delta 에 2.0 을 넣으면 → 밴드 갭이 2Δ 에 계속 비례하나요?
+`;
+
+export const deepCode = `import numpy as np
+
+# bloch-theorem 본문과 같은 모형: V(x) = 2 V1 cos(Gx), 격자 상수 a = 4.0 bohr, 원자 단위 (특정 물질이 아님)
+a = 4.0
+G = 2 * np.pi / a
+M = 20
+ms = np.arange(-M, M + 1)
+
+def bands(k, V1):
+    H = np.diag(0.5 * (k + ms * G) ** 2) + V1 * (np.eye(len(ms), k=1) + np.eye(len(ms), k=-1))
+    return np.linalg.eigvalsh(H)
+
+# 첫째 밴드의 Γ 와 X 에서의 값으로 코사인 E = α + 2β cos(ka) 를 정하고, 중간점 k = π/(2a) 에서 실제 값과 비교
+print("  V1(Ha)   밴드 폭(Ha)   밴드 갭 E2-E1 (X)   β(Ha)     중간점 |실제 - 코사인| / 폭")
+for V1 in [0.05, 0.2, 0.5, 1.0]:
+    e0 = bands(0.0, V1)[0]
+    e1 = bands(np.pi / a, V1)
+    alpha = (e0 + e1[0]) / 2
+    beta = (e0 - e1[0]) / 4              # E(Γ) = α + 2β,  E(X) = α - 2β
+    mid_cos = alpha                      # cos(π/2) = 0 이므로 코사인의 중간점 값은 α
+    mid_real = bands(np.pi / (2 * a), V1)[0]
+    print(f"  {V1:5.2f}   {e1[0] - e0:9.4f}      {e1[1] - e1[0]:9.4f}        {beta:8.4f}      {abs(mid_real - mid_cos) / (e1[0] - e0) * 100:6.1f} %")
+
+# 바꿔 보기
+#   V1 = 2.0 을 목록에 넣으면 → 밴드 폭과 코사인과의 차이는 어떻게 되나요?
+#   M = 2 로 줄이면            → 결과가 달라지나요? (평면파 5개)
+`;
+
+## 왜 중요한가
+
+밀착 결합 모형(tight-binding model)은 결정 속 전자의 상태를 각 원자에 붙은 오비탈의 선형 결합으로 쓰는 모형입니다. [[huckel-theory|휘켈 이론]]이 분자 하나에서 하던 일을 끝없이 반복되는 격자로 옮긴 것이어서, 원자 사이의 결합 하나가 밴드(band)의 폭이 되고 원자 종류의 차이가 밴드 갭(band gap)이 되는 과정을 손으로 따라갈 수 있습니다. [[bloch-theorem|블로흐 정리]]가 주는 파동 벡터 $k$를 이름표로 쓰기 때문에, 오비탈이 에너지 밴드로 바뀌는 첫 모형입니다. 결과는 [[band-structure|밴드 구조]]를 읽는 감각의 바탕이고, [[semiempirical-method|반경험적 방법]]의 확장 휘켈이나 DFTB 같은 방법도 이 틀에 서 있습니다.
+
+## 직관으로 이해하기
+
+똑같은 진자를 한 줄로 달아 놓았다고 해 보세요. 진자가 하나일 때는 진동수가 하나뿐입니다. 이웃 진자를 용수철로 이으면 진동이 이웃으로 옮겨 가고, 진동수는 하나에서 진자 수만큼의 값으로 갈라져 한 구간을 채웁니다. 원자 오비탈에 든 전자도 같습니다. 원자가 홀로 있으면 에너지 준위가 하나이고, 이웃 원자로 건너뛸 수 있게 되면 준위가 원자 수만큼 갈라집니다. 비유와 달리 이 "용수철"은 오비탈의 겹침이고, 위상이 같은 결합이 에너지를 낮춥니다.
+
+- **밴드의 폭은 이웃과의 결합 세기가 정합니다.** 결합이 약하면 준위가 거의 안 갈라지고, 세면 넓게 퍼집니다.
+- **가장 낮은 상태는 이웃 오비탈이 모두 같은 위상입니다.** 가장 높은 상태는 이웃마다 부호가 뒤집힙니다. 위상이 한 원자 건너 얼마나 도는지가 k입니다.
+- **사슬을 길게 해도 밴드의 폭은 그대로이고 준위 수만 늘어납니다.** 원자가 많아지면 준위 사이가 촘촘해져 연속적인 밴드처럼 보입니다.
+- **세포 안에 서로 다른 원자가 둘이면 밴드 가운데가 갈라집니다.** 이 틈이 밴드 갭입니다.
+- **이 모형은 전자가 원자에 단단히 붙들린 쪽에서 잘 맞습니다.** 반대쪽 극한인 거의 자유로운 전자 그림과 같은 해밀토니안의 다른 극한입니다.
+
+## 수식으로 보기
+
+원자마다 오비탈 하나가 있고, 최근접 이웃 사이에만 결합이 있으며, 겹침은 무시한다고 합시다. 원자 하나에 전자가 머물 때의 에너지를 $\alpha$(자리 에너지, on-site energy), 이웃 사이의 결합 적분을 $\beta$라 하면 휘켈 이론과 같은 행렬 $\mathbf H = \alpha\mathbf 1 + \beta\mathbf A$입니다. 원자 간격이 $a$인 사슬에서 밴드는 다음과 같습니다.
+
+$$
+E(k) = \alpha + 2\beta\cos ka
+$$
+
+- $\beta < 0$이어서 $k=0$에서 가장 낮고($\alpha + 2\beta$) $ka = \pm\pi$에서 가장 높습니다($\alpha - 2\beta$). 밴드 폭은 $4\lvert\beta\rvert$입니다.
+- 원자 $N$개에 주기 경계 조건을 걸면 $k = 2\pi j/(Na)$, $j = 0, \dots, N-1$이고, 이것은 $N$원자 고리의 휘켈 준위입니다. $N = 6$이면 $\alpha + 2\beta$, $\alpha + \beta$(2개), $\alpha - \beta$(2개), $\alpha - 2\beta$로 벤젠의 휘켈 준위와 같습니다{/* src: python/expected/tight_binding_model_chain.txt (N = 6: −2, −1, −1, 1, 1, 2 |β| 단위, β = −1); 비교 huckel-theory 본문 표 */}.
+- 원자당 전자 1개이고 스핀 축퇴를 쓰면 밴드가 절반 차므로 이 모형에서는 금속입니다. 전자 사이 반발과 사슬의 찌그러짐을 무시한 모형 안의 결론입니다.
+
+세포마다 원자 A, B가 하나씩 있는 2원자 기저에서 자리 에너지가 $\alpha \pm \Delta$이고 모든 이웃 사이 결합이 $\beta$이면, 세포 길이 $a$에서 밴드는 다음과 같습니다. 고유값 계산은 $2\times2$ 행렬입니다([[eigenvalue-problem|고유값 문제]]).
+
+$$
+E_{\pm}(k) = \alpha \pm \sqrt{\Delta^2 + 4\beta^2\cos^2(ka/2)}
+$$
+
+$ka = \pi$에서 두 밴드의 간격이 $2\Delta$로 가장 좁고, 이것이 밴드 갭입니다. $\Delta = 0$이면 갭이 닫히고 원자 간격 $a/2$인 단일 사슬의 밴드를 접어 놓은 모양이 됩니다. 이웃 결합이 번갈아 $\beta_1$, $\beta_2$(같은 부호)인 사슬에서는 $E_{\pm} = \alpha \pm\lvert\beta_1 + \beta_2 e^{ika}\rvert$이므로 $ka=\pi$의 갭이 $2\lvert\beta_1 - \beta_2\rvert$입니다. 자리 에너지가 같아도 결합이 번갈아 다르면 갭이 열립니다{/* src: 유도 — |β1 + β2 e^{iπ}| = |β1 − β2| */}.
+
+그래핀(graphene)은 같은 원자 둘이 벌집 격자 한 세포를 이루는 2원자 기저입니다. 최근접 이웃 $\pi$ 오비탈만 쓰는 이 모형에서는 두 밴드가 브릴루앙 영역의 모서리인 K점에서 만난다는 결과가 나옵니다{/* src: 교재 일반 결과(최근접 이웃 π 모형), 이 사이트에서는 계산하지 않음 */}.
+
+<Deeper level={2} title="블로흐 합으로 E(k) 유도하기">
+
+1. 원자 $n$의 오비탈을 $\lvert n\rangle$이라 하고, 블로흐 합 $\lvert k\rangle = N^{-1/2}\sum_n e^{ikna}\lvert n\rangle$을 만듭니다. 한 칸 이동하면 $e^{ika}$만 곱해지므로 [[bloch-theorem|블로흐 정리]]의 조건을 만족합니다.
+2. 겹침을 무시하면 $\langle n\vert m\rangle = \delta_{nm}$이므로 $\lvert k\rangle$는 규격화되어 있고, $H_{nn} = \alpha$, $H_{n,n\pm1} = \beta$, 그 밖은 0입니다.
+3. $\langle k\vert H\vert k\rangle = N^{-1}\sum_{n,m} e^{ik(m-n)a}H_{nm} = \alpha + \beta(e^{ika} + e^{-ika}) = \alpha + 2\beta\cos ka$입니다.
+4. 같은 $k$를 가진 블로흐 합은 이것 하나뿐이어서(오비탈이 원자당 하나이므로) $\lvert k\rangle$가 이미 고유 상태이고, 계산한 값이 곧 고유값입니다.
+
+</Deeper>
+
+<Deeper level={3} title="이웃 오비탈의 겹침이 있을 때">
+
+1. 이웃 사이 겹침 적분을 $s$라 하면 $S_{n,n\pm1} = s$이고 같은 계산으로 $\langle k\vert S\vert k\rangle = 1 + 2s\cos ka$입니다.
+2. 오비탈이 원자당 하나인 이 모형에서는 다음이 성립합니다. 이 식은 [[generalized-eigenvalue-problem|일반화 고유값 문제]]의 해이고, $\lvert 2s\rvert < 1$이어야 합니다.
+
+$$
+E(k) = \frac{\alpha + 2\beta\cos ka}{1 + 2s\cos ka}
+$$
+
+3. $\alpha = 0$으로 두고 $\beta < 0$, $s > 0$이면 $k=0$의 에너지는 $-2\lvert\beta\rvert/(1+2s)$이고 $ka=\pi$의 에너지는 $+2\lvert\beta\rvert/(1-2s)$입니다. 겹침을 무시하면 위아래가 대칭이지만, 겹침이 있으면 반결합성 쪽이 더 넓습니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 그래프는 2원자 기저의 두 밴드입니다{/* src: python/expected/tight_binding_model_curve.txt (scripts/examples/tight_binding_model_curve.py), 단위 |β|, α = 0, 모형 값 */}. 가로축 $ka/\pi$가 $\pm1$이면 브릴루앙 영역 경계이고, $\Delta = 0$과 $\Delta = 0.5$의 낮은 밴드와 높은 밴드가 모두 들어 있습니다.
+
+<Chart
+  client:visible
+  data={[[-1.0, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.2, -0.1, 0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0], [0.0, -0.3129, -0.618, -0.908, -1.1756, -1.4142, -1.618, -1.782, -1.9021, -1.9754, -2.0, -1.9754, -1.9021, -1.782, -1.618, -1.4142, -1.1756, -0.908, -0.618, -0.3129, 0.0], [0.0, 0.3129, 0.618, 0.908, 1.1756, 1.4142, 1.618, 1.782, 1.9021, 1.9754, 2.0, 1.9754, 1.9021, 1.782, 1.618, 1.4142, 1.1756, 0.908, 0.618, 0.3129, 0.0], [-0.5, -0.5898, -0.795, -1.0365, -1.2775, -1.5, -1.6935, -1.8508, -1.9667, -2.0377, -2.0616, -2.0377, -1.9667, -1.8508, -1.6935, -1.5, -1.2775, -1.0365, -0.795, -0.5898, -0.5], [0.5, 0.5898, 0.795, 1.0365, 1.2775, 1.5, 1.6935, 1.8508, 1.9667, 2.0377, 2.0616, 2.0377, 1.9667, 1.8508, 1.6935, 1.5, 1.2775, 1.0365, 0.795, 0.5898, 0.5]]}
+  series={[{ label: 'Δ = 0 낮은 밴드', color: '--accent', width: 2 }, { label: 'Δ = 0 높은 밴드', color: '--accent', width: 2 }, { label: 'Δ = 0.5 낮은 밴드', color: '--track-organic', width: 2 }, { label: 'Δ = 0.5 높은 밴드', color: '--track-organic', width: 2 }]}
+  xLabel="k a / π (브릴루앙 영역 −1 ~ 1)"
+  yLabel="에너지 (|β| 단위, α = 0)"
+  height={300}
+  ariaLabel="2원자 기저 사슬의 두 밴드: Δ = 0이면 두 밴드가 영역 경계에서 에너지 0으로 만나고, Δ = 0.5이면 경계에서 −0.5와 0.5로 1.0만큼 떨어져 밴드 갭이 생긴다. 영역 중심에서 Δ = 0은 ±2.0, Δ = 0.5는 ±2.0616이다."
+/>
+
+그래프에서 세 가지를 보세요. 첫째, $ka/\pi = \pm1$에서 $\Delta = 0$의 두 밴드는 0에서 만나고 $\Delta = 0.5$의 두 밴드는 −0.5와 0.5로 갈라져 갭이 1.0입니다. 둘째, $k=0$에서는 $\Delta$를 키워도 밴드가 −2.0에서 −2.0616으로 조금만 움직입니다. 셋째, $\Delta = 0$의 낮은 밴드는 $-2\lvert\cos(ka/2)\rvert$ 꼴입니다{/* src: python/expected/tight_binding_model_curve.txt */}.
+
+이제 코드를 실행해 같은 모형을 고리 고유값으로 확인해 보세요. $N = 4, 6, 10$에서 고리의 고유값이 $E(k)$ 공식과 같고, $N = 6$은 휘켈 벤젠의 준위입니다.
+
+<PyRunner client:visible code={chainCode} expected={chainExpected} title="고리와 사슬의 밴드, 2원자 기저의 밴드 갭" />
+
+## 코드로 확인하기
+
+첫째 코드는 $N = 200$에서 가장 낮은 준위 −2.0000, 가장 높은 준위 2.0000으로 밴드 폭 4.0000 $\lvert\beta\rvert$를 줍니다. 준위 간격 평균은 0.0201입니다. 2원자 기저에서는 $\Delta$ = 0.0, 0.5, 1.0일 때 밴드 갭이 0.0000, 1.0000, 2.0000이고 $2\Delta$와 같습니다{/* src: python/expected/tight_binding_model_chain.txt */}.
+
+둘째 코드는 블로흐 정리 본문의 1차원 모형(격자 상수 4.0 bohr, 평면파 기저)에서 퍼텐셜 세기 $V_1$을 키워 가며 첫째 밴드가 코사인 모양에 얼마나 가까운지 봅니다. $V_1$ = 0.05 Ha에서는 밴드 폭이 0.2615 Ha이고 코사인과 실제 중간점의 차이가 폭의 21.0 %입니다. $V_1$ = 0.20, 0.50, 1.00 Ha에서는 폭이 0.1556, 0.0555, 0.0123 Ha이고 차이는 11.4 %, 3.2 %, 0.6 %입니다{/* src: python/expected/tight_binding_model_deep.txt, 비교 python/expected/bloch_theorem_bands.txt (V1 = 0.05, 0.20에서 E1(Γ), E1(X) 일치) */}. 이 모형에서 퍼텐셜이 깊어질수록 첫째 밴드가 좁아지고 코사인에 가까워집니다. 퍼텐셜이 약한 쪽은 거의 자유로운 전자 그림이 맞고, 깊은 쪽은 밀착 결합 모형이 맞습니다.
+
+<PyRunner client:visible code={deepCode} expected={deepExpected} title="퍼텐셜이 깊어질 때 첫째 밴드의 코사인 근사" />
+
+## 계산화학 실무에서는
+
+밀착 결합 모형은 두 가지 방식으로 쓰입니다. 하나는 매개변수를 미리 맞춰 놓고 원자 수천 개 규모의 계에 쓰는 방식이고, 확장 휘켈과 DFTB 같은 방법이 그 예입니다. 다른 하나는 정확한 계산의 밴드를 오비탈 몇 개짜리 해밀토니안으로 옮겨 해석하는 방식입니다. 어느 쪽이든 원자 오비탈 사이의 결합 적분이 밴드의 폭과 모양을 정한다는 해석의 틀은 같습니다.
+
+**언제 실패하는가, 한계.**
+
+- **매개변수가 맞춰진 범위 밖**: $\alpha$, $\beta$는 측정량이 아니라 맞춤 값이고, $\beta$는 원자 간 거리와 결합 환경에 따라 달라집니다. 구조가 바뀌면 같은 값을 쓸 수 없습니다.
+- **전자 사이 반발을 담지 않음**: 원자당 전자 1개이면 금속이라는 결론은 전자 상관이 강한 계에서 틀릴 수 있습니다. 모형 안에서는 반발 때문에 열리는 갭을 알 수 없습니다.
+- **겹침과 먼 이웃**: 최근접 이웃만 쓰고 겹침을 무시하면 밴드가 $\alpha$ 중심으로 위아래 대칭이 됩니다. 실제 밴드는 이 대칭에서 벗어나고, 이웃 껍질과 오비탈 종류를 늘려야 맞춰집니다.
+- **전자가 퍼진 밴드**: 금속의 자유 전자 같은 상태는 원자 오비탈 몇 개로 표현하기 어렵습니다. 이때는 [[plane-wave-basis|평면파 기저]]가 자연스럽습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="밀착 결합 모형과 거의 자유로운 전자 모형은 서로 모순되는 이론이다">
+둘은 같은 주기 퍼텐셜 속 해밀토니안을 서로 다른 극한에서 근사한 것입니다. 위 코드의 같은 모형에서 $V_1$ = 0.05 Ha(약한 퍼텐셜)는 코사인과의 차이가 폭의 21.0 %이고 $V_1$ = 1.00 Ha(깊은 퍼텐셜)는 0.6 %입니다. 어느 쪽이 맞는지는 계의 퍼텐셜 세기에 달려 있습니다.
+</Callout>
+
+<Callout type="misconception" title="밴드의 바닥은 항상 k = 0이다">
+$E(k) = \alpha + 2\beta\cos ka$에서 바닥이 $k=0$인 것은 $\beta<0$일 때입니다. $\beta$의 부호는 오비탈의 대칭(s형, p형 등)과 위상 관례에 달려 있어서, $\beta>0$인 사슬에서는 바닥이 $ka=\pi$로 옮겨 갑니다. 책에 따라 $E = \alpha - 2t\cos ka$($t>0$)로도 쓰므로 부호 관례를 먼저 확인해야 합니다.
+</Callout>
+
+<Callout type="misconception" title="밴드 갭은 서로 다른 원자가 있어야만 생긴다">
+위 모형에서 두 원자의 자리 에너지가 다르면($\Delta \ne 0$) 갭이 $2\Delta$입니다. 자리 에너지가 같아도 이웃 결합이 번갈아 $\beta_1$, $\beta_2$로 다르면 갭이 $2\lvert\beta_1 - \beta_2\rvert$로 열립니다. 갭은 세포 안의 대칭이 낮아지는 여러 경로로 생깁니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="원자당 오비탈 하나, 최근접 이웃 결합 |β| = 1.5 eV(모형 값)인 1차원 사슬에서 겹침을 무시할 때 밴드 폭은?"
+  options={['3.0 eV', '6.0 eV', '1.5 eV', '12.0 eV']}
+  answer={1}
+  explanation="E(k) = α + 2β cos ka는 α + 2β에서 α − 2β까지 변하므로 폭은 4|β| = 4 × 1.5 = 6.0 eV입니다. 3.0 eV는 2|β|로 한쪽 가장자리까지의 거리이고, 1.5 eV는 |β| 자체입니다. 12.0 eV는 8|β|입니다."
+/>
+
+<Quiz
+  client:visible
+  question="원자 6개 고리(N = 6)에서 k = 2πj/(6a)의 j = 1과 j = 5 상태의 에너지는? (β < 0, 겹침 무시)"
+  options={['α + 2β', 'α', 'α − β', 'α + β']}
+  answer={3}
+  explanation="cos(2π/6) = cos 60° = 0.5이므로 E = α + 2β × 0.5 = α + β입니다. j = 5는 cos 300° = 0.5로 같아서 축퇴한 쌍을 이룹니다. α + 2β는 j = 0이고, α − β는 j = 2, 4입니다."
+/>
+
+<Quiz
+  client:visible
+  question="2원자 기저에서 두 원자의 자리 에너지가 α ± 0.75 eV(모형 값)이고 이웃 결합이 같을 때, 영역 경계 ka = π에서 밴드 갭은?"
+  options={['1.5 eV', '0.75 eV', '3.0 eV', '0 eV']}
+  answer={0}
+  explanation="E± = α ± sqrt(Δ² + 4β² cos²(ka/2))이고 ka = π에서 cos(π/2) = 0이므로 E± = α ± Δ입니다. 갭은 2Δ = 2 × 0.75 = 1.5 eV입니다. 0.75 eV는 Δ 하나이고, 0 eV는 Δ = 0일 때의 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="둘째 코드의 출력에서 코사인과의 차이는 V₁ = 0.05 Ha에서 폭의 21.0 %, V₁ = 1.00 Ha에서 0.6 %입니다. 이 모형에서 가장 알맞은 해석은?"
+  options={['V₁이 클수록 밴드 갭이 닫혀 금속이 된다', 'V₁이 작을수록 밀착 결합 모형이 잘 맞는다', 'V₁이 클수록 퍼텐셜이 깊어 첫째 밴드가 좁아지고 코사인에 가까워진다', '코사인과의 차이는 평면파 수 M에 거의 전적으로 달려 있다']}
+  answer={2}
+  explanation="출력에서 V₁이 0.05에서 1.00 Ha로 커지면 폭이 0.2615에서 0.0123 Ha로 줄고 갭 E2−E1은 0.1000에서 1.7380 Ha로 커집니다. 차이가 줄어드는 것은 밀착 결합 쪽에 가까워진다는 뜻입니다. 갭이 닫히는 것이 아니라 열립니다. M을 5에서 40까지 바꿔도 표의 값이 같았습니다."
+/>

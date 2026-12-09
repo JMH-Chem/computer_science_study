@@ -1,0 +1,244 @@
+---
+title: 병렬 계산 기초
+titleEn: Fundamentals of parallel computing
+aliases: [병렬 계산, 병렬화, 강한 스케일링, 약한 스케일링, 구스타프슨 법칙, 병렬 효율, 카프–플랫 지표, parallel computing, parallelization, strong scaling, weak scaling, Gustafson's law, parallel efficiency, Karp-Flatt metric, OpenMP, MPI]
+level: 3
+tracks: [practice]
+summary: 공유·분산 메모리 병렬화와 확장성, 계산 프로그램의 병렬 설정 요령.
+prerequisites: [hpc-job-scheduler]
+related: [density-fitting, long-range-electrostatics, workflow-automation]
+applications: [md-engine-usage, high-throughput-screening]
+contrasts: []
+estimatedMinutes: 50
+references:
+  - text: "G. M. Amdahl, AFIPS Spring Joint Computer Conference, 1967 (고정된 문제에서 직렬 부분이 속도 향상을 제한한다는 논증)"
+  - text: "J. L. Gustafson, Communications of the ACM 31, 532 (1988) (문제 크기를 코어 수와 함께 키울 때의 확장 속도 향상)"
+  - text: "A. H. Karp & H. P. Flatt, Communications of the ACM 33, 539 (1990) (측정한 속도 향상에서 직렬 비율을 구하는 지표)"
+  - text: "OpenMP Architecture Review Board, OpenMP API 명세; MPI Forum, MPI: A Message-Passing Interface Standard (공유 메모리 스레드와 메시지 전달의 표준)"
+  - text: "강한·약한 스케일링 모형과 측정 기록 분석: 이 사이트의 python/expected/parallel_computing_strong.txt, python/expected/parallel_computing_measure.txt"
+status: published
+reviewed: false
+---
+
+import Chart from '../../components/viz/Chart';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import strongExpected from '../../../python/expected/parallel_computing_strong.txt?raw';
+import measureExpected from '../../../python/expected/parallel_computing_measure.txt?raw';
+
+export const strongCode = `import numpy as np
+
+# 강한 스케일링(문제 크기 고정)의 두 모형. 시간 단위는 임의, 값은 모두 가정입니다.
+#   암달:        T(N) = T1 * ((1 - p) + p / N)
+#   암달 + 통신: T(N) = T1 * ((1 - p) + p / N) + c * log2(N)
+#   (c * log2 N 은 트리 모양으로 결과를 모으는 통신을 흉내 낸 항)
+T1, p, c = 100.0, 0.99, 0.5
+N = 2 ** np.arange(0, 11)                    # 1, 2, 4, ..., 1024
+t_amdahl = T1 * ((1 - p) + p / N)
+t_comm = t_amdahl + c * np.log2(N)
+
+print(f"T1 = {T1}, p = {p}, c = {c}")
+print("    N   S_암달  E_암달   S_통신  E_통신")
+for n, ta, tc in zip(N, t_amdahl, t_comm):
+    print(f"{n:5d} {T1 / ta:8.2f} {T1 / ta / n:6.0%} {T1 / tc:8.2f} {T1 / tc / n:6.0%}")
+
+i = np.argmin(t_comm)
+print(f"통신 모형에서 벽시계 시간이 가장 짧은 N = {N[i]} (S = {T1 / t_comm[i]:.2f})")
+# dT/dN = -T1 p / N^2 + c / (N ln 2) = 0  ->  N* = T1 p ln2 / c
+print(f"연속 근사의 최적 N* = T1 p ln2 / c = {T1 * p * np.log(2) / c:.1f}")
+
+# 효율 50 % 를 지키는 가장 큰 N
+ok = N[(T1 / t_comm / N) >= 0.5]
+print(f"효율 50 % 이상을 지키는 가장 큰 N = {ok.max()}")
+
+# 바꿔 보기
+#   c = 0.05 로 줄이면(빠른 네트워크) 최적 N 은 얼마나 커지나요?
+#   p = 0.999 로 바꾸면 통신이 없을 때와 있을 때의 차이가 어떻게 달라지나요?
+`;
+
+export const measureCode = `import numpy as np
+
+# 1) 약한 스케일링: 코어마다 맡는 일의 양을 고정하고 문제를 키웁니다.
+#    구스타프슨: N 코어 실행 시간 중 직렬 부분의 비율이 s 이면 S_G(N) = s + (1 - s) N
+N = np.array([1, 4, 16, 64, 256])
+print("구스타프슨 확장 속도 향상 S_G 와 효율 S_G/N")
+for s in [0.01, 0.05]:
+    SG = s + (1 - s) * N
+    print(f"  s = {s:.2f}: " + "  ".join(f"N={n}: {g:6.1f}({g / n:4.0%})" for n, g in zip(N, SG)))
+
+# 2) 측정 기록 분석: 같은 입력을 코어 수만 바꿔 돌린 벽시계 시간(초).
+#    실제 측정이 아니라 모형 1000·(0.03 + 0.97/N + 0.005·log2 N)으로 꾸민 기록입니다.
+cores = np.array([1, 2, 4, 8, 16, 32])
+wall = np.array([1000.0, 520.0, 282.5, 166.3, 110.6, 85.3])
+S = wall[0] / wall
+E = S / cores
+# 카프–플랫 지표: 측정한 S 를 암달 식에 넣어 거꾸로 구한 "직렬 비율" e = (1/S − 1/N)/(1 − 1/N)
+print()
+print("강한 스케일링 측정:   N    T(s)      S      E     e(카프–플랫)")
+for n, t, s_, e_ in zip(cores, wall, S, E):
+    kf = f"{(1 / s_ - 1 / n) / (1 - 1 / n):.4f}" if n > 1 else "   -"
+    print(f"                  {n:4d} {t:7.1f} {s_:6.2f} {e_:6.0%}     {kf}")
+
+# 3) 약한 스케일링 측정: 코어당 같은 크기의 일을 맡겼을 때의 벽시계 시간(꾸민 기록)
+wcores = np.array([1, 4, 16, 64, 256])
+wwall = np.array([100.0, 102.0, 106.0, 115.0, 131.0])
+print()
+print("약한 스케일링 측정:   N    T(s)   E_weak = T1/TN")
+for n, t in zip(wcores, wwall):
+    print(f"                  {n:4d} {t:7.1f}   {wwall[0] / t:6.0%}")
+
+# 바꿔 보기
+#   wall 의 마지막 값을 70.0 으로 바꾸면 e 는 N 이 커질 때 여전히 늘어나나요?
+#   s = 0.05 인 구스타프슨 효율과, 같은 숫자를 암달의 1 − p 로 넣은 효율(256 코어)을 비교해 보세요.
+`;
+
+## 왜 중요한가
+
+병렬 계산(parallel computing)은 한 계산을 여러 코어나 노드에 나누어 벽시계 시간을 줄이거나, 한 대로는 담을 수 없는 큰 문제를 푸는 방법입니다. [[hpc-job-scheduler|HPC 클러스터]]에서 자원을 요청할 때 "코어를 몇 개, 어떤 방식으로 쓸지"는 이 원리로 정합니다. [[quantum-chemistry-software|양자화학 프로그램]]과 [[molecular-dynamics|분자동역학]] 엔진은 서로 다른 부분을 서로 다른 방식으로 나누므로, 같은 코어 수에서도 효율이 크게 다릅니다.
+
+## 직관으로 이해하기
+
+이삿짐을 나르는 일을 떠올려 보세요. 상자 100개를 열 사람이 나르면 빨라지지만, 트럭 문을 여는 일과 마지막 확인은 한 사람이 해야 합니다. 사람이 많아지면 "이 상자는 누가 들지" 정하는 대화도 늘어납니다. 이것이 직렬 부분과 통신 비용입니다. 비유가 틀리는 곳도 있습니다. 계산에서는 사람 수를 바꾸는 대신 같은 작업을 코어 수만 바꿔 다시 돌려 볼 수 있어서, 효율을 직접 잴 수 있습니다.
+
+- **두 가지 질문이 있습니다.** "같은 문제를 더 빨리"는 강한 스케일링(strong scaling), "코어를 늘린 만큼 더 큰 문제를 같은 시간에"는 약한 스케일링(weak scaling)입니다. 답이 다른 질문이라 지표도 다릅니다.
+- **나누는 방식이 둘입니다.** 한 노드 안에서 메모리를 함께 쓰는 공유 메모리(shared memory) 병렬과, 프로세스마다 자기 메모리를 갖고 메시지를 주고받는 분산 메모리(distributed memory) 병렬입니다.
+- **통신은 코어가 늘수록 비싸집니다.** 코어당 일이 줄면 계산 시간은 줄지만 주고받는 시간은 남아서, 어느 코어 수를 넘으면 오히려 느려집니다.
+- **서로 독립인 계산 여러 개는 가장 쉽게 나뉩니다.** 구조 수백 개를 따로 돌리는 일은 통신이 거의 없습니다.
+
+## 수식으로 보기
+
+### 강한 스케일링과 통신 비용
+
+코어 $N$개의 벽시계 시간을 $T_N$이라 하면 속도 향상은 $S = T_1/T_N$, 병렬 효율은 $E = S/N$입니다. HPC와 작업 스케줄러 본문의 암달 법칙은 통신 비용이 없다고 가정합니다. 여기에 결과를 트리 모양으로 모으는 통신을 흉내 낸 항을 더하면 다음과 같습니다.
+
+$$
+T_N = T_1\left[(1-p) + \frac{p}{N}\right] + c\,\log_2 N
+$$
+
+- $p$: 1코어 실행 시간 중 병렬화할 수 있는 비율, $c$: 통신 한 단계의 시간(모형 상수).
+- 첫 항은 $N$이 커질수록 줄고 통신 항은 늘어나므로, 시간이 가장 짧은 코어 수가 생깁니다.
+- 이 모형은 설명용입니다. 실제 통신 비용의 꼴은 알고리즘과 네트워크에 따라 다르고, 측정으로 확인합니다.
+
+### 약한 스케일링과 구스타프슨 법칙
+
+코어마다 맡는 일을 고정하고 문제를 키우면, $N$코어 실행 시간 중 직렬 부분의 비율 $s$로 다음 확장 속도 향상(scaled speedup)을 얻습니다(구스타프슨 법칙, Gustafson's law).
+
+$$
+S_G(N) = s + (1 - s)\,N
+$$
+
+$s$는 암달 법칙의 $1-p$와 정의가 다릅니다. $1-p$는 1코어 실행 기준이고, $s$는 $N$코어 실행 기준입니다. 문제를 키우면 병렬 부분이 늘어나므로 $S_G$는 상한 없이 커집니다. 다만 약한 스케일링에서 "같은 시간"이 지켜지려면 통신량이 코어당 일정해야 하고, 그렇지 않으면 측정한 약한 스케일링 효율 $T_1/T_N$이 내려갑니다.
+
+<Deeper level={3} title="최적 코어 수와 카프–플랫 지표 유도">
+
+1. 통신 모형을 $N$에 대해 미분해 0으로 놓습니다.
+
+$$
+\frac{dT_N}{dN} = -\frac{T_1 p}{N^2} + \frac{c}{N\ln 2} = 0
+\quad\Rightarrow\quad
+N^* = \frac{T_1\,p\,\ln 2}{c}
+$$
+
+2. $T_1$ = 100, $p$ = 0.99, $c$ = 0.5이면 $N^*$ = 137.2입니다. 2의 거듭제곱 격자에서는 128코어가 가장 빠릅니다{/* src: python/expected/parallel_computing_strong.txt */}.
+3. 측정한 $S$를 암달 식에 넣어 직렬 비율을 거꾸로 구한 값이 카프–플랫 지표(Karp–Flatt metric)입니다.
+
+$$
+e = \frac{1/S - 1/N}{1 - 1/N}
+$$
+
+4. 이 식은 HPC와 작업 스케줄러 본문에서 $p$를 역산한 식과 같고 $e = 1-p$입니다{/* src: 유도 — p = (1 − 1/S)/(1 − 1/N) 이면 1 − p = (1/S − 1/N)/(1 − 1/N) */}. 쓰임새는 다릅니다. 여러 $N$에서 $e$를 구해 $e$가 일정하면 고정된 직렬 부분이, $e$가 $N$과 함께 커지면 통신·동기화 같은 늘어나는 부담이 효율을 깎는다고 해석합니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+**실행**을 눌러 통신 항이 있을 때와 없을 때의 강한 스케일링을 비교하세요.
+
+1. 암달 모형만 보면 1024코어에서 91.18배이지만, 통신 항을 넣으면 128코어의 18.96배가 최대이고 1024코어는 16.40배로 도리어 내려갑니다{/* src: python/expected/parallel_computing_strong.txt */}.
+2. 효율 50 % 이상을 지키는 코어 수는 통신 모형에서 16까지입니다. 32코어 효율은 47 %입니다.
+3. 주석대로 $c$를 0.05로 줄여 빠른 네트워크를 흉내 내고, 최적 코어 수가 얼마나 늘어나는지 보세요.
+
+<PyRunner client:visible code={strongCode} expected={strongExpected} title="강한 스케일링: 암달 모형과 통신 비용" />
+
+<Chart
+  client:visible
+  data={[[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [1.00, 1.98, 3.88, 7.48, 13.91, 24.43, 39.26, 56.39, 72.11, 83.80, 91.18], [1.00, 1.96, 3.74, 6.72, 10.88, 15.17, 18.03, 18.96, 18.56, 17.56, 16.40]]}
+  series={[
+    { label: '암달(통신 없음)', color: '--text-muted' },
+    { label: '암달 + 통신 c·log₂N', color: '--accent' },
+  ]}
+  xLabel="log₂ N (코어 수 N = 1 … 1024)"
+  yLabel="속도 향상 S"
+  ariaLabel="p = 0.99, T1 = 100에서 코어 수에 따른 속도 향상: 통신이 없는 암달 모형은 1024코어에서 91.18배까지 계속 오르고, 통신 항을 넣은 모형은 128코어에서 18.96배로 최대가 된 뒤 1024코어에서 16.40배로 내려갑니다."
+/>
+
+## 코드로 확인하기
+
+이번에는 측정 기록을 읽는 법입니다. 기록은 실제 측정이 아니라 직렬 3 %와 통신 항을 넣은 모형으로 꾸민 값입니다. 강한 스케일링 효율은 2코어 96 %에서 32코어 37 %로 떨어집니다. 카프–플랫 지표 $e$는 0.0400, 0.0433, 0.0472, 0.0513, 0.0558로 코어 수와 함께 커집니다{/* src: python/expected/parallel_computing_measure.txt */}. 고정된 직렬 비율만으로는 설명되지 않는 부담이 있다는 신호입니다. 약한 스케일링 기록은 256코어에서 효율 76 %입니다. 구스타프슨 식에서 $s$ = 0.05이면 256코어 확장 효율은 95 %입니다{/* src: python/expected/parallel_computing_measure.txt */}.
+
+<PyRunner client:visible code={measureCode} expected={measureExpected} title="측정 기록에서 효율과 카프–플랫 지표 구하기" />
+
+## 계산화학 실무에서는
+
+공유 메모리 병렬은 OpenMP 같은 스레드 방식으로, 분산 메모리 병렬은 MPI(message passing interface)로 흔히 구현합니다. 노드 여러 대에서는 노드마다 MPI 프로세스를 두고 그 안에서 스레드를 쓰는 혼합 방식도 많습니다.
+
+- **양자화학**: 2전자 적분의 수는 [[basis-sets|기저 함수]] 수의 네제곱으로 늘지만, 적분과 폭 행렬 구성은 적분 묶음마다 독립이라 잘 나뉩니다([[scf-procedure]]). 행렬 대각화는 통신이 많아 코어를 늘려도 이득이 적은 편입니다. 상관 방법의 [[tensor-contraction|텐서 축약]]은 행렬 곱으로 바꾸어 스레드 병렬이 잘 되지만, 메모리와 디스크 입출력이 한계가 되기 쉽습니다.
+- **분자동역학**: 상자를 영역으로 나누고 경계 원자 정보만 이웃과 주고받는 영역 분해(domain decomposition)로 짧은 거리 힘을 나눕니다. [[long-range-electrostatics|PME]]의 3차원 [[fourier-transform|FFT]]는 모든 프로세스 사이의 통신이 필요해, 코어가 많을 때 병목이 되기 쉽습니다. 코어당 원자 수가 줄면 통신 비중이 커집니다.
+- **작업 병렬**: 수치 미분 진동수의 변위마다의 기울기, 형태 수백 개의 최적화처럼 서로 독립인 계산은 따로 제출하는 편이 한 계산에 코어를 몰아주는 것보다 효율이 높습니다([[workflow-automation|워크플로 자동화]]).
+
+언제 실패하는가:
+
+- **과다 구독**(oversubscription): 프로세스 수 × 스레드 수가 할당받은 코어보다 크면 코어를 나눠 써서 느려집니다. 수학 라이브러리가 프로세스마다 스레드를 따로 띄우는 경우도 있습니다. 하이퍼스레딩으로 보이는 논리 코어 두 개는 물리 코어 두 개만큼의 계산 능력을 주지 않습니다.
+- **메모리 복제**: MPI 프로세스는 각자 데이터를 가지므로 같은 배열이 프로세스 수만큼 복사될 수 있습니다. 노드당 메모리를 프로세스 수로 나눈 값이 한 프로세스의 한도입니다.
+- **메모리 대역폭**: 계산보다 데이터 읽기가 느린 부분은 코어를 늘려도 빨라지지 않습니다.
+- **재현성**: 병렬로 더하면 덧셈 순서가 바뀌어 마지막 자리가 달라질 수 있습니다. MD 궤적은 이 작은 차이에서 갈라지므로, 같은 입력이라도 코어 수가 다르면 개별 궤적이 아니라 평균으로 비교합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="약한 스케일링 효율이 높으니 내 계산도 코어를 늘린 만큼 빨라진다">
+약한 스케일링 시험은 코어와 함께 문제를 키웁니다. 크기가 정해진 자기 계산이 빨라지는지는 강한 스케일링으로 따로 재야 합니다. 실습의 꾸민 기록에서 약한 스케일링 효율은 256코어에서 76 %였지만, 강한 스케일링은 32코어에서 이미 37 %였습니다.
+</Callout>
+
+<Callout type="misconception" title="구스타프슨 법칙이 암달 법칙이 틀렸음을 보였다">
+두 법칙은 서로 다른 질문에 답합니다. 암달 법칙은 문제 크기가 고정일 때, 구스타프슨 법칙은 실행 시간이 고정되도록 문제를 키울 때의 속도 향상입니다. 직렬 비율의 기준(1코어 실행과 $N$코어 실행)도 다릅니다. 각자의 가정 안에서는 둘 다 맞습니다.
+</Callout>
+
+<Callout type="misconception" title="CPU 시간이 줄었으면 병렬화가 잘된 것이다">
+CPU 시간은 모든 코어가 일한 시간의 합이라, 병렬로 돌리면 벽시계 시간이 줄어도 오히려 늘어나는 것이 보통입니다. 속도 향상과 효율은 벽시계 시간으로 잽니다. 같은 입력을 코어 수만 바꿔 짧게 돌려 보고 시작 단계(입력 읽기, 초기 추측)를 포함했는지도 함께 적습니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="약한 스케일링 실행에서 64코어 실행 시간 중 직렬 부분이 5 %였습니다. 구스타프슨 법칙의 확장 속도 향상은?"
+  options={['15.4배', '20.0배', '64.0배', '60.9배']}
+  answer={3}
+  explanation="S_G = s + (1 − s)N = 0.05 + 0.95 × 64 = 60.85 ≈ 60.9배입니다. 15.4배는 같은 5 %를 암달 법칙의 1 − p로 넣어 고정 크기 문제로 계산한 값이고, 20.0배는 암달의 무한 코어 한계 1/0.05입니다."
+/>
+
+<Quiz
+  client:visible
+  question="같은 입력을 2, 4, 8, 16코어로 돌려 구한 카프–플랫 지표 e가 0.040, 0.043, 0.047, 0.051로 커졌습니다. 가장 알맞은 해석은?"
+  options={['통신이나 동기화처럼 코어 수와 함께 늘어나는 부담이 효율을 깎고 있다', '직렬 부분이 정확히 4 %로 고정되어 있다', '캐시 효과로 효율이 100 %를 넘고 있다', '측정을 CPU 시간으로 했기 때문이다']}
+  answer={0}
+  explanation="고정된 직렬 부분만 있다면 e는 N과 관계없이 거의 일정합니다. e가 N과 함께 커지면 늘어나는 부담이 있다고 봅니다. 캐시 효과로 효율이 100 %를 넘으면 e는 오히려 작아지거나 음수가 됩니다."
+/>
+
+<Quiz
+  client:visible
+  question="통신 모형 T_N = T₁[(1 − p) + p/N] + c·log₂N에서 T₁ = 100, p = 0.99일 때 c를 0.5에서 0.05로 줄이면 연속 근사의 최적 코어 수 N* = T₁·p·ln2/c는?"
+  options={['13.7', '137', '1372', '변하지 않는다']}
+  answer={2}
+  explanation="N*는 c에 반비례하므로 c가 1/10이 되면 10배가 됩니다. 100 × 0.99 × 0.6931 / 0.05 = 1372입니다. 137은 c = 0.5일 때의 값이고, 13.7은 반비례를 비례로 뒤집은 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="물리 코어 16개 노드에 MPI 프로세스 8개를 띄우고 각자 OMP_NUM_THREADS=8을 주었습니다. 무엇이 문제인가요?"
+  options={['MPI와 스레드는 함께 쓸 수 없다', '스레드 64개가 코어 16개를 나눠 써서 과다 구독이 된다', '메모리가 8분의 1로 줄어 계산이 불가능하다', '문제없다. 스레드가 많을수록 빠르다']}
+  answer={1}
+  explanation="프로세스 8 × 스레드 8 = 64 > 16이라 코어마다 스레드 4개가 번갈아 돌며 느려집니다. 프로세스 수 × 스레드 수를 할당받은 코어 수에 맞춥니다(예: 8 × 2 또는 4 × 4). MPI와 스레드의 혼합 자체는 흔히 쓰는 방식입니다."
+/>
