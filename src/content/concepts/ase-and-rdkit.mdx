@@ -1,0 +1,273 @@
+---
+title: ASE와 RDKit
+titleEn: ASE and RDKit
+aliases: [ASE, RDKit, 원자 시뮬레이션 환경, 화학정보학 라이브러리, 파이썬 화학 라이브러리, 계산기 인터페이스, Atomic Simulation Environment, cheminformatics library, Python chemistry libraries]
+level: 2
+tracks: [practice, data-ml]
+summary: 파이썬에서 원자 구조와 분자 그래프를 생성·변환·분석하는 대표 라이브러리.
+prerequisites: [numpy-scientific-computing, smiles-notation]
+related: [molecular-file-format, molecular-fingerprint, quantum-chemistry-software]
+applications: [energy-minimization, conformational-analysis]
+contrasts: []
+estimatedMinutes: 40
+references:
+  - text: "Larsen et al., Journal of Physics: Condensed Matter 29, 273002 (2017) (The atomic simulation environment: ASE의 설계, Atoms 객체와 계산기)"
+  - text: "RDKit 공식 문서, Getting Started with the RDKit in Python (Mol 객체, SMILES 읽기, 수소 추가, 3차원 구조 생성, 분자 지문)"
+  - text: "ASE 공식 문서 (Atoms, ase.io, 계산기, 최적화 알고리즘)"
+  - text: "이 페이지의 NumPy 모의 코드 출력: python/expected/ase_and_rdkit_atoms.txt, python/expected/ase_and_rdkit_graph.txt. 두 라이브러리의 코드 블록은 실행하지 않았다"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import atomsExpected from '../../../python/expected/ase_and_rdkit_atoms.txt?raw';
+import graphExpected from '../../../python/expected/ase_and_rdkit_graph.txt?raw';
+
+export const atomsCode = `import numpy as np
+
+# ASE 가 아니라 NumPy 로 "원자 구조 객체가 안에 가진 것"을 흉내 낸 것입니다.
+# 원자 번호, 위치(Å), 셀(행이 격자 벡터), 주기 경계 여부가 전부입니다. 결합 정보는 없습니다.
+numbers = np.array([8, 1, 1])                                     # O, H, H
+positions = np.array([[0.000000, 0.000000, 0.0],
+                      [0.757481, 0.586504, 0.0],
+                      [-0.757481, 0.586504, 0.0]])                 # public/data/xyz/h2o.xyz 의 좌표(Å)
+mass_of = {1: 1.008, 8: 15.999}                                    # 표준 원자량(원자 질량 단위)
+masses = np.array([mass_of[z] for z in numbers])
+
+com = (masses[:, None] * positions).sum(axis=0) / masses.sum()
+print("질량 중심(Å):", np.round(com, 6))
+shifted = positions - com                                         # 평행 이동은 구조를 바꾸지 않습니다
+d01 = np.linalg.norm(positions[0] - positions[1])
+d01_shifted = np.linalg.norm(shifted[0] - shifted[1])
+print(f"O-H 거리 이동 전 {d01:.6f} Å, 이동 후 {d01_shifted:.6f} Å")
+
+# 셀이 있는 계: 위치 = 분율 좌표 @ 셀 (모형 셀: 한 변 5 Å 의 정육면체, 임의의 값)
+cell = np.diag([5.0, 5.0, 5.0])
+scaled = np.array([[0.5, 0.5, 0.5], [1.25, -0.10, 0.50]])
+print("분율 -> 직교(Å):", (scaled @ cell).round(3).tolist())
+wrapped = scaled % 1.0                                             # 주기 경계: 셀 안으로 접기
+print("셀 안으로 접은 분율 좌표:", wrapped.round(3).tolist(), " 셀 부피(Å^3):", round(abs(np.linalg.det(cell)), 3))
+
+# 단위: ASE 는 에너지 eV, 길이 Å, 힘 eV/Å 를 씁니다(이 사이트의 환산 상수 src/lib/units.ts)
+HARTREE_IN_EV = 27.211386245988
+EV_IN_KCAL_PER_MOL = 23.060547831
+BOHR_IN_ANGSTROM = 0.529177210903
+print()
+print(f"0.10 eV = {0.10 * EV_IN_KCAL_PER_MOL:.4f} kcal/mol")
+print(f"1 Ha = {HARTREE_IN_EV:.6f} eV = {HARTREE_IN_EV * EV_IN_KCAL_PER_MOL:.4f} kcal/mol")
+fmax = 0.05                                                       # eV/Å, 구조 최적화 수렴 기준의 예
+print(f"{fmax} eV/Å = {fmax / HARTREE_IN_EV * BOHR_IN_ANGSTROM:.3e} Ha/bohr")
+
+# 바꿔 보기
+#   scaled 의 둘째 행에서 -0.10 을 1.90 으로 바꾸면 접은 좌표는 어떻게 되나요?
+#   fmax 를 0.01 eV/Å 로 줄이면 Ha/bohr 값은 몇 배가 되나요?
+`;
+
+export const graphCode = `import numpy as np
+
+# RDKit 이 아니라 NumPy 로 "분자 그래프"를 흉내 낸 것입니다. 에탄올 CCO 의 중원자 셋과 원자가 규칙.
+VALENCE = {"C": 4, "O": 2}
+symbols = ["C", "C", "O"]
+A = np.array([[0, 1, 0],
+              [1, 0, 1],
+              [0, 1, 0]])                      # 인접 행렬: 원소는 결합 차수(여기서는 모두 단일 결합)
+
+bond_sum = A.sum(axis=1)                       # 원자마다 결합 차수의 합
+n_h = [int(VALENCE[s] - b) for s, b in zip(symbols, bond_sum)]   # 암시적 수소 수 = 원자가 - 결합 차수 합
+print("중원자:", symbols, " 결합 차수 합:", bond_sum.tolist(), " 암시적 수소:", n_h)
+print(f"중원자 {len(symbols)}개 + 수소 {sum(n_h)}개 = 수소를 명시한 뒤 원자 {len(symbols) + sum(n_h)}개")
+
+# 같은 분자를 가운데 탄소부터 적으면(C(C)O) 원자 번호 순서가 달라지고 행렬도 달라 보입니다.
+perm = [1, 0, 2]
+A2 = A[np.ix_(perm, perm)]
+print()
+print("CCO 의 행렬:", A.tolist())
+print("C(C)O 의 행렬:", A2.tolist(), " 같은 배열인가:", np.array_equal(A, A2))
+
+# 순서에 상관없는 값(불변량)은 같습니다. 정준화는 이런 불변량으로 순서를 하나로 정하는 일입니다.
+print("차수 열(정렬):", np.sort(A.sum(axis=1)).tolist(), np.sort(A2.sum(axis=1)).tolist())
+print("고유값(정렬):", (np.round(np.linalg.eigvalsh(A), 4) + 0.0).tolist(), (np.round(np.linalg.eigvalsh(A2), 4) + 0.0).tolist())
+print("결합 수:", int(A.sum() // 2), int(A2.sum() // 2))
+
+# 바꿔 보기
+#   symbols 를 중원자 넷(CC(=O)O 의 아세트산)으로 확장하고 이중 결합의 차수를 2 로 적어 보세요.
+#   perm 을 [2, 1, 0] 으로 바꾸면 np.array_equal 의 결과는 어떻게 되나요? 왜 그런가요?
+`;
+
+## 왜 중요한가
+
+ASE(Atomic Simulation Environment)와 RDKit은 [[python-basics|파이썬]]에서 분자를 다루는 대표 라이브러리입니다. ASE는 원자 구조를 좌표 배열로 다루고 여러 계산 프로그램을 같은 방식으로 호출하며 구조 최적화와 분자동역학을 돌립니다. RDKit은 분자를 [[chemical-bonding-and-lewis-structure|루이스 구조]]처럼 원자와 결합의 그래프로 다루는 화학정보학(cheminformatics) 도구여서 [[smiles-notation|SMILES]]를 읽고 부분 구조를 찾고 3차원 구조를 만듭니다. 둘을 이으면 문자열에서 좌표를 만들고, [[numpy-scientific-computing|NumPy]] 배열로 분석하고, 계산을 걸어 결과를 모으는 일을 스크립트 하나로 자동화할 수 있습니다. 그 자동화는 [[workflow-automation|워크플로 자동화]]로 이어집니다.
+
+## 직관으로 이해하기
+
+같은 도시를 지하철 노선도와 위성 사진으로 볼 수 있습니다. 노선도는 어느 역이 어느 역과 이어지는지만 또렷하고 거리는 왜곡되어 있습니다. 위성 사진은 위치가 정확하지만 어느 역이 연결되는지는 사진만으로 알 수 없습니다. RDKit이 다루는 분자는 노선도에, ASE가 다루는 구조는 위성 사진에 가깝습니다. 비유와 달리 RDKit의 분자에도 원하면 좌표를 붙일 수 있습니다.
+
+- **ASE의 `Atoms`**는 원자 번호, 위치(Å), 셀과 주기 경계 여부를 담습니다. 결합 목록은 없습니다. 에너지와 힘은 `Atoms`에 붙인 계산기(calculator)가 줍니다.
+- **RDKit의 `Mol`**은 원자, 결합(차수, 방향족), 형식 전하, 수소 개수, 입체 정보를 담습니다. SMILES에서 만든 `Mol`에는 좌표가 없습니다.
+- **둘 다 전자 구조를 직접 풀지 않습니다.** ASE는 외부 계산 프로그램을 감싸고, RDKit이 직접 하는 최적화는 [[force-fields|힘장]] 수준입니다.
+- **두 라이브러리는 단위와 관례가 다릅니다.** ASE는 에너지를 eV, 힘을 eV/Å로 다룹니다.
+
+## 수식으로 보기
+
+두 객체의 수학은 간단합니다. ASE는 셀 [[vector-and-matrix|행렬]] $\mathbf C$(행이 격자 벡터, 3×3)와 분율 좌표 $\mathbf S$(N×3)로 직교 좌표 $\mathbf R$을 만듭니다. 주기 경계 조건이 있을 때만 분율 좌표를 1로 나눈 나머지로 셀 안에 접는 것이 의미가 있습니다.
+
+$$
+\mathbf R = \mathbf S\,\mathbf C, \qquad V = \lvert \det \mathbf C \rvert
+$$
+
+RDKit의 분자는 인접 행렬 $\mathbf A$(원소는 결합 차수)로 쓸 수 있습니다. 원자 번호를 순열 행렬 $\mathbf P$로 바꾸어 적으면 행렬은 달라지지만 같은 분자입니다. 명시적이지 않은 수소 수는 SMILES 본문의 규칙에서 옵니다.
+
+$$
+\mathbf A' = \mathbf P\,\mathbf A\,\mathbf P^{\mathsf T}, \qquad n_{\mathrm{H}} = v - \sum_j b_j
+$$
+
+$v$는 원자가, $b_j$는 그 원자의 결합 차수입니다. 순열로 변하지 않는 값(결합 수, 차수의 정렬, 고유값)은 같고, 정준 SMILES는 이런 값으로 원자 순서를 하나로 정한 문자열입니다. 다만 이 불변량이 같다고 같은 분자임이 증명되지는 않습니다. 단위는 $1\ \text{eV} = 23.0605$ kcal/mol이고 $1\ \text{Ha} = 27.2114$ eV입니다{/* src: src/lib/units.ts (EV_IN_KCAL_PER_MOL = 23.060547831, HARTREE_IN_EV = 27.211386245988) */}.
+
+<Deeper level={2} title="분율 좌표로 셀 안에 접기">
+
+1. 한 변이 5 Å인 정육면체 셀이면 $\mathbf C = \mathrm{diag}(5, 5, 5)$이고, 분율 좌표 $(0.5, 0.5, 0.5)$는 직교 좌표 $(2.5, 2.5, 2.5)$ Å입니다.
+2. 분율 좌표 $(1.25, -0.10, 0.50)$는 한 칸 밖과 반대쪽 밖에 있습니다. 1로 나눈 나머지를 취하면 $(0.25, 0.90, 0.50)$이고 같은 격자점을 가리키므로 셀 안의 대표가 됩니다.
+3. 셀 부피는 $\lvert\det\mathbf C\rvert = 125$ Å³입니다{/* src: 유도 — 5 × 5 × 5; python/expected/ase_and_rdkit_atoms.txt */}. 접기는 주기계에서만 쓰며 고립 분자에는 적용하지 않습니다.
+
+</Deeper>
+
+<Deeper level={3} title="계산기가 하는 일">
+
+1. 계산기는 `Atoms`의 원자 번호, 위치, 셀을 외부 프로그램의 입력 형식으로 씁니다.
+2. 프로그램을 실행하고 출력 파일에서 에너지와 힘을 읽습니다.
+3. 읽은 값을 ASE의 단위(eV, eV/Å)로 바꾸어 돌려줍니다. 최적화기는 이 힘만 보고 위치를 갱신하므로 같은 최적화 코드가 어느 프로그램에나 쓰입니다.
+4. 전하와 스핀 다중도는 `Atoms`가 아니라 계산기 설정에서 정하는 경우가 많습니다. 같은 `Atoms`도 설정에 따라 다른 계가 됩니다. 이 설정은 계산기마다 다르므로 문서로 확인합니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+먼저 손으로 풀어 보세요. SMILES `CCO`의 중원자는 3개이고 암시적 수소는 $3 + 2 + 1 = 6$개이므로 수소를 명시적으로 더하면 원자가 9개가 됩니다{/* src: 유도 — 원자가 규칙 n_H = v − Σb, 에탄올 C2H6O */}. 다음으로 ASE로 구한 에너지 차가 0.10 eV이면 몇 kcal/mol인지 환산해 보세요. 마지막으로 아래 두 코드 블록에서 입력, 출력, 단위를 찾아 표시해 보세요.
+
+## 코드로 확인하기
+
+ASE와 RDKit은 이 사이트에 설치되어 있지 않아서 아래 두 코드 블록은 이 사이트에서 실행되지 않습니다. 출력 값은 적지 않았으며, 직접 설치한 환경에서 실행해 확인하세요. 함수 이름은 버전에 따라 권장 방법이 바뀔 수 있으므로 공식 문서와 대조합니다.
+
+```python
+# ASE: 파일 읽기 -> 계산기 붙이기 -> 구조 최적화 -> 파일 쓰기
+from ase.io import read, write
+from ase.optimize import BFGS
+
+atoms = read("structure.xyz")            # 파일 이름은 예시입니다
+print(atoms.get_chemical_symbols())      # 원소 기호 목록
+print(atoms.get_positions())             # (N, 3) 배열, 단위 Å
+print(atoms.get_distance(0, 1))          # 원자 0과 1 사이의 거리(Å)
+
+atoms.calc = calculator                  # 계산기 객체는 따로 만들어 붙입니다(ase.calculators 또는 외부 프로그램 연결)
+energy = atoms.get_potential_energy()    # 에너지, 단위 eV
+forces = atoms.get_forces()              # 힘, 단위 eV/Å
+
+opt = BFGS(atoms, trajectory="opt.traj")
+opt.run(fmax=0.05)                       # 모든 원자의 힘 벡터 길이가 0.05 eV/Å 이하일 때까지
+write("optimized.xyz", atoms)
+```
+
+```python
+# RDKit: SMILES -> 수소 추가 -> 3차원 좌표 -> 분자 지문 비교
+from rdkit import Chem, DataStructs
+from rdkit.Chem import AllChem, rdFingerprintGenerator
+
+mol = Chem.MolFromSmiles("CCO")          # 읽을 수 없는 문자열이면 None 을 돌려줍니다
+print(mol.GetNumAtoms())                 # 수소를 명시하기 전의 중원자 수
+
+molh = Chem.AddHs(mol)                   # 수소를 명시적인 원자로 추가
+AllChem.EmbedMolecule(molh, randomSeed=7)    # 3차원 좌표 생성(성공하면 0, 시드는 기록해 둡니다)
+AllChem.MMFFOptimizeMolecule(molh)       # MMFF 힘장으로 간단히 최적화
+pos = molh.GetConformer().GetPositions() # (N, 3) 배열, 단위 Å
+
+gen = rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=2048)
+fp1 = gen.GetFingerprint(mol)
+fp2 = gen.GetFingerprint(Chem.MolFromSmiles("CCN"))
+print(DataStructs.TanimotoSimilarity(fp1, fp2))
+print(Chem.MolToSmiles(mol))             # 정준 SMILES
+```
+
+두 객체를 잇는 일은 좌표와 원소만 옮기는 일입니다.
+
+```python
+from ase import Atoms
+
+symbols = [a.GetSymbol() for a in molh.GetAtoms()]
+atoms = Atoms(symbols=symbols, positions=pos)   # 결합 차수, 형식 전하, 입체 표시는 따라오지 않습니다
+```
+
+아래 두 코드는 실제 라이브러리가 아니라 NumPy로 두 객체의 내용물을 흉내 낸 것이어서 이 사이트에서 실행됩니다. 첫 코드는 `Atoms`가 가진 배열의 모습을 보입니다. 물 분자의 질량 중심을 구해 평행 이동해도 O–H 거리가 0.958000 Å으로 그대로이고, 모형 셀에서 분율 좌표 (1.25, −0.10, 0.50)가 (0.25, 0.9, 0.5)로 접히며 셀 부피는 125 Å³입니다. 0.10 eV는 2.3061 kcal/mol이고 구조 최적화 기준 0.05 eV/Å는 9.723×10⁻⁴ Ha/bohr입니다{/* src: python/expected/ase_and_rdkit_atoms.txt */}.
+
+<PyRunner client:visible code={atomsCode} expected={atomsExpected} title="Atoms가 가진 배열과 단위 환산 (NumPy 모의)" />
+
+둘째 코드는 에탄올의 분자 그래프입니다. 중원자 3개와 수소 6개로 수소를 명시한 뒤 원자가 9개입니다. `CCO`와 `C(C)O`는 원자 번호를 다르게 매겨 인접 행렬이 다르지만(같은 배열이 아님), 정렬한 차수 열 [1, 1, 2]와 고유값 [−1.4142, 0, 1.4142]와 결합 수 2가 같습니다{/* src: python/expected/ase_and_rdkit_graph.txt */}.
+
+<PyRunner client:visible code={graphCode} expected={graphExpected} title="분자 그래프의 인접 행렬과 불변량 (NumPy 모의)" />
+
+## 계산화학 실무에서는
+
+전형적인 흐름은 SMILES 목록을 RDKit으로 읽어 3차원 구조를 만들고, ASE나 계산 프로그램의 입력으로 옮겨 [[energy-minimization|최적화]]와 단일점 계산을 걸고, 결과를 표로 모으는 것입니다. 형식 변환과 구조 점검([[molecular-file-format|분자 파일 형식]]), 분자 지문 계산([[molecular-fingerprint|분자 지문]]), 여러 [[quantum-chemistry-software|계산 프로그램]]의 호출을 한 언어로 묶는 데 쓰입니다.
+
+다음 경우에는 조심해야 합니다.
+
+- **한 번의 임베딩은 형태 하나입니다.** 좌표 생성은 무작위 요소가 있어 시드를 기록해야 하고, 힘장으로 최적화한 구조는 힘장의 극소일 뿐 양자 계산의 극소가 아닙니다. 형태가 중요하면 [[conformational-analysis|형태 분석]]을 따로 합니다.
+- **변환에서 정보가 사라집니다.** `Atoms`에는 결합 목록이 없고, 전하와 스핀 다중도는 계산기 설정에서 따로 정해야 합니다.
+- **금속 착물에서 읽기가 실패할 수 있습니다.** RDKit의 원자가 모형은 유기 분자 중심이라, 착물은 결합이 부정확하거나 읽는 단계에서 오류가 날 수 있습니다.
+- **단위를 섞기 쉽습니다.** eV, Ha, kcal/mol을 섞으면 위 환산 인자 하나로 오차가 생깁니다.
+- **버전에 따라 결과와 함수가 달라집니다.** 라이브러리 버전, 시드, 분자 지문 설정을 기록합니다([[reproducibility-data-management|재현성과 데이터 관리]]).
+
+## 흔한 오해
+
+<Callout type="misconception" title="ASE와 RDKit은 같은 일을 하는 라이브러리라 하나만 알면 된다">
+ASE는 좌표와 계산기를 다루는 원자 구조 도구이고, RDKit은 결합 그래프와 화학정보학 도구입니다. 한쪽에는 결합 정보가, 다른 쪽에는 계산기 연결이 없습니다. 둘을 이어 쓰는 것이 일반적이고, 이어 쓸 때 사라지는 정보를 알아야 합니다.
+</Callout>
+
+<Callout type="misconception" title="SMILES에서 RDKit이 만든 3차원 구조는 그 분자의 안정한 구조다">
+임베딩은 거리 조건을 만족하는 한 형태를 만들고, MMFF 최적화는 그 형태를 힘장의 가까운 극소로 옮길 뿐입니다. 전역 극소임도, 양자 계산의 구조와 같음도 보장되지 않으므로 이후 양자 계산의 최적화와 형태 탐색이 필요합니다.
+</Callout>
+
+<Callout type="misconception" title="ASE로 구한 에너지는 ASE가 계산한 값이다">
+ASE는 에너지를 계산하지 않고 붙인 계산기를 통해 외부 프로그램의 값을 받아 단위를 바꿔 줍니다. 값의 정확도는 그 프로그램의 방법, 기저 집합, 전하와 스핀 설정이 정합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="ASE로 구한 에너지 차가 0.10 eV입니다. 몇 kcal/mol인가요? (1 eV = 23.06 kcal/mol)"
+  options={['0.0043 kcal/mol', '2.31 kcal/mol', '231 kcal/mol', '62.75 kcal/mol']}
+  answer={1}
+  explanation="0.10 × 23.06 = 2.31 kcal/mol입니다. 0.0043은 나눈 값이고, 231은 100배 틀린 값입니다. 62.75는 0.10에 Ha의 환산 인자 627.5를 곱한 값으로, ASE의 에너지가 eV임을 놓친 경우입니다."
+/>
+
+<Quiz
+  client:visible
+  question="SMILES CCO(에탄올)를 읽어 수소를 명시적으로 더하면 원자는 모두 몇 개인가요?"
+  options={['3개', '6개', '9개', '12개']}
+  answer={2}
+  explanation="중원자 C, C, O의 암시적 수소는 3, 2, 1개로 모두 6개이고 3 + 6 = 9개입니다. 3은 중원자만, 6은 수소만 센 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="RDKit 분자의 좌표와 원소 기호로 ASE의 Atoms를 만들면 따라오지 않는 것은?"
+  options={['결합 차수와 같은 결합 정보', '원소 기호', '3차원 좌표', '원자의 개수']}
+  answer={0}
+  explanation="Atoms는 원자 번호, 위치, 셀을 담고 결합 목록이 없습니다. 원소, 좌표, 원자 수는 그대로 옮겨집니다. 전하와 스핀 다중도도 따로 정해야 합니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력에서 CCO와 C(C)O의 인접 행렬은 다르지만 차수 열, 고유값, 결합 수가 같습니다. 이 결과의 해석으로 알맞은 것은?"
+  options={[
+    '고유값이 같으면 항상 같은 분자이다',
+    '두 문자열은 서로 다른 분자라서 행렬이 다르다',
+    '인접 행렬은 원자 번호 순서와 무관하다',
+    '번호만 바꾼 같은 분자라 번호에 무관한 값이 같고, 이 값만으로 같은 분자임이 증명되지는 않는다'
+  ]}
+  answer={3}
+  explanation="두 문자열은 같은 에탄올이고 원자 번호만 다릅니다. 번호를 바꾸면 행렬은 달라지지만 불변량은 같습니다. 반대로 고유값이 같은 서로 다른 그래프도 있으므로 불변량이 같다는 사실만으로 같은 분자라고 단정할 수는 없습니다."
+/>

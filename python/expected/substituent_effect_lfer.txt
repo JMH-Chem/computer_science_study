@@ -1,0 +1,13 @@
+pcm = 0.416 x gas,  r = 0.471
+  F      gas  -11.5  pcm  -7.0  직선 예측  -4.8  잔차  -2.2
+  Cl     gas  -14.2  pcm  -6.6  직선 예측  -5.9  잔차  -0.7
+  CN     gas  -19.3  pcm  -7.4  직선 예측  -8.0  잔차  +0.6
+  CH2Cl  gas  -12.4  pcm  -3.3  직선 예측  -5.2  잔차  +1.9
+베타/알파 비: 기체 0.87, 물(PCM) 0.50
+  F      log(K_X/K_H) = +5.13
+  Cl     log(K_X/K_H) = +4.84
+  CN     log(K_X/K_H) = +5.43
+  CH2Cl  log(K_X/K_H) = +2.42
+rho = +2.0, sigma = +0.5 -> k_X/k_H = 10.000
+rho = -2.0, sigma = +0.5 -> k_X/k_H = 0.100
+rho = +1.0, sigma = -0.3 -> k_X/k_H = 0.501

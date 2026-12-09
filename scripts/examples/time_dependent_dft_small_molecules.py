@@ -49,7 +49,8 @@ def optimise(name):
 
 def symmetrize(coords, symbols):
     """Average over the reflections x->-x, y->-y, z->-z that map the structure onto itself
-    within 1e-3 A (removes optimiser noise of ~1e-5 A so that the full point group is found)."""
+    within 1e-3 A (removes optimiser noise of ~1e-5 A so that the full point group is found);
+    the result is rounded to 1e-5 A and that rounded geometry is used and printed."""
     ops = [np.diag(d) for d in ((1, 1, 1), (-1, 1, 1), (1, -1, 1), (1, 1, -1), (-1, -1, 1),
                                 (-1, 1, -1), (1, -1, -1), (-1, -1, -1))]
     images = []
@@ -70,7 +71,7 @@ def symmetrize(coords, symbols):
 
 
 def build(coords, symbols):
-    coords = symmetrize(coords, symbols)
+    coords = np.round(symmetrize(coords, symbols), 5) + 0.0
     atom = [(s, tuple(c)) for s, c in zip(symbols, coords)]
     return gto.M(atom=atom, unit="Angstrom", basis="aug-cc-pVDZ", charge=0, spin=0,
                  symmetry=True, verbose=0)
@@ -86,10 +87,13 @@ def dominant(td, x):
 
 def run_td(mf, tda):
     td = mf.TDA() if tda else mf.TDDFT()
-    td.nstates = NSTATES
+    td.nstates = NSTATES + 4          # extra roots help the Davidson solver; only NSTATES are reported
     td.singlet = True
     td.conv_tol = 1e-7
+    td.max_cycle = 300
     td.kernel()
+    if not np.all(np.atleast_1d(td.converged)[:NSTATES]):
+        raise RuntimeError(f"TD{'A' if tda else 'DFT'} roots not converged: {td.converged}")
     f = td.oscillator_strength(gauge="length")
     xsym = td_rhf._get_x_sym_table(td)
     rows = []
@@ -113,7 +117,7 @@ def main():
             print(f"  {s:2s} {c[0]:10.5f} {c[1]:10.5f} {c[2]:10.5f}")
         mol = build(coords, symbols)
         print("symmetrised geometry used below / Angstrom:")
-        for s, c in zip(symbols, symmetrize(coords, symbols)):
+        for s, c in zip(symbols, np.round(symmetrize(coords, symbols), 5) + 0.0):
             print(f"  {s:2s} {c[0]:10.5f} {c[1]:10.5f} {c[2]:10.5f}")
         print(f"point group {mol.groupname}, basis functions {mol.nao_nr()}, "
               f"occupied MOs {mol.nelectron // 2}")

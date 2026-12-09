@@ -1,0 +1,229 @@
+---
+title: 치환기 효과와 하메트 식
+titleEn: Substituent effects and the Hammett equation
+aliases: [치환기 효과, 하메트 식, 하메트 상수, 선형 자유 에너지 관계, LFER, Hammett equation, Hammett sigma, linear free energy relationship, substituent effect]
+level: 2
+tracks: [organic]
+summary: 치환기의 유발·공명 효과가 반응성과 산도에 주는 영향을 선형 자유 에너지 관계로 정량화한다.
+prerequisites: [acid-base-chemistry, resonance-and-hybridization]
+related: [aromaticity, periodic-trend, chemical-equilibrium]
+applications: [quantitative-structure-activity-relationship, pka-calculation]
+contrasts: []
+estimatedMinutes: 40
+references:
+  - text: "L. P. Hammett, Journal of the American Chemical Society 59, 96 (1937) (벤조산 유도체로 정의한 치환기 상수와 반응 상수)"
+  - text: "C. Hansch, A. Leo, R. W. Taft, Chemical Reviews 91, 165 (1991) (하메트 치환기 상수와 장·공명 매개변수의 표)"
+  - text: "Clayden, Greeves & Warren, Organic Chemistry (유도 효과와 공명 효과, 치환기와 산도)"
+  - text: "치환 아세트산의 탈양성자화 에너지(B3LYP/6-31+G(d), IEF-PCM, PySCF 2.15.1): 이 사이트의 scripts/examples/substituent_effect_acetic_acids.py, 출력 python/expected/substituent_effect_acetic_acids.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import lferExpected from '../../../python/expected/substituent_effect_lfer.txt?raw';
+
+export const lferCode = `import numpy as np
+
+RTLN10 = 1.364   # kcal/mol, 298.15 K (python/expected/acid_base_chemistry_pka.txt)
+
+# X-CH2COOH + CH3COO- -> X-CH2COO- + CH3COOH 의 전자 에너지 (kcal/mol)
+# python/expected/substituent_effect_acetic_acids.txt, B3LYP/6-31+G(d)
+names = ["F", "Cl", "CN", "CH2Cl"]
+gas = np.array([-11.5, -14.2, -19.3, -12.4])
+pcm = np.array([-7.0, -6.6, -7.4, -3.3])
+
+# 1) 기체 -> 물의 선형 관계: 원점을 지나는 직선 pcm = rho * gas
+rho = gas @ pcm / (gas @ gas)
+print(f"pcm = {rho:.3f} x gas,  r = {np.corrcoef(gas, pcm)[0, 1]:.3f}")
+for n, g, p in zip(names, gas, pcm):
+    print(f"  {n:6s} gas {g:6.1f}  pcm {p:5.1f}  직선 예측 {rho * g:5.1f}  잔차 {p - rho * g:+5.1f}")
+
+# 2) 거리에 따른 감쇠: Cl 이 알파 탄소(ClCH2) 에서 베타 탄소(ClCH2CH2) 로 멀어질 때
+print(f"베타/알파 비: 기체 {gas[3] / gas[1]:.2f}, 물(PCM) {pcm[3] / pcm[1]:.2f}")
+
+# 3) 열 보정이 지워진다고 가정하고 log(K_X / K_H) 로 환산
+for n, p in zip(names, pcm):
+    print(f"  {n:6s} log(K_X/K_H) = {-p / RTLN10:+.2f}")
+
+# 4) 하메트 식 쓰기: log(k_X/k_H) = rho * sigma (값은 모형)
+for rho_m, sigma in ((2.0, 0.5), (-2.0, 0.5), (1.0, -0.3)):
+    print(f"rho = {rho_m:+.1f}, sigma = {sigma:+.1f} -> k_X/k_H = {10 ** (rho_m * sigma):.3f}")
+
+# 바꿔 보기
+#   CH2Cl 을 빼고(앞의 세 값만) rho 와 r 을 다시 구하면 어떻게 되나요?
+#   rho_m 의 부호가 반응 중 전하의 쌓임과 어떤 관계인지 sigma > 0 인 경우로 생각해 보세요.
+`;
+
+## 왜 중요한가
+
+치환기 효과(substituent effect)는 분자의 한 자리에 붙은 원자나 원자단이 멀리 떨어진 반응 중심의 산도와 반응 속도를 바꾸는 현상입니다. 하메트 식(Hammett equation)은 이 효과를 치환기의 값 하나와 반응의 값 하나의 곱으로 정리합니다. [[acid-base-chemistry|짝염기 안정화]]의 정성 규칙을 숫자로 바꾸는 도구이고, 계산화학에서는 계산한 산도·장벽을 이 틀로 해석하거나 [[quantitative-structure-activity-relationship|구조–활성 관계]]의 설명 변수로 씁니다.
+
+## 직관으로 이해하기
+
+카복실산의 음이온은 음전하를 얼마나 잘 나눠 들 수 있느냐로 안정성이 정해집니다. 치환기는 두 길로 그 일을 돕거나 방해합니다.
+
+- **유도 효과**(inductive effect): 전기음성도가 큰 원자가 σ 결합을 따라 전자를 당깁니다. 결합 하나를 건널 때마다 약해지므로 반응 중심에 가까울수록 큽니다.
+- **공명 효과**(resonance effect): 치환기의 비공유 전자쌍이나 π 결합이 반응 중심의 π 계와 [[resonance-and-hybridization|공명]]으로 이어질 때 전자를 밀거나 당깁니다. 벤젠 고리에서는 파라·오르토 자리에서 크고 메타 자리에서 작습니다.
+- 같은 치환기가 두 효과에서 반대 방향일 수 있습니다. 플루오린은 σ로는 전자를 당기고 비공유 전자쌍으로는 π 전자를 밉니다.
+
+전자를 당기는 치환기는 음이온을 안정시켜 산을 강하게 하고, 미는 치환기는 그 반대입니다. 반응 도중 음전하가 쌓이는 반응도 같은 방향으로 빨라집니다. 하메트는 이 "같은 방향"이 정량적으로도 비례한다는 데 주목했습니다.
+
+## 수식으로 보기
+
+메타 또는 파라 치환 벤젠 유도체의 평형 상수 $K$나 속도 상수 $k$에 대해 다음이 성립합니다.
+
+$$
+\log_{10}\frac{K_\mathrm{X}}{K_\mathrm{H}} = \rho\,\sigma_\mathrm{X}, \qquad
+\log_{10}\frac{k_\mathrm{X}}{k_\mathrm{H}} = \rho\,\sigma_\mathrm{X}
+$$
+
+- $\sigma_\mathrm{X}$: 치환기 상수(substituent constant). 25 °C 물에서 벤조산의 이온화를 기준 반응으로 삼아 $\sigma_\mathrm{X} = \mathrm{p}K_a(\mathrm{H}) - \mathrm{p}K_a(\mathrm{X})$로 정의하며, 메타($\sigma_m$)와 파라($\sigma_p$)를 따로 둡니다. 전자를 당기면 양수입니다.
+- $\rho$: 반응 상수(reaction constant). 기준 반응에서 1로 정합니다. $\rho > 0$이면 전자를 당기는 치환기가 반응을 돕고, 반응 중심에 음전하가 쌓이는 쪽으로 읽습니다.
+- 실제 σ 값은 문헌의 표를 씁니다(참고문헌의 Hansch–Leo–Taft 표).
+
+[[chemical-equilibrium|화학 평형]]의 $\Delta G^\circ = -RT\ln K$를 넣으면 이 식은 자유 에너지 차이가 비례한다는 말입니다. 그래서 선형 자유 에너지 관계(linear free energy relationship, LFER)라 부릅니다.
+
+$$
+\Delta\Delta G_\mathrm{X} = -(RT\ln 10)\,\rho\,\sigma_\mathrm{X}
+$$
+
+이 식은 시리즈 안에서 반응 메커니즘이 같고, 치환기가 반응 중심에 입체적으로 닿지 않을 때 성립합니다. 오르토 치환기는 입체 효과 때문에 이 틀에서 보통 제외합니다.
+
+<Deeper level={2} title="두 반응의 치환기 효과가 비례하면 왜 LFER인가">
+
+1. 반응 1(기준)과 반응 2에서 치환기 X가 바꾸는 자유 에너지를 $\Delta\Delta G_1(\mathrm{X})$, $\Delta\Delta G_2(\mathrm{X})$라 합니다.
+2. 두 양이 치환기와 무관한 비례 상수 $\rho$로 묶인다고 가정합니다: $\Delta\Delta G_2 = \rho\,\Delta\Delta G_1$.
+3. 기준 반응에서 $\sigma_\mathrm{X} = -\Delta\Delta G_1/(RT\ln 10)$이므로 반응 2에 대해 $\log(K_\mathrm{X}/K_\mathrm{H}) = \rho\sigma_\mathrm{X}$가 됩니다.
+4. 가정 2는 치환기의 효과가 반응 중심의 전하 변화에 대한 한 가지 응답으로 요약될 때 맞습니다. 공명 기여가 반응마다 다르면 σ 하나로는 부족해, 공명이 큰 경우를 위한 별도의 σ나 장·공명 성분으로 나눈 2변수 식을 씁니다.
+
+</Deeper>
+
+### 계산으로 본 유도 효과
+
+벤조산 시리즈 대신 원자가 적은 치환 아세트산 X–CH₂COOH로 유도 효과를 계산했습니다. B3LYP/6-31+G(d), 밀도 맞춤, 중성 산과 −1가 음이온, 닫힌 껍질, 기체상 구조 최적화입니다. 물은 같은 구조의 IEF-PCM 단일점이고, 값은 아세트산 기준 양성자 교환 반응의 전자 에너지입니다{/* src: scripts/examples/substituent_effect_acetic_acids.py */}.
+
+| 산 | $\Delta E_\text{deprot}$ 기체 | $\Delta\Delta E$ 기체 | $\Delta\Delta E$ 물(PCM) |
+|---|---|---|---|
+| CH₃COOH | 349.4 | 0.0 | 0.0 |
+| FCH₂COOH | 338.0 | −11.5 | −7.0 |
+| ClCH₂COOH | 335.3 | −14.2 | −6.6 |
+| NCCH₂COOH | 330.2 | −19.3 | −7.4 |
+| ClCH₂CH₂COOH | 337.0 | −12.4 | −3.3 |
+
+{/* src: python/expected/substituent_effect_acetic_acids.txt (kcal/mol); CH3COOH 349.4는 python/expected/acid_base_chemistry_deprotonation.txt와 같음 */}
+
+- 네 치환기 모두 음이온을 안정시킵니다. 기체에서는 CN, Cl, F 순으로 효과가 큽니다.
+- Cl을 한 탄소 멀리 옮기면 물에서 −6.6이 −3.3으로 절반이 됩니다. 기체에서는 −14.2가 −12.4로 덜 줄어듭니다.
+- 물에서는 F, Cl, CN의 차이가 0.8 kcal/mol 안으로 좁혀집니다{/* src: 유도 — −7.4 − (−6.6) = −0.8 */}. 용매가 음이온 전하를 함께 받쳐 주므로 치환기 몫이 줄어드는 것으로 해석됩니다.
+
+산의 형태는 X가 C=O 쪽인 것과 O–H 쪽인 것을 둘 다 최적화해 낮은 쪽을 썼고, 두 형태의 차는 0.20 kcal/mol 이하였습니다{/* src: python/expected/substituent_effect_acetic_acids.txt ([acid conformers]); 차는 유도 — F 0.041, Cl 0.195, CN 0.026 kcal/mol */}.
+
+## 직접 해 보기
+
+아래 코드는 표의 $\Delta\Delta E$로 LFER을 따져 봅니다. **실행**하고 다음을 확인하세요.
+
+1. 물과 기체의 원점 직선 기울기는 0.416으로 PySCF 스크립트와 같습니다. 상관 계수는 네 치환기만으로 0.471이고, 기준점 H(0, 0)를 함께 넣은 스크립트에서는 0.879입니다{/* src: python/expected/substituent_effect_lfer.txt; python/expected/substituent_effect_acetic_acids.txt (r = 0.879) */}. 점 하나를 넣고 빼는 것만으로 r이 이만큼 바뀝니다. 잔차는 F(−2.2)와 CH₂Cl(+1.9)이 큽니다.
+2. 거리 감쇠 비가 기체 0.87, 물 0.50입니다.
+3. 주석대로 CH₂Cl을 빼고 다시 맞춰 보세요. 직선 하나로 묶이는 범위가 치환기 종류에 따라 달라집니다.
+
+<PyRunner client:visible code={lferCode} expected={lferExpected} title="계산한 치환기 효과의 선형 관계" />
+
+## 코드로 확인하기
+
+PySCF 스크립트의 핵심입니다. 한 산에 대해 산과 음이온을 최적화하고, 같은 구조에서 PCM 단일점을 더합니다{/* src: scripts/examples/substituent_effect_acetic_acids.py */}.
+
+```python
+from pyscf import dft, gto
+from pyscf.geomopt import geometric_solver
+
+def rks(mol, pcm=False):
+    mf = dft.RKS(mol).density_fit()
+    mf.xc, mf.grids.level, mf.conv_tol = "b3lyp", 3, 1e-10
+    if pcm:
+        mf = mf.PCM(); mf.with_solvent.method = "IEF-PCM"
+    return mf
+
+# atoms: 산성 H 가 맨 앞인 X-CH2COOH 의 출발 구조
+_, acid = geometric_solver.kernel(rks(gto.M(atom=atoms, basis="6-31+G(d)", charge=0)))
+_, base = geometric_solver.kernel(rks(gto.M(atom=atoms[1:], basis="6-31+G(d)", charge=-1)))
+dE_gas = rks(base).kernel() - rks(acid).kernel()
+dE_pcm = rks(base, pcm=True).kernel() - rks(acid, pcm=True).kernel()
+```
+
+열 보정은 넣지 않았습니다. 포름산과 아세트산의 같은 교환 반응에서는 영점 에너지와 열 보정이 +0.88 kcal/mol 남았으므로{/* src: python/expected/pka_calculation_cycle.txt ([proton exchange] thermal/ZPE part) */}, 1 kcal/mol 안팎의 차이는 이 표로 가르지 않습니다. 실험 pKa와 비교하려면 [[pka-calculation]]의 순환이 필요합니다.
+
+## 계산화학 실무에서는
+
+치환기 시리즈를 계산하면 반응 메커니즘을 진단할 수 있습니다. 계산한 장벽의 $\log k$를 문헌 σ에 대해 그려 기울기 ρ의 부호와 크기를 보면, 전이상태에서 음전하나 양전하가 얼마나 쌓이는지 실험의 하메트 그림과 같은 언어로 비교할 수 있습니다.
+
+- **기체상 값의 과장**: 위 표처럼 기체에서는 치환기 효과가 물보다 크고 순서도 다를 수 있습니다. 용액 산도와 비교하려면 [[solvation-models|용매 모형]]을 넣습니다.
+- **공명 기여가 반응마다 다름**: 파라 자리의 강한 π 주개·받개는 σ 하나로 맞지 않습니다. 직선에서 벗어난 점은 메커니즘 변화나 공명 기여의 신호일 수 있습니다.
+- **입체 효과**: 오르토 치환기, 큰 원자단은 LFER에서 벗어납니다.
+- **형태와 분극**: 치환기가 형태 분포를 바꾸거나, 기체상에서 큰 원자(Cl)의 분극이 음이온을 따로 안정시키면 유도 효과만의 값이 아닙니다.
+- **표본 몇 개의 직선**: 위 계산은 치환기 네 개라, 기준점 하나를 넣느냐에 따라 r이 0.471과 0.879로 갈립니다. r 하나로 관계의 성립 여부를 단정할 수 없습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="σ는 치환기의 고유한 전자적 성질이라 어느 반응에서나 같다">
+σ는 25 °C 물에서 벤조산의 이온화라는 한 기준 반응으로 정의한 값입니다. 다른 반응에서 공명 기여가 다르면 같은 치환기라도 효과의 비율이 달라집니다. 위 계산에서도 기체와 물의 값은 한 직선에 잘 놓이지 않았습니다(네 치환기의 r = 0.471).
+</Callout>
+
+<Callout type="misconception" title="플루오린은 전기음성도가 가장 크므로 언제나 가장 강한 전자 받개다">
+유도 효과만 보면 강하지만, 비공유 전자쌍이 π 계로 전자를 미는 공명 효과가 반대 방향으로 작용합니다. 위 아세트산 계산(공명이 없는 CH₂ 사이)에서도 기체에서 Cl(−14.2)과 CN(−19.3)이 F(−11.5)보다 컸습니다.
+</Callout>
+
+<Callout type="misconception" title="기체상에서 계산한 치환기 효과를 그대로 pKa 차로 읽으면 된다">
+표의 CN은 기체 −19.3 kcal/mol이 pKa로 14.1에 해당하지만, PCM에서는 −7.4 kcal/mol로 5.4입니다. 용매가 치환기 효과의 절반 넘게를 가립니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="어떤 반응의 ρ가 +2.0이고 치환기의 σ가 +0.5입니다. 치환되지 않은 화합물에 대한 속도 비 k_X/k_H는?"
+  options={['1.0', '0.1', '10', '2.5']}
+  answer={2}
+  explanation="log(k_X/k_H) = ρσ = 2.0 × 0.5 = 1.0이므로 10배입니다. 0.1은 ρ의 부호를 반대로 했을 때, 1.0은 log 값 자체를 비로 읽은 것, 2.5는 ρ + σ입니다."
+/>
+
+<Quiz
+  client:visible
+  question="한 반응의 하메트 그림에서 ρ = −3이 나왔습니다. 전이상태에 대해 가장 자연스러운 해석은?"
+  options={[
+    '반응 중심에 음전하가 쌓인다',
+    '반응 중심에 양전하가 쌓이거나 음전하가 줄어든다',
+    '치환기가 반응에 영향을 주지 않는다',
+    '오르토 치환기의 입체 효과가 지배한다',
+  ]}
+  answer={1}
+  explanation="ρ < 0이면 전자를 미는 치환기(σ < 0)가 반응을 빠르게 하므로, 전이상태에서 양전하가 생기는 쪽으로 해석됩니다. 음전하가 쌓이면 ρ > 0입니다. ρ = 0이 영향 없음이고, 오르토 치환기는 보통 시리즈에서 뺍니다."
+/>
+
+<Quiz
+  client:visible
+  question="계산 표에서 Cl을 알파 탄소에서 베타 탄소로 옮기자 물(PCM)의 ΔΔE가 −6.6에서 −3.3 kcal/mol이 되었습니다. 이 결과와 가장 잘 맞는 설명은?"
+  options={[
+    '공명 효과가 두 배가 되었다',
+    '용매가 치환기 효과를 키웠다',
+    '유도 효과가 σ 결합 하나를 더 건너며 약해졌다',
+    '산의 형태가 바뀌어 효과가 사라졌다',
+  ]}
+  answer={2}
+  explanation="CH₂ 사이에는 π 계가 없어 공명 효과가 없고, 유도 효과는 결합 하나를 건널 때마다 줄어듭니다. 이 계산에서는 0.50배입니다. 용매는 효과를 키우지 않고 줄였으며(기체 −14.2, −12.4), 효과는 사라지지 않고 절반으로 남았습니다."
+/>
+
+<Quiz
+  client:visible
+  question="표의 ΔΔE를 RT ln 10 = 1.364 kcal/mol로 나눠 log(K_X/K_H)로 읽을 때 숨은 가정은?"
+  options={[
+    '영점 에너지와 열·엔트로피 항이 교환 반응에서 지워진다',
+    'H⁺의 용매화 자유 에너지를 알고 있다',
+    '1 atm → 1 mol/L 보정이 1.894 kcal/mol 남는다',
+    '모든 치환기의 σ가 같다',
+  ]}
+  answer={0}
+  explanation="표는 전자 에너지뿐이라 자유 에너지로 읽으려면 열 보정이 지워져야 합니다. 포름산·아세트산 교환에서는 0.88 kcal/mol이 남았습니다. 교환 반응에는 H⁺ 항이 없고, 화학종 수가 같아 표준 상태 보정도 지워집니다."
+/>
