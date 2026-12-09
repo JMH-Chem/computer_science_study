@@ -1916,3 +1916,60 @@ terms:
   - ko: 과다 구독
     en: oversubscription
     def: 물리 코어 수보다 많은 스레드나 프로세스를 띄워 성능이 떨어지는 상황.
+  - ko: 탐–댄코프 근사
+    en: Tamm–Dancoff approximation
+    def: 선형 응답 방정식에서 들뜸과 내림을 잇는 B 행렬을 버리고 A 행렬만 대각화하는 근사.
+  - ko: 카시다 방정식
+    en: Casida equation
+    def: 선형 응답 TDDFT의 들뜸 에너지를 오비탈 쌍 공간의 고유값 문제로 쓴 식.
+  - ko: 교환–상관 커널
+    en: exchange–correlation kernel
+    def: 교환–상관 퍼텐셜을 밀도로 한 번 더 미분한 양으로, 밀도 변화에 퍼텐셜이 어떻게 응답하는지를 정한다.
+  - ko: 단열 근사
+    en: adiabatic approximation
+    def: TDDFT에서 교환–상관 커널의 진동수 의존성을 버리고 바닥상태 범함수를 그대로 쓰는 근사.
+  - ko: 진동자 세기
+    en: oscillator strength
+    def: 전자 전이의 흡수 세기를 나타내는 차원 없는 양으로, 들뜸 에너지와 전이 쌍극자 모멘트 제곱의 곱에 비례한다.
+  - ko: 뤼드베리 상태
+    en: Rydberg state
+    def: 전자가 분자 뼈대에서 멀리 떨어진 퍼진 오비탈로 들뜬 상태.
+  - ko: 게이지 포함 원자 오비탈
+    en: gauge-including atomic orbital
+    def: 자기장에 의존하는 위상 인자를 붙여 계산 결과가 게이지 원점 선택에 의존하지 않게 한 기저 함수. 런던 오비탈이라고도 한다.
+  - ko: 페르미 접촉
+    en: Fermi contact
+    def: 핵 위치의 전자 스핀 밀도를 거쳐 전달되는 핵 스핀–전자 스핀 상호작용.
+  - ko: 주기환 반응
+    en: pericyclic reaction
+    def: 고리 모양의 전이상태에서 결합이 한꺼번에 재배열되는 협동 반응.
+  - ko: 전자 고리화 반응
+    en: electrocyclic reaction
+    def: 공액 π계의 양 끝이 σ 결합으로 닫히거나 그 반대로 열리는 주기환 반응.
+  - ko: 시그마 결합 자리 옮김
+    en: sigmatropic rearrangement
+    def: σ 결합 하나가 π계를 따라 새 자리로 옮겨 가는 주기환 반응.
+  - ko: 동방향 회전
+    en: conrotatory
+    def: 전자 고리화에서 양 끝이 같은 방향으로 도는 방식.
+  - ko: 반대 방향 회전
+    en: disrotatory
+    def: 전자 고리화에서 양 끝이 서로 반대 방향으로 도는 방식.
+  - ko: 같은 면
+    en: suprafacial
+    def: π계의 같은 면에서 두 결합이 생기거나 끊기는 방식.
+  - ko: 반대 면
+    en: antarafacial
+    def: π계의 서로 반대 면에서 두 결합이 생기거나 끊기는 방식.
+  - ko: 거울상 과잉률
+    en: enantiomeric excess
+    def: 두 거울상 이성질체의 몰분율 차이를 백분율로 나타낸 값.
+  - ko: 커틴–해밋 원리
+    en: Curtin–Hammett principle
+    def: 빠르게 서로 바뀌는 형태들에서 나오는 생성물 비는 형태의 분포가 아니라 전이상태의 자유 에너지 차이로 정해진다는 원리.
+  - ko: 속도론적 조절
+    en: kinetic control
+    def: 생성물 비가 생성 속도, 곧 전이상태의 자유 에너지 차이로 정해지는 조건.
+  - ko: 열역학적 조절
+    en: thermodynamic control
+    def: 생성물 비가 생성물의 안정도 차이로 정해지는 조건.
