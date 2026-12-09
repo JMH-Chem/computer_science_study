@@ -12,6 +12,11 @@ it may relax to a twisted structure). Four single points:
   lambda_1 = E(+ at neutral geometry) - E(+ at cation geometry)
   lambda_2 = E(0 at cation geometry)  - E(0 at neutral geometry)
   lambda_i = lambda_1 + lambda_2
+Checks added after review:
+  (a) analytic UKS Hessian of the optimized (twisted) cation: harmonic frequencies (all real = minimum);
+  (b) cation optimized from the planar start (twist 0): stays planar (a stationary point by symmetry);
+      its energy relative to the twisted minimum, and the neutral energy at that planar cation
+      geometry, which splits lambda_2 into a C=C-stretch part (planar cation geometry) and a twist part.
 Single thread, small molecule: a few minutes at most.
 """
 import os
@@ -26,6 +31,7 @@ import logging  # noqa: E402
 import numpy as np  # noqa: E402
 from pyscf import dft, gto, lib  # noqa: E402
 from pyscf.geomopt.geometric_solver import kernel as geometric_kernel  # noqa: E402
+from pyscf.hessian import thermo  # noqa: E402
 
 lib.num_threads(1)
 HA_TO_KCAL = 627.5094740631
@@ -106,6 +112,27 @@ def main():
         print(f"{name:32} {v * HA_TO_KCAL:8.3f} kcal/mol  {v * HA_TO_EV:7.4f} eV")
     ip = E[("cation", "cation geometry")] - E[("neutral", "neutral geometry")]
     print(f"adiabatic ionization energy (for reference) {ip * HA_TO_EV:.4f} eV")
+
+    # (a) harmonic frequencies of the twisted cation
+    _, mfc = energy(mol_of([(s_, tuple(p)) for s_, p in zip(syms, geo["cation geometry"])], 1, 1, unit="Bohr"))
+    hess = mfc.Hessian().kernel()
+    freq = np.asarray(thermo.harmonic_analysis(mfc.mol, hess)["freq_wavenumber"], dtype=complex)
+    n_imag = int(np.sum(np.abs(freq.imag) > 1e-6))
+    real = np.sort(freq.real[np.abs(freq.imag) < 1e-6])
+    print(f"twisted cation frequencies: {len(real)} real, {n_imag} imaginary; lowest {real[0]:.1f} cm-1")
+
+    # (b) cation optimized from the planar start
+    cat_pl = opt(start_xyz(0.0), 1, 1)
+    print(f"cation optimized from planar start: {describe(cat_pl)}")
+    atoms_pl = [(s_, tuple(p)) for s_, p in zip(syms, cat_pl.atom_coords(unit="Bohr"))]
+    e_cpl, _ = energy(mol_of(atoms_pl, 1, 1, unit="Bohr"))
+    e_npl, _ = energy(mol_of(atoms_pl, 0, 0, unit="Bohr"))
+    d_cat = e_cpl - E[("cation", "cation geometry")]
+    print(f"  E(cation, planar) - E(cation, twisted) = {d_cat * HA_TO_KCAL:.3f} kcal/mol")
+    st = e_npl - E[("neutral", "neutral geometry")]
+    tw = E[("neutral", "cation geometry")] - e_npl
+    print(f"  lambda_2 split: neutral at planar cation geometry {st * HA_TO_KCAL:.3f} kcal/mol (stretch part)"
+          f" + planar -> twisted {tw * HA_TO_KCAL:.3f} kcal/mol (twist part) = {(st + tw) * HA_TO_KCAL:.3f}")
 
 
 if __name__ == "__main__":
