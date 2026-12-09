@@ -1,0 +1,27 @@
+PySCF 2.15.1; H2O charge 0 singlet; bent O-H 0.958 A 104.5 deg, linear same O-H
+errors = approximate - exact; dGap = error of Gap = E(linear) - E(bent)
+
+cc-pVDZ: n = 24 basis functions; aux functions cc-pVDZ-JKFIT = 116, cc-pVDZ-RI = 84
+  storage (number of stored numbers, derived): (pq|rs) with 8-fold symmetry ~ n^4/8 = 4.15e+04,  (pq|P) with p>=q ~ n^2/2 * naux = 3.48e+04 (cc-pVDZ-JKFIT)
+  exact: E_RHF(bent) = -76.02676072 Ha, E_corr MP2(bent) = -0.20401701 Ha, Gap(RHF) = 36.3948, Gap(MP2) = 36.5856 kcal/mol
+  approximation                            aux basis         naux  error bent / uHa  error linear / uHa  dGap / kcal/mol
+  RHF, RI-J (exchange exact)               cc-pVDZ-JKFIT      116            -29.32              -25.24         +0.00256
+  RHF, RI-JK                               cc-pVDZ-JKFIT      116             20.91               28.05         +0.00448
+  RHF, RI-JK, mismatched (-RI)             cc-pVDZ-RI          84          -1077.55            -1047.43         +0.01890
+  MP2 corr., RI-MP2                        cc-pVDZ-RI          84             15.20               15.45         +0.00015
+  MP2 corr., RI-MP2, mismatched (-JKFIT)   cc-pVDZ-JKFIT      116             28.15               11.58         -0.01040
+
+cc-pVTZ: n = 58 basis functions; aux functions cc-pVTZ-JKFIT = 139, cc-pVTZ-RI = 141
+  storage (number of stored numbers, derived): (pq|rs) with 8-fold symmetry ~ n^4/8 = 1.41e+06,  (pq|P) with p>=q ~ n^2/2 * naux = 2.38e+05 (cc-pVTZ-JKFIT)
+  exact: E_RHF(bent) = -76.05711272 Ha, E_corr MP2(bent) = -0.27513013 Ha, Gap(RHF) = 34.6836, Gap(MP2) = 33.8630 kcal/mol
+  approximation                            aux basis         naux  error bent / uHa  error linear / uHa  dGap / kcal/mol
+  RHF, RI-J (exchange exact)               cc-pVTZ-JKFIT      139            -11.18               -9.92         +0.00080
+  RHF, RI-JK                               cc-pVTZ-JKFIT      139              6.19                3.80         -0.00150
+  RHF, RI-JK, mismatched (-RI)             cc-pVTZ-RI         141              7.70               12.60         +0.00307
+  MP2 corr., RI-MP2                        cc-pVTZ-RI         141             26.26               21.34         -0.00309
+  MP2 corr., RI-MP2, mismatched (-JKFIT)   cc-pVTZ-JKFIT      139            -88.13             -131.73         -0.02736
+
+Fitting metric test: bent H2O, RHF/cc-pVDZ density, cc-pVDZ-JKFIT
+  exact E_J = 46.89937290 Ha
+  Coulomb metric : E_J(fit) - E_J = -29.314 uHa
+  overlap metric : E_J(fit) - E_J = -48.492 uHa

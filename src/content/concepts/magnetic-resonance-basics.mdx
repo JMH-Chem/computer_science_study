@@ -1,0 +1,271 @@
+---
+title: 자기 공명 기초
+titleEn: Fundamentals of magnetic resonance
+aliases: [NMR, EPR, ESR, 핵자기 공명, 전자 상자성 공명, 제만 분리, 라머 진동수, 화학적 이동, 스핀–스핀 결합, nuclear magnetic resonance, electron paramagnetic resonance, electron spin resonance, Zeeman splitting, Larmor frequency, chemical shift, magnetic resonance]
+level: 2
+tracks: [physical-chemistry]
+summary: 자기장 속에서 핵·전자 스핀 준위가 갈라지는 현상에 기반한 NMR과 EPR의 원리.
+prerequisites: [electron-spin, spectroscopy-basics]
+related: [boltzmann-distribution, molecular-property]
+applications: [nmr-chemical-shift-prediction]
+contrasts: []
+estimatedMinutes: 40
+references:
+  - text: "Atkins & de Paula, Physical Chemistry (자기 공명: 핵 스핀과 전자 스핀의 제만 준위, 화학적 이동, 스핀–스핀 결합)"
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach (핵자기 공명 분광법)"
+  - text: "Tiesinga, Mohr, Newell & Taylor, Reviews of Modern Physics 93, 025010 (2021) (CODATA 2018 권장값: 양성자 자기 회전비, 보어 마그네톤, 자유 전자 g 인자)"
+  - text: "이 페이지의 수치: 이 사이트의 python/expected/magnetic_resonance_basics_zeeman.txt, python/expected/magnetic_resonance_basics_two_spin.txt (NumPy)"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import zeemanExpected from '../../../python/expected/magnetic_resonance_basics_zeeman.txt?raw';
+import twoSpinExpected from '../../../python/expected/magnetic_resonance_basics_two_spin.txt?raw';
+
+export const zeemanCode = `import numpy as np
+
+# CODATA 2018 권장값 (SI). h 와 k_B 는 정의된 정확한 값입니다
+h = 6.62607015e-34            # J s
+kB = 1.380649e-23             # J/K
+muB = 9.2740100783e-24        # 보어 마그네톤, J/T
+ge = 2.00231930436256         # 자유 전자의 g 인자(크기)
+gamma_p = 2.6752218744e8      # 양성자 자기 회전비, rad/(s T)
+T = 298.15
+
+nu_p = gamma_p / (2 * np.pi)  # 양성자 공명 진동수 / B, Hz/T
+nu_e = ge * muB / h           # 자유 전자 공명 진동수 / B, Hz/T
+print(f"양성자 γ/2π = {nu_p / 1e6:.4f} MHz/T,  자유 전자 g μB/h = {nu_e / 1e9:.4f} GHz/T,  비 = {nu_e / nu_p:.1f}")
+print(f"T = {T} K 에서 kB T / h = {kB * T / h / 1e12:.3f} THz")
+
+# (1) 자기장 B 에서 스핀 1/2 의 두 준위 간격에 해당하는 진동수와 분포 차 (N_α - N_β)/N = tanh(hν / 2kBT)
+print()
+print("  B(T)   양성자 ν(MHz)   전자 ν(GHz)   양성자 분포 차   전자 분포 차")
+for B in [0.3, 1.0, 9.4, 14.1]:
+    fp, fe = nu_p * B, nu_e * B
+    print(f"  {B:5.1f}   {fp / 1e6:11.3f}   {fe / 1e9:11.3f}   {np.tanh(h * fp / (2 * kB * T)):12.3e}   {np.tanh(h * fe / (2 * kB * T)):12.3e}")
+
+# (2) 가려막기: 핵이 느끼는 장 B(1 - σ). σ 는 가상의 예시 값입니다 (특정 분자의 값이 아님)
+sigma_ref, sigma_A = 32.0e-6, 30.0e-6
+print()
+print("  B(T)   기준 ν(MHz)   ν_A - ν_기준 (Hz)   δ (ppm)")
+for B in [1.0, 9.4, 14.1]:
+    f_ref = nu_p * B * (1 - sigma_ref)
+    f_A = nu_p * B * (1 - sigma_A)
+    print(f"  {B:5.1f}   {f_ref / 1e6:10.4f}   {f_A - f_ref:14.2f}       {(f_A - f_ref) / f_ref * 1e6:.5f}")
+
+# 바꿔 보기
+#   B 를 두 배로 하면          → 분포 차는 몇 배가 되나요? (tanh 가 선형으로 근사되는 범위인가요?)
+#   T = 77.0                  → 분포 차는 몇 배가 되나요?
+#   sigma_A = 32.0e-6         → δ 는 얼마가 되나요?
+`;
+
+export const twoSpinCode = `import numpy as np
+
+# 스핀 1/2 두 개의 해밀토니안 H/h = νA Iz1 + νB Iz2 + J I1·I2 (단위 Hz, 기준 진동수에서 잰 값)
+I = np.eye(2)
+ix, iy, iz = np.array([[0, 1], [1, 0]]) / 2, np.array([[0, -1j], [1j, 0]]) / 2, np.array([[1, 0], [0, -1]]) / 2
+def two(a, b):
+    return np.kron(a, b)
+
+def lines(nuA, nuB, J):
+    H = nuA * two(iz, I) + nuB * two(I, iz) + J * (two(ix, ix) + two(iy, iy) + two(iz, iz))
+    E, V = np.linalg.eigh(H)
+    Fx = two(ix, I) + two(I, ix)                     # 관측하는 연산자: 전체 Fx
+    Fz = two(iz, I) + two(I, iz)
+    M = np.round([(V[:, i].conj() @ Fz @ V[:, i]).real for i in range(4)])   # 각 상태의 전체 Sz (해밀토니안과 교환)
+    out = []
+    for i in range(4):
+        for f in range(4):
+            if M[f] - M[i] == 1:                      # ΔM = +1 전이만 (신호의 부호를 정함)
+                w = abs(V[:, i].conj() @ Fx @ V[:, f]) ** 2
+                if w > 1e-9:
+                    out.append((E[f] - E[i], w))
+    return sorted(out)
+
+# (1) 약한 결합: 두 핵의 진동수 차이가 J 보다 훨씬 큼 -> 선 4개가 νA ± J/2, νB ± J/2
+print("약한 결합: νA = 1000, νB = 200, J = 8 Hz")
+print("  ", [f"{f:.2f} (세기 {w:.3f})" for f, w in lines(1000.0, 200.0, 8.0)])
+
+# (2) 같은 분자(화학적 이동 차이 0.1 ppm, J = 8 Hz)를 세 가지 분광계 진동수에서
+print()
+print("분광계 1H 진동수(MHz)   νA - νB (Hz)   선 위치 (중점에서 잰 Hz)                 약한 선/강한 선 세기")
+for f0 in [100, 400, 800]:
+    d = 0.1e-6 * f0 * 1e6                            # 진동수 차이 = δ 차이 × 분광계 진동수
+    L = lines(d / 2, -d / 2, 8.0)
+    ws = [w for _, w in L]
+    print(f"   {f0:5d}                {d:6.1f}       " + " ".join(f"{f:+8.3f}" for f, _ in L) + f"       {min(ws) / max(ws):.3f}")
+    D = np.hypot(d, 8.0)
+    assert np.allclose([f for f, _ in L], sorted([-(D + 8) / 2, -(D - 8) / 2, (D - 8) / 2, (D + 8) / 2]))
+print("해석식 ±(D ± J)/2 (D = √(Δν² + J²)) 와 일치")
+
+# 바꿔 보기
+#   lines(1000.0, 200.0, 16.0)  → 선 사이 간격은 어떻게 달라지나요?
+#   f0 = 20 으로 낮추면 → 약한 선/강한 선 세기 비는 어떻게 되나요?
+`;
+
+## 왜 중요한가
+
+자기 공명(magnetic resonance)은 자기장 속에서 갈라진 스핀 준위 사이의 전이를 전자기파로 관측하는 분광법입니다. 핵 스핀을 보면 핵자기 공명(nuclear magnetic resonance, NMR)이고 홀전자의 스핀을 보면 전자 상자성 공명(electron paramagnetic resonance, EPR)입니다. [[spectroscopy-basics|분광학]]의 "준위 간격에 맞는 광자만 흡수된다"는 원리를 [[electron-spin|스핀]]에 적용한 것입니다. 계산화학에서는 가려막기 텐서, 스핀–스핀 결합 상수, g 텐서, 초미세 결합을 계산해 실험 스펙트럼을 해석하며, 그 방법이 [[nmr-parameter-calculation]]과 [[epr-parameter-calculation]]입니다.
+
+## 직관으로 이해하기
+
+라디오 수신기를 떠올려 보세요. 다이얼을 돌려 방송국의 주파수에 맞춰야 소리가 들립니다. 스핀도 같습니다. 자기장이 없으면 스핀의 두 방향은 에너지가 같지만, 자기장을 걸면 자기장 방향에 가까운 쪽이 낮고 반대쪽이 높은 두 준위로 갈라집니다. 이 간격에 꼭 맞는 진동수의 전자기파만 스핀을 뒤집습니다. 비유와 달리 여기서 돌리는 다이얼은 자기장 세기입니다.
+
+- **갈라진 간격은 자기장에 비례합니다.** 자기장을 두 배로 하면 공명 진동수도 두 배입니다.
+- **핵과 전자는 진동수 영역이 다릅니다.** 같은 자기장에서 전자의 공명 진동수가 수백 배 높아서, NMR은 라디오파를 쓰고 EPR은 마이크로파를 씁니다.
+- **EPR에는 홀전자가 필요합니다.** 전자가 모두 짝지어진 분자는 전체 전자 스핀이 0이라 EPR 신호가 없고, 라디칼이나 금속 이온처럼 홀전자가 있는 계가 대상입니다. NMR은 [[hydrogen-atom|수소 원자]]의 양성자 같은 스핀을 가진 핵이 대상입니다.
+- **같은 핵도 환경에 따라 공명 위치가 조금 다릅니다.** 주변 전자가 외부 자기장을 약간 가려막아서(shielding), 핵이 느끼는 자기장이 달라집니다. 이 차이가 화학적 이동(chemical shift)입니다.
+- **이웃 핵의 스핀 방향도 선을 가릅니다.** 이웃 스핀이 위냐 아래냐에 따라 한 핵이 느끼는 장이 조금 달라져 선이 여러 개로 갈라지고, 이것이 스핀–스핀 결합(spin–spin coupling)입니다.
+- **신호는 약합니다.** 두 준위의 분포 차이가 아주 작습니다.
+
+## 수식으로 보기
+
+스핀 1/2인 핵이 정적이고 균일한 자기장 $B$ 안에 있고 다른 상호작용이 없을 때, 두 준위의 에너지와 공명 진동수는 다음과 같습니다. 전자 스핀도 같은 꼴이고 $g$ 인자가 들어갑니다.
+
+$$
+E_{m_I} = -\gamma\hbar B\, m_I, \quad \nu_{\mathrm L} = \frac{\lvert\gamma\rvert B}{2\pi}
+$$
+
+$$
+E_{m_S} = g\mu_{\mathrm B} B\, m_S, \quad h\nu = g\mu_{\mathrm B} B
+$$
+
+- $m_I$, $m_S$: 스핀 자기 양자수로 $\pm\tfrac12$입니다. $\gamma$는 자기 회전비(gyromagnetic ratio)이고 $\nu_{\mathrm L}$을 라머 진동수(Larmor frequency)라 부릅니다.
+- $\mu_{\mathrm B}$: 보어 마그네톤입니다. 자유 전자의 $g$는 2.00231930436256이고, 분자 안에서는 이 값에서 벗어납니다{/* src: CODATA 2018 (Tiesinga et al., Rev. Mod. Phys. 93, 025010) */}.
+- 양성자의 $\gamma/2\pi$는 42.5775 MHz/T이고, 자유 전자의 $g\mu_{\mathrm B}/h$는 28.0250 GHz/T로 658.2배입니다{/* src: python/expected/magnetic_resonance_basics_zeeman.txt (CODATA 2018 상수로 계산) */}.
+
+| 자기장 $B$ (T) | 양성자 $\nu$ (MHz) | 자유 전자 $\nu$ (GHz) | 양성자 분포 차 | 전자 분포 차 |
+|---|---|---|---|---|
+| 0.3 | 12.773 | 8.407 | 1.028×10⁻⁶ | 6.767×10⁻⁴ |
+| 9.4 | 400.228 | 263.435 | 3.221×10⁻⁵ | 2.120×10⁻² |
+| 14.1 | 600.342 | 395.152 | 4.832×10⁻⁵ | 3.179×10⁻² |
+
+{/* src: python/expected/magnetic_resonance_basics_zeeman.txt (첫 표, 298.15 K, 가려막기 없는 양성자와 자유 전자) */}
+
+두 준위가 열평형일 때 낮은 준위와 높은 준위의 분율 차이(분포 차)는 다음과 같고, $h\nu \ll k_{\mathrm B}T$이면 $\nu$에 비례합니다.
+
+$$
+\frac{N_{\mathrm{low}} - N_{\mathrm{high}}}{N} = \tanh\frac{h\nu}{2k_{\mathrm B}T} \approx \frac{h\nu}{2k_{\mathrm B}T}
+$$
+
+298.15 K에서 $k_{\mathrm B}T/h$는 6.212 THz라서 표의 모든 진동수가 이보다 훨씬 낮고, 분포 차는 양성자 9.4 T에서 3.221×10⁻⁵입니다{/* src: python/expected/magnetic_resonance_basics_zeeman.txt */}. 이 값이 [[boltzmann-distribution|볼츠만 분포]]가 정한 감도의 한계입니다.
+
+**가려막기와 화학적 이동.** 핵이 느끼는 장을 $B_{\mathrm{loc}} = B(1-\sigma)$로 쓰면, $\sigma$는 가려막기 상수이고 공명 진동수는 $\nu = \nu_{\mathrm L}(1-\sigma)$입니다. 기준 핵의 진동수 $\nu_{\mathrm{ref}}$에 대한 상대값이 화학적 이동입니다.
+
+$$
+\delta = \frac{\nu - \nu_{\mathrm{ref}}}{\nu_{\mathrm{ref}}} \times 10^{6}\ (\text{ppm})
+$$
+
+$\sigma$가 가상의 값 32.0×10⁻⁶(기준)과 30.0×10⁻⁶(핵 A)일 때 진동수 차이는 1.0 T에서 85.15 Hz, 9.4 T에서 800.46 Hz, 14.1 T에서 1200.68 Hz로 자기장에 비례하지만, $\delta$는 세 경우 모두 2.00006 ppm입니다{/* src: python/expected/magnetic_resonance_basics_zeeman.txt (둘째 표; σ 값은 가상의 예시이며 특정 분자의 값이 아님) */}. 그래서 ppm으로 적으면 분광계가 달라도 같은 숫자가 나옵니다.
+
+**스핀–스핀 결합.** 결합 상수 $J$는 Hz 단위로 적고, 결합하는 두 핵 사이의 간접 상호작용이 원인입니다. 등방성 용액에서는 분자의 빠른 회전이 핵 사이의 직접 쌍극자 상호작용을 평균해 없애고, 결합 전자가 전달하는 항만 선 갈림으로 남습니다. $J$는 자기장 세기에 의존하지 않습니다.
+
+계산화학과의 연결은 이렇습니다. 핵 자기 모멘트 $\mathbf m$과 외부 자기장 $\mathbf B$가 있을 때 전자 에너지를 두 번 미분한 값이 가려막기 텐서입니다.
+
+$$
+\sigma_{ij} = \frac{\partial^2 E_{\mathrm{el}}}{\partial B_i\,\partial m_j}\bigg\rvert_{\mathbf B=0,\ \mathbf m=0}
+$$
+
+핵 자체의 직접 제만 항은 뺀 전자의 기여이고, 원자 단위의 상수 인자와 부호는 교재마다 다릅니다. 이 식은 [[molecular-property|분자 성질]]이 "에너지의 미분"이라는 뜻의 한 예입니다.
+
+<Deeper level={2} title="제만 에너지와 라머 진동수 유도하기">
+
+1. 스핀 각운동량 $\mathbf S$를 가진 입자의 자기 모멘트는 $\boldsymbol\mu = \gamma\mathbf S$이고, 자기장 안의 에너지는 $-\boldsymbol\mu\cdot\mathbf B$입니다. 핵 스핀 연산자로는 $\hat H = -\gamma\mathbf B\cdot\hat{\mathbf I}$입니다.
+2. $\mathbf B$를 $z$축으로 잡으면 $\hat H = -\gamma B\,\hat I_z$이고, $\hat I_z$의 고유값이 $\hbar m_I$이므로 $E = -\gamma\hbar B\,m_I$입니다.
+3. 스핀 1/2이면 $m_I = \pm\tfrac12$이고, 두 준위 간격은 $\hbar\lvert\gamma\rvert B$입니다. 흡수 조건 $h\nu = \Delta E$에서 $\nu = \lvert\gamma\rvert B/2\pi$가 나옵니다.
+4. 전자 스핀은 $\boldsymbol\mu = -g\mu_{\mathrm B}\mathbf S/\hbar$이어서 부호가 바뀌고, $E = g\mu_{\mathrm B}B\,m_S$가 됩니다.
+
+</Deeper>
+
+<Deeper level={3} title="스핀 두 개의 선 위치와 세기: 약한 결합에서 강한 결합으로">
+
+두 핵의 진동수가 $\nu_A$, $\nu_B$이고 결합이 $J$일 때 해밀토니안을 $\hat H/h = \nu_A \hat I_{1z} + \nu_B \hat I_{2z} + J\,\hat{\mathbf I}_1\cdot\hat{\mathbf I}_2$로 둡니다. 진동수는 기준에서 잰 값입니다.
+
+1. 전체 $M = m_1 + m_2$가 보존되므로 $\alpha\alpha$와 $\beta\beta$는 그 자체로 고유 상태이고, 에너지는 $\pm\nu_0 + J/4$입니다. $\nu_0 = (\nu_A + \nu_B)/2$입니다.
+2. $M = 0$ 부분 공간에서 $\alpha\beta$, $\beta\alpha$의 행렬은 대각이 $\pm\Delta/2 - J/4$, 비대각이 $J/2$입니다. $\Delta = \nu_A - \nu_B$입니다.
+3. 고유값은 $-J/4 \pm D/2$이고 $D = \sqrt{\Delta^2 + J^2}$입니다.
+4. $\Delta M = +1$ 전이 네 개의 진동수는 다음과 같습니다.
+
+$$
+\nu_0 \pm \frac{D + J}{2}, \qquad \nu_0 \pm \frac{D - J}{2}
+$$
+
+$\Delta \gg J$이면 $D \approx \Delta$이고 선이 $\nu_A \pm J/2$, $\nu_B \pm J/2$로 갈라진 두 쌍이 됩니다. $\Delta$가 $J$와 비슷해지면 바깥 두 선이 약해지고 안쪽 두 선이 강해지며, 약한 선과 강한 선의 세기 비가 $(D-J)/(D+J)$입니다{/* src: 유도; python/expected/magnetic_resonance_basics_two_spin.txt 의 0.231, 0.672, 0.819 와 일치 */}.
+
+</Deeper>
+
+## 직접 해 보기
+
+위젯 대신 상수와 식으로 직접 계산합니다. **실행**을 누르고 세 가지를 보세요. 첫째, 같은 자기장에서 전자의 공명 진동수가 양성자의 658.2배입니다{/* src: python/expected/magnetic_resonance_basics_zeeman.txt */}. 둘째, 자기장을 9.4 T에서 14.1 T로 올리면 양성자 분포 차가 3.221×10⁻⁵에서 4.832×10⁻⁵로, 진동수 비 1.5와 같은 비율로 늘어납니다. 셋째, 가려막기 표에서 진동수 차이(Hz)는 자기장과 함께 커지는데 $\delta$는 2.00006 ppm으로 그대로입니다.
+
+<PyRunner client:visible code={zeemanCode} expected={zeemanExpected} title="제만 진동수, 분포 차, 가려막기와 화학적 이동" />
+
+## 코드로 확인하기
+
+둘째 코드는 스핀 1/2 두 개의 해밀토니안을 행렬로 대각화하고, $\Delta M = +1$ 전이의 진동수와 세기를 셉니다. $\nu_A$ = 1000, $\nu_B$ = 200, $J$ = 8 Hz에서는 선 네 개가 195.98, 203.98, 996.02, 1004.02 Hz에 나옵니다. 각 핵의 선이 8 Hz 간격의 두 개로 갈라집니다{/* src: python/expected/magnetic_resonance_basics_two_spin.txt */}. 다음으로 화학적 이동 차이를 0.1 ppm, $J$를 8 Hz로 두고 분광계 진동수만 100, 400, 800 MHz로 바꾸면, 진동수 차이는 10, 40, 80 Hz이고 약한 선과 강한 선의 세기 비가 0.231, 0.672, 0.819로 1에 가까워집니다{/* src: python/expected/magnetic_resonance_basics_two_spin.txt */}. 높은 자기장에서 스펙트럼이 읽기 쉬워지는 까닭입니다.
+
+<PyRunner client:visible code={twoSpinCode} expected={twoSpinExpected} title="스핀 두 개의 선 위치와 세기 (약한 결합에서 강한 결합으로)" />
+
+## 계산화학 실무에서는
+
+NMR 계산은 구조 후보마다 가려막기 상수 $\sigma$를 구하고, 기준 물질을 같은 방법과 기저 집합으로 계산한 $\sigma_{\mathrm{ref}}$를 빼서 $\delta$로 바꿔 실험과 비교합니다. 같은 수준의 계산을 빼면 방법의 체계적 오차가 상당 부분 상쇄되기 때문입니다. 이 흐름은 [[nmr-chemical-shift-prediction]]으로 이어집니다. EPR은 계산한 $g$ 텐서와 초미세 결합을 실험 스펙트럼의 선 위치와 갈림에 맞춥니다.
+
+**언제 실패하는가, 한계.**
+
+- **형태 평균을 건너뛴 경우**: 실험 스펙트럼은 용액 속 여러 형태의 볼츠만 평균입니다. 가장 안정한 구조 하나만 계산하면 평균과 다를 수 있습니다.
+- **용매와 교환**: 수소 결합 용매나 빠른 양성자 교환이 있으면 기체상 단일 분자 계산으로 재현하기 어렵습니다.
+- **무거운 원자**: 무거운 원자 근처의 핵에서는 상대론 효과와 [[spin-orbit-coupling|스핀–궤도 결합]]이 가려막기에 크게 기여해, 비상대론 계산이 정성적으로도 틀릴 수 있습니다.
+- **방법 의존성**: $g$ 텐서와 $J$는 방법과 기저 집합을 바꾸면 값이 크게 달라질 수 있습니다.
+- **기준의 선택**: $\delta$는 기준과 같은 수준의 계산에서만 의미 있는 상대값이고, 절대 가려막기 상수는 실험으로 바로 재기 어렵습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="화학적 이동은 분광계의 자기장이 세지면 커진다">
+진동수 차이(Hz)는 자기장에 비례해 커지지만, 화학적 이동 $\delta$는 그 차이를 기준 진동수로 나눈 비라서 자기장과 무관합니다. 위 모형에서 1.0, 9.4, 14.1 T 모두 2.00006 ppm이었습니다. 반대로 Hz로 잰 결합 상수 $J$는 자기장과 무관하고, ppm으로 바꾸면 자기장에 따라 달라집니다.
+</Callout>
+
+<Callout type="misconception" title="두 준위의 분포가 거의 같으니 흡수와 방출이 상쇄되어 신호가 안 나온다">
+순흡수는 분포 차이에 비례하고, 작지만 0이 아닙니다. 양성자 9.4 T에서 3.221×10⁻⁵이므로 핵 100만 개당 낮은 준위가 약 32개 더 많습니다. 그래서 NMR은 감도가 낮은 방법이지 신호가 없는 방법이 아닙니다. 자기장을 높이거나 온도를 낮추면 분포 차이가 커집니다.
+</Callout>
+
+<Callout type="misconception" title="스핀–스핀 결합은 핵 사이의 자석 힘이 공간을 건너 직접 작용하는 것이다">
+등방성 용액에서는 분자의 빠른 회전이 직접 쌍극자 상호작용의 평균을 0으로 만듭니다. 선 갈림으로 남는 $J$는 결합 전자를 통해 전달되는 간접 상호작용입니다. 그래서 결합으로 이어진 이웃에 대한 구조 정보를 줍니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="양성자의 γ/2π = 42.5775 MHz/T일 때 9.4 T에서 가려막기를 무시한 공명 진동수는?"
+  options={['4.002 MHz', '2514.7 MHz', '400.2 MHz', '42.58 MHz']}
+  answer={2}
+  explanation="42.5775 MHz/T × 9.4 T = 400.2 MHz입니다. 2514.7 MHz는 γ = 2.6752×10⁸ rad/(s T)에 9.4를 곱한 값(2.6752×10⁸ × 9.4 = 2.5147×10⁹)을 2π로 나누지 않고 진동수로 읽은 값입니다. γ는 각진동수 단위라서 2π로 나눠야 합니다."
+/>
+
+<Quiz
+  client:visible
+  question="가상의 두 핵의 진동수 차이가 9.4 T에서 800.46 Hz, 화학적 이동 차이가 2.00006 ppm이었습니다. 자기장을 14.1 T로 올리면?"
+  options={['진동수 차이와 이동 차이가 모두 1.5배가 된다', '진동수 차이는 1200.68 Hz가 되고 이동 차이는 2.00006 ppm으로 그대로다', '진동수 차이는 그대로이고 이동 차이가 1.5배가 된다', '진동수 차이와 이동 차이가 모두 그대로다']}
+  answer={1}
+  explanation="진동수 차이는 B에 비례해 800.46 × 14.1/9.4 = 1200.69 Hz 근처(출력은 1200.68 Hz)가 되고, δ는 그 차이를 기준 진동수로 나눈 비라서 변하지 않습니다. 모든 양이 1.5배가 된다는 보기는 비를 잊은 것입니다."
+/>
+
+<Quiz
+  client:visible
+  question="양성자 9.4 T의 분포 차가 3.221×10⁻⁵일 때 양성자 10⁶개에서 낮은 준위가 높은 준위보다 몇 개 많은가?"
+  options={['약 32개', '약 3.2개', '약 322개', '약 3만 2천 개']}
+  answer={0}
+  explanation="(N_low − N_high)/N = 3.221×10⁻⁵이므로 N = 10⁶에서 32.21개입니다. 322개는 자릿수를 한 칸 잘못 옮긴 값이고, 3.2개는 반대 방향으로 한 칸 잘못 옮긴 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="전자가 모두 짝지어져 있는 중성 분자의 보통의 EPR 신호에 대한 설명으로 옳은 것은?"
+  options={['핵 스핀이 있으면 반드시 강한 EPR 신호가 나온다', '자기장이 충분히 세면 모든 분자가 EPR 신호를 낸다', 'g 인자가 2에서 벗어나면 신호가 나온다', '전체 전자 스핀이 0이라 바닥 상태의 제만 갈라짐이 없어 보통 EPR 신호가 없다']}
+  answer={3}
+  explanation="EPR은 홀전자의 스핀 준위 전이를 봅니다. 전자가 모두 짝지어지면 전체 스핀이 0이라 자기장에서 갈라지는 바닥 상태 스핀 준위가 없습니다. 핵 스핀은 NMR의 대상입니다. 자기장의 세기나 g 값은 갈라짐이 있는 계에서 공명 위치를 정할 뿐입니다."
+/>

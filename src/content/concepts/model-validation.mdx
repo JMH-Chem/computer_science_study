@@ -1,0 +1,241 @@
+---
+title: 모델 검증과 과적합
+titleEn: Model validation and overfitting
+aliases: [모델 검증, 모형 검증, 교차 검증, k겹 교차 검증, 자료 누출, 데이터 누수, 골격 분할, 적용 영역, 일반화 성능, model validation, cross-validation, k-fold cross-validation, data leakage, scaffold split, applicability domain, generalization, train test split]
+level: 2
+tracks: [data-ml]
+summary: 데이터 분할, 교차 검증, 규제로 모델의 일반화 성능을 정직하게 평가한다.
+prerequisites: [regression-and-classification]
+related: [benchmarking, molecular-fingerprint]
+applications: [machine-learning-potential]
+contrasts: []
+estimatedMinutes: 40
+references:
+  - text: "Hastie, Tibshirani & Friedman, The Elements of Statistical Learning, 7장 (모형 평가와 선택, 교차 검증의 올바른 방법과 잘못된 방법)"
+  - text: "Bishop, Pattern Recognition and Machine Learning, 1장 (모형 선택과 교차 검증)"
+  - text: "이 페이지의 코드 출력: python/expected/model_validation_leakage.txt, python/expected/model_validation_scaffold_split.txt (모두 시드를 고정한 합성 자료, 실제 분자가 아님)"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import leakExpected from '../../../python/expected/model_validation_leakage.txt?raw';
+import scaffoldExpected from '../../../python/expected/model_validation_scaffold_split.txt?raw';
+
+export const leakCode = `import numpy as np
+
+# 합성 자료(실제 측정값이 아님): 목표값 y가 특성과 무관한 순수 잡음인 경우입니다.
+# 시료 40개, 특성 500개. 어떤 모형도 평균보다 잘 예측할 근거가 없습니다.
+rng = np.random.default_rng(0)
+n, p, k = 40, 500, 10
+X = rng.normal(size=(n, p))
+y = rng.normal(size=n)
+
+def select(X, y, k):
+    """y와의 상관 계수 절댓값이 큰 특성 k개의 번호."""
+    Xc, yc = X - X.mean(0), y - y.mean()
+    corr = np.abs(Xc.T @ yc) / (np.linalg.norm(Xc, axis=0) * np.linalg.norm(yc))
+    return np.argsort(corr)[-k:]
+
+def fit_predict(Xtr, ytr, Xte):
+    """절편이 있는 최소 제곱."""
+    A = np.hstack([np.ones((len(Xtr), 1)), Xtr])
+    w = np.linalg.lstsq(A, ytr, rcond=None)[0]
+    return np.hstack([np.ones((len(Xte), 1)), Xte]) @ w
+
+folds = np.array_split(rng.permutation(n), 5)       # 5겹 교차 검증의 시험 겹
+sel_all = select(X, y, k)                            # 잘못된 순서: 전체 자료로 먼저 고름
+err = {"누출(분할 전에 선택)": [], "올바름(훈련 겹 안에서 선택)": [], "훈련 평균만 예측": []}
+for te in folds:
+    tr = np.setdiff1d(np.arange(n), te)
+    pred = fit_predict(X[tr][:, sel_all], y[tr], X[te][:, sel_all])
+    err["누출(분할 전에 선택)"].append(np.sqrt(np.mean((pred - y[te]) ** 2)))
+    s = select(X[tr], y[tr], k)
+    pred = fit_predict(X[tr][:, s], y[tr], X[te][:, s])
+    err["올바름(훈련 겹 안에서 선택)"].append(np.sqrt(np.mean((pred - y[te]) ** 2)))
+    err["훈련 평균만 예측"].append(np.sqrt(np.mean((y[tr].mean() - y[te]) ** 2)))
+
+print("방법                         겹별 RMSE 평균 ± 표준 편차")
+for name, v in err.items():
+    print(f"{name:26s}   {np.mean(v):.3f} ± {np.std(v, ddof=1):.3f}")
+
+# 바꿔 보기
+#   p = 500을 20으로 줄이면 누출의 효과는 어떻게 달라지나요?
+#   n = 40을 400으로 늘리면?
+#   k = 10을 1로 바꾸면 누출된 RMSE는 평균 예측과 얼마나 가까워지나요?
+`;
+
+export const scaffoldCode = `import numpy as np
+
+# 합성 자료(실제 분자가 아님): 골격 8개, 골격마다 시료 30개, 특성 10개.
+# 같은 골격의 시료는 특성 공간에서 한 덩어리를 이루고, 골격마다 y에 고유한 편차가 있습니다.
+def make(rng, n_groups, per=30, p=10):
+    centers = rng.normal(0, 3.0, size=(n_groups, p))
+    offsets = rng.normal(0, 2.0, size=n_groups)
+    g = np.repeat(np.arange(n_groups), per)
+    X = centers[g] + rng.normal(0, 1.0, size=(len(g), p))
+    w = np.linspace(1.0, -1.0, p)
+    y = X @ w + offsets[g] + rng.normal(0, 0.5, size=len(g))
+    return X, y, g
+
+rng = np.random.default_rng(7)
+X, y, g = make(rng, 8)                               # 훈련·검증에 쓰는 자료 240개
+Xn, yn, gn = make(np.random.default_rng(8), 2)       # 한 번도 보지 않은 새 골격 2개(60개): 마지막에 한 번만 사용
+
+def ridge(Xtr, ytr, lam):
+    """릿지(규제) 최소 제곱. 절편은 벌점에서 뺍니다."""
+    xm, ym = Xtr.mean(0), ytr.mean()
+    A = np.vstack([Xtr - xm, np.sqrt(lam) * np.eye(Xtr.shape[1])])
+    b = np.concatenate([ytr - ym, np.zeros(Xtr.shape[1])])
+    w = np.linalg.lstsq(A, b, rcond=None)[0]
+    return lambda Z: (Z - xm) @ w + ym
+
+rmse = lambda a, b: np.sqrt(np.mean((a - b) ** 2))
+
+def cv_scores(folds, lam):
+    out = []
+    for te in folds:
+        tr = np.setdiff1d(np.arange(len(y)), te)
+        out.append(rmse(ridge(X[tr], y[tr], lam)(X[te]), y[te]))
+    return np.array(out)
+
+random_folds = np.array_split(rng.permutation(len(y)), 4)             # 무작위 4겹
+group_folds = [np.where(np.isin(g, [2 * i, 2 * i + 1]))[0] for i in range(4)]   # 골격 2개씩 묶은 4겹
+
+print("릿지 규제 세기 lam별 4겹 교차 검증 RMSE (평균 ± 겹별 표준 편차)")
+print("   lam      무작위 분할        골격 분할")
+lams = [1e-2, 1.0, 100.0]
+best = {}
+for lam in lams:
+    r, s = cv_scores(random_folds, lam), cv_scores(group_folds, lam)
+    print(f"{lam:7.2f}   {r.mean():.3f} ± {r.std(ddof=1):.3f}    {s.mean():.3f} ± {s.std(ddof=1):.3f}")
+    best["random"] = min(best.get("random", (9e9, 0)), (r.mean(), lam))
+    best["group"] = min(best.get("group", (9e9, 0)), (s.mean(), lam))
+
+print()
+print("교차 검증으로 고른 lam으로 전체 240개를 맞춘 뒤, 새 골격 60개에서 한 번 잰 RMSE")
+for kind in ["random", "group"]:
+    est, lam = best[kind]
+    print(f"  {kind:6s} 분할이 고른 lam = {lam:6.2f}: 교차 검증 추정 {est:.3f}, 새 골격 실제 {rmse(ridge(X, y, lam)(Xn), yn):.3f}")
+
+# 바꿔 보기
+#   무작위 분할의 교차 검증 추정과 새 골격의 실제 RMSE는 얼마나 차이 나나요? 골격 분할은요?
+#   골격 편차의 표준 편차 2.0(offsets 줄)을 0.5로 줄이면 두 분할의 차이는 어떻게 변하나요?
+#   np.random.default_rng(8)을 9로 바꿔 새 골격 2개를 다시 뽑으면 "새 골격 실제" 값은 얼마나 흔들리나요?
+`;
+
+## 왜 중요한가
+
+모델 검증(model validation)은 훈련에 쓰지 않은 새 자료에서 모형이 얼마나 맞는지를 정직하게 재는 절차입니다. [[regression-and-classification|회귀와 분류]]의 모형은 훈련 오차를 얼마든지 줄일 수 있어서, 보고한 오차를 어떻게 만들었는지가 그 숫자의 값어치를 정합니다. [[quantitative-structure-activity-relationship|QSAR]], [[machine-learning-potential|머신러닝 퍼텐셜]], 계산값 보정식 모두 "RMSE 0.6"이 새 분자에서도 0.6일지는 분할 방식에 달려 있습니다. 평가가 어긋나는 가장 흔한 원인은 훈련과 시험 사이로 정보가 새는 것입니다.
+
+## 직관으로 이해하기
+
+학생이 기출 문제의 풀이를 외운 뒤 같은 문제로 시험을 보면 점수가 높아도 실력은 알 수 없습니다. 실력은 처음 보는 문제로 잽니다. 모형도 같아서 자료를 세 몫으로 나눕니다. 훈련 자료는 모형의 계수를 맞추는 데, 검증 자료는 규제 세기나 차수 같은 하이퍼매개변수(hyperparameter)를 [[numerical-optimization|최적화]]하듯 고르는 데 쓰고, 시험 자료는 모든 선택이 끝난 뒤 한 번만 씁니다. 자료가 적으면 나머지 자료를 번갈아 시험으로 쓰는 교차 검증(cross-validation)을 씁니다. 비유가 틀리는 곳은 일반화입니다. 학생은 낯선 유형에도 추론하지만, 모형은 훈련 자료가 덮은 영역 밖에서 근거가 없습니다.
+
+- **자료 누출**(data leakage)은 시험 자료의 정보가 훈련 과정에 새어 드는 일입니다. 전체 자료로 특성을 고르기, 같은 분자가 중복되어 양쪽에 들어가기, 거의 같은 분자가 양쪽에 있기가 그 예입니다.
+- **무작위 분할**은 시험 분자와 닮은 분자가 훈련에도 있게 해서 점수가 후하게 나옵니다. 새 골격(scaffold, 분자의 고리 뼈대) 분자를 예측하려면 골격째로 나누는 **골격 분할**로 잽니다.
+- **점수에는 불확도가 있습니다.** 시험 자료가 작으면 점수가 흔들리므로 평균과 함께 흩어짐을 봅니다.
+
+## 수식으로 보기
+
+$k$겹 교차 검증은 자료를 $k$개의 겹으로 나누어, 겹 $j$를 시험으로 두고 나머지로 맞춘 모형의 오차 $e_j$(예: RMSE)를 겹마다 구합니다. 보고하는 값은 평균과 겹별 표준 편차입니다([[probability-and-statistics|통계]]의 표본 표준 편차).
+
+$$
+\bar e = \frac{1}{k}\sum_{j=1}^{k} e_j,
+\qquad
+s = \sqrt{\frac{1}{k-1}\sum_{j=1}^{k}\bigl(e_j-\bar e\bigr)^2}
+$$
+
+모든 시료가 정확히 한 번 시험에 쓰입니다. 이 식에서 읽히는 결론은 세 가지입니다.
+
+- $\bar e$는 "각 겹의 훈련 자료로 맞춘 모형"의 평균 오차입니다. 전체 자료로 맞춘 최종 모형의 오차와 같지는 않지만, 같은 방식으로 만든 모형의 대표값으로 씁니다.
+- $\bar e$로 $\lambda$ 같은 하이퍼매개변수를 고르는 것은 괜찮지만, 고르는 데 쓴 점수는 선택에 이미 이용되었으므로 낙관적입니다. 회귀와 분류 본문의 규칙을 이어받아, 시험 자료나 시험 겹으로 하이퍼매개변수를 고르지 않습니다. 최종 점수는 선택에 쓰지 않은 시험 자료에서 한 번만 잽니다.
+- 겹이 갈라지는 방식이 곧 "새 자료"의 정의입니다. 무작위로 가르면 새 시료를, 골격으로 가르면 새 골격을 예측하는 점수가 됩니다.
+
+<Deeper level={2} title="중첩 교차 검증: 선택과 평가를 분리하기">
+
+1. 자료를 바깥 $k$겹으로 나눕니다. 바깥 겹 하나를 시험으로 떼어 둡니다.
+2. 나머지 자료(바깥 훈련 자료) 안에서 다시 안쪽 교차 검증을 돌려 $\lambda$를 고릅니다. 전처리와 특성 선택도 이 안에서 합니다.
+3. 고른 $\lambda$로 바깥 훈련 자료 전체를 맞추고, 떼어 둔 바깥 시험 겹에서 오차를 한 번 잽니다.
+4. 바깥 겹마다 반복해 평균을 냅니다. 모든 선택이 바깥 시험 겹을 보지 않고 이루어졌으므로 이 평균은 선택 과정까지 포함한 점수입니다.
+
+</Deeper>
+
+<Deeper level={3} title="겹별 점수의 흩어짐을 읽는 법">
+
+겹마다 훈련 자료가 대부분 겹쳐 있어서 $e_j$는 서로 독립이 아닙니다. 따라서 $s/\sqrt{k}$를 평균의 표준 오차로 읽으면 불확도를 작게 잡습니다. $s$는 "겹이 바뀌면 점수가 이만큼 흔들린다"는 눈금으로만 쓰고, 두 모형의 차이가 $s$보다 작으면 우열을 단정하지 않습니다. 시료가 적으면 $s$ 자체도 불안정합니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+목표값이 특성과 무관한 순수 잡음인 합성 자료(시료 40개, 특성 500개)에서 특성 10개를 골라 5겹 교차 검증을 합니다. 두 가지 순서를 비교하세요. 하나는 전체 자료로 특성을 먼저 고르고 나누는 순서이고, 다른 하나는 훈련 겹 안에서만 고르는 순서입니다. **실행**하면 먼저 고른 쪽의 RMSE가 0.608 ± 0.151이라 마치 예측이 되는 것처럼 보입니다. 올바른 순서는 0.903 ± 0.093이고, 훈련 평균만 쓰는 예측은 0.845 ± 0.309입니다{/* src: python/expected/model_validation_leakage.txt */}. 평균 예측의 겹별 표준 편차가 0.309로 큽니다. 겹마다 시료가 8개뿐인 이 자료에서는 올바른 순서의 점수가 평균 예측보다 나쁘다고까지 말하기 어렵고, 평균 예측보다 낫지 않다는 데까지만 말할 수 있습니다.
+
+<PyRunner client:visible code={leakCode} expected={leakExpected} title="특성 선택 순서에 따른 자료 누출" />
+
+## 코드로 확인하기
+
+이번에는 골격 8개(골격마다 시료 30개)의 합성 자료에 규제 최소 제곱을 맞춥니다. 같은 골격의 시료는 특성 공간에서 모여 있고, 골격마다 목표값에 고유한 편차가 있게 만들었습니다. 4겹 교차 검증의 무작위 분할 RMSE는 $\lambda$ = 0.01과 1.00에서 모두 0.621, 골격 분할은 각각 1.440과 1.423입니다{/* src: python/expected/model_validation_scaffold_split.txt */}. 각 분할이 고른 $\lambda$로 전체 240개를 맞춘 뒤 한 번도 보지 않은 새 골격 60개에서 잰 값은 무작위 분할이 고른 모형이 1.294, 골격 분할이 고른 모형이 1.301입니다{/* src: python/expected/model_validation_scaffold_split.txt */}. 이 합성 자료에서 무작위 분할의 추정(0.621)은 새 골격의 실제 값(1.294)의 절반에도 못 미쳤고, 골격 분할의 추정(1.423)은 실제 값에 가까웠습니다. 한 번의 실행이므로 "합성 자료에서 이렇게 나타났다"까지만 말할 수 있고, 시드를 바꿔 반복해 보세요.
+
+<PyRunner client:visible code={scaffoldCode} expected={scaffoldExpected} title="무작위 분할 대 골격 분할" />
+
+## 계산화학 실무에서는
+
+화학 자료에서는 시료가 서로 닮았기 때문에 분할 방식이 결과를 좌우합니다. 같은 분자를 [[smiles-notation|정준화]]해 중복을 제거하고, [[molecular-fingerprint|분자 지문]]으로 훈련 자료와의 최대 유사도를 재어 시험 분자가 훈련 자료에서 얼마나 먼지 함께 보고합니다. 목표가 새 골격이면 골격 분할로, 미래의 분자이면 시간순 분할로 평가합니다. 모형끼리의 우열은 같은 분할과 같은 지표로 비교하며 [[benchmarking]]의 원칙을 따릅니다.
+
+- **적용 영역 밖**: 훈련 자료가 덮지 않은 영역의 예측은 근거가 없습니다. 회귀와 분류 본문 실습의 차수 11 다항식이 훈련 점 밖에서 시험 RMSE 50.1852까지 커진 것이 극단적인 예입니다{/* src: python/expected/regression_and_classification_overfit.txt */}. 점수가 좋아도 훈련 분포 밖에서는 보증이 아닙니다.
+- **시험 자료의 재사용**: 여러 모형을 같은 시험 자료로 계속 비교하며 고르면 시험 자료도 선택에 쓰인 것입니다. 마지막 평가를 위한 자료를 따로 아껴 둡니다.
+- **작은 자료**: 시료가 적으면 겹별 점수의 흩어짐이 크고, 차이가 흩어짐보다 작으면 우열을 정할 수 없습니다.
+- **불균형 분류**: 정확도 대신 정밀도와 재현율을 같이 보고, 분할할 때 활성 분자가 각 겹에 들어가게 합니다.
+- **자료의 오차**: 목표값에 잡음이 있으면 그 크기 아래로 오차를 낮출 수 없습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="교차 검증 점수가 좋으면 새 분자에서도 그만큼 맞는다">
+교차 검증은 겹을 어떻게 가르느냐에 따른 "새 자료"의 점수입니다. 합성 자료의 무작위 4겹 RMSE는 0.621이었지만 새 골격에서는 1.294였습니다. 새 분자가 훈련 자료와 얼마나 다른지에 맞춰 분할을 고릅니다.
+</Callout>
+
+<Callout type="misconception" title="자료 누출은 시험 자료를 훈련에 직접 넣을 때만 생긴다">
+시험 시료의 목표값을 한 번도 훈련에 넣지 않아도 새어 들 수 있습니다. 전체 자료로 특성을 먼저 고르면 순수 잡음 자료에서도 RMSE가 0.608로 나왔고, 훈련 겹 안에서 고르면 0.903이었습니다. 특성 선택, 전처리의 통계, 하이퍼매개변수 선택은 모두 훈련 자료 안에서만 합니다.
+</Callout>
+
+<Callout type="misconception" title="시험 오차가 가장 작은 모형을 고르면 된다">
+시험 자료로 모형을 고르는 순간 그 자료는 시험이 아니라 검증 자료가 됩니다. 고른 모형의 시험 오차는 고르는 과정에서 이미 유리하게 뽑힌 값입니다. 고르는 일은 검증 자료나 교차 검증으로 하고, 시험 자료는 마지막에 한 번 씁니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="5겹 교차 검증의 겹별 RMSE가 0.5, 0.6, 0.7, 0.8, 0.9입니다. 평균과 표본 표준 편차(k − 1로 나눔)는?"
+  options={['평균 0.70, 표준 편차 0.14', '평균 0.70, 표준 편차 0.16', '평균 0.80, 표준 편차 0.16', '평균 0.65, 표준 편차 0.10']}
+  answer={1}
+  explanation="평균은 (0.5 + 0.6 + 0.7 + 0.8 + 0.9)/5 = 0.70입니다. 편차 제곱의 합은 0.04 + 0.01 + 0 + 0.01 + 0.04 = 0.10이고 4로 나눈 0.025의 제곱근이 0.158, 곧 0.16입니다. 0.14는 5로 나눈 모집단 표준 편차 √0.02입니다."
+/>
+
+<Quiz
+  client:visible
+  question="다음 중 자료 누출에 해당하는 절차는?"
+  options={['훈련 겹 안에서만 특성을 고른 뒤 시험 겹을 예측한다', '전체 자료로 목표값과 상관이 큰 특성을 먼저 고른 뒤 교차 검증한다', '교차 검증으로 λ를 고른 뒤 따로 둔 시험 자료에서 한 번 평가한다', '시험 자료는 최종 보고 전까지 열어 보지 않는다']}
+  answer={1}
+  explanation="전체 자료로 특성을 고르면 시험 시료의 목표값 정보가 선택에 쓰입니다. 순수 잡음 실습에서 RMSE가 0.608로 낮게 나왔고, 겹 안에서 고르면 0.903이었습니다. 나머지 셋은 선택을 훈련 자료 안에서 하고 시험은 마지막에 하는 올바른 절차입니다."
+/>
+
+<Quiz
+  client:visible
+  question="골격 실습에서 무작위 분할의 교차 검증 RMSE는 0.621, 새 골격 60개의 실제 RMSE는 1.294였습니다. 가장 알맞은 해석은?"
+  options={['새 골격의 오차가 커진 것은 시료가 60개로 적었기 때문이다', '무작위 분할의 추정은 같은 골격이 훈련과 시험에 함께 있어 새 골격에 대해 낙관적이었다', '무작위 분할이 골격 분할보다 항상 정확한 평가 방법이다', 'λ를 시험 자료로 골랐기 때문이다']}
+  answer={1}
+  explanation="이 합성 자료에서는 시험 시료와 같은 골격의 시료가 훈련에 있어 골격 편차가 학습되었고, 새 골격에서는 그렇지 않아 오차가 두 배 남짓 커졌습니다. 골격 분할의 추정 1.423은 실제 1.301에 가까웠습니다. λ는 교차 검증 점수로 골랐고 새 골격 자료는 마지막에 한 번만 썼습니다. 시료 수 때문이라는 설명은 이 출력으로 뒷받침되지 않습니다."
+/>
+
+<Quiz
+  client:visible
+  question="규제 세기 λ를 고르는 올바른 방법은?"
+  options={['시험 자료의 오차가 가장 작아지는 λ를 고른 뒤 그 오차를 보고한다', '훈련 오차가 가장 작은 λ를 고른다', '검증 자료나 훈련 안의 교차 검증 점수로 λ를 고르고, 시험 자료는 마지막에 한 번만 쓴다', 'λ를 0으로 두어 규제를 쓰지 않는다']}
+  answer={2}
+  explanation="훈련 오차는 규제가 약할수록 줄어 λ를 고르는 기준이 되지 못합니다. 시험 자료로 고르면 그 자료가 선택에 쓰여 보고하는 오차가 낙관적입니다. 선택은 검증 점수로, 보고는 선택에 쓰지 않은 시험 자료로 합니다."
+/>

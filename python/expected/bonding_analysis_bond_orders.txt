@@ -1,0 +1,32 @@
+PySCF 2.15.1; RHF; neutral singlets; geometries optimized at RHF/6-31G(d) (geomeTRIC)
+  ethane     optimized C-C (atoms 1-2) = 1.5272 A
+  ethylene   optimized C-C (atoms 1-2) = 1.3173 A
+  acetylene  optimized C-C (atoms 1-2) = 1.1858 A
+  benzene    optimized C-C (atoms 1-2) = 1.3863 A
+
+C-C bond indices (atoms 1 and 2)
+  molecule   basis         nbf  Mulliken ov.pop   Mayer  Wiberg(Loewdin)  Wiberg(NAO)
+  ethane     STO-3G         16            0.731   1.011            1.025        1.022
+  ethane     6-31G(d)       40            0.652   0.973            1.130        1.032
+  ethane     cc-pVTZ       144            0.685   0.952            1.095        1.039
+  ethane     aug-cc-pVDZ   100            1.090   1.267            1.327        1.027
+  ethylene   STO-3G         14            1.216   2.018            2.026        2.024
+  ethylene   6-31G(d)       36            1.284   1.980            2.161        2.032
+  ethylene   cc-pVTZ       116            1.266   1.888            2.057        2.034
+  ethylene   aug-cc-pVDZ    82            1.322   2.101            2.128        2.026
+  acetylene  STO-3G         12            1.816   2.999            3.003        2.997
+  acetylene  6-31G(d)       32            2.233   3.173            3.139        2.983
+  acetylene  cc-pVTZ        88            1.851   2.779            3.035        2.987
+  acetylene  aug-cc-pVDZ    64            1.959   3.304            2.967        2.984
+  benzene    STO-3G         36            1.021   1.435            1.444        1.441
+  benzene    6-31G(d)       96            1.112   1.453            1.500        1.434
+  benzene    cc-pVTZ       264            1.028   1.373            1.488        1.436
+  benzene    aug-cc-pVDZ   192           -6.529   1.818            1.496        1.428
+
+Localized occupied orbitals of ethylene, RHF/6-31G(d) (E = -78.03136096 Ha); plane normal along z (|n_z| = 1.000000)
+  Boys         C-C orbitals: 2  ->  centroid out-of-plane -0.353 A, p_normal fraction 0.496;  centroid out-of-plane +0.353 A, p_normal fraction 0.496
+               max |P(localized) - P(canonical)| = 3.1e-15
+  Pipek-Mezey  C-C orbitals: 2  ->  centroid out-of-plane -0.324 A, p_normal fraction 0.496;  centroid out-of-plane +0.324 A, p_normal fraction 0.496
+               max |P(localized) - P(canonical)| = 2.7e-15
+  IBO          C-C orbitals: 2  ->  centroid out-of-plane +0.000 A, p_normal fraction 0.000;  centroid out-of-plane +0.000 A, p_normal fraction 0.992
+               max |P(localized) - P(canonical)| = 2.0e-14

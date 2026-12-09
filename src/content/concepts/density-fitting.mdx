@@ -1,0 +1,216 @@
+---
+title: 밀도 맞춤과 RI 근사
+titleEn: Density fitting (resolution of the identity)
+aliases: [밀도 맞춤, RI 근사, 항등 분해 근사, RI-J, RI-JK, RI-MP2, 보조 기저 집합, density fitting, resolution of the identity, RI approximation, auxiliary basis set]
+level: 3
+tracks: [electronic-structure]
+summary: 보조 기저로 전자 반발 적분을 분해해 계산 비용을 크게 줄이는 근사.
+prerequisites: [hartree-fock, matrix-decomposition]
+related: [quantum-chemistry-software, basis-sets, tensor-contraction]
+applications: [xc-functionals, benchmarking]
+contrasts: []
+estimatedMinutes: 50
+references:
+  - text: "Helgaker, Jørgensen & Olsen, Molecular Electronic-Structure Theory (2전자 적분과 그 근사, 쿨롱 계량)"
+  - text: "F. Weigend, Physical Chemistry Chemical Physics, 2002 (쿨롱·교환 맞춤용 보조 기저 집합)"
+  - text: "F. Weigend, M. Häser, H. Patzelt & R. Ahlrichs, Chemical Physics Letters, 1998 (RI-MP2용 보조 기저 집합)"
+  - text: "물 분자의 RI-J·RI-JK·RI-MP2 오차와 에너지 차에서의 상쇄, 쿨롱·겹침 계량 비교(PySCF 2.15.1): 이 사이트의 scripts/examples/density_fitting_errors.py, 출력 python/expected/density_fitting_errors.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import fitExpected from '../../../python/expected/density_fitting_h2_fit.txt?raw';
+
+export const fitCode = `import numpy as np
+import hf_h2_sto3g as m
+
+# H2 RHF/STO-3G (R = 1.4 bohr)의 전자 밀도 ρ = Σ P_μν φ_μ φ_ν 를 보조 s형 가우스 함수로 맞춥니다.
+R = 1.4
+res = m.run_scf(R=R, verbose=False)
+P = res["density"]
+centers = [np.array([0.0, 0.0, 0.0]), np.array([0.0, 0.0, R])]
+basis = [m.contracted_1s(1.24), m.contracted_1s(1.24)]
+
+def coul(p, rp, q, rq):
+    # 가우스 전하 exp(−p|r−P|²) 와 exp(−q|r−Q|²) 사이의 쿨롱 적분
+    t = p * q / (p + q) * np.sum((rp - rq) ** 2)
+    return 2 * np.pi ** 2.5 / (p * q * np.sqrt(p + q)) * m.boys_f0(t)
+
+def ovl(p, rp, q, rq):
+    # 같은 두 가우스 함수의 겹침 적분
+    return (np.pi / (p + q)) ** 1.5 * np.exp(-p * q / (p + q) * np.sum((rp - rq) ** 2))
+
+def three_center(op, aux):
+    # (μν|P): 오비탈 곱 φ_μ φ_ν (가우스 곱 정리로 다시 가우스) 와 보조 함수 P 의 적분
+    out = np.zeros((2, 2, len(aux)))
+    for i in range(2):
+        for j in range(2):
+            for a, ca in zip(*basis[i]):
+                for b, cb in zip(*basis[j]):
+                    p = a + b
+                    rp = (a * centers[i] + b * centers[j]) / p
+                    w = ca * cb * np.exp(-a * b / p * np.sum((centers[i] - centers[j]) ** 2))
+                    for k, (c, rc) in enumerate(aux):
+                        out[i, j, k] += w * op(p, rp, c, rc)
+    return out
+
+# 정확한 쿨롱 에너지 E_J = ½ (ρ|ρ)
+eri = m.two_electron_integrals(centers, basis)
+EJ = 0.5 * np.einsum("ij,ijkl,kl->", P, eri, P)
+print(f"H2 RHF/STO-3G, R = {R} bohr:  정확한 E_J = ½(ρ|ρ) = {EJ:.6f} Ha")
+print("원자당 보조 함수   보조 함수 수   쿨롱 계량 오차/mHa   −½(δρ|δρ)/mHa   겹침 계량 오차/mHa")
+for expos in [[0.6], [0.6, 2.4], [0.6, 2.4, 0.15], [0.6, 2.4, 0.15, 9.6]]:   # 앞 집합을 포함하며 커짐
+    aux = [(c, rc) for rc in centers for c in expos]
+    V = np.array([[coul(a, ra, b, rb) for b, rb in aux] for a, ra in aux])      # (P|Q) 쿨롱 계량
+    gamma = np.einsum("ijP,ij->P", three_center(coul, aux), P)                  # (ρ|P)
+    d = np.linalg.solve(V, gamma)                                               # 쿨롱 계량 맞춤 계수
+    E_coul = 0.5 * gamma @ d
+    resid = 2 * EJ - 2 * gamma @ d + d @ V @ d                                  # (δρ|δρ), δρ = ρ − ρ_fit
+    Sx = np.array([[ovl(a, ra, b, rb) for b, rb in aux] for a, ra in aux])
+    d_ov = np.linalg.solve(Sx, np.einsum("ijP,ij->P", three_center(ovl, aux), P))  # 겹침 계량 맞춤 계수
+    E_ov = gamma @ d_ov - 0.5 * d_ov @ V @ d_ov                                 # 1차 오차가 지워지는 식
+    print(f"{len(expos):8d}            {len(aux):6d}        {1e3 * (E_coul - EJ):+10.4f}         {-0.5e3 * resid:+10.4f}       {1e3 * (E_ov - EJ):+10.4f}")
+
+# 바꿔 보기
+#   expos 목록 끝에 [0.6, 2.4, 0.15, 9.6, 38.4] 를 더하면 오차가 계속 줄어드나요?
+#   보조 함수를 결합 가운데(0, 0, 0.7)에도 하나 두면 원자 위에만 둔 경우보다 나아지나요?
+`;
+
+## 왜 중요한가
+
+밀도 맞춤(density fitting)은 두 오비탈의 곱을 미리 정한 보조 기저 집합(auxiliary basis set)의 함수들로 전개해, 4지표 2전자 적분을 3지표 적분의 곱으로 바꾸는 근사입니다. 같은 식이 항등 연산자를 보조 기저로 펼친 꼴이어서 RI(resolution of the identity) 근사라고도 부릅니다. [[hartree-fock|하트리–폭]]의 쿨롱·교환 항, DFT, MP2를 큰 분자에서 계산할 수 있게 해 주며, 여러 프로그램에서 기본으로 켜지거나 키워드 하나로 켭니다. 수학적으로는 [[matrix-decomposition|저랭크 근사]]의 한 형태입니다.
+
+## 직관으로 이해하기
+
+여러 사람이 그린 그림을 정해진 물감 몇 가지만으로 다시 칠한다고 생각해 보세요. 원래 그림마다 고유한 색이 있지만, 팔레트가 잘 골라져 있으면 섞어 칠한 그림이 원본과 거의 같아 보입니다. 밀도 맞춤의 "그림"은 오비탈 두 개를 곱한 전하 분포이고, "팔레트"는 보조 기저 함수입니다. 비유가 틀리는 곳도 있습니다. 여기서 "닮았다"의 기준은 눈이 아니라 두 전하 분포 사이의 정전기 에너지입니다.
+
+- **곱의 수가 많습니다.** 기저 함수가 n개면 오비탈 곱은 n²/2개 정도이고, 그 곱끼리의 반발 적분은 n⁴/8개 정도입니다. 보조 함수는 보통 기저 함수 수의 몇 배 정도라 곱보다 훨씬 적습니다.
+- **맞춤 기준은 쿨롱 에너지입니다.** 남은 차이 분포가 자기 자신과 반발하는 에너지가 가장 작도록 계수를 고르면, 에너지의 오차가 작고 부호까지 정해지는 좋은 성질이 생깁니다.
+- **보조 기저는 용도별로 따로 만듭니다.** 쿨롱·교환용과 MP2용이 따로 있고, 주 기저 집합과 짝을 맞추어 씁니다.
+- **오차는 작지만 0이 아닙니다.** 같은 근사로 계산한 에너지끼리 빼면 오차의 일부가 지워집니다.
+
+## 수식으로 보기
+
+오비탈 곱 $\rho_{\mu\nu} = \phi_\mu\phi_\nu$를 보조 함수 $\chi_P$로 전개해 $\tilde\rho_{\mu\nu} = \sum_P d_P^{\mu\nu}\chi_P$로 둡니다. 차이 $\delta\rho = \rho_{\mu\nu} - \tilde\rho_{\mu\nu}$의 자기 반발 $(\delta\rho\vert\delta\rho)$를 최소화하는 쿨롱 계량(Coulomb metric)을 쓰면 다음 식이 나옵니다.
+
+$$
+(\mu\nu\vert\lambda\sigma) \approx \sum_{PQ}(\mu\nu\vert P)\,[\mathbf V^{-1}]_{PQ}\,(Q\vert\lambda\sigma) = \sum_Q B^Q_{\mu\nu}B^Q_{\lambda\sigma}
+$$
+
+$$
+V_{PQ} = (P\vert Q), \qquad B^Q_{\mu\nu} = \sum_P(\mu\nu\vert P)\,[\mathbf V^{-1/2}]_{PQ}
+$$
+
+- $(\mu\nu\vert P)$: 3중심 적분(three-center integral). 오비탈 곱과 보조 함수 사이의 반발입니다.
+- $\mathbf V$: 보조 함수끼리의 2중심 반발 행렬. 양의 정부호여서 역행렬과 역제곱근이 있습니다(보조 함수가 선형 의존이 아닐 때).
+- 오른쪽 꼴은 [[matrix-decomposition|피벗 촐레스키 분해]]의 $\mathbf L\mathbf L^{\mathsf T}$와 같은 구조입니다. 차이는 벡터를 고르는 방법입니다. 촐레스키는 적분 행렬 자체에서 문턱 $\tau$로 벡터를 뽑고, 밀도 맞춤은 미리 만든 보조 기저 집합을 씁니다.
+
+이 식을 어디에 쓰느냐에 따라 이름이 붙습니다. RI-J는 쿨롱 행렬 $J_{\mu\nu} = \sum_P(\mu\nu\vert P)c_P$만 맞춤으로 계산합니다($c = \mathbf V^{-1}\gamma$, $\gamma_P = \sum_{\lambda\sigma}D_{\lambda\sigma}(\lambda\sigma\vert P)$). RI-K는 교환 행렬까지, RI-JK는 둘 다 맞춥니다. RI-MP2는 [[moller-plesset-perturbation-theory|MP2]]에 필요한 $(ia\vert jb)$를 $\sum_Q B^Q_{ia}B^Q_{jb}$로 만듭니다. 저장량은 $n^4/8$에서 $n^2 N_{\text{aux}}/2$ 정도로 줄어듭니다.
+
+<Deeper level={3} title="쿨롱 계량에서 에너지 오차가 2차이고 음수인 이유">
+
+1. 밀도 $\rho$와 맞춤 $\tilde\rho = \sum_P c_P\chi_P$에 대해, 근사 쿨롱 에너지를 1차 오차가 지워지는 꼴로 씁니다.
+
+$$
+\tilde E_J = (\rho\vert\tilde\rho) - \tfrac12(\tilde\rho\vert\tilde\rho)
+$$
+
+2. 정확한 값 $E_J = \tfrac12(\rho\vert\rho)$를 빼면 계수와 관계없이 다음이 성립합니다.
+
+$$
+\tilde E_J - E_J = -\tfrac12(\rho - \tilde\rho\,\vert\,\rho - \tilde\rho)
+$$
+
+3. 쿨롱 반발 $(f\vert f)$는 0 이상이므로 오차는 0 이하이고, 차이 분포의 제곱으로 들어가 2차입니다. 쿨롱 계량의 계수 $c = \mathbf V^{-1}\gamma$는 이 크기를 최소화하므로 1에서 정의한 식이 $\tfrac12\gamma^{\mathsf T}\mathbf V^{-1}\gamma$가 됩니다.
+4. 겹침 계량으로 구한 계수를 같은 식에 넣어도 2의 등식은 그대로이지만, 그 계수는 $(\delta\rho\vert\delta\rho)$를 최소화하지 않으므로 오차가 더 큽니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+[[scf-procedure|SCF]] 예제의 H₂ RHF/STO-3G 밀도를 원자 위의 s형 보조 함수로 맞춥니다. **실행**을 누르고 다음을 보세요.
+
+1. 쿨롱 계량 오차와 $-\tfrac12(\delta\rho\vert\delta\rho)$ 열이 매 줄 같습니다. 보조 함수 2개에서 둘 다 −36.7383 mHa입니다{/* src: python/expected/density_fitting_h2_fit.txt */}.
+2. 보조 함수 집합이 앞 집합을 포함하며 커질 때 쿨롱 계량 오차는 −36.7383에서 −2.3768 mHa로 줄어들기만 합니다. 겹침 계량 오차는 4개에서 −2.5528, 8개에서 −3.4786 mHa로 오히려 커집니다{/* src: python/expected/density_fitting_h2_fit.txt */}.
+3. 원자 위 s 함수만으로는 −2.4 mHa 아래로 잘 내려가지 않습니다. 결합 쪽으로 쏠린 밀도를 나타내려면 p 같은 다른 모양의 함수가 필요하다는 뜻으로 해석됩니다. 실제 보조 기저 집합에 각운동량이 높은 함수가 들어 있는 이유입니다.
+
+<PyRunner client:visible module="hf_h2_sto3g" code={fitCode} expected={fitExpected} title="H₂ 밀도를 보조 함수로 맞추기" />
+
+## 코드로 확인하기
+
+PySCF로 물 분자(RHF, 전하 0, 일중항, O–H 0.958 Å, 104.5°)와 같은 O–H 길이의 선형 구조를 계산해, 근사마다 총에너지 오차와 두 구조의 에너지 차(Gap = E(선형) − E(굽은)) 오차를 구했습니다{/* src: scripts/examples/density_fitting_errors.py */}. 상관 에너지 오차는 같은 정확한 RHF 오비탈에서 비교했습니다.
+
+| 기저 / 근사 | 보조 기저 (함수 수) | 굽은 구조 오차 (μHa) | Gap 오차 (kcal/mol) |
+|---|---|---|---|
+| cc-pVDZ, RI-J | cc-pVDZ-JKFIT (116) | −29.32 | +0.00256 |
+| cc-pVDZ, RI-JK | cc-pVDZ-JKFIT (116) | +20.91 | +0.00448 |
+| cc-pVDZ, RI-JK, 짝이 안 맞음 | cc-pVDZ-RI (84) | −1077.55 | +0.01890 |
+| cc-pVDZ, RI-MP2 상관 | cc-pVDZ-RI (84) | +15.20 | +0.00015 |
+| cc-pVTZ, RI-JK | cc-pVTZ-JKFIT (139) | +6.19 | −0.00150 |
+| cc-pVTZ, RI-MP2 상관 | cc-pVTZ-RI (141) | +26.26 | −0.00309 |
+| cc-pVTZ, RI-MP2, 짝이 안 맞음 | cc-pVTZ-JKFIT (139) | −88.13 | −0.02736 |
+
+{/* src: python/expected/density_fitting_errors.txt */}
+
+짝이 맞는 보조 기저에서 총에너지 오차는 이 표에서 6–29 μHa이고, Gap 오차는 0.005 kcal/mol 이하입니다. cc-pVDZ RI-JK의 +20.91 μHa는 [[matrix-decomposition]] 본문의 +2.1×10⁻⁵ Ha와 같은 계산입니다{/* src: python/expected/density_fitting_errors.txt; python/expected/matrix_decomposition_eri.txt */}. MP2용 보조 기저를 RI-JK에 쓰면 오차가 −1077.55 μHa(0.676 kcal/mol)로 커지지만, 선형 구조의 오차(−1047.43 μHa)와 대부분 지워져 Gap 오차는 0.019 kcal/mol입니다{/* src: python/expected/density_fitting_errors.txt; 유도 — 1077.55e-6 × 627.5095 = 0.676 */}. cc-pVTZ에서는 같은 바꿔치기의 오차가 +7.70 μHa로 작았습니다. 짝이 안 맞는 조합이 늘 크게 틀린다고 할 수는 없지만, 확인되지 않은 조합입니다. RI-J 오차 −29.32 μHa는 같은 밀도의 맞춤 쿨롱 에너지 오차 −29.314 μHa와 거의 같고, 같은 밀도를 겹침 계량으로 맞추면 −48.492 μHa입니다{/* src: python/expected/density_fitting_errors.txt (Fitting metric test) */}.
+
+## 계산화학 실무에서는
+
+DFT의 쿨롱 항에는 RI-J가 흔히 쓰이고, 혼성 범함수와 HF에는 RI-JK나 교환 항을 다른 방식으로 줄이는 방법을 함께 씁니다. 상관 계산에서는 RI-MP2와 이중 혼성 [[xc-functionals|범함수]]가 대표적이고, [[local-correlation|국소 상관]] 방법도 3지표 적분 위에 서 있습니다. PySCF에서 B3LYP/6-31G(d)에 밀도 맞춤을 켜면 총에너지가 −19.65 μHa, 에너지 차가 0.00027 kcal/mol 바뀌었습니다{/* src: python/expected/quantum_chemistry_software_defaults.txt (density_fit 행) */}. 이것도 기록해 둘 설정의 하나입니다([[quantum-chemistry-software]]).
+
+- **보조 기저의 짝**: 주 기저 집합에 맞춘 JKFIT·RI 계열을 씁니다. 주 기저를 바꾸고 보조 기저를 그대로 두면 위 표처럼 오차가 수십 배 커질 수 있습니다.
+- **총에너지 비교**: 오차는 μHa 수준이지만 정확한 적분과 섞어 빼면 상쇄가 일어나지 않습니다. 비교할 계산은 모두 같은 근사, 같은 보조 기저로 합니다.
+- **확산 함수와 선형 의존**: 큰 보조 기저에서 $\mathbf V$가 거의 특이해지면 맞춤 계수가 불안정해집니다. 프로그램은 작은 고유값 방향을 버립니다.
+- **비용의 차수는 그대로인 경우**: RI-MP2는 저장량과 상수 인자를 줄이지만 계산량이 $N^5$에 비례하는 것은 같습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="밀도 맞춤은 전자 밀도를 근사하므로 SCF 결과의 밀도가 틀어진다">
+맞추는 것은 2전자 적분 안의 오비탈 곱이고, 밀도 행렬은 근사된 폭 행렬로 평소처럼 풉니다. 결과는 근사 적분을 쓴 하트리–폭이며, 물 계산에서 총에너지가 수십 μHa 달라졌습니다. 전자 밀도 자체를 보조 함수로 바꿔 쓰는 것은 아닙니다.
+</Callout>
+
+<Callout type="misconception" title="보조 기저는 아무 것이나 커다란 것을 쓰면 된다">
+보조 기저는 용도와 주 기저에 맞추어 최적화되어 있습니다. 물 cc-pVDZ에서 MP2용 보조 기저(84개)로 RI-JK를 하면 짝이 맞는 JKFIT(116개)보다 오차가 50배쯤 컸습니다. 함수 수만이 아니라 지수와 각운동량 구성이 중요합니다.
+</Callout>
+
+<Callout type="misconception" title="에너지 차에서도 총에너지 오차만큼 틀린다">
+같은 근사로 계산한 두 구조의 오차는 상당 부분 같아서 빼면 지워집니다. 짝이 안 맞는 RI-JK에서 총에너지 오차 1077.55 μHa가 Gap에서는 30 μHa(0.019 kcal/mol)로 줄었습니다. 지워지는 비율은 계와 근사마다 다르므로 중요한 결과는 정확한 적분이나 더 큰 보조 기저로 한 번 확인합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="쿨롱 계량으로 맞춘 근사 쿨롱 에너지의 오차에 대해 옳은 것은?"
+  options={['양수이고 맞춤 오차에 1차로 비례한다', '0 이하이고 맞춤 오차에 2차로 비례한다', '부호가 계산마다 무작위로 정해진다', '보조 함수를 늘려도 줄지 않는다']}
+  answer={1}
+  explanation="오차는 −½(δρ|δρ)이고 쿨롱 반발 (f|f)는 0 이상이므로 0 이하이며, 차이 분포 δρ의 제곱으로 들어가 2차입니다. 실습에서 앞 집합을 포함하며 보조 함수를 늘리면 이 오차는 줄어들기만 했습니다. 총에너지 전체의 오차는 교환 항 등이 섞여 양수로 나올 수도 있습니다(물 RI-JK +20.91 μHa)."
+/>
+
+<Quiz
+  client:visible
+  question="물 cc-pVTZ에서 n = 58, 보조 함수 139개입니다. 3지표 적분 (pq|P)를 p ≥ q 쌍만 저장할 때 숫자의 개수는 대략?"
+  options={['1.4×10⁶', '8.1×10³', '4.7×10⁵', '2.4×10⁵']}
+  answer={3}
+  explanation="쌍 수는 58 × 59 / 2 = 1711이고 1711 × 139 = 2.38×10⁵입니다. 1.4×10⁶은 8겹 대칭을 쓴 4지표 적분 n⁴/8의 개수이므로 3지표 쪽이 약 6배 적습니다. 4.7×10⁵는 쌍을 n²로 세어 대칭을 쓰지 않은 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="RI-MP2 계산에 쓸 보조 기저 집합으로 알맞은 것은? (주 기저 cc-pVTZ)"
+  options={['cc-pVDZ-JKFIT', 'cc-pVTZ-JKFIT', 'cc-pVTZ-RI', '주 기저 cc-pVTZ 그대로']}
+  answer={2}
+  explanation="MP2의 (ia|jb)를 맞추도록 만든 것은 RI 계열이고, 주 기저와 같은 cc-pVTZ에 맞춘 것을 씁니다. 물 계산에서 cc-pVTZ-JKFIT로 RI-MP2를 하면 오차가 −88.13 μHa로, 짝이 맞는 cc-pVTZ-RI의 +26.26 μHa보다 크고 Gap 오차도 약 9배였습니다."
+/>
+
+<Quiz
+  client:visible
+  question="실습 출력에서 쿨롱 계량 오차 열과 −½(δρ|δρ) 열이 매 줄 같은 이유는?"
+  options={['반올림 때문에 우연히 같다', '보조 함수가 원자 위에만 있기 때문이다', '두 열이 같은 양을 다른 식으로 계산한 것이기 때문이다', '밀도 행렬이 멱등이기 때문이다']}
+  answer={2}
+  explanation="1차 오차가 지워지는 식으로 쓴 근사 E_J에서 정확한 E_J를 빼면 계수와 관계없이 −½(ρ − ρ̃|ρ − ρ̃)입니다. 겹침 계량 계수를 넣어도 같은 등식이 성립하지만, 그 계수는 이 값을 최소화하지 않아 오차가 더 큽니다."
+/>

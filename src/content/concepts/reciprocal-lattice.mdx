@@ -1,0 +1,246 @@
+---
+title: 역격자와 브릴루앙 영역
+titleEn: Reciprocal lattice and Brillouin zone
+aliases: [역격자 벡터, 브릴루앙 영역, 제1 브릴루앙 영역, 위그너–자이츠 세포, 파수 공간, k 공간, 라우에 조건, reciprocal lattice vector, Brillouin zone, first Brillouin zone, Wigner-Seitz cell, k-space, Laue condition]
+level: 2
+tracks: [solid-state]
+summary: 실공간 격자에 대응하는 파수 공간 격자와 그 기본 영역으로 파동 벡터를 다룬다.
+prerequisites: [crystal-structure, fourier-transform]
+related: [periodic-boundary-condition, molecular-symmetry]
+applications: [k-point-sampling, band-structure]
+contrasts: []
+estimatedMinutes: 40
+references:
+  - text: "Ashcroft & Mermin, Solid State Physics, 5장 (역격자)와 6장 (X선 회절, 브래그 식과 라우에 조건)"
+  - text: "Kittel, Introduction to Solid State Physics (역격자와 회절)"
+  - text: "이 페이지의 수치: 이 사이트의 python/expected/reciprocal_lattice_matrix.txt, python/expected/reciprocal_lattice_diffraction.txt (NumPy, 격자 상수·파장은 모두 모형 값), 비교 대상 python/expected/crystal_structure_cells.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import matrixExpected from '../../../python/expected/reciprocal_lattice_matrix.txt?raw';
+import diffExpected from '../../../python/expected/reciprocal_lattice_diffraction.txt?raw';
+
+export const matrixCode = `import numpy as np
+
+def cell_vectors(a, b, c, alpha, beta, gamma):
+    # 격자 상수 (Å, 도) → 격자 벡터 (행). a1 은 x 축, a2 는 xy 평면 안에 놓는 표준 방향
+    al, be, ga = np.radians([alpha, beta, gamma])
+    cx = c * np.cos(be)
+    cy = c * (np.cos(al) - np.cos(be) * np.cos(ga)) / np.sin(ga)
+    return np.array([[a, 0.0, 0.0],
+                     [b * np.cos(ga), b * np.sin(ga), 0.0],
+                     [cx, cy, np.sqrt(c ** 2 - cx ** 2 - cy ** 2)]])
+
+def reciprocal(A):
+    # 역격자 벡터 (행) b_j. 정의 a_i · b_j = 2π δ_ij  →  A B^T = 2π I  →  B = 2π (A^-1)^T
+    return 2.0 * np.pi * np.linalg.inv(A).T
+
+def d_hkl(B, h, k, l):
+    return 2.0 * np.pi / np.linalg.norm(h * B[0] + k * B[1] + l * B[2])   # d = 2π / |G_hkl|
+
+# (1) 모형 단사정계 세포 (a = 3.0, b = 4.0, c = 5.0 Å, β = 100°) 의 역격자
+A = cell_vectors(3.0, 4.0, 5.0, 90.0, 100.0, 90.0)
+B = reciprocal(A)
+print("a_i · b_j / 2π (단위 행렬이어야 함):")
+print(np.round(A @ B.T / (2 * np.pi), 6) + 0.0)
+print("역격자 벡터 (Å^-1):")
+print(np.round(B, 4) + 0.0)
+V = abs(np.linalg.det(A))
+print(f"실격자 부피 {V:.3f} Å^3,  역격자 부피 |det B| = {abs(np.linalg.det(B)):.4f},  (2π)^3 / V = {(2 * np.pi) ** 3 / V:.4f} Å^-3")
+
+# (2) 면 간격: crystal-structure 본문의 값(2π 를 뺀 정의 1/|b|)과 같은지 확인
+Bc = reciprocal(np.eye(3) * 4.0)
+print()
+print("(hkl)    입방(a=4.0) 2π/|G|   입방 공식 a/√(h²+k²+l²)   단사정계 모형 2π/|G|")
+for h, k, l in [(1, 0, 0), (1, 1, 0), (1, 1, 1), (2, 1, 0)]:
+    print(f"({h}{k}{l})        {d_hkl(Bc, h, k, l):9.4f}          {4.0 / np.sqrt(h * h + k * k + l * l):9.4f}             {d_hkl(B, h, k, l):9.4f}")
+d_old = 1.0 / np.linalg.norm(np.linalg.inv(A).T[0] + np.linalg.inv(A).T[1])    # (110), 2π 를 뺀 정의
+print(f"(110) 단사정계: 2π/|G| = {d_hkl(B, 1, 1, 0):.4f},  1/|b| 정의 = {d_old:.4f}")
+
+# (3) fcc 격자(a = 4.0 Å) 의 역격자: 가장 짧은 역격자 벡터들의 길이와 개수
+a = 4.0
+Af = a / 2 * np.array([[0, 1, 1], [1, 0, 1], [1, 1, 0]], float)
+Bf = reciprocal(Af)
+idx = np.arange(-4, 5)
+g = np.array(np.meshgrid(idx, idx, idx)).reshape(3, -1).T
+r = np.sort(np.linalg.norm(g @ Bf, axis=1))
+r = r[r > 1e-9]
+first, second = r[0], r[np.abs(r - r[0]) > 1e-6][0]
+print()
+print(f"fcc 역격자: 가장 짧은 |G| = {first:.4f} Å^-1 ({int(np.sum(np.abs(r - first) < 1e-6))}개),  다음 |G| = {second:.4f} Å^-1 ({int(np.sum(np.abs(r - second) < 1e-6))}개)")
+print(f"2π√3/a = {2 * np.pi * np.sqrt(3) / a:.4f},  4π/a = {4 * np.pi / a:.4f}  → 체심 입방(bcc)의 이웃 8개, 6개와 같은 배치")
+
+# 바꿔 보기
+#   cell_vectors(3.0, 4.0, 5.0, 90.0, 90.0, 90.0) 로 바꾸면 (100) 의 면 간격은 얼마가 되나요?
+#   a = 8.0 → 역격자 벡터의 길이는 어떻게 달라지나요?
+`;
+
+export const diffCode = `import numpy as np
+
+# (1) 1차원 주기 함수의 푸리에 계수는 역격자 점에서만 0 이 아닙니다
+a = 2.0                            # 모형 격자 상수 (Å)
+G = 2 * np.pi / a
+ncell, npts = 8, 64                # 세포 8 개를 세포당 64 점으로 표본
+n = ncell * npts
+x = np.arange(n) * (a / npts)
+f = 1.0 + 0.5 * np.cos(G * x) + 0.2 * np.sin(2 * G * x)
+c = np.fft.fft(f) / n              # 앞 계수 1/n 을 직접 붙인 계수 (NumPy 의 fft 는 앞 계수가 없음)
+k = 2 * np.pi * np.fft.fftfreq(n, d=a / npts)      # 각 파수, Å^-1
+print("0 이 아닌 푸리에 계수 (k / G, 실수부, 허수부)")
+for i in np.argsort(k):
+    if abs(c[i]) > 1e-9:
+        print(f"  {k[i] / G:+5.2f}   {c[i].real:+.4f}  {c[i].imag:+.4f}")
+print(f"세포 {ncell}개 상자에서 파수 간격 = G / {ncell} = {k[1] - k[0]:.4f} Å^-1 (G = {G:.4f})")
+
+# (2) 회절 조건: k' = k + G 와 브래그 식 λ = 2 d sinθ 는 같은 조건입니다 (입방, a = 4.0 Å, 모형 파장 λ = 1.5 Å)
+a, lam = 4.0, 1.5
+kin = 2 * np.pi / lam
+print()
+print("(hkl)     d (Å)     sinθ (브래그 λ/2d)   sinθ (라우에 |G|/2k)     2θ (도)")
+for h, kk, l in [(1, 0, 0), (1, 1, 0), (1, 1, 1), (2, 0, 0), (2, 1, 0), (2, 1, 1)]:
+    Gn = 2 * np.pi * np.sqrt(h * h + kk * kk + l * l) / a      # |G_hkl|
+    d = 2 * np.pi / Gn
+    s_bragg, s_laue = lam / (2 * d), Gn / (2 * kin)
+    print(f"({h}{kk}{l})    {d:7.4f}      {s_bragg:9.4f}           {s_laue:9.4f}          {2 * np.degrees(np.arcsin(s_bragg)):7.2f}")
+print(f"탄성 산란이 가능한 |G| 의 상한 = 2k = 4π/λ = {2 * kin:.4f} Å^-1 → h²+k²+l² ≤ {(2 * kin * a / (2 * np.pi)) ** 2:.2f}")
+
+# 바꿔 보기
+#   lam = 0.7 → 2θ 가 어떻게 달라지고, h²+k²+l² 의 상한은 얼마가 되나요?
+#   f 에 0.3 * np.cos(3 * G * x) 를 더하면 → 0 이 아닌 계수의 목록은 어떻게 달라지나요?
+`;
+
+## 왜 중요한가
+
+역격자(reciprocal lattice)는 실공간 격자의 주기성을 푸리에 변환했을 때 나타나는 파수 공간의 격자이고, 브릴루앙 영역(Brillouin zone)은 그 안에서 원점에 가장 가까운 기본 영역입니다. 결정의 회절 무늬가 역격자의 점이고, 고체 계산에서 전자 상태에 이름을 붙이는 파동 벡터 $\mathbf k$가 사는 곳도 이 공간입니다. [[plane-wave-basis|평면파 기저]]와 [[k-point-sampling|k점 샘플링]]은 모두 역격자 위에서 정의됩니다. [[crystal-structure|결정 구조]]에서 본 밀러 지수와 면 간격도 역격자 벡터 하나로 적힙니다.
+
+## 직관으로 이해하기
+
+현악기의 줄을 퉁기면 기본음에 배음이 섞여 나옵니다. 주기가 $a$인 무늬도 같습니다. 파장이 $a$, $a/2$, $a/3$ …인 파동들을 적당한 비율로 더하면 만들 수 있고, 다른 파장은 필요하지 않습니다. 이 파동들의 파수가 격자를 이루는 것이 역격자입니다. 비유와 달리 결정은 3차원이어서 파수도 세 방향의 벡터입니다.
+
+- **실공간 간격과 역공간 간격은 반비례합니다.** 단위 세포가 클수록 역격자 점은 촘촘해지고 브릴루앙 영역은 작아집니다.
+- **면 묶음 하나가 역격자 점 하나입니다.** 밀러 지수 $(hkl)$의 면은 역격자 벡터 $\mathbf G_{hkl}$에 수직이고, 면 간격은 $\mathbf G$의 길이에 반비례합니다.
+- **$\mathbf k$와 $\mathbf k + \mathbf G$는 격자점 위에서 같은 파동입니다.** 그래서 서로 다른 파동을 구별하려면 $\mathbf k$를 브릴루앙 영역 하나 안에서만 보면 충분합니다.
+- **회절은 산란 벡터가 역격자 벡터와 같을 때 일어납니다.** 이것이 X선이나 전자선 회절 점의 위치를 정합니다.
+- **격자는 점의 위치만 정합니다.** 점의 세기는 단위 세포 안 원자 배치(기저)가 정합니다.
+
+## 수식으로 보기
+
+실격자 벡터 $\mathbf a_1, \mathbf a_2, \mathbf a_3$에 대한 역격자 기저 벡터는 다음 조건으로 정의합니다. 이 본문은 2π를 포함하는 물리 관례를 씁니다.
+
+$$
+\mathbf a_i \cdot \mathbf b_j = 2\pi\,\delta_{ij}, \qquad \mathbf G_{hkl} = h\mathbf b_1 + k\mathbf b_2 + l\mathbf b_3
+$$
+
+- 행렬로는 $\mathbf A$의 행이 $\mathbf a_i$일 때 $\mathbf B = 2\pi(\mathbf A^{-1})^{\mathsf T}$의 행이 $\mathbf b_j$입니다. $\mathbf A\mathbf B^{\mathsf T} = 2\pi\mathbf I$입니다.
+- 결정 구조 본문은 2π를 뺀 결정학 관례($\mathbf a_i \cdot \mathbf b_j = \delta_{ij}$, $d = 1/\lvert\mathbf b\rvert$)를 썼습니다. 두 관례의 벡터는 $2\pi$배 차이이고, 이 본문에서는 $d_{hkl} = 2\pi/\lvert\mathbf G_{hkl}\rvert$입니다. 책과 프로그램을 바꾸면 어느 관례인지 확인해야 합니다.
+- 실격자 벡터 $\mathbf R = n_1\mathbf a_1 + n_2\mathbf a_2 + n_3\mathbf a_3$($n_i$는 정수)에 대해 $e^{i\mathbf G\cdot\mathbf R} = 1$입니다. 주기 함수가 $f(\mathbf r) = \sum_{\mathbf G} c_{\mathbf G}\,e^{i\mathbf G\cdot\mathbf r}$로 전개되는 이유입니다.
+- [[fourier-transform|푸리에 급수]]의 $e^{2\pi i n x/L}$에서 $L = a$로 놓으면 $2\pi n/a = G$이므로, 1차원에서 역격자 점은 푸리에 급수의 파수입니다.
+- 역격자의 단위 세포 부피는 $(2\pi)^3/V$이고, $V = \lvert\det\mathbf A\rvert$는 실격자의 부피입니다.
+
+모형 단사정계 세포($a$ = 3.0, $b$ = 4.0, $c$ = 5.0 Å, $\beta$ = 100°)와 입방 격자($a$ = 4.0 Å)에서 $2\pi/\lvert\mathbf G\rvert$로 구한 면 간격은 다음과 같고, 결정 구조본문의 표와 같은 값입니다{/* src: python/expected/reciprocal_lattice_matrix.txt; 비교 python/expected/crystal_structure_cells.txt */}.
+
+| $(hkl)$ | 입방 $d$ (Å) | 단사정계 모형 $d$ (Å) |
+|---|---|---|
+| (100) | 4.0000 | 2.9544 |
+| (110) | 2.8284 | 2.3765 |
+| (111) | 2.3094 | 2.0320 |
+| (210) | 1.7889 | 1.3857 |
+
+{/* src: python/expected/reciprocal_lattice_matrix.txt (둘째 표) */}
+
+**브릴루앙 영역**은 원점에서 주변 역격자 점들을 잇는 선분의 수직 이등분면으로 둘러싸인, 원점에 가장 가까운 영역입니다. 1차원 격자에서는 $-\pi/a < k \le \pi/a$이고, 3차원에서도 부피는 $(2\pi)^3/V$입니다. 같은 격자라도 영역의 모양은 격자 유형이 정합니다. 출력에서 fcc($a$ = 4.0 Å)의 가장 짧은 역격자 벡터는 길이 2.7207 Å⁻¹로 8개이고, 다음이 3.1416 Å⁻¹로 6개입니다{/* src: python/expected/reciprocal_lattice_matrix.txt (마지막 줄) */}. 체심 입방(bcc)의 가까운 이웃 8개와 6개와 같은 배치이고, fcc의 역격자는 bcc 격자입니다.
+
+<Deeper level={2} title="면 간격 d = 2π/|G| 유도하기">
+
+1. 점의 분율 좌표를 $(x_1, x_2, x_3)$라 하면 $\mathbf r = \sum_i x_i\mathbf a_i$이고, 정의에서 $\mathbf G_{hkl}\cdot\mathbf r = 2\pi(hx_1 + kx_2 + lx_3)$입니다.
+2. 밀러 지수 $(hkl)$ 면 묶음(정수 $h, k, l$이 서로소)은 $hx_1 + kx_2 + lx_3 = m$($m$은 정수)인 평행한 면들입니다. 곧 $\mathbf G\cdot\mathbf r = 2\pi m$인 면입니다.
+3. $\mathbf G\cdot\mathbf r$은 $\mathbf r$의 $\mathbf G$ 방향 성분에 $\lvert\mathbf G\rvert$를 곱한 값이므로, 면은 $\mathbf G$에 수직이고 이웃한 면($m$과 $m+1$)의 거리는 $2\pi/\lvert\mathbf G\rvert$입니다.
+4. 격자 유형에 대한 조건은 없으므로 단사정계에도 성립하고, 입방에서만 $d = a/\sqrt{h^2+k^2+l^2}$로 간단해집니다.
+
+</Deeper>
+
+<Deeper level={3} title="라우에 조건에서 브래그 식으로">
+
+1. 격자점마다 같은 산란체가 있을 때 총 진폭은 $\sum_{\mathbf R} e^{i(\mathbf k - \mathbf k')\cdot\mathbf R}$에 비례하고, 모든 $\mathbf R$에서 위상이 맞는 경우는 $\mathbf k' - \mathbf k = \mathbf G$일 때뿐입니다.
+2. 탄성 산란($\lvert\mathbf k'\rvert = \lvert\mathbf k\rvert$)이면 $\lvert\mathbf k + \mathbf G\rvert^2 = k^2$에서 $2\mathbf k\cdot\mathbf G + G^2 = 0$입니다.
+3. 입사 방향과 면 사이 각을 $\theta$라 하면 $\mathbf k\cdot\mathbf G = -kG\sin\theta$이고, $k = 2\pi/\lambda$, $G = 2\pi n/d$($d$는 밀러 지수 면 간격, $n$은 정수)를 넣으면 $n\lambda = 2d\sin\theta$입니다.
+4. $\lvert\mathbf G\rvert \le 2k = 4\pi/\lambda$여야 해가 있어, 파장이 길면 볼 수 있는 점이 적습니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+위젯 대신 NumPy로 역격자를 만들어 봅니다. **실행**을 누르고 세 가지를 보세요. 첫째, $\mathbf A\mathbf B^{\mathsf T}/2\pi$가 단위 행렬로 나옵니다. 둘째, 단사정계 모형의 역격자 벡터 $\mathbf b_1$ = (2.0944, 0, 0.3693) Å⁻¹는 $\mathbf a_1$ = (3, 0, 0) Å과 평행하지 않고, 역격자 부피 4.1979 Å⁻³이 $(2\pi)^3/V$와 같습니다{/* src: python/expected/reciprocal_lattice_matrix.txt */}. 셋째, 면 간격 표가 위의 표와 같고 $(110)$ 단사정계에서 $2\pi/\lvert\mathbf G\rvert$와 $1/\lvert\mathbf b\rvert$ 값이 2.3765로 일치합니다. 주석대로 $\beta$를 90°로 바꾸고 $(100)$ 면 간격이 얼마가 되는지 예측해 보세요.
+
+<PyRunner client:visible code={matrixCode} expected={matrixExpected} title="역격자 벡터, 면 간격, fcc의 역격자" />
+
+## 코드로 확인하기
+
+둘째 코드는 두 가지를 확인합니다. 먼저 주기 $a$ = 2.0 Å인 1차원 함수를 세포 8개 길이로 표본해 푸리에 변환하면, 0이 아닌 계수는 $k/G$ = 0, ±1, ±2에만 나옵니다. 계수는 1.0, 0.25, ∓0.1j이고, 만든 함수의 성분 $1 + 0.5\cos Gx + 0.2\sin 2Gx$와 일치합니다{/* src: python/expected/reciprocal_lattice_diffraction.txt */}. 그다음 입방 $a$ = 4.0 Å, 모형 파장 1.5 Å에서 (100)의 2$\theta$는 21.61°, (110)은 30.75°이고, 브래그 식과 라우에 조건의 $\sin\theta$가 모든 줄에서 같습니다. 탄성 산란이 가능한 $\lvert\mathbf G\rvert$의 상한은 8.3776 Å⁻¹입니다{/* src: python/expected/reciprocal_lattice_diffraction.txt */}.
+
+<PyRunner client:visible code={diffCode} expected={diffExpected} title="푸리에 계수와 역격자, 라우에 조건과 브래그 식" />
+
+## 계산화학 실무에서는
+
+주기 계산의 입력은 실격자 벡터이고, 프로그램이 내부에서 역격자 벡터를 만들어 $\mathbf k$ 점 격자와 평면파 집합을 정합니다. 평면파 기저는 $\lvert\mathbf k + \mathbf G\rvert^2/2$가 차단 에너지 이하인 $\mathbf G$를 모읍니다. 실험 쪽에서는 회절 점의 위치에서 격자 상수를 읽습니다.
+
+**언제 실패하는가, 한계.**
+
+- **2π 관례 혼용**: 역격자 벡터의 단위가 Å⁻¹인지 $2\pi$를 뺀 값인지, 좌표가 $2\pi/a$ 단위인지는 프로그램마다 다를 수 있어 문서에서 확인해야 합니다. 섞으면 $2\pi$배 오류가 납니다.
+- **세기는 격자가 정하지 않습니다**: 회절 점의 위치는 격자가, 세기는 기저가 정합니다. 위치만으로 원자 배치를 정하지 못합니다.
+- **주기가 없는 계**: 비정질이나 분자 하나에는 역격자가 정의되지 않습니다. [[periodic-boundary-condition|주기 경계 조건]]으로 인공 주기를 만든 경우의 역격자는 모형의 산물입니다.
+- **초세포를 쓰면 영역이 작아집니다**: 같은 결정을 더 큰 세포로 다루면 브릴루앙 영역이 작아지고 밴드가 접힙니다.
+- **입방 공식의 오용**: 비직교 격자에서 $a/\sqrt{h^2+k^2+l^2}$를 쓰면 틀립니다. 행렬 식을 쓰세요.
+
+## 흔한 오해
+
+<Callout type="misconception" title="역격자는 실격자를 단순히 뒤집은 같은 모양의 격자다">
+역격자 벡터 $\mathbf b_j$는 두 실격자 벡터에 수직이어서 격자 유형이 바뀌기도 합니다. fcc의 역격자는 bcc이고, 위 단사정계 모형에서 $\mathbf b_1$ = (2.0944, 0, 0.3693) Å⁻¹는 $\mathbf a_1$ = (3, 0, 0) Å과 평행하지 않습니다. 세 축이 서로 수직인 격자에서만 각 $\mathbf b_j$가 $\mathbf a_j$와 평행합니다.
+</Callout>
+
+<Callout type="misconception" title="브릴루앙 영역은 실공간 단위 세포를 푸리에 변환한 모양이다">
+브릴루앙 영역은 역격자 점들로 만든, 원점에 가장 가까운 영역입니다. 부피는 $(2\pi)^3/V$로 실공간 세포 부피 $V$에 반비례합니다. 실공간 세포를 키우면 영역은 줄어듭니다.
+</Callout>
+
+<Callout type="misconception" title="역격자의 2π는 책마다 달라도 결과에 영향이 없다">
+$\mathbf b$를 2π를 포함해 정의하면 $d = 2\pi/\lvert\mathbf G\rvert$이고, 뺀 정의에서는 $d = 1/\lvert\mathbf b\rvert$입니다. 어느 쪽이든 일관되게 쓰면 같은 $d$가 나옵니다. 영향이 없는 것이 아니라 섞어 쓰면 $2\pi$배 틀린다는 뜻입니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="입방 격자 a = 5.0 Å에서 (111) 면 묶음의 간격은?"
+  options={['5.000 Å', '1.667 Å', '2.887 Å', '8.660 Å']}
+  answer={2}
+  explanation="입방 격자에서 d = a/√(h²+k²+l²) = 5.0/√3 = 2.887 Å입니다. 1.667 Å은 제곱근을 빠뜨리고 5.0/3으로 나눈 값이고, 8.660 Å은 √3을 곱한 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="1차원 격자 a = 2.0 Å에서 역격자 벡터는 G = 3.1416 Å⁻¹입니다. 제1 브릴루앙 영역의 경계는?"
+  options={['k = ±1.5708 Å⁻¹', 'k = ±3.1416 Å⁻¹', 'k = ±0.3927 Å⁻¹', 'k = ±6.2832 Å⁻¹']}
+  answer={0}
+  explanation="영역은 −G/2 < k ≤ G/2, 곧 −π/a < k ≤ π/a이고 경계는 ±1.5708 Å⁻¹입니다. ±3.1416은 영역 전체 폭이 아니라 G 자체이고, ±0.3927은 세포 8개 상자의 k 간격(G/8)입니다."
+/>
+
+<Quiz
+  client:visible
+  question="출력에서 fcc 격자의 가장 짧은 역격자 벡터가 8개, 다음 길이가 6개였습니다. 이 역격자는 어떤 격자와 같은 이웃 배치인가요?"
+  options={['단순 입방(최근접 6개)', '면심 입방(최근접 12개)', '육방 조밀 쌓임(최근접 12개)', '체심 입방(최근접 8개, 다음 6개)']}
+  answer={3}
+  explanation="가장 가까운 이웃이 8개이고 다음 껍질이 6개인 것은 체심 입방의 배치입니다. 단순 입방은 최근접이 6개이고, 면심 입방과 육방 조밀 쌓임은 12개입니다."
+/>
+
+<Quiz
+  client:visible
+  question="입방 a = 4.0 Å의 (110) 면(d = 2.8284 Å)에서 파장 0.7 Å을 쓰면 회절각 2θ는? (λ = 1.5 Å에서는 30.75°였습니다)"
+  options={['30.75°', '14.2°', '7.1°', '61.5°']}
+  answer={1}
+  explanation="sinθ = λ/(2d) = 0.7/5.6569 = 0.1237이고 θ = 7.1°, 2θ = 14.2°입니다. 7.1°는 θ이지 2θ가 아니고, 30.75°는 파장을 바꾸기 전의 값입니다. 61.5°는 그 2배입니다."
+/>

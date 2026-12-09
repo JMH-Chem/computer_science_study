@@ -1435,7 +1435,7 @@ concepts:
     level: 2
     tracks: [data-ml]
     prerequisites: [regression-and-classification]
-    summary: "데이터 분할, 교차 검증, 정규화로 모델의 일반화 성능을 정직하게 평가한다."
+    summary: "데이터 분할, 교차 검증, 규제로 모델의 일반화 성능을 정직하게 평가한다."
   - id: quantitative-structure-activity-relationship
     title: "정량적 구조–활성 관계(QSAR)"
     titleEn: "Quantitative structure–activity relationship (QSAR)"
