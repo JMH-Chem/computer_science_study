@@ -1,0 +1,270 @@
+---
+title: 다참조 섭동 이론(CASPT2·NEVPT2)
+titleEn: Multireference perturbation theory (CASPT2, NEVPT2)
+aliases: [CASPT2, NEVPT2, MRPT2, MRPT, 다참조 2차 섭동 이론, 완전 활성 공간 이차 섭동 이론, N-전자 원자가 상태 섭동 이론, 침입자 상태, IPEA 이동, multireference perturbation theory, MS-CASPT2, XMS-CASPT2, QD-NEVPT2]
+level: 4
+tracks: [electronic-structure]
+summary: 다참조 기준 파동함수 위에 섭동으로 동적 상관을 더하는 방법.
+prerequisites: [casscf, moller-plesset-perturbation-theory]
+related: [electron-correlation, configuration-interaction, perturbation-theory, density-matrix-renormalization-group]
+applications: [spin-state-energetics, magnetic-exchange-coupling]
+contrasts: [coupled-cluster-theory]
+estimatedMinutes: 60
+references:
+  - text: "K. Andersson, P.-Å. Malmqvist, B. O. Roos, A. J. Sadlej, K. Wolinski, Second-order perturbation theory with a CASSCF reference function, Journal of Physical Chemistry 94, 5483 (1990) (CASPT2)"
+  - text: "C. Angeli, R. Cimiraglia, S. Evangelisti, T. Leininger, J.-P. Malrieu, Introduction of n-electron valence states for multireference perturbation theory, Journal of Chemical Physics 114, 10252 (2001) (NEVPT2, 다이얼 해밀토니안)"
+  - text: "G. Ghigo, B. O. Roos, P.-Å. Malmqvist, A modified definition of the zeroth-order Hamiltonian in multiconfigurational perturbation theory (CASPT2), Chemical Physics Letters 396, 142 (2004) (IPEA 이동)"
+  - text: "Jensen, Introduction to Computational Chemistry (다참조 섭동 이론과 다참조 CI)"
+  - text: "이 사이트의 계산: python/expected/multireference_perturbation_theory_nevpt2.txt(scripts/examples/multireference_perturbation_theory_nevpt2.py, PySCF), public/data/h2_dissociation.json, python/expected/multireference_perturbation_theory_intruder.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import intruderExpected from '../../../python/expected/multireference_perturbation_theory_intruder.txt?raw';
+
+export const intruderCode = `import numpy as np
+
+# 침입 상태 모형: 기준 상태(0차 에너지 0)와 약하게 결합한 들뜬 함수 하나.
+# Δ = E_K(0) − E_0(0) (0차 에너지 간격, Ha),  V = ⟨K|V|Ψ0⟩ (결합, Ha)
+V = 0.002
+eps = 0.1                      # 준위 이동의 크기 (Ha)
+
+def e2_plain(d):               # 보통의 2차 에너지 −V²/Δ
+    return -V**2 / d if d != 0 else -np.inf
+
+def e2_real(d):                # 실수 이동: 분모 Δ+ε, 그 뒤 ε⟨Ψ1|Ψ1⟩ 를 빼서 보정
+    if d + eps == 0:
+        return -np.inf
+    c = -V / (d + eps)         # 1차 계수
+    return -V**2 / (d + eps) - eps * c**2
+
+def e2_imag(d):                # 허수 이동: 분모 Δ+iε 의 실수부 → −V²Δ/(Δ²+ε²)
+    return -V**2 * d / (d**2 + eps**2)
+
+def exact(d):                  # 2×2 행렬을 정확히 풀고, 기준 상태 무게가 큰 근을 고름
+    w, U = np.linalg.eigh(np.array([[0.0, V], [V, d]]))
+    return w[np.argmax(U[0]**2)]
+
+print(f"V = {V} Ha, 이동 ε = {eps} Ha   (에너지 단위 mHa)")
+print("     Δ/Ha      정확(2×2)    −V²/Δ     실수 이동+보정   허수 이동")
+for d in [0.3, 0.1, 0.01, 0.001, 0.0001, -0.0001, -0.01, -0.1, -0.11, -0.3]:
+    row = [exact(d), e2_plain(d), e2_real(d), e2_imag(d)]
+    print(f"{d:9.4f}  " + "  ".join(f"{1000 * x:11.4f}" for x in row))
+
+# 바꿔 보기
+#   eps = 0.3          → Δ = 0.3 에서 실수 이동 값이 −V²/Δ 에서 얼마나 벗어나나요?
+#   eps = 0.05         → 실수 이동이 발산하는 Δ 는 어디로 옮겨 가나요?
+#   V = 0.02           → 결합이 크면 '침입'이 아니라 진짜 준축퇴(활성 공간을 키울 신호)
+`;
+
+## 왜 중요한가
+
+다참조 섭동 이론(multireference perturbation theory)은 [[casscf|CASSCF]] 같은 다참조 파동함수를 0차로 삼고, 그 위에 2차 섭동으로 동적 상관을 더하는 방법입니다. CASSCF는 결합 절단이나 전이금속의 준축퇴처럼 단일 행렬식이 틀리는 곳을 정성적으로 맞추지만, 전자들이 순간순간 서로 피하는 동적 [[electron-correlation|전자 상관]]은 거의 담지 못합니다. 다참조 섭동 이론은 [[moller-plesset-perturbation-theory|MP2]]가 하트리–폭에 하는 일을 다참조 기준에 대해 합니다. 대표가 완전 활성 공간 이차 섭동 이론(complete active space second-order perturbation theory, CASPT2)과 N-전자 원자가 상태 섭동 이론(N-electron valence state perturbation theory, NEVPT2)이며, 들뜬 상태, 반응 경로, 스핀 상태 에너지 차 계산의 표준 도구입니다.
+
+## 직관으로 이해하기
+
+초상화를 그린다고 해 봅시다. 먼저 얼굴의 큰 윤곽과 명암을 잡는 밑그림을 그리고, 그 위에 잔주름과 피부 결 같은 세부를 덧칠합니다. 밑그림이 틀리면 아무리 세밀하게 덧칠해도 다른 사람 얼굴이 되고, 밑그림이 맞아도 덧칠이 없으면 사진처럼 보이지 않습니다.
+
+CASSCF가 밑그림입니다. 에너지가 비슷한 몇 개 배치를 함께 넣어 파동함수의 큰 틀(정적 상관)을 잡습니다. 섭동 단계가 덧칠입니다. 활성 공간 밖의 오비탈로 전자를 들뜨게 하는 아주 많은 배치를 작은 보정으로 더합니다. 비유가 어긋나는 곳도 있습니다. 섭동 보정은 밑그림 위에 얹히기만 하는 것이 아니라 상태 사이의 에너지 순서를 바꿀 만큼 클 수 있습니다.
+
+- **0차 해밀토니안의 선택**: 섭동 이론은 "쉽게 풀리는 부분"을 정해야 합니다. CASPT2와 NEVPT2의 차이는 거의 이 선택에서 나옵니다.
+- **침입자 상태**: 보정을 더할 배치 가운데 0차 에너지가 기준과 거의 같은 것이 끼어들면 분모가 0에 가까워져 보정이 비정상적으로 커집니다.
+- **활성 공간 의존성**: 무엇을 밑그림(활성 공간)에 넣고 무엇을 덧칠(섭동)에 맡기는지에 따라 결과가 달라집니다.
+
+## 수식으로 보기
+
+### 2차 에너지의 공통 꼴
+
+해밀토니안을 $\hat H = \hat H_0 + \hat V$로 나누고, 기준 파동함수 $\Psi_0$(CASSCF)가 $\hat H_0$의 고유함수가 되도록 $\hat H_0$를 정합니다. 그러면 [[perturbation-theory|레일리–슈뢰딩거 섭동 이론]]의 2차 에너지는 다음과 같습니다.
+
+$$
+E^{(2)} = -\sum_K \frac{\lvert\langle K\vert\hat V\vert\Psi_0\rangle\rvert^2}{E_K^{(0)} - E_0^{(0)}}
+$$
+
+- $\lvert K\rangle$: $\Psi_0$에서 1·2전자 들뜸으로 만든 들뜬 함수(1차 상호작용 공간)입니다. 비활성 → 활성, 활성 → 가상, 비활성 → 가상 들뜸이 모두 들어갑니다.
+- $E_K^{(0)} - E_0^{(0)}$: 0차 에너지 간격입니다. 이것이 0에 가까우면 $E^{(2)}$가 발산합니다.
+
+기준이 행렬식 하나이고 $\hat H_0$가 폭 연산자의 합이면 이 식은 MP2가 됩니다. 다참조에서는 기준이 여러 배치의 결합이라 $\hat H_0$를 어떻게 정할지가 자명하지 않습니다.
+
+### CASPT2: 폭 연산자형 0차 해밀토니안
+
+CASPT2는 1체 연산자인 일반화 폭 연산자 $\hat F = \sum_{pq} f_{pq}\hat E_{pq}$를 기준 공간과 들뜬 공간으로 사영해 0차 해밀토니안을 만듭니다.
+
+$$
+\hat H_0^{\text{CASPT2}} = \hat P_0\hat F\hat P_0 + \hat P_K\hat F\hat P_K + \hat P_X\hat F\hat P_X
+$$
+
+- $\hat P_0$, $\hat P_K$, $\hat P_X$: 기준 상태, 1차 상호작용 공간, 그 나머지로의 사영 연산자입니다.
+- $f_{pq}$: CASSCF 밀도 행렬로 만든 폭 행렬 원소입니다.
+
+닫힌 껍질 하트리–폭 기준에서는 MP2와 같아집니다. 1체 연산자라 활성 오비탈 사이 2전자 상호작용이 0차 에너지에 빠지므로, 들뜬 함수 하나의 0차 에너지가 기준과 우연히 가까워질 수 있습니다. 이것이 침입자 상태(intruder state)의 출처입니다. 또 열린 껍질 배치를 닫힌 껍질보다 상대적으로 안정하게 보는 경향이 있어, 결합 해리 에너지를 체계적으로 작게 주는 문제가 지적되었습니다. IPEA 이동(IPEA shift)은 활성 오비탈에 전자를 넣거나 빼는 들뜸의 0차 에너지를 그 오비탈의 점유수에 따라 올려 이 경향을 줄입니다. 표준값으로 제안된 값은 0.25 Ha입니다{/* src: Ghigo, Roos & Malmqvist, Chem. Phys. Lett. 396, 142 (2004) */}. 이동량은 경험적 매개변수이므로, 계에 따라 이동을 넣은 쪽과 뺀 쪽 가운데 어느 쪽이 기준값에 가까운지 달라질 수 있습니다.
+
+### NEVPT2: 다이얼 해밀토니안
+
+NEVPT2는 활성 공간 안의 2전자 상호작용을 그대로 둔 다이얼 해밀토니안(Dyall Hamiltonian)을 0차로 씁니다.
+
+$$
+\hat H_0^{\text{NEVPT}} = \sum_{i}^{\text{core}}\varepsilon_i\hat E_{ii} + \sum_{a}^{\text{virt}}\varepsilon_a\hat E_{aa} + \hat H_{\text{act}} + C
+$$
+
+- $\varepsilon_i$, $\varepsilon_a$: 비활성·가상 오비탈 에너지입니다(1체 부분).
+- $\hat H_{\text{act}}$: 비활성 전자가 만드는 평균장 안에서 활성 전자들이 느끼는 완전한 해밀토니안입니다. 활성 전자 사이 2전자 항을 근사하지 않습니다.
+- $C$: $\Psi_0$의 0차 에너지가 CASSCF 에너지와 맞도록 정하는 상수입니다.
+
+CASSCF 파동함수는 $\hat H_{\text{act}}$의 고유함수이므로 이 조건을 만족합니다. 들뜬 함수의 0차 에너지에 활성 전자의 상호작용이 정확히 들어가 분모가 작아지는 일이 드물고, 구성상 크기 일관성(size consistency)을 갖습니다. 들뜬 함수를 비활성·가상 오비탈 첨자와 들뜸 종류마다 섭동 함수 하나로 묶으면 강하게 축약된(strongly contracted, SC) NEVPT2, 활성 부분을 더 잘게 나누면 부분 축약(partially contracted, PC) NEVPT2입니다. CASPT2는 엄밀한 크기 일관성을 갖지 않습니다.
+
+<Deeper level={5} title="준위 이동의 식: 실수 이동과 허수 이동">
+
+들뜬 함수 하나의 기여 $-V_K^2/\Delta_K$($\Delta_K = E_K^{(0)} - E_0^{(0)}$)로 봅니다.
+
+1. **실수 이동**(real level shift): 분모에 $\varepsilon > 0$을 더합니다. 1차 계수는 $c_K = -V_K/(\Delta_K + \varepsilon)$입니다. 이동이 정상적인 기여까지 줄이므로, $\varepsilon\langle\Psi^{(1)}\vert\Psi^{(1)}\rangle$를 빼서 1차까지 되돌립니다.
+
+$$
+E^{(2)}_{\varepsilon} = \sum_K\left[-\frac{V_K^2}{\Delta_K + \varepsilon} - \varepsilon\,c_K^2\right]
+$$
+
+$\varepsilon$에 대해 전개하면 보정한 값이 $-V_K^2/\Delta_K$와 $\varepsilon^2$ 차부터 다릅니다. 그러나 분모가 0이 되는 곳이 $\Delta_K = 0$에서 $\Delta_K = -\varepsilon$으로 옮겨질 뿐이라, 0차 에너지가 기준보다 낮은 침입자 상태에는 새 발산이 생깁니다.
+
+2. **허수 이동**(imaginary level shift): 분모를 $\Delta_K + i\varepsilon$으로 두고 실수 부분을 취합니다.
+
+$$
+-\mathrm{Re}\,\frac{V_K^2}{\Delta_K + i\varepsilon} = -\frac{V_K^2\,\Delta_K}{\Delta_K^2 + \varepsilon^2}
+$$
+
+분모가 $\varepsilon^2$보다 작아지지 않으므로 어떤 $\Delta_K$에서도 발산하지 않고, $\lvert\Delta_K\rvert \gg \varepsilon$인 정상적인 기여는 거의 바꾸지 않습니다. 실제 프로그램은 이 값에도 실수 이동과 비슷한 되돌림 보정을 더합니다.
+
+3. 두 방법 모두 결과가 $\varepsilon$에 의존합니다. 이동을 바꿔 가며 상대 에너지가 안정한지 확인하는 것이 권장되는 확인 절차이고, 침입자 상태가 결합이 큰 진짜 준축퇴 배치라면 이동이 아니라 활성 공간을 키우는 것이 맞습니다.
+
+</Deeper>
+
+### 다상태 변형
+
+여러 전자 상태가 가까우면 상태마다 따로 섭동을 더한 결과가 서로 직교하지 않고, 상태가 교차하는 곳에서 곡선이 틀어집니다. 이때 상태들 사이의 유효 해밀토니안을 만들어 대각화하는 다상태 변형을 씁니다. 이름만 적으면 MS-CASPT2, XMS-CASPT2, QD-NEVPT2가 있습니다.
+
+## 직접 해 보기
+
+아래 코드는 기준 상태와 약하게 결합한($V$ = 0.002 Ha) 들뜬 함수 하나로 침입자 상태를 흉내 냅니다. 0차 간격 Δ를 0 근처로 옮기며 네 값을 비교합니다. **실행**을 누르고 다음을 확인하세요.
+
+1. 2×2 행렬을 정확히 푼 값은 Δ가 0에 가까워도 크기가 $V$ = 2 mHa를 넘지 않습니다. 보통의 2차 에너지 −V²/Δ는 Δ = 0.0001 Ha에서 −40 mHa로 커지고, Δ의 부호가 바뀌면 +40 mHa로 뒤집힙니다{/* src: python/expected/multireference_perturbation_theory_intruder.txt */}.
+2. 실수 이동(ε = 0.1 Ha)은 Δ = 0 근처를 매끄럽게 만들지만 Δ = −0.1에서 −inf, Δ = −0.11에서 −3.6 mHa로 새 발산이 생깁니다. 허수 이동은 표 전체에서 유한합니다{/* src: python/expected/multireference_perturbation_theory_intruder.txt */}.
+3. 이동의 대가도 보세요. 침입과 무관한 Δ = 0.1에서 정확한 값 −0.0400 mHa가 실수 이동으로 −0.0300, 허수 이동으로 −0.0200 mHa가 됩니다{/* src: python/expected/multireference_perturbation_theory_intruder.txt */}. 실제 계산의 정상적인 기여는 대부분 Δ가 이보다 커서 영향이 작지만, 이동량이 결과에 들어간다는 점은 같습니다.
+
+<PyRunner client:visible code={intruderCode} expected={intruderExpected} title="침입자 상태와 준위 이동 — 2상태 모형" />
+
+## 코드로 확인하기
+
+PySCF의 SC-NEVPT2를 CASSCF 위에 얹어 완전 CI(FCI)와 비교했습니다. PySCF에는 CASPT2가 없어 NEVPT2만 계산했습니다. 첫째는 CASSCF 본문과 같은 조건의 H₂ 해리입니다. 기저는 cc-pVDZ, 일중항 바닥 상태이고, 스크립트는 RHF·CASSCF(2,2)·FCI 값이 사이트의 해리 곡선 데이터와 1×10⁻⁸ Ha 단위까지 같은지 확인한 뒤 진행합니다{/* src: scripts/examples/multireference_perturbation_theory_nevpt2.py (public/data/h2_dissociation.json과 대조) */}.
+
+```python
+from pyscf import fci, gto, mcscf, mrpt, scf
+
+mol = gto.M(atom=[("H", (0, 0, 0)), ("H", (0, 0, 0.75))], basis="cc-pVDZ", unit="Angstrom")
+mf = scf.RHF(mol).run(conv_tol=1e-11)
+mc = mcscf.CASSCF(mf, 2, 2).run()            # 활성 공간: σg, σu 에 전자 2개
+e_nevpt2 = mc.e_tot + mrpt.NEVPT(mc).kernel()   # SC-NEVPT2 보정을 더함
+e_fci = fci.FCI(mf).kernel()[0]
+```
+
+```text
+1. H2, cc-pVDZ, singlet ground state (energies in Ha; differences from FCI in kcal/mol)
+    R/A     E_CASSCF     E_NEVPT2        E_FCI  RMP2-FCI  CAS-FCI  NEV-FCI
+   0.75  -1.14720742  -1.15782544  -1.16359356     5.264   10.282    3.620
+   1.00  -1.12719940  -1.13566090  -1.14007348     7.037    8.079    2.769
+   1.50  -1.05612538  -1.05985676  -1.06153495    14.871    3.395    1.053
+   2.00  -1.01629929  -1.01724941  -1.01759411    29.130    0.813    0.216
+   3.00  -0.99950779  -0.99954041  -0.99955062    46.367    0.027    0.006
+   4.00  -0.99860320  -0.99860534  -0.99860619    28.498    0.002    0.001
+```
+
+{/* src: python/expected/multireference_perturbation_theory_nevpt2.txt (1부) */}
+
+평형(0.75 Å)에서 CASSCF는 FCI보다 10.28 kcal/mol 높고, NEVPT2는 그 차를 3.62 kcal/mol로 줄입니다. 해리 쪽(3.00 Å)에서는 NEVPT2의 오차가 0.006 kcal/mol입니다. RHF 기반 MP2의 오차는 평형에서 5.26 kcal/mol로 NEVPT2보다 크고, 3.00 Å에서 46.37 kcal/mol로 커집니다{/* src: python/expected/multireference_perturbation_theory_nevpt2.txt (1부); RMP2 열은 python/expected/moller_plesset_perturbation_theory_h2_mp2.txt의 RMP2−FCI와 같은 값 */}. 기준이 맞아야 섭동이 의미를 갖는다는 것을 보여 줍니다.
+
+둘째는 물의 두 O–H 결합을 같이 늘이는 경우입니다. 6-31G 기저에서는 FCI를 직접 풀 수 있어 기준값으로 씁니다. 구조는 사이트의 물 정상 모드 데이터에 있는 결합 길이 0.96866 Å와 각 103.866°(B3LYP/6-31G(d) 극소)에서 두 결합만 $f$배로 늘였고, 일중항 ¹A₁ 바닥 상태입니다. 활성 공간은 두 가지입니다. CAS(4,4)는 두 O–H σ 결합·반결합 오비탈, CAS(8,6)은 원자가 오비탈 전체입니다{/* src: python/expected/multireference_perturbation_theory_nevpt2.txt (2부 머리말); public/data/h2o_normal_modes.json meta.geometry */}.
+
+```text
+      f      E_FCI/Ha | CAS(4,4)-FCI NEV(4,4)-FCI | CAS(8,6)-FCI NEV(8,6)-FCI |  RMP2-FCI   (kcal/mol)
+    1.0  -76.12138834 |       52.617        4.091 |       51.206        7.065 |     5.105
+    1.5  -75.98761135 |       50.255        4.830 |       48.411        8.263 |    12.256
+    2.0  -75.87748524 |       43.641        6.147 |       42.847       10.280 |    29.160
+```
+
+{/* src: python/expected/multireference_perturbation_theory_nevpt2.txt (2부) */}
+
+CASSCF의 오차는 활성 공간과 무관하게 43–53 kcal/mol이고, 동적 상관이 거의 전부 빠진 결과입니다. NEVPT2는 이를 4–10 kcal/mol로 줄입니다. 반응 에너지에 해당하는 것은 오차의 크기보다 구조에 따른 변화입니다. $f$ = 1.0에서 2.0 사이 오차 변화는 CAS(4,4)+NEVPT2가 2.06, CAS(8,6)+NEVPT2가 3.22, MP2가 24.06 kcal/mol입니다{/* src: python/expected/multireference_perturbation_theory_nevpt2.txt (2부); 차는 유도: 6.147 − 4.091, 10.280 − 7.065, 29.160 − 5.105 */}. 이 계와 기저에서는 활성 공간이 큰 CAS(8,6) 쪽 NEVPT2가 FCI에서 오히려 더 멉니다. 활성 공간을 키우면 결과가 단조롭게 좋아진다는 보장은 없고, 활성 공간에 따라 3 kcal/mol 정도 달라질 수 있다는 것이 이 예의 결론입니다.
+
+마지막으로 크기 일관성입니다. H–H 1.5 Å인 H₂ 두 개를 100 Å 떨어뜨린 계의 CAS(4,4)+NEVPT2 에너지는 H₂ 하나의 CAS(2,2)+NEVPT2 에너지 두 배와 3.2×10⁻⁸ Ha 이내로 같습니다{/* src: python/expected/multireference_perturbation_theory_nevpt2.txt (3부: −2.1197134881 vs −2.1197135199) */}.
+
+## 계산화학 실무에서는
+
+흔한 순서는 다음과 같습니다. 자연 오비탈 점유수로 다참조 성격을 진단하고, 활성 공간을 골라 CASSCF(여러 상태면 상태 평균 CASSCF)로 오비탈을 얻은 뒤, 같은 활성 공간으로 CASPT2나 NEVPT2를 계산합니다. CASPT2는 IPEA 이동과 허수(또는 실수) 준위 이동의 값을 프로그램 기본값 그대로 쓰는 경우가 많으므로, 사용한 값을 함께 기록합니다. [[spin-state-energetics|스핀 상태 에너지 차]], 들뜬 상태의 순서, 결합 해리 곡선이 대표적인 쓰임입니다.
+
+다음 경우에 결과가 틀어집니다.
+
+- **활성 공간 의존성**: 위 물의 예처럼 활성 공간을 바꾸면 결과가 수 kcal/mol 달라집니다. 구조에 따라 활성 오비탈의 성격이 바뀌면 곡선이 끊깁니다. 비교하는 모든 구조와 상태에 같은 성격의 활성 공간을 씁니다.
+- **침입자 상태**: CASPT2에서 곡선에 뾰족한 점이 생기거나 기준 가중치가 갑자기 떨어지면 의심합니다. 이동을 바꿔 결과가 안정한지 확인하고, 결합이 큰 배치라면 활성 공간에 넣습니다.
+- **0차 해밀토니안의 계통 오차**: CASPT2는 IPEA 이동의 유무에 따라 스핀 상태 에너지 차나 결합 에너지가 체계적으로 움직입니다. 2차까지만 들어간 보정이라 [[coupled-cluster-theory|결합 클러스터]] 수준의 정확도를 기대할 수 없는 경우가 많습니다.
+- **비용**: 비활성·가상 오비탈 쪽은 MP2와 비슷한 규모로 늘지만, 활성 공간의 고차 축약 밀도 행렬이 필요해 활성 공간이 커지면 그 부분이 병목이 됩니다. 큰 활성 공간은 [[density-matrix-renormalization-group|DMRG]] 같은 근사 기준과 결합합니다.
+- **가까운 상태**: 상태가 교차하거나 섞이는 곳에서 상태별 보정은 잘못된 곡선을 줄 수 있어 다상태 변형이 필요합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="CASSCF에 섭동을 더하면 FCI에 가까운 정확도가 된다">
+2차 섭동은 동적 상관의 상당 부분을 더하지만 전부는 아닙니다. cc-pVDZ의 H₂ 평형에서 NEVPT2는 여전히 FCI보다 3.62 kcal/mol 높고, 6-31G 물에서는 4–10 kcal/mol 높습니다{/* src: python/expected/multireference_perturbation_theory_nevpt2.txt */}. 정량적인 결론은 기준값과의 비교나 더 높은 수준의 방법으로 확인합니다.
+</Callout>
+
+<Callout type="misconception" title="준위 이동은 침입자 상태를 없애 주는 정확한 보정이다">
+이동은 분모를 바꾸는 경험적 조작이라 결과가 이동량에 의존합니다. 실수 이동은 발산 위치를 옮길 뿐이고, 2상태 모형에서 침입과 무관한 기여도 줄입니다{/* src: python/expected/multireference_perturbation_theory_intruder.txt */}. 이동으로 가려진 배치가 실제로 결합이 큰 배치라면 활성 공간이 부족하다는 신호입니다.
+</Callout>
+
+<Callout type="misconception" title="활성 공간이 클수록 섭동 결과가 언제나 더 정확하다">
+활성 공간을 키우면 정적 상관을 더 담지만, 섭동이 맡는 부분과 나누는 방식도 바뀝니다. 6-31G 물에서 원자가 전체 CAS(8,6) 위의 NEVPT2가 CAS(4,4) 위의 NEVPT2보다 FCI에서 3 kcal/mol 가까이 더 멉니다{/* src: python/expected/multireference_perturbation_theory_nevpt2.txt (2부, f = 1.0: 7.065 vs 4.091) */}. 활성 공간은 크기보다 균형이 중요합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="기준 상태와 V = 0.002 Ha로 결합한 들뜬 함수의 0차 간격이 Δ = 0.0001 Ha입니다. 이동 없는 2차 에너지 기여 −V²/Δ는 얼마인가요?"
+  options={['−0.04 mHa', '−4 mHa', '−40 mHa', '−400 mHa']}
+  answer={2}
+  explanation="V² = 4×10⁻⁶ Ha², 이를 10⁻⁴ Ha로 나누면 0.04 Ha = 40 mHa이므로 −40 mHa입니다. 2×2 행렬을 정확히 풀면 이 기여의 크기는 V = 2 mHa를 넘지 않으므로, 이 큰 값은 분모가 0에 가까워 생긴 침입자 상태의 인공물입니다."
+/>
+
+<Quiz
+  client:visible
+  question="CASPT2와 NEVPT2의 0차 해밀토니안에 대한 설명으로 옳은 것은?"
+  options={[
+    '둘 다 활성 전자 사이의 2전자 상호작용을 0차에 그대로 넣는다',
+    'CASPT2는 1체 폭 연산자형, NEVPT2는 활성 공간의 2전자 상호작용을 그대로 둔 다이얼 해밀토니안을 쓴다',
+    'NEVPT2는 0차 해밀토니안을 쓰지 않고 CI로 동적 상관을 구한다',
+    'CASPT2는 다이얼 해밀토니안, NEVPT2는 폭 연산자를 쓴다',
+  ]}
+  answer={1}
+  explanation="CASPT2의 0차 해밀토니안은 일반화 폭 연산자를 사영한 1체 연산자라 활성 전자 사이 상호작용이 0차 에너지에 빠지고, 그래서 침입자 상태가 생기기 쉽습니다. NEVPT2는 활성 공간 안의 완전한 해밀토니안을 0차에 넣어 분모가 작아지는 일이 드물고 크기 일관성을 갖습니다. NEVPT2도 섭동 이론입니다."
+/>
+
+<Quiz
+  client:visible
+  question="cc-pVDZ H₂에서 FCI 대비 오차가 R = 3.00 Å에서 RMP2 46.37, CASSCF(2,2) 0.027, NEVPT2 0.006 kcal/mol입니다. 이 결과를 가장 잘 설명하는 것은?"
+  options={[
+    'MP2는 2차 섭동이라 NEVPT2보다 항상 덜 정확하다',
+    'RHF 기준이 해리 극한의 다참조 성격을 담지 못해 그 위의 섭동도 실패하고, CASSCF 기준은 정적 상관을 담아 섭동이 작은 보정만 더한다',
+    '해리 극한에서는 동적 상관이 가장 커서 NEVPT2가 큰 보정을 더했다',
+    'NEVPT2는 크기 일관적이고 MP2는 크기 일관적이지 않기 때문이다',
+  ]}
+  answer={1}
+  explanation="두 방법 모두 2차 섭동이지만 기준이 다릅니다. 늘어난 H₂에서 RHF 한 행렬식은 질적으로 틀리고 섭동이 이를 고치지 못합니다. CASSCF(2,2)는 정적 상관을 이미 담아 FCI와 0.027 kcal/mol 차이이고, NEVPT2는 작은 보정만 더합니다. MP2도 크기 일관적이므로 크기 일관성은 차이의 원인이 아닙니다."
+/>
+
+<Quiz
+  client:visible
+  question="실수 준위 이동 ε = 0.1 Ha를 쓴 2상태 모형에서 Δ = 0 근처의 발산은 사라졌습니다. 새로 분모가 0이 되는 0차 간격은 어디인가요?"
+  options={['Δ = +0.1 Ha', 'Δ = 0 Ha', 'Δ = −0.1 Ha', '어디에서도 생기지 않는다']}
+  answer={2}
+  explanation="실수 이동은 분모를 Δ + ε로 바꾸므로 Δ = −ε = −0.1 Ha에서 0이 됩니다(실행 결과의 −inf). 0차 에너지가 기준보다 낮은 침입자 상태에는 여전히 발산이 생길 수 있습니다. 어디에서도 발산하지 않는 것은 분모가 Δ² + ε²인 허수 이동입니다."
+/>

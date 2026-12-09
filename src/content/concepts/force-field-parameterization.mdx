@@ -113,7 +113,10 @@ for (n, V, g), (_, V0, g0) in zip(to_Vn(a14), to_Vn(a3)):
 함수형은 [[force-fields]] 본문과 같습니다.
 
 $$
-E = E_{\mathrm{bond}} + E_{\mathrm{angle}} + E_{\mathrm{torsion}} + E_{\mathrm{vdW}} + E_{\mathrm{elec}}
+\begin{aligned}
+E &= E_{\mathrm{bond}} + E_{\mathrm{angle}} + E_{\mathrm{torsion}} \\
+&\quad + E_{\mathrm{vdW}} + E_{\mathrm{elec}}
+\end{aligned}
 $$
 
 매개변수 묶음 $\mathbf p$는 기준 자료 $y_i^{\text{ref}}$와 힘장 값 $y_i^{\text{MM}}(\mathbf p)$의 가중 제곱 오차를 최소화해 정합니다.
@@ -156,7 +159,10 @@ $$
 비틀림 항은 다른 항이 설명하지 못하고 남긴 회전 장벽을 메웁니다. 이면각 $\phi$를 고정하고 나머지를 최적화한 양자 완화 스캔(relaxed scan) $E^{\text{QM}}(\phi)$에서, 비틀림 항을 뺀 힘장 에너지 $E^{\text{MM}}_{\text{no tors}}(\phi)$를 빼고 남은 것을 코사인 급수로 맞춥니다.
 
 $$
-E^{\text{QM}}(\phi) - E^{\text{MM}}_{\text{no tors}}(\phi) \approx \sum_{n} \frac{V_n}{2}\left[1 + \cos(n\phi - \gamma_n)\right]
+\begin{aligned}
+&E^{\text{QM}}(\phi) - E^{\text{MM}}_{\text{no tors}}(\phi) \\
+&\quad\approx \sum_{n} \frac{V_n}{2}\left[1 + \cos(n\phi - \gamma_n)\right]
+\end{aligned}
 $$
 
 $\gamma_n$을 0° 또는 180°로 두면 $\cos n\phi$에 대한 선형 문제가 됩니다. $\cos n\phi$의 계수 $a_n$을 얻으면 $V_n = 2\lvert a_n\rvert$이고, $a_n > 0$이면 $\gamma_n = 0°$, $a_n < 0$이면 $\gamma_n = 180°$입니다{/* src: 유도 — (V/2)[1 + cos(nφ − 180°)] = V/2 − (V/2) cos nφ */}. 왼쪽 항에 1–4 비결합 상호작용(세 결합 건너 원자 쌍)이 들어 있으므로, 어떤 1–4 축척 비율을 썼는지에 따라 같은 양자 곡선에서 다른 $V_n$이 나옵니다.
@@ -169,7 +175,8 @@ $\gamma_n$을 0° 또는 180°로 두면 $\cos n\phi$에 대한 선형 문제가
 
 $$
 \begin{aligned}
-\chi^2_{\text{ESP}}(\mathbf q) &= \sum_k \Big[V^{\text{QM}}(\mathbf r_k) - \sum_i \frac{q_i}{\lvert\mathbf r_k - \mathbf R_i\rvert}\Big]^2 \\
+\chi^2_{\text{ESP}}(\mathbf q) &= \sum_k \Big[V^{\text{QM}}(\mathbf r_k) \\
+&\qquad - \sum_i \frac{q_i}{\lvert\mathbf r_k - \mathbf R_i\rvert}\Big]^2 \\
 &\quad + \lambda\Big(\sum_i q_i - Q\Big)
 \end{aligned}
 $$

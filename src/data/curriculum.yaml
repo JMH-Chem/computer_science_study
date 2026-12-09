@@ -1414,7 +1414,7 @@ concepts:
     level: 1
     tracks: [data-ml]
     prerequisites: [chemical-bonding-and-lewis-structure]
-    summary: "분자 그래프를 문자열로 표기하는 규칙과 정규화, 컴퓨터에서의 분자 표현."
+    summary: "분자 그래프를 문자열로 표기하는 규칙과 정준화, 컴퓨터에서의 분자 표현."
   - id: molecular-fingerprint
     title: "분자 지문과 기술자"
     titleEn: "Molecular fingerprints and descriptors"
