@@ -87,9 +87,9 @@ def dominant(td, x):
 
 def run_td(mf, tda):
     td = mf.TDA() if tda else mf.TDDFT()
-    td.nstates = NSTATES + 4          # extra roots help the Davidson solver; only NSTATES are reported
+    td.nstates = NSTATES + 3          # extra roots help the Davidson solver; only NSTATES are reported
     td.singlet = True
-    td.conv_tol = 1e-7
+    td.conv_tol = 1e-6
     td.max_cycle = 300
     td.kernel()
     if not np.all(np.atleast_1d(td.converged)[:NSTATES]):

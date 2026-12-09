@@ -12,3 +12,41 @@ symmetrised geometry used below / Angstrom:
   H     0.00000   -0.76262   -0.47166
 point group C2v, basis functions 41, occupied MOs 5
 -- PBE: -eps_HOMO = 7.211 eV, eps_LUMO - eps_HOMO = 6.245 eV
+   state  irrep  E_full/eV   f_full    E_TDA/eV   f_TDA    main i->a (weight, full)
+   S1     B1        6.346    0.0496      6.357    0.0510   5->6 (1.00)
+   S2     A2        7.691    0.0000      7.693    0.0000   5->7 (1.00)
+   S3     A1        8.559    0.0824      8.581    0.0882   4->6 (0.98)
+   S4     B1        9.689    0.0003      9.692    0.0003   5->8 (0.99)
+   S5     B2        9.884    0.0127      9.892    0.0139   4->7 (1.00)
+   S6     B1       10.550    0.0013     10.570    0.0014   5->10 (0.99)
+-- B3LYP: -eps_HOMO = 8.790 eV, eps_LUMO - eps_HOMO = 8.099 eV
+   state  irrep  E_full/eV   f_full    E_TDA/eV   f_TDA    main i->a (weight, full)
+   S1     B1        6.848    0.0495      6.862    0.0512   5->6 (0.99)
+   S2     A2        8.308    0.0000      8.310    0.0000   5->7 (0.98)
+   S3     A1        9.065    0.0877      9.087    0.0941   4->6 (0.98)
+   S4     B1       10.212    0.0001     10.215    0.0001   5->8 (0.98)
+   S5     B2       10.499    0.0154     10.509    0.0168   4->7 (0.99)
+   S6     A1       11.076    0.0007     11.120    0.0009   5->9 (0.90)
+-- CAM-B3LYP: -eps_HOMO = 10.652 eV, eps_LUMO - eps_HOMO = 10.717 eV
+   state  irrep  E_full/eV   f_full    E_TDA/eV   f_TDA    main i->a (weight, full)
+   S1     B1        7.047    0.0511      7.065    0.0530   5->6 (0.93)
+   S2     A2        8.641    0.0000      8.643    0.0000   5->7 (0.90)
+   S3     A1        9.257    0.0906      9.277    0.0971   4->6 (0.93)
+   S4     B1       10.463    0.0007     10.466    0.0007   5->8 (0.90)
+   S5     B2       10.835    0.0148     10.845    0.0164   4->7 (0.93)
+   S6     A1       11.277    0.0003     11.343    0.0002   5->9 (0.89)
+-- EOM-CCSD singlets (same basis, lowest roots; no symmetry labels): 7.384, 9.158, 9.825, 11.055, 11.731, 11.841 eV
+
+===== H2CO (charge 0, singlet) =====
+optimised geometry / Angstrom:
+  C     0.00000   -0.00001   -0.52151
+  O    -0.00000   -0.00002    0.68494
+  H    -0.00000    0.93796   -1.11615
+  H    -0.00000   -0.93796   -1.11617
+symmetrised geometry used below / Angstrom:
+  C     0.00000    0.00000   -0.52151
+  O     0.00000    0.00000    0.68494
+  H     0.00000    0.93796   -1.11616
+  H     0.00000   -0.93796   -1.11616
+point group C2v, basis functions 64, occupied MOs 8
+-- PBE: -eps_HOMO = 6.229 eV, eps_LUMO - eps_HOMO = 3.538 eV

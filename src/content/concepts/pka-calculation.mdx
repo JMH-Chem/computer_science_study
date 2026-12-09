@@ -78,7 +78,7 @@ pKa 계산(pKa calculation)은 산 HA가 물에서 양성자를 내놓는 반응
 
 ## 수식으로 보기
 
-298.15 K, 1 mol/L 표준 상태에서 해리 자유 에너지와 pKa는 다음과 같습니다.
+298.15 K, 1 mol/L 표준 상태에서 해리 자유 에너지와 pKa는 다음과 같습니다. 둘째 식은 [[chemical-equilibrium|화학 평형]]의 $\Delta G^\circ = -RT\ln K$를 해리 반응에 쓴 것입니다.
 
 $$
 \begin{aligned}
@@ -111,7 +111,7 @@ H⁺ 항과 표준 상태 보정이 지워지고, 비슷한 두 음이온의 용
 
 ### 포름산과 아세트산의 계산
 
-B3LYP/6-31+G(d)로 기체상 구조를 최적화하고 진동수를 구한 뒤, 같은 구조에서 IEF-PCM과 SMD 단일점을 계산했습니다. 중성 분자는 전하 0, 음이온은 −1, 닫힌 껍질입니다. 아세트산의 전자 에너지 차 349.43 kcal/mol은 [[acid-base-chemistry]] 본문의 349.4와 같은 계산입니다{/* src: python/expected/pka_calculation_cycle.txt (CH3COOH dE_elec); python/expected/acid_base_chemistry_deprotonation.txt */}.
+[[density-functional-theory|DFT]] B3LYP/6-31+G(d)로 기체상 구조를 최적화하고 진동수를 구한 뒤, 같은 구조에서 IEF-PCM과 SMD 단일점을 계산했습니다. 중성 분자는 전하 0, 음이온은 −1, 닫힌 껍질입니다. 아세트산의 전자 에너지 차 349.43 kcal/mol은 산과 염기 본문의 349.4와 같은 계산입니다{/* src: python/expected/pka_calculation_cycle.txt (CH3COOH dE_elec); python/expected/acid_base_chemistry_deprotonation.txt */}.
 
 | 양 (kcal/mol) | HCOOH | CH₃COOH |
 |---|---|---|
@@ -170,7 +170,7 @@ dG_solv = {"pcm": pcm.kernel() - mf.e_tot, "smd": smd.kernel() - mf.e_tot}
 
 - **이온 용매화 오차**: 음이온의 용매화 자유 에너지는 수십 kcal/mol이고, 위 표에서 PCM과 SMD의 용매화 차가 2.9–3.5 kcal/mol 다릅니다{/* src: 유도 — −63.49 − (−60.56) = −2.93, −64.20 − (−60.74) = −3.46 */}. pKa로 2 단위가 넘습니다.
 - **특이적 수화**: 음이온과 물의 강한 수소 결합은 연속 매질이 평균으로만 담습니다. 물 분자 몇 개를 명시적으로 넣는 클러스터–연속체 방식을 씁니다.
-- **형태와 호변이성질체**: 산과 짝염기 각각의 가장 낮은 형태를 찾아야 합니다. 이 계산은 산의 O–H가 C=O 쪽을 향한 형태 하나만 썼습니다.
+- **형태와 호변이성질체**: 산과 짝염기 각각의 가장 낮은 [[conformational-analysis|형태]]를 찾아야 합니다. 이 계산은 산의 O–H가 C=O 쪽을 향한 형태 하나만 썼습니다.
 - **용액 구조와 열 보정**: 기체상 구조와 기체상 열 보정을 용액에 그대로 썼습니다. 용액에서 구조가 크게 바뀌는 이온에서는 이 가정이 깨집니다.
 - **기준 산의 선택**: 상대 pKa의 오차 상쇄는 두 산의 전하 분포가 비슷할 때 큽니다. 카복실산을 알코올 기준으로 계산하면 상쇄가 줄어듭니다([[substituent-effect]]).
 

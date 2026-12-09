@@ -1207,7 +1207,7 @@ concepts:
     level: 2
     tracks: [solid-state]
     prerequisites: [huckel-theory, bloch-theorem]
-    summary: "원자 오비탈의 결합으로 고체의 띠를 만드는 모형으로, 분자 오비탈 이론의 주기계 확장이다."
+    summary: "원자 오비탈의 결합으로 고체의 밴드를 만드는 모형으로, 분자 오비탈 이론의 주기계 확장이다."
   - id: plane-wave-basis
     title: "평면파 기저"
     titleEn: "Plane-wave basis sets"
@@ -1242,7 +1242,7 @@ concepts:
     level: 3
     tracks: [solid-state]
     prerequisites: [periodic-dft, tight-binding-model]
-    summary: "파동 벡터에 따른 에너지 띠와 상태밀도로 금속, 반도체, 절연체를 구분한다."
+    summary: "파동 벡터에 따른 에너지 밴드와 상태밀도로 금속, 반도체, 절연체를 구분한다."
   - id: surface-slab-model
     title: "표면 슬랩 모형"
     titleEn: "Surface slab models"
@@ -1291,7 +1291,7 @@ concepts:
     level: 4
     tracks: [solid-state, electronic-structure]
     prerequisites: [band-structure, xc-functionals]
-    summary: "다체 섭동 이론의 준입자 보정으로 띠 간격과 이온화 에너지를 개선하는 방법."
+    summary: "다체 섭동 이론의 준입자 보정으로 밴드 갭과 이온화 에너지를 개선하는 방법."
   - id: bethe-salpeter-equation
     title: "베테–살피터 방정식"
     titleEn: "Bethe–Salpeter equation"
