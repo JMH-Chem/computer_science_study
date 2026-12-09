@@ -82,13 +82,13 @@ for name, meth, ehs, ebs, s2hs, s2bs, jfci in rows:
 - 두 홀전자의 오비탈이 공간에서 겹치면 전자가 이웃으로 잠깐 옮겨 갈 수 있는 반대 스핀 배치가 유리해져 반강자성이 됩니다.
 - 두 오비탈이 겹치지 않고 직교하면 훈트 규칙과 같은 원리로 나란한 스핀이 유리해 강자성이 됩니다.
 - 금속이 산소 같은 다리 리간드를 사이에 두고 떨어져 있으면 리간드 오비탈을 거쳐 이 상호작용이 전달됩니다. 이것이 초교환(superexchange)입니다.
-- 행렬식 하나로는 진짜 저스핀을 쓸 수 없어 "A 위·B 아래" 행렬식(깨진 대칭 상태)을 계산하고, 그 에너지를 스핀 모형으로 해석해 $J$를 거꾸로 얻습니다.
+- 행렬식 하나로는 진짜 저스핀을 쓸 수 없어 "A 위·B 아래" 행렬식(깨진 대칭 상태)을 계산하고, 그 에너지를 스핀 모형으로 해석해 결합 상수를 거꾸로 얻습니다.
 
 ## 수식으로 보기
 
 ### 하이젠베르크 해밀토니안과 관례
 
-스핀 $\hat{\mathbf S}_A$, $\hat{\mathbf S}_B$ 사이의 등방 교환은 하이젠베르크–디랙–반블렉(Heisenberg–Dirac–van Vleck, HDvV) 해밀토니안으로 씁니다. 문헌에는 부호와 인자가 다른 관례가 섞여 있습니다.
+[[hartree-fock|하트리–폭]]의 교환 적분처럼 파울리 원리에서 나오는 효과이지만, 스핀만 남긴 모형으로 쓰면 간단해집니다. 스핀 $\hat{\mathbf S}_A$, $\hat{\mathbf S}_B$ 사이의 등방 교환은 하이젠베르크–디랙–반블렉(Heisenberg–Dirac–van Vleck, HDvV) 해밀토니안으로 씁니다. 문헌에는 부호와 인자가 다른 관례가 섞여 있습니다.
 
 | 관례 | 두 스핀 1/2의 $E_T - E_S$ | 반강자성일 때 $J$ |
 |---|---|---|
@@ -140,7 +140,7 @@ $$
 \end{gathered}
 $$
 
-단일항과 삼중항이 반반 섞였으므로 $E_{\text{BS}} = (E_S + E_T)/2$이고, $E_{\text{BS}} - E_T = J$입니다. 이것이 [[unrestricted-hartree-fock]]에서 본 스핀 오염을 오히려 이용하는 방법입니다. 늘인 H₂의 UHF 해가 바로 이 상태이며, cc-pVDZ의 2.00 Å에서 $\langle\hat S^2\rangle = 0.9042$입니다{/* src: python/expected/magnetic_exchange_coupling_bs.txt (H2 R = 2.00, UHF <S2>BS); public/data/h2_dissociation.json (uhfS2, R = 2.0: 0.904229)과 같음 */}.
+단일항과 삼중항이 반반 섞였으므로 $E_{\text{BS}} = (E_S + E_T)/2$이고, $E_{\text{BS}} - E_T = J$입니다. 이것이 비제한 하트리–폭에서 본 스핀 오염을 오히려 이용하는 방법입니다. 늘인 H₂의 UHF 해가 바로 이 상태이며, cc-pVDZ의 2.00 Å에서 $\langle\hat S^2\rangle = 0.9042$입니다{/* src: python/expected/magnetic_exchange_coupling_bs.txt (H2 R = 2.00, UHF <S2>BS); public/data/h2_dissociation.json (uhfS2, R = 2.0: 0.904229)과 같음 */}.
 
 ### 노듈만 식, 강한 겹침 극한, 야마구치 식
 
@@ -235,7 +235,7 @@ PySCF 계산은 cc-pVDZ, 전하 0에서 두 모형을 다룹니다{/* src: scrip
 
 다음 경우에 결과가 틀어집니다.
 
-- **범함수 선택**: 위 표처럼 정확한 교환 비율에 따라 $J$가 두 배 가까이 달라질 수 있습니다. 어떤 범함수와 어떤 식을 짝지었는지 반드시 밝히고, 비슷한 착물의 실험값으로 검증된 조합을 씁니다.
+- **범함수 선택**: 위 표처럼 [[xc-functionals|교환–상관 범함수]]의 정확한 교환 비율에 따라 $J$가 두 배 가까이 달라질 수 있습니다. 어떤 범함수와 어떤 식을 짝지었는지 반드시 밝히고, 비슷한 착물의 실험값으로 검증된 조합을 씁니다.
 - **식과 범함수의 짝**: H–He–H 1.75 Å의 PBE에서 강한 겹침 극한 식은 −110.3 cm⁻¹로 FCI에 가깝지만{/* src: python/expected/magnetic_exchange_coupling_bs.txt (PBE J_strong) */}, 이는 BS 상태 해석의 오차와 범함수의 과대평가가 서로 상쇄한 결과입니다. 한 계에서 맞는 조합이 다른 계로 옮겨진다는 보장은 없습니다.
 - **기준 방법**: 활성 공간에 자기 오비탈 둘만 넣은 CASSCF(2,2)는 H–He–H 1.75 Å에서 FCI의 92 %인 −110.5 cm⁻¹를 줍니다{/* src: 유도 — 110.5/119.6 = 0.924; python/expected/magnetic_exchange_coupling_bs.txt */}. 리간드를 거치는 경로와 동적 상관이 빠지기 때문이며, 실제 착물에서는 [[multireference-perturbation-theory|다참조 섭동 이론]]이나 들뜸을 골라 넣은 다참조 CI로 보완합니다.
 - **등방 모형의 한계**: HDvV 해밀토니안은 스핀–궤도 결합에서 오는 영장 분리(zero-field splitting)나 비등방 교환을 담지 않습니다. 궤도 축퇴가 남은 이온에서는 스핀만의 모형이 맞지 않습니다([[spin-orbit-coupling]]).
