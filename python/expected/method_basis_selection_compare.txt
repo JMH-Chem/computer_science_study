@@ -9,7 +9,6 @@
    CCSD(T)/cc-pVDZ + MP2(QZ − DZ) =  14.748   (직접 14.858, 차 -0.110)
    CCSD(T)/cc-pVTZ + MP2(QZ − TZ) =  14.839   (직접 14.858, 차 -0.019)
 
-3) 형식적 비용 비 (DZ = 1)
-   HF       n^4: cc-pVDZ          1  cc-pVTZ         25  cc-pVQZ        324
-   MP2      n^5: cc-pVDZ          1  cc-pVTZ         57  cc-pVQZ       1374
-   CCSD(T)  n^7: cc-pVDZ          1  cc-pVTZ        285  cc-pVQZ      24734
+3) 형식적 비용 비 (DZ = 1), o = 5 고정, v = 26, 67, 133
+   HF·MP2  n^4 : cc-pVDZ       1  cc-pVTZ      25  cc-pVQZ     324
+   (T)  o^3 v^4: cc-pVDZ       1  cc-pVTZ      44  cc-pVQZ     685

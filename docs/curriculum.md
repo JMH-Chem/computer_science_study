@@ -269,7 +269,7 @@ _이 레벨에 개념이 없습니다._
 | 형태 분석 | Conformational analysis | 입체화학, 퍼텐셜 에너지 곡면, 볼츠만 분포 | 결합 회전에 따른 형태 이성질체의 에너지와 분포, 형태 탐색 방법. |
 | 프런티어 분자 오비탈 이론 | Frontier molecular orbital theory | 휘켈 이론, 반응 메커니즘 기초 | 최고 점유 오비탈과 최저 비점유 오비탈의 상호작용으로 반응성과 선택성을 설명한다. |
 | 비공유 상호작용 | Noncovalent interactions | 화학 결합과 루이스 구조 | 수소 결합, 분산, π 쌓임 등 분자 사이와 분자 안에서 작용하는 약한 상호작용. |
-| 치환기 효과와 하메트 식 | Substituent effects and the Hammett equation | 산과 염기, 공명과 혼성 오비탈 | 치환기의 유발·공명 효과가 반응성과 산도에 주는 영향을 선형 자유 에너지 관계로 정량화한다. |
+| 치환기 효과와 하메트 식 | Substituent effects and the Hammett equation | 산과 염기, 공명과 혼성 오비탈 | 치환기의 유도·공명 효과가 반응성과 산도에 주는 영향을 선형 자유 에너지 관계로 정량화한다. |
 
 #### L3 고수
 

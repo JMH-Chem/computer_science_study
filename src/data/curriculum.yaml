@@ -851,7 +851,7 @@ concepts:
     level: 2
     tracks: [organic]
     prerequisites: [acid-base-chemistry, resonance-and-hybridization]
-    summary: "치환기의 유발·공명 효과가 반응성과 산도에 주는 영향을 선형 자유 에너지 관계로 정량화한다."
+    summary: "치환기의 유도·공명 효과가 반응성과 산도에 주는 영향을 선형 자유 에너지 관계로 정량화한다."
   - id: frontier-molecular-orbital-theory
     title: "프런티어 분자 오비탈 이론"
     titleEn: "Frontier molecular orbital theory"
