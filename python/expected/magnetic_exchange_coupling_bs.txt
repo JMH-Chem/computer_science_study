@@ -50,3 +50,18 @@ UKS exchange: a_x*HF + (1-a_x)*PBE, correlation PBE (PBE a_x=0, PBE0 a_x=0.25, P
  R = 1.50  FCI: E_S = -3.85259764  E_T = -3.84746288 Ha  <S2> 0.0000/2.0000  E_T - E_S =    1127.0 cm-1  J_FCI =    -563.5 cm-1
           CASSCF(2,2): E_S = -3.81674865  E_T = -3.81213592 Ha  J_CASSCF =    -506.2 cm-1
    method   E_HS/Ha         E_BS/Ha        <S2>HS  <S2>BS  MullikenSpin(H1,H2)BS  J_Noodleman  J_strong  J_Yamaguchi  (cm-1)  stable(HS,BS) reopt(HS,BS)
+   UHF       -3.81252825    -3.81457392  2.0006  0.9883  +0.993 -0.993        -449.0    -224.5      -443.5          True ,True   0,0
+   PBE       -3.84867223    -3.85339359  2.0004  0.9449  +0.959 -0.959       -1036.2    -518.1      -981.7          True ,True   0,0
+   PBE0      -3.85432269    -3.85815519  2.0005  0.9652  +0.973 -0.973        -841.1    -420.6      -812.5          True ,True   0,0
+   PBE50     -3.86017253    -3.86342773  2.0005  0.9752  +0.981 -0.981        -714.4    -357.2      -696.8          True ,True   0,0
+
+ R = 1.75  FCI: E_S = -3.86950392  E_T = -3.86841434 Ha  <S2> 0.0000/2.0000  E_T - E_S =     239.1 cm-1  J_FCI =    -119.6 cm-1
+          CASSCF(2,2): E_S = -3.83582781  E_T = -3.83482130 Ha  J_CASSCF =    -110.5 cm-1
+   method   E_HS/Ha         E_BS/Ha        <S2>HS  <S2>BS  MullikenSpin(H1,H2)BS  J_Noodleman  J_strong  J_Yamaguchi  (cm-1)  stable(HS,BS) reopt(HS,BS)
+   UHF       -3.83495630    -3.83539921  2.0002  0.9975  +0.998 -0.998         -97.2     -48.6       -96.9          True ,True   0,0
+   PBE       -3.86722297    -3.86822809  2.0002  0.9904  +0.988 -0.988        -220.6    -110.3      -218.5          True ,True   0,0
+   PBE0      -3.87329668    -3.87411739  2.0002  0.9935  +0.992 -0.992        -180.1     -90.1      -178.9          True ,True   0,0
+   PBE50     -3.87952197    -3.88021443  2.0002  0.9952  +0.994 -0.994        -152.0     -76.0      -151.2          True ,True   0,0
+
+1 Ha = 219474.6313632 cm-1 = 627.5094740631 kcal/mol
+wall time 78 s (single thread)

@@ -9,3 +9,7 @@ lambda_1 (cation relaxes)           5.529 kcal/mol   0.2398 eV
 lambda_2 (neutral relaxes)         11.118 kcal/mol   0.4821 eV
 lambda_i = lambda_1 + lambda_2     16.648 kcal/mol   0.7219 eV
 adiabatic ionization energy (for reference) 10.1178 eV
+twisted cation frequencies: 12 real, 0 imaginary; lowest 550.3 cm-1
+cation optimized from planar start: C=C 1.4218 A, CH2 twist 0.0 deg
+  E(cation, planar) - E(cation, twisted) = 0.678 kcal/mol
+  lambda_2 split: neutral at planar cation geometry 4.989 kcal/mol (stretch part) + planar -> twisted 6.129 kcal/mol (twist part) = 11.118

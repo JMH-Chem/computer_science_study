@@ -171,7 +171,7 @@ $$
 
 $E_0$, $E_+$는 중성·양이온의 에너지, $\mathbf R_0$, $\mathbf R_+$는 각각의 최적 구조입니다. $\lambda_1$은 막 전자를 잃은 양이온이 자기 구조로 풀리는 에너지, $\lambda_2$는 막 전자를 얻은 분자가 중성 구조로 풀리는 에너지입니다. 두 포물선의 곡률이 같다면 $\lambda_1 = \lambda_2$입니다.
 
-에틸렌과 그 양이온 라디칼의 자기 교환을 B3LYP/6-31G(d) 기체상으로 계산했습니다. 중성은 전하 0, 일중항(RKS), 양이온은 전하 +1, 이중항(UKS)이고, 두 구조 모두 스크립트가 만든 출발 구조에서 geomeTRIC으로 최적화했습니다. PySCF는 브라우저에서 실행되지 않으므로 핵심 부분과 실행 결과를 옮깁니다{/* src: scripts/examples/marcus_theory_four_point.py */}.
+에틸렌과 그 양이온 라디칼의 자기 교환을 B3LYP/6-31G(d) 기체상으로 계산했습니다. 중성은 전하 0, 일중항(RKS), 양이온은 전하 +1, 이중항(UKS)이고, 두 구조 모두 스크립트가 만든 출발 구조에서 geomeTRIC으로 최적화했습니다. 양이온은 C=C 축으로 15° 비튼 출발 구조에서 최적화했습니다. 평면에서 출발하면 대칭 때문에 평면에 머물기 때문입니다. PySCF는 브라우저에서 실행되지 않으므로 핵심 부분과 실행 결과를 옮깁니다{/* src: scripts/examples/marcus_theory_four_point.py */}.
 
 ```python
 from pyscf import dft, gto
@@ -197,11 +197,16 @@ cation (charge +1, doublet) optimized: C=C 1.4012 A, CH2 twist 25.9 deg
 lambda_1 (cation relaxes)           5.529 kcal/mol   0.2398 eV
 lambda_2 (neutral relaxes)         11.118 kcal/mol   0.4821 eV
 lambda_i = lambda_1 + lambda_2     16.648 kcal/mol   0.7219 eV
+adiabatic ionization energy (for reference) 10.1178 eV
+twisted cation frequencies: 12 real, 0 imaginary; lowest 550.3 cm-1
+cation optimized from planar start: C=C 1.4218 A, CH2 twist 0.0 deg
+  E(cation, planar) - E(cation, twisted) = 0.678 kcal/mol
+  lambda_2 split: neutral at planar cation geometry 4.989 kcal/mol (stretch part) + planar -> twisted 6.129 kcal/mol (twist part) = 11.118
 ```
 
 {/* src: python/expected/marcus_theory_four_point.txt */}
 
-양이온은 C=C 결합이 1.3313 Å에서 1.4012 Å로 늘고 두 CH₂ 면이 25.9° 비틀린 구조입니다. $\lambda_i$ = 0.7219 eV이고, 기체상 자기 교환이므로 바깥쪽 몫은 들어 있지 않습니다{/* src: python/expected/marcus_theory_four_point.txt */}. $\lambda_2$가 $\lambda_1$의 두 배 정도인 것은 중성 에틸렌을 양이온 구조(늘어나고 비틀린 구조)로 바꾸는 데 드는 에너지가 양이온을 중성 구조로 바꾸는 에너지보다 크기 때문입니다. 두 포물선의 곡률이 같다는 가정이 이 계에서는 잘 맞지 않는다는 뜻입니다. 양이온의 $\langle S^2\rangle$ = 0.7532는 이중항의 0.75에 가까워 스핀 오염은 작습니다. 최적 구조가 극소인지는 진동수로 확인하지 않았습니다.
+양이온은 C=C 결합이 1.3313 Å에서 1.4012 Å로 늘고 두 CH₂ 면이 25.9° 비틀린 구조입니다. $\lambda_i$ = 0.7219 eV이고, 기체상 자기 교환이므로 바깥쪽 몫은 들어 있지 않습니다{/* src: python/expected/marcus_theory_four_point.txt */}. 비틀린 양이온은 실수 진동수 12개(가장 낮은 것 550.3 cm⁻¹)로 극소이고, 평면에서 출발해 최적화한 평면 양이온은 그보다 0.678 kcal/mol만 높습니다{/* src: python/expected/marcus_theory_four_point.txt (twisted cation frequencies; planar cation) */}. 중성의 $\lambda_2$ 11.118 kcal/mol은 평면 양이온 구조까지의 몫 4.989 kcal/mol과 거기서 25.9° 비트는 몫 6.129 kcal/mol로 나뉩니다{/* src: python/expected/marcus_theory_four_point.txt (lambda_2 split) */}. 같은 비틀림이 양이온에서는 0.678 kcal/mol, 중성에서는 6.129 kcal/mol을 바꾸므로, $\lambda_2$가 $\lambda_1$의 두 배 정도인 것은 비틀림 방향의 곡률이 π 결합이 온전한 중성에서는 크고 π 전자 하나를 잃은 양이온에서는 작기 때문입니다. 두 포물선의 곡률이 같다는 가정이 이 계에서는 잘 맞지 않는다는 뜻입니다. 양이온의 $\langle S^2\rangle$ = 0.7532는 이중항의 0.75에 가까워 스핀 오염은 작습니다.
 
 ### 전자 결합과 단열·비단열 극한
 

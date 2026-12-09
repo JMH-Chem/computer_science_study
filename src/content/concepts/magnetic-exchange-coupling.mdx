@@ -77,7 +77,7 @@ for name, meth, ehs, ebs, s2hs, s2bs, jfci in rows:
 
 나침반 바늘 두 개를 가까이 두면 서로 같은 방향이나 반대 방향으로 정렬하려 합니다. 금속 중심의 홀전자도 작은 자석처럼 행동해, 두 중심의 스핀이 나란한 상태(고스핀)와 반대인 상태(저스핀) 사이에 에너지 차가 생깁니다. 이 차이를 만드는 것은 자석끼리의 자기 쌍극자 힘이 아니라 [[electron-spin|전자 스핀]]과 파울리 원리가 함께 만드는 교환 효과입니다.
 
-비유는 중요한 곳에서 어긋납니다. 양자역학에서 "A는 위, B는 아래"인 상태는 정해진 전체 스핀을 갖지 않습니다. 두 스핀이 반대로 짝지은 진짜 저스핀(전자 둘이면 단일항)은 "A 위·B 아래"와 "A 아래·B 위"를 정해진 부호로 겹친 상태입니다.
+비유는 중요한 곳에서 어긋납니다. 양자역학에서 "A는 위, B는 아래"인 상태는 정해진 전체 스핀을 갖지 않습니다. 두 스핀이 반대로 짝지은 진짜 저스핀(전자 둘이면 일중항)은 "A 위·B 아래"와 "A 아래·B 위"를 정해진 부호로 겹친 상태입니다.
 
 - 두 홀전자의 오비탈이 공간에서 겹치면 전자가 이웃으로 잠깐 옮겨 갈 수 있는 반대 스핀 배치가 유리해져 반강자성이 됩니다.
 - 두 오비탈이 겹치지 않고 직교하면 훈트 규칙과 같은 원리로 나란한 스핀이 유리해 강자성이 됩니다.
@@ -96,7 +96,7 @@ for name, meth, ehs, ebs, s2hs, s2bs, jfci in rows:
 | $\hat H = -J\,\hat{\mathbf S}_A\cdot\hat{\mathbf S}_B$ | $-J$ | 음수 |
 | $\hat H = +J\,\hat{\mathbf S}_A\cdot\hat{\mathbf S}_B$ | $+J$ | 양수 |
 
-{/* src: 유도 — S_A·S_B = [S(S+1) − 3/2]/2 에서 삼중항 +1/4, 단일항 −3/4 */}
+{/* src: 유도 — S_A·S_B = [S(S+1) − 3/2]/2 에서 삼중항 +1/4, 일중항 −3/4 */}
 
 이 페이지는 첫째 관례 $\hat H = -2J\,\hat{\mathbf S}_A\cdot\hat{\mathbf S}_B$만 씁니다. $J > 0$이면 강자성, $J < 0$이면 반강자성입니다. 둘째 관례의 $J$는 이 페이지 $J$의 두 배입니다. 문헌 값을 비교할 때는 먼저 관례를 맞춥니다.
 
@@ -109,7 +109,7 @@ E(S) &= -J\,\big[S(S+1) - S_A(S_A+1) \\
 \end{aligned}
 $$
 
-두 스핀 1/2이면 삼중항($S = 1$)은 $-J/2$, 단일항($S = 0$)은 $3J/2$이므로 다음이 됩니다.
+두 스핀 1/2이면 삼중항($S = 1$)은 $-J/2$, 일중항($S = 0$)은 $3J/2$이므로 다음이 됩니다.
 
 $$
 E_T - E_S = -2J, \qquad J = \frac{E_S - E_T}{2}
@@ -140,11 +140,11 @@ $$
 \end{gathered}
 $$
 
-단일항과 삼중항이 반반 섞였으므로 $E_{\text{BS}} = (E_S + E_T)/2$이고, $E_{\text{BS}} - E_T = J$입니다. 이것이 비제한 하트리–폭에서 본 스핀 오염을 오히려 이용하는 방법입니다. 늘인 H₂의 UHF 해가 바로 이 상태이며, cc-pVDZ의 2.00 Å에서 $\langle\hat S^2\rangle = 0.9042$입니다{/* src: python/expected/magnetic_exchange_coupling_bs.txt (H2 R = 2.00, UHF <S2>BS); public/data/h2_dissociation.json (uhfS2, R = 2.0: 0.904229)과 같음 */}.
+일중항과 삼중항이 반반 섞였으므로 $E_{\text{BS}} = (E_S + E_T)/2$이고, $E_{\text{BS}} - E_T = J$입니다. 이것이 비제한 하트리–폭에서 본 스핀 오염을 오히려 이용하는 방법입니다. 늘인 H₂의 UHF 해가 바로 이 상태이며, cc-pVDZ의 2.00 Å에서 $\langle\hat S^2\rangle = 0.9042$입니다{/* src: python/expected/magnetic_exchange_coupling_bs.txt (H2 R = 2.00, UHF <S2>BS); public/data/h2_dissociation.json (uhfS2, R = 2.0: 0.904229)과 같음 */}.
 
 ### 노듈만 식, 강한 겹침 극한, 야마구치 식
 
-고스핀(HS) 상태와 BS 상태의 에너지로 $J$를 구하는 식은 BS 상태를 스핀 모형에 어떻게 대응시키는지에 따라 셋으로 나뉩니다. $S_{\max} = S_A + S_B$입니다.
+고스핀(HS) 상태와 BS 상태의 에너지로 $J$를 구하는 식은 BS 상태를 스핀 모형에 어떻게 대응시키는지에 따라 셋으로 나뉩니다. $S_{\max} = S_A + S_B$이고, 아래의 $J_{\text{N}}$과 $J_{\text{strong}}$은 두 중심의 스핀이 같은($S_A = S_B$) 대칭 이합체에서 쓰는 꼴입니다. $J_{\text{Y}}$는 계산한 $\langle\hat S^2\rangle$를 직접 쓰므로 이 조건이 필요 없습니다.
 
 $$
 \begin{aligned}
@@ -154,15 +154,15 @@ J_{\text{Y}} &= \frac{E_{\text{BS}} - E_{\text{HS}}}{\langle\hat S^2\rangle_{\te
 \end{aligned}
 $$
 
-- **노듈만(Noodleman) 식** $J_{\text{N}}$: 자기 오비탈의 겹침이 작은 극한, 곧 $\langle\hat S^2\rangle_{\text{BS}} = S_{\max}$인 경우에 맞습니다.
+- **노듈만(Noodleman) 식** $J_{\text{N}}$: 자기 오비탈의 겹침이 작은 극한, 곧 $\langle\hat S^2\rangle_{\text{BS}} = S_{\max}$인 경우에 맞습니다($S_A = S_B$일 때).
 - **강한 겹침 극한** $J_{\text{strong}}$: 자기 오비탈이 크게 겹쳐 BS 해가 닫힌 껍질 해로 무너진 경우, 곧 $\langle\hat S^2\rangle_{\text{BS}} = 0$인 극한에 대응합니다.
-- **야마구치(Yamaguchi) 식** $J_{\text{Y}}$: 계산한 $\langle\hat S^2\rangle$를 그대로 넣어 두 극한 사이를 잇습니다. 겹침이 작으면 $J_{\text{N}}$과 같아지고, BS 해가 닫힌 껍질에 가까워지면 $J_{\text{strong}}$에 다가갑니다.
+- **야마구치(Yamaguchi) 식** $J_{\text{Y}}$: 야마구치 등이 제안한 식으로, 계산한 $\langle\hat S^2\rangle$를 그대로 넣어 두 극한 사이를 잇습니다. 겹침이 작으면 $J_{\text{N}}$과 같아지고, BS 해가 닫힌 껍질에 가까워지면 $J_{\text{strong}}$에 다가갑니다.
 
 <Deeper level={5} title="야마구치 식과 근사 스핀 사영">
 
 1. 두 스핀 1/2에서 HDvV 해밀토니안은 $\hat H = -J(\hat{\mathbf S}^2 - 3/2)$입니다. 어떤 상태의 에너지를 $E = E_0 - J(\langle\hat S^2\rangle - 3/2)$로 근사하면, 순수 스핀 상태가 아닌 BS 상태에도 이 식을 쓸 수 있습니다.
 2. HS와 BS에 적용해 빼면 $E_{\text{BS}} - E_{\text{HS}} = -J(\langle\hat S^2\rangle_{\text{BS}} - \langle\hat S^2\rangle_{\text{HS}})$이고, 정리한 것이 $J_{\text{Y}}$입니다.
-3. 이 $J$로 단일항 에너지를 거꾸로 구하면 근사 스핀 사영(approximate spin projection) 에너지가 됩니다.
+3. 이 $J$로 일중항 에너지를 거꾸로 구하면 근사 스핀 사영(approximate spin projection) 에너지가 됩니다.
 
 $$
 \begin{aligned}
@@ -171,8 +171,8 @@ c &= \frac{\langle\hat S^2\rangle_{\text{BS}}}{\langle\hat S^2\rangle_{\text{HS}
 \end{aligned}
 $$
 
-4. 이 식은 오염의 원인이 고스핀 성분 하나뿐이라고 가정합니다. HS 상태 자체가 오염되었거나, 오염이 더 높은 다중항에서 오면 사영이 틀어집니다. 같은 생각을 구조 최적화에 쓰면 사영된 단일항의 퍼텐셜 에너지 곡면을 따라갈 수 있습니다.
-5. 일반적인 $S_A$, $S_B$에서는 1번 식 대신 $E(S)$의 일반식과 BS 상태의 $\langle\hat S^2\rangle = S_{\max}$(겹침이 없을 때)를 쓰면 $J_{\text{N}}$의 분모 $S_{\max}^2 = S_{\max}(S_{\max}+1) - S_{\max}$가 나옵니다.
+4. 이 식은 오염의 원인이 고스핀 성분 하나뿐이라고 가정합니다. HS 상태 자체가 오염되었거나, 오염이 더 높은 다중항에서 오면 사영이 틀어집니다. 같은 생각을 구조 최적화에 쓰면 사영된 일중항의 퍼텐셜 에너지 곡면을 따라갈 수 있습니다.
+5. 일반적인 $S_A$, $S_B$에서 겹침이 없을 때 BS 상태는 $\langle\hat{\mathbf S}_A\cdot\hat{\mathbf S}_B\rangle = -S_AS_B$이므로 $\langle\hat S^2\rangle_{\text{BS}} = (S_A - S_B)^2 + S_{\max}$이고, $E(S)$의 일반식을 같은 방식으로 적용하면 $E_{\text{BS}} - E_{\text{HS}} = 4S_AS_B\,J$, 곧 분모가 $4S_AS_B$입니다. $S_A = S_B$이면 $\langle\hat S^2\rangle_{\text{BS}} = 2S_A = S_{\max}$이고 $4S_AS_B = S_{\max}^2$이므로 $J_{\text{N}}$이 됩니다. $S_A \ne S_B$이면 분모는 $S_{\max}^2$가 아니라 $4S_AS_B$입니다{/* src: 유도 — <S²>_HS − <S²>_BS = S_max(S_max+1) − (S_A − S_B)² − S_max = 4 S_A S_B */}.
 
 </Deeper>
 
@@ -194,9 +194,9 @@ $$
 
 1. 두 자리 $a$, $b$에 전자 둘이 있고, 홉핑 $-t$와 같은 자리 반발 $U$만 있는 허버드(Hubbard) 이합체를 생각합니다.
 2. 삼중항에서는 파울리 원리 때문에 전자가 이웃 자리로 옮겨 갈 수 없어 에너지가 0입니다.
-3. 단일항 공간은 공유 배치 $(\lvert a\alpha\,b\beta\rangle - \lvert a\beta\,b\alpha\rangle)/\sqrt2$(에너지 0)와 이온 배치 $(\lvert a\alpha\,a\beta\rangle + \lvert b\alpha\,b\beta\rangle)/\sqrt2$(에너지 $U$)로 이루어지고, 둘 사이 행렬 원소의 크기는 $2t$입니다.
+3. 일중항 공간은 공유 배치 $(\lvert a\alpha\,b\beta\rangle - \lvert a\beta\,b\alpha\rangle)/\sqrt2$(에너지 0)와 이온 배치 $(\lvert a\alpha\,a\beta\rangle + \lvert b\alpha\,b\beta\rangle)/\sqrt2$(에너지 $U$)로 이루어지고, 둘 사이 행렬 원소의 크기는 $2t$입니다.
 4. 2×2 행렬의 낮은 고유값은 $U/2 - \sqrt{U^2/4 + 4t^2}$이고, $t \ll U$이면 $-4t^2/U$입니다.
-5. 따라서 $E_T - E_S = 4t^2/U = -2J$, 곧 $J = -2t^2/U$입니다. 이온 배치가 섞여 드는 것이 반강자성의 원천이며, [[casscf|CASSCF(2,2)]]의 단일항이 담는 것도 바로 이 섞임입니다.
+5. 따라서 $E_T - E_S = 4t^2/U = -2J$, 곧 $J = -2t^2/U$입니다. 이온 배치가 섞여 드는 것이 반강자성의 원천이며, [[casscf|CASSCF(2,2)]]의 일중항이 담는 것도 바로 이 섞임입니다.
 
 </Deeper>
 
@@ -206,15 +206,15 @@ $$
 
 1. 노듈만 식으로 $J$를 구하세요($S_{\max} = 1$). −180.1 cm⁻¹입니다.
 2. 야마구치 식의 분모 $2.0002 - 0.9935 = 1.0067$로 나누어 −178.9 cm⁻¹를 확인하세요{/* src: python/expected/magnetic_exchange_coupling_bs.txt (J_Yamaguchi −178.9) */}. $\langle\hat S^2\rangle_{\text{BS}}$가 1에 가까우면 두 식이 거의 같습니다.
-3. 이 $J$를 둘째 관례($\hat H = -J\,\hat{\mathbf S}_A\cdot\hat{\mathbf S}_B$)로 옮기면 −357.8 cm⁻¹이고, 단일항–삼중항 간격은 어느 관례로 쓰든 357.8 cm⁻¹입니다{/* src: 유도 — 2 × 178.9 */}.
+3. 이 $J$를 둘째 관례($\hat H = -J\,\hat{\mathbf S}_A\cdot\hat{\mathbf S}_B$)로 옮기면 −357.8 cm⁻¹이고, 일중항–삼중항 간격은 어느 관례로 쓰든 357.8 cm⁻¹입니다{/* src: 유도 — 2 × 178.9 */}.
 
 ## 코드로 확인하기
 
-(1)은 $J = -100$ cm⁻¹인 두 스핀 1/2의 해밀토니안을 대각화합니다. 단일항이 −150.0, 삼중항 세 개가 +50.0 cm⁻¹로 간격이 $-2J$ = 200.0 cm⁻¹이고, $\lvert\alpha\beta\rangle$의 기댓값은 −50.0 cm⁻¹로 두 값의 평균, $\langle\hat S^2\rangle$은 1.000입니다{/* src: python/expected/magnetic_exchange_coupling_heisenberg.txt */}. (2)는 PySCF 결과에 세 식을 적용해 같은 구조의 완전 CI 값과 나란히 놓습니다. 입력의 $\langle\hat S^2\rangle$을 소수 넷째 자리로 반올림했기 때문에 PySCF 출력과 끝자리가 0.1 cm⁻¹ 다른 줄이 있습니다.
+(1)은 $J = -100$ cm⁻¹인 두 스핀 1/2의 해밀토니안을 대각화합니다. 일중항이 −150.0, 삼중항 세 개가 +50.0 cm⁻¹로 간격이 $-2J$ = 200.0 cm⁻¹이고, $\lvert\alpha\beta\rangle$의 기댓값은 −50.0 cm⁻¹로 두 값의 평균, $\langle\hat S^2\rangle$은 1.000입니다{/* src: python/expected/magnetic_exchange_coupling_heisenberg.txt */}. (2)는 PySCF 결과에 세 식을 적용해 같은 구조의 완전 CI 값과 나란히 놓습니다. 입력의 에너지(소수 8자리)와 $\langle\hat S^2\rangle$(소수 4자리)를 반올림했기 때문에 PySCF 출력과 끝자리가 0.1 cm⁻¹ 다른 줄이 있습니다.
 
 <PyRunner client:visible code={heisCode} expected={heisExpected} title="하이젠베르크 해밀토니안과 세 가지 J 추정식" />
 
-PySCF 계산은 cc-pVDZ, 전하 0에서 두 모형을 다룹니다{/* src: scripts/examples/magnetic_exchange_coupling_bs.py */}. 늘인 H₂(H–H 1.5–3.0 Å)와 직선 대칭 H–He–H(He–H 1.25–1.75 Å)이며, 구조는 시연용 모형 값이고 최적화한 것이 아닙니다. HS는 비제한 삼중항, BS는 한 H에 α, 다른 H에 β 자기 오비탈을 둔 $M_S = 0$ 비제한 해이고, 모든 해는 내부 안정성 점검을 거쳤습니다. 기준은 같은 기저의 완전 CI(FCI) 단일항과 삼중항, 비교용으로 상태별 CASSCF(2,2)를 계산했습니다. 단일 스레드로 151초 걸렸습니다{/* src: python/expected/magnetic_exchange_coupling_bs.txt (wall time) */}.
+PySCF 계산은 cc-pVDZ, 전하 0에서 두 모형을 다룹니다{/* src: scripts/examples/magnetic_exchange_coupling_bs.py */}. 늘인 H₂(H–H 1.5–3.0 Å)와 직선 대칭 H–He–H(He–H 1.25–1.75 Å)이며, 구조는 시연용 모형 값이고 최적화한 것이 아닙니다. HS는 비제한 삼중항, BS는 한 H에 α, 다른 H에 β 자기 오비탈을 둔 $M_S = 0$ 비제한 해입니다. 각 해는 내부 안정성 분석을 하고 불안정하면 재최적화하도록(최대 5회) 했으며, 출력에서 모든 해가 재최적화 없이 안정으로 판정되었습니다{/* src: python/expected/magnetic_exchange_coupling_bs.txt (stable(HS,BS) True,True, reopt 0,0) */}. 기준은 같은 기저의 완전 CI(FCI) 일중항과 삼중항, 비교용으로 상태별 CASSCF(2,2)를 계산했습니다. 단일 스레드로 78초 걸렸습니다{/* src: python/expected/magnetic_exchange_coupling_bs.txt (wall time) */}.
 
 | 계 (Å) | $\langle\hat S^2\rangle_{\text{BS}}$ (UHF) | $J_{\text{Y}}$ UHF | $J_{\text{Y}}$ PBE | $J_{\text{Y}}$ PBE0 | $J_{\text{Y}}$ PBE50 | CASSCF(2,2) | FCI |
 |---|---|---|---|---|---|---|---|
@@ -231,24 +231,24 @@ PySCF 계산은 cc-pVDZ, 전하 0에서 두 모형을 다룹니다{/* src: scrip
 
 ## 계산화학 실무에서는
 
-다핵 착물의 $J$는 보통 실험 결정 구조나 HS 상태로 최적화한 구조 하나에서 HS와 BS를 각각 비제한 DFT로 계산해 얻습니다. BS 해는 한 중심의 스핀을 뒤집은 초기 추측에서 출발하고, 수렴한 뒤 중심별 스핀 밀도의 부호와 크기, $\langle\hat S^2\rangle$로 원하는 해인지 확인합니다. 이 모형의 BS 해에서 두 H의 Mulliken 스핀 밀도는 PBE0 H–He–H 1.75 Å에서 +0.992와 −0.992였습니다{/* src: python/expected/magnetic_exchange_coupling_bs.txt (spin(H1,H2)BS) */}. 중심이 셋 이상이면 여러 BS 배치의 에너지를 계산해 여러 $J$에 대한 연립 방정식을 풉니다.
+다핵 착물의 $J$는 보통 실험 결정 구조나 HS 상태로 최적화한 구조 하나에서 HS와 BS를 각각 비제한 DFT로 계산해 얻습니다. BS 해는 한 중심의 스핀을 뒤집은 초기 추측에서 출발하고, 수렴한 뒤 중심별 스핀 밀도의 부호와 크기, $\langle\hat S^2\rangle$로 원하는 해인지 확인합니다. 이 모형의 BS 해에서 두 H 원자에 더한 멀리컨 스핀 점유(α와 β 멀리컨 모집단의 차)는 PBE0 H–He–H 1.75 Å에서 +0.992와 −0.992였습니다{/* src: python/expected/magnetic_exchange_coupling_bs.txt (MullikenSpin(H1,H2)BS) */}. 중심이 셋 이상이면 여러 BS 배치의 에너지를 계산해 여러 $J$에 대한 연립 방정식을 풉니다.
 
 다음 경우에 결과가 틀어집니다.
 
 - **범함수 선택**: 위 표처럼 [[xc-functionals|교환–상관 범함수]]의 정확한 교환 비율에 따라 $J$가 두 배 가까이 달라질 수 있습니다. 어떤 범함수와 어떤 식을 짝지었는지 반드시 밝히고, 비슷한 착물의 실험값으로 검증된 조합을 씁니다.
-- **식과 범함수의 짝**: H–He–H 1.75 Å의 PBE에서 강한 겹침 극한 식은 −110.3 cm⁻¹로 FCI에 가깝지만{/* src: python/expected/magnetic_exchange_coupling_bs.txt (PBE J_strong) */}, 이는 BS 상태 해석의 오차와 범함수의 과대평가가 서로 상쇄한 결과입니다. 한 계에서 맞는 조합이 다른 계로 옮겨진다는 보장은 없습니다.
-- **기준 방법**: 활성 공간에 자기 오비탈 둘만 넣은 CASSCF(2,2)는 H–He–H 1.75 Å에서 FCI의 92 %인 −110.5 cm⁻¹를 줍니다{/* src: 유도 — 110.5/119.6 = 0.924; python/expected/magnetic_exchange_coupling_bs.txt */}. 리간드를 거치는 경로와 동적 상관이 빠지기 때문이며, 실제 착물에서는 [[multireference-perturbation-theory|다참조 섭동 이론]]이나 들뜸을 골라 넣은 다참조 CI로 보완합니다.
-- **등방 모형의 한계**: HDvV 해밀토니안은 스핀–궤도 결합에서 오는 영장 분리(zero-field splitting)나 비등방 교환을 담지 않습니다. 궤도 축퇴가 남은 이온에서는 스핀만의 모형이 맞지 않습니다([[spin-orbit-coupling]]).
+- **식과 범함수의 짝**: H–He–H 1.75 Å의 PBE에서 강한 겹침 극한 식은 −110.3 cm⁻¹로 FCI에 가깝지만{/* src: python/expected/magnetic_exchange_coupling_bs.txt (PBE J_strong) */}, 이 모형에서는 BS 상태를 강한 겹침 극한으로 해석한 오차와 범함수의 과대평가가 서로 상쇄한 결과로 해석됩니다. DFT의 BS 에너지에 어느 식을 짝지을지는 문헌에서 논쟁이 있는 문제이고, 한 계에서 맞는 조합이 다른 계로 옮겨진다는 보장은 없습니다.
+- **기준 방법**: 활성 공간에 자기 오비탈 둘만 넣은 CASSCF(2,2)는 H–He–H 1.75 Å에서 FCI의 92 %인 −110.5 cm⁻¹를 줍니다{/* src: 유도 — 110.5/119.6 = 0.924; python/expected/magnetic_exchange_coupling_bs.txt */}. 자기 오비탈에는 He 쪽 꼬리가 있어 He를 거치는 경로의 일부는 들어 있지만, He에서 H로 전하가 옮겨 가는 배치, 닫힌 껍질의 스핀 분극, 동적 상관이 활성 공간 밖에 남기 때문으로 해석됩니다. 실제 착물에서는 [[multireference-perturbation-theory|다참조 섭동 이론]]이나 들뜸을 골라 넣은 다참조 CI로 보완합니다.
+- **등방 모형의 한계**: HDvV 해밀토니안은 스핀–궤도 결합과 스핀–스핀 쌍극자 상호작용에서 오는 영장 분리(zero-field splitting)나 비등방 교환을 담지 않습니다. 궤도 축퇴가 남은 이온에서는 스핀만의 모형이 맞지 않습니다([[spin-orbit-coupling]]).
 - **구조 의존성**: 다리 각도나 금속–리간드 거리가 조금만 달라도 $t$가 바뀌어 $J$가 크게 움직입니다. 위 H–He–H에서 0.25 Å가 $J$를 4.7배 바꿨습니다{/* src: 유도 — 563.5/119.6 = 4.71 */}.
 
 ## 흔한 오해
 
-<Callout type="misconception" title="깨진 대칭 계산의 에너지가 곧 저스핀(단일항) 상태의 에너지다">
-BS 행렬식은 $M_S = 0$일 뿐 전체 스핀이 정해지지 않은 상태로, 두 스핀 1/2이면 단일항과 삼중항이 거의 반반 섞여 있습니다. $\langle\hat S^2\rangle_{\text{BS}}$가 1에 가까운 것이 그 표시입니다. 단일항 에너지는 하이젠베르크 모형으로 사영해 얻으며, BS 에너지는 그 근사의 재료입니다.
+<Callout type="misconception" title="깨진 대칭 계산의 에너지가 곧 저스핀(일중항) 상태의 에너지다">
+BS 행렬식은 $M_S = 0$일 뿐 전체 스핀이 정해지지 않은 상태로, 두 스핀 1/2이면 일중항과 삼중항이 거의 반반 섞여 있습니다. $\langle\hat S^2\rangle_{\text{BS}}$가 1에 가까운 것이 그 표시입니다. 일중항 에너지는 하이젠베르크 모형으로 사영해 얻으며, BS 에너지는 그 근사의 재료입니다.
 </Callout>
 
 <Callout type="misconception" title="논문의 J 값은 부호만 같으면 그대로 비교할 수 있다">
-$-2J\,\hat{\mathbf S}_A\cdot\hat{\mathbf S}_B$와 $-J\,\hat{\mathbf S}_A\cdot\hat{\mathbf S}_B$ 관례는 같은 계에 두 배 다른 $J$를 주고, $+J$ 관례는 부호까지 반대입니다. 비교 전에 해밀토니안을 확인하고, 단일항–삼중항 간격처럼 관례와 무관한 양으로 바꿔 보는 것이 안전합니다.
+$-2J\,\hat{\mathbf S}_A\cdot\hat{\mathbf S}_B$와 $-J\,\hat{\mathbf S}_A\cdot\hat{\mathbf S}_B$ 관례는 같은 계에 두 배 다른 $J$를 주고, $+J$ 관례는 부호까지 반대입니다. 비교 전에 해밀토니안을 확인하고, 일중항–삼중항 간격처럼 관례와 무관한 양으로 바꿔 보는 것이 안전합니다.
 </Callout>
 
 <Callout type="misconception" title="야마구치 식을 쓰면 BS 계산의 오차가 사라진다">
@@ -259,10 +259,10 @@ $-2J\,\hat{\mathbf S}_A\cdot\hat{\mathbf S}_B$와 $-J\,\hat{\mathbf S}_A\cdot\ha
 
 <Quiz
   client:visible
-  question="어떤 논문이 Ĥ = −J S_A·S_B 관례로 두 Cu(II)의 J = −60 cm⁻¹을 보고했습니다. 이 페이지의 관례 Ĥ = −2J S_A·S_B로 옮긴 J와 단일항–삼중항 간격 E_T − E_S는?"
+  question="어떤 논문이 Ĥ = −J S_A·S_B 관례로 두 Cu(II)의 J = −60 cm⁻¹을 보고했습니다. 이 페이지의 관례 Ĥ = −2J S_A·S_B로 옮긴 J와 일중항–삼중항 간격 E_T − E_S는?"
   options={['J = −120 cm⁻¹, 간격 240 cm⁻¹', 'J = −30 cm⁻¹, 간격 60 cm⁻¹', 'J = +30 cm⁻¹, 간격 −60 cm⁻¹', 'J = −60 cm⁻¹, 간격 120 cm⁻¹']}
   answer={1}
-  explanation="−J′ S·S = −2J S·S이므로 J = J′/2 = −30 cm⁻¹입니다. 간격은 관례와 무관하게 E_T − E_S = −J′ = −2J = 60 cm⁻¹로 단일항이 낮습니다(반강자성). −120은 2로 나누지 않고 곱한 값이고, 부호를 바꾸면 강자성이 되어 바닥 상태가 뒤집힙니다."
+  explanation="−J′ S·S = −2J S·S이므로 J = J′/2 = −30 cm⁻¹입니다. 간격은 관례와 무관하게 E_T − E_S = −J′ = −2J = 60 cm⁻¹로 일중항이 낮습니다(반강자성). −120은 2로 나누지 않고 곱한 값이고, 부호를 바꾸면 강자성이 되어 바닥 상태가 뒤집힙니다."
 />
 
 <Quiz
