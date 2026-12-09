@@ -1,0 +1,286 @@
+---
+title: 몬테카를로 시뮬레이션
+titleEn: Monte Carlo simulation
+aliases: [MC, 메트로폴리스 몬테카를로, Metropolis Monte Carlo, MC 시뮬레이션, Markov chain Monte Carlo, MCMC, Monte Carlo simulation]
+level: 3
+tracks: [simulation]
+summary: 무작위 이동과 수락 규칙으로 앙상블을 표본 추출해 평형 성질을 계산한다.
+prerequisites: [statistical-ensemble, force-fields]
+related: [boltzmann-distribution, probability-and-statistics, periodic-boundary-condition]
+applications: [umbrella-sampling, free-energy-perturbation]
+contrasts: [molecular-dynamics, numerical-integration]
+estimatedMinutes: 50
+references:
+  - text: "N. Metropolis, A. W. Rosenbluth, M. N. Rosenbluth, A. H. Teller, E. Teller, Journal of Chemical Physics 21, 1087 (1953) (메트로폴리스 방법)"
+  - text: "Frenkel & Smit, Understanding Molecular Simulation, 3장 (몬테카를로 시뮬레이션: 중요도 표본 추출, 세부 균형, 수용률과 이동 크기)"
+  - text: "Allen & Tildesley, Computer Simulation of Liquids, 4장 (몬테카를로 방법)"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import harmExpected from '../../../python/expected/monte_carlo_simulation_metropolis.txt?raw';
+import dwExpected from '../../../python/expected/monte_carlo_simulation_double_well.txt?raw';
+
+export const harmCode = `import numpy as np
+
+# 환산 단위: k_B T = 1. 입자 하나가 1차원 퍼텐셜 U(x) 안에 있습니다.
+def U_harm(x):
+    return 0.5 * x * x                       # 조화 퍼텐셜, 정확한 <x^2> = 1
+
+def U_dw(x, h=3.0):
+    return h * (x * x - 1.0) ** 2             # 이중 우물, 장벽 높이 h (x = 0)
+
+def exact_average(U, f):
+    # 볼츠만 가중치 exp(-U)로 <f> = ∫f e^-U dx / ∫e^-U dx 를 촘촘한 격자에서 직접 적분
+    x = np.linspace(-8.0, 8.0, 160001)
+    w = np.exp(-U(x))
+    return np.sum(f(x) * w) / np.sum(w)
+
+def metropolis(U, f, step, n_steps, rng, x0=0.0):
+    # 메트로폴리스: 균일한 시도 이동 x -> x + d, d ~ U(-step, step)
+    # 받아들일 확률 min(1, exp(-(U_new - U_old)))
+    x, u = x0, U(x0)
+    d = rng.uniform(-step, step, n_steps)
+    r = rng.uniform(0.0, 1.0, n_steps)
+    samples = np.empty(n_steps)
+    accepted = 0
+    for k in range(n_steps):
+        x_new = x + d[k]
+        u_new = U(x_new)
+        if r[k] < np.exp(-(u_new - u)):        # 내려가면 항상, 올라가면 확률적으로
+            x, u = x_new, u_new
+            accepted += 1
+        samples[k] = f(x)                      # 거절돼도 현재 상태를 한 번 더 셉니다
+    return samples, accepted / n_steps
+
+def block_error(a, n_blocks=50):
+    # 블록 평균으로 상관된 표본의 표준 오차를 어림
+    blocks = a[: len(a) // n_blocks * n_blocks].reshape(n_blocks, -1).mean(axis=1)
+    return blocks.std(ddof=1) / np.sqrt(n_blocks)
+
+rng = np.random.RandomState(42)
+N = 50000
+sq = lambda x: x * x
+
+print("조화 퍼텐셜 U = x^2/2, k_BT = 1, 걸음 50000번 (처음 1000번은 평형화로 버림)")
+print(f"정확한 <x^2> = {exact_average(U_harm, sq):.4f}")
+print(" 이동 크기   수용률    <x^2> (MC)   표준 오차   순진한 오차")
+for step in [0.2, 1.0, 3.0, 10.0]:
+    s, acc = metropolis(U_harm, sq, step, N, rng)
+    s = s[1000:]
+    naive = s.std(ddof=1) / np.sqrt(len(s))    # 표본이 서로 독립이라고 가정한 오차
+    print(f"  {step:6.1f}    {acc:6.3f}    {s.mean():8.4f}    {block_error(s):8.4f}    {naive:8.4f}")
+
+# 바꿔 보기
+#   이동 크기 목록에 30.0 추가  → 수용률과 표준 오차는 어떻게 되나요?
+#   N = 200000               → 표준 오차가 약 절반이 되나요?
+#   RandomState(42) 의 42 바꾸기 → 평균이 표준 오차 정도로만 흔들리나요?
+`;
+
+export const dwCode = `import numpy as np
+
+# 환산 단위: k_B T = 1. 입자 하나가 1차원 퍼텐셜 U(x) 안에 있습니다.
+def U_dw(x, h=3.0):
+    return h * (x * x - 1.0) ** 2             # 이중 우물, 장벽 높이 h (x = 0)
+
+def exact_average(U, f):
+    # 볼츠만 가중치 exp(-U)로 <f> = ∫f e^-U dx / ∫e^-U dx 를 촘촘한 격자에서 직접 적분
+    x = np.linspace(-8.0, 8.0, 160001)
+    w = np.exp(-U(x))
+    return np.sum(f(x) * w) / np.sum(w)
+
+def metropolis(U, f, step, n_steps, rng, x0=0.0):
+    # 메트로폴리스: 균일한 시도 이동 x -> x + d, d ~ U(-step, step)
+    # 받아들일 확률 min(1, exp(-(U_new - U_old)))
+    x, u = x0, U(x0)
+    d = rng.uniform(-step, step, n_steps)
+    r = rng.uniform(0.0, 1.0, n_steps)
+    samples = np.empty(n_steps)
+    accepted = 0
+    for k in range(n_steps):
+        x_new = x + d[k]
+        u_new = U(x_new)
+        if r[k] < np.exp(-(u_new - u)):        # 내려가면 항상, 올라가면 확률적으로
+            x, u = x_new, u_new
+            accepted += 1
+        samples[k] = f(x)                      # 거절돼도 현재 상태를 한 번 더 셉니다
+    return samples, accepted / n_steps
+
+def block_error(a, n_blocks=50):
+    # 블록 평균으로 상관된 표본의 표준 오차를 어림
+    blocks = a[: len(a) // n_blocks * n_blocks].reshape(n_blocks, -1).mean(axis=1)
+    return blocks.std(ddof=1) / np.sqrt(n_blocks)
+
+rng = np.random.RandomState(7)
+N = 50000
+right = lambda x: 1.0 * (x > 0)                # 오른쪽 우물에 있으면 1, 아니면 0
+
+print("이중 우물 U = h (x^2 - 1)^2, k_BT = 1, 왼쪽 바닥 x = -1 에서 출발, 걸음 50000번")
+print(" 장벽 h  이동 크기  수용률   오른쪽 비율 (MC ± 블록 오차)   정확한 값")
+for h, step in [(1.0, 0.5), (8.0, 0.5), (8.0, 2.0)]:
+    U = lambda x, h=h: U_dw(x, h)
+    s, acc = metropolis(U, right, step, N, rng, x0=-1.0)
+    print(f"  {h:4.1f}    {step:5.1f}     {acc:.3f}    {s.mean():.3f} ± {block_error(s):.3f}"
+          f"                {exact_average(U, right):.3f}")
+
+# 바꿔 보기
+#   (8.0, 0.5) 에서 N = 500000   → 오른쪽 비율이 0.5 에 다가가나요?
+#   x0=1.0 으로 출발             → 이번에는 어느 쪽에 갇히나요?
+#   h = 3.0 을 추가              → 이동 크기 0.5 로 충분한가요?
+`;
+
+## 왜 중요한가
+
+몬테카를로 시뮬레이션(Monte Carlo simulation, MC)은 분자 배치를 무작위로 조금씩 바꾸고, 정해진 규칙으로 그 변화를 받아들이거나 버리면서 [[statistical-ensemble|통계 앙상블]]의 표본을 모으는 방법입니다. [[force-fields|힘장]]으로 계산한 에너지만 있으면 되고, 모은 배치의 평균이 [[boltzmann-distribution|볼츠만 분포]]에 대한 평균, 곧 평형 성질이 됩니다. 액체의 구조, 흡착 등온선, 상평형처럼 시간이 필요 없는 평형 성질을 계산하는 데 쓰입니다.
+
+## 직관으로 이해하기
+
+눈을 가린 등산객이 산과 골짜기가 있는 땅을 걷는다고 해 봅시다. 한 걸음 내디딜 곳을 무작위로 고르고, 그곳이 더 낮으면 그대로 옮깁니다. 더 높으면 동전을 던지듯 확률적으로만 옮기는데, 많이 높을수록 그 확률이 작습니다. 옮기지 않기로 했으면 그 자리에 한 번 더 머문 것으로 기록합니다. 이렇게 오래 걸으면 어느 장소에 머문 횟수가 그 장소의 볼츠만 가중치에 비례하게 됩니다.
+
+- **필요한 것은 두 배치의 에너지 차이뿐입니다.** 분배함수 전체를 계산하지 않아도 됩니다.
+- **시간이 없습니다.** 걸음은 실제 분자의 움직임이 아니라 표본을 모으는 절차이므로, 확산 속도나 반응 속도는 나오지 않습니다.
+- **한 걸음의 크기가 효율을 정합니다.** 너무 작으면 거의 다 받아들여지지만 제자리걸음이고, 너무 크면 대부분 거절됩니다.
+- 높은 고개 너머의 골짜기는 오래 걸어도 찾지 못할 수 있습니다. 표본이 많다고 분포 전체를 본 것은 아닙니다.
+
+## 수식으로 보기
+
+정준 앙상블에서 위치에만 의존하는 양 $A$의 평균은 배치 적분입니다. 운동량 부분은 해석적으로 적분되어 지워집니다.
+
+$$
+\langle A\rangle = \frac{\int A(\mathbf{r})\,e^{-\beta U(\mathbf{r})}\,d\mathbf{r}}{\int e^{-\beta U(\mathbf{r})}\,d\mathbf{r}},\qquad \beta = \frac{1}{k_BT}
+$$
+
+$N$개 원자이면 $3N$차원 적분이라 격자로 계산할 수 없습니다([[numerical-integration|수치 적분]]의 차원 문제). 균일한 난수 점으로 적분을 어림하는 단순 몬테카를로 적분도, 고차원에서는 대부분의 점이 겹친 원자처럼 가중치가 0에 가까운 곳에 떨어져 쓸모가 없습니다. 메트로폴리스 방법은 가중치가 큰 곳을 그 비율대로 찾아가는 마르코프 연쇄(Markov chain)를 만듭니다. 대칭인 시도 이동(옛 배치 o에서 새 배치 n을 고를 확률과 그 반대가 같음)이면 받아들일 확률은 다음과 같습니다.
+
+$$
+\mathrm{acc}(o\to n) = \min\!\left(1,\; e^{-\beta[U(n)-U(o)]}\right)
+$$
+
+그러면 평균은 표본의 단순 평균 $\langle A\rangle \approx \frac{1}{M}\sum_k A(\mathbf{r}_k)$이 됩니다. 거절된 걸음에서도 현재 배치를 다시 세어야 이 식이 맞습니다. 연속한 표본은 서로 닮았으므로 오차는 [[probability-and-statistics|상관된 표본]]의 방식(블록 평균 등)으로 어림합니다.
+
+<Deeper level={3} title="세부 균형에서 메트로폴리스 기준까지">
+
+1. 마르코프 연쇄의 전이 확률을 시도 확률과 수락 확률의 곱 $\pi(o\to n) = \alpha(o\to n)\,\mathrm{acc}(o\to n)$으로 둡니다. 목표 분포는 $\mathcal{N}(o) \propto e^{-\beta U(o)}$입니다.
+2. 이 분포가 반복해도 변하지 않으려면, 모든 $o$에서 나가는 흐름과 들어오는 흐름이 같아야 합니다. 더 강한 충분조건이 세부 균형(detailed balance)입니다.
+
+$$
+\mathcal{N}(o)\,\pi(o\to n) = \mathcal{N}(n)\,\pi(n\to o)
+$$
+
+3. $\alpha$가 대칭이면 수락 확률의 비만 정하면 됩니다. 분배함수는 비에서 약분됩니다.
+
+$$
+\frac{\mathrm{acc}(o\to n)}{\mathrm{acc}(n\to o)} = e^{-\beta[U(n)-U(o)]}
+$$
+
+4. 이 비를 만족하는 선택은 여럿입니다. 메트로폴리스는 둘 중 큰 쪽을 1로 둡니다. $U(n)\le U(o)$이면 $\mathrm{acc}(o\to n) = 1$이고 반대 방향은 $e^{-\beta\Delta U}$이므로 비가 맞습니다.
+5. 구현은 0과 1 사이 균일 난수 $r$을 뽑아 $r < e^{-\beta\Delta U}$일 때 받아들입니다.
+6. 세부 균형은 목표 분포가 불변이라는 것만 보장합니다. 그 분포로 실제로 수렴하려면 어느 배치에서든 다른 모든 배치에 닿을 수 있어야 합니다(에르고딕성). 시도 이동이 비대칭이면 $\alpha$의 비를 수락 확률에 곱해 보정합니다(메트로폴리스–헤이스팅스).
+
+</Deeper>
+
+### 분자동역학과 비교
+
+같은 평형 평균을 [[molecular-dynamics|분자동역학]](MD)으로도 구할 수 있습니다. 두 방법의 차이는 다음과 같습니다.
+
+| | 몬테카를로 | 분자동역학 |
+|---|---|---|
+| 필요한 것 | 에너지 | 에너지와 힘 |
+| 표본의 순서 | 마르코프 연쇄(시간 아님) | 실제 시간의 궤적 |
+| 얻는 것 | 평형 평균 | 평형 평균 + 확산·속도 같은 동적 성질 |
+| 앙상블 | NVT, NPT, μVT가 자연스러움 | 기본은 NVE, 나머지는 온도·압력 조절 장치 필요 |
+| 이동 | 입자 삽입·삭제, 정체성 교환 같은 비물리적 이동 가능 | 운동 방정식이 정한 경로만 |
+
+같은 퍼텐셜과 같은 앙상블이면 두 방법의 평형 평균은 통계 오차 안에서 같아야 합니다. 밀도가 높은 계에서 원자 하나씩 옮기는 MC는 거절이 많아지고, MD는 모든 원자를 한꺼번에 움직입니다. MD에서 정준 앙상블을 만드는 방법은 [[thermostat-barostat]]에서 다룹니다.
+
+## 직접 해 보기
+
+조화 퍼텐셜 $U = x^2/2$에서 정확한 답 $\langle x^2\rangle = 1$을 알고 이동 크기만 바꿉니다. **실행**을 누르세요.
+
+- 이동 크기 0.2는 수용률이 0.963으로 높지만 표준 오차가 0.0914로 가장 큽니다. 3.0에서는 수용률 0.492, 표준 오차 0.0112로 가장 작고, 10.0에서는 수용률 0.160과 표준 오차 0.0209로 다시 커집니다{/* src: python/expected/monte_carlo_simulation_metropolis.txt */}.
+- "순진한 오차"는 모든 걸음을 독립 표본으로 셀 때의 값으로, 네 경우 모두 0.0062–0.0066입니다{/* src: python/expected/monte_carlo_simulation_metropolis.txt */}. 이동 크기 0.2에서는 실제 오차의 14분의 1 수준이라 믿으면 안 됩니다{/* src: 유도 — 0.0914 / 0.0066 = 13.8 */}.
+- 평균은 표준 오차의 몇 배 안에서 1을 둘러쌉니다. 시드를 바꿔 이 흔들림을 확인해 보세요.
+
+<PyRunner client:visible code={harmCode} expected={harmExpected} title="메트로폴리스 표본 추출 — 이동 크기와 통계 오차" />
+
+## 코드로 확인하기
+
+이중 우물 $U = h(x^2-1)^2$은 $x = 0$에 높이 $h$($k_BT$ 단위)의 장벽이 있고 좌우가 대칭이라, 오른쪽 우물에 있을 확률의 정확한 값이 0.500입니다. 모두 왼쪽 바닥에서 출발합니다. 장벽이 1이면 이동 크기 0.5로도 0.486 ± 0.019가 나옵니다. 장벽이 8이면 같은 이동 크기에서 0.094 ± 0.040으로, 블록 오차가 실제 어긋남 0.406을 전혀 반영하지 못합니다. 이동 크기를 2.0으로 키워 장벽을 한 번에 건너게 하면 0.505 ± 0.009로 돌아옵니다{/* src: python/expected/monte_carlo_simulation_double_well.txt; 0.406은 유도 — 0.500 − 0.094 */}.
+
+<PyRunner client:visible code={dwCode} expected={dwExpected} title="이중 우물 — 장벽이 높으면 갇힌다" />
+
+## 계산화학 실무에서는
+
+MC는 힘장 기반의 액체·용액 구조, 기체 흡착(입자 삽입·삭제가 있는 대정준 MC), 상평형 계산에서 많이 쓰입니다. 대부분 [[periodic-boundary-condition|주기 경계 조건]]의 상자에서 원자나 분자 하나를 골라 옮기거나 회전하는 이동을 쓰고, 이동 크기는 평형화 동안 조정한 뒤 생산 단계에서는 고정합니다.
+
+- **동역학 없음**: 확산 계수, 점성, 반응 속도는 MC 걸음 수로 얻을 수 없습니다. 이런 성질에는 MD가 필요합니다.
+- **장벽과 준안정 상태**: 코드의 $h = 8$처럼 표본이 한 골짜기에 갇히면 평균도 오차 막대도 틀립니다. [[replica-exchange|복제 교환]]이나 [[umbrella-sampling|우산 샘플링]] 같은 향상된 샘플링을 씁니다.
+- **밀도가 높은 계와 큰 분자**: 단백질처럼 결합으로 이어진 큰 분자는 원자 하나를 옮기면 대부분 거절됩니다. 이동 종류를 따로 설계해야 하므로 생체 분자에는 MD가 더 흔합니다.
+- **평형화와 통계 오차**: 초기 구간을 버리고, 블록 길이를 바꿔도 값이 안정되는지 확인합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="수용률이 높을수록 좋은 시뮬레이션이다">
+수용률은 걸음이 얼마나 작은지를 함께 말해 줍니다. 실습에서 수용률 0.963인 이동 크기 0.2가 표준 오차가 가장 컸습니다. 기준은 같은 계산 시간에 표준 오차가 얼마나 작아지는가이고, 수용률은 그 결과일 뿐입니다.
+</Callout>
+
+<Callout type="misconception" title="MC 걸음 수는 시뮬레이션 시간과 같다">
+메트로폴리스 연쇄는 볼츠만 분포를 표본 추출하는 절차라 물리적 시간 축이 없습니다. 이동 크기를 바꾸면 같은 걸음 수에서 표본이 닮은 정도가 달라지지만 평형 평균은 변하지 않습니다. 시간에 따른 성질은 MD의 궤적에서 구합니다.
+</Callout>
+
+<Callout type="misconception" title="거절된 이동은 버리고 받아들인 배치만 평균한다">
+거절되면 현재 배치를 한 번 더 세어야 합니다. 받아들인 배치만 평균하면 에너지가 높은 쪽으로 옮긴 경우가 상대적으로 많이 들어가 분포가 볼츠만 분포에서 벗어납니다. 세부 균형은 "머무는 것"까지 포함한 전이 확률로 성립합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="k_BT = 0.593 kcal/mol(298 K)에서 시도 이동이 에너지를 1.186 kcal/mol 올립니다. 메트로폴리스 수락 확률은?"
+  options={['1', 'e⁻¹ ≈ 0.368', 'e⁻² ≈ 0.135', '0.5']}
+  answer={2}
+  explanation="ΔU/k_BT = 1.186/0.593 = 2이므로 수락 확률은 min(1, e⁻²) = 0.135입니다. 에너지가 내려가는 이동이라면 1입니다. 0.5는 수용률의 어림 목표와 혼동한 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="메트로폴리스 방법에서 분배함수 Z를 계산하지 않아도 되는 이유는?"
+  options={[
+    '세부 균형에는 두 배치의 확률의 비만 들어가 Z가 약분되기 때문',
+    '배치 적분이 저차원이라 Z가 1이기 때문',
+    '거절된 이동이 Z를 자동으로 보정하기 때문',
+    '시뮬레이션이 끝난 뒤 Z를 구해 나누기 때문',
+  ]}
+  answer={0}
+  explanation="수락 확률의 비는 e^(−βU(n))/Z와 e^(−βU(o))/Z의 비이므로 Z가 지워지고 에너지 차이만 남습니다. 그래서 고차원 배치 적분 자체를 구하지 않고도 그 분포에서 표본을 뽑을 수 있습니다."
+/>
+
+<Quiz
+  client:visible
+  question="이중 우물(h = 8, 이동 크기 0.5) 결과가 0.094 ± 0.040이었습니다. 정확한 값은 0.500입니다. 옳은 해석은?"
+  options={[
+    '오차 막대 안에서 정확한 값과 일치한다',
+    '메트로폴리스 기준이 세부 균형을 만족하지 않아 생긴 편향이다',
+    '표본이 왼쪽 우물에 대부분 갇혀 오른쪽을 거의 방문하지 못했고, 블록 오차도 이를 알려 주지 못한다',
+    '걸음 수가 많아 반올림 오차가 쌓였다',
+  ]}
+  answer={2}
+  explanation="세부 균형은 그대로 성립하지만, 장벽 8 k_BT를 이동 크기 0.5로 넘기가 어려워 연쇄가 한쪽에 머뭅니다. 블록 오차는 표본 안의 흔들림만 보므로 방문하지 못한 영역을 알 수 없습니다. 이동 크기 2.0에서는 0.505 ± 0.009로 맞습니다."
+/>
+
+<Quiz
+  client:visible
+  question="같은 힘장·같은 온도로 액체의 NVT MC와 NVT MD를 충분히 길게 돌렸습니다. 두 계산에서 같아야 하는 것은?"
+  options={[
+    '쌍 분포 함수 g(r)과 평균 퍼텐셜 에너지',
+    '확산 계수',
+    '한 원자가 이웃 자리로 옮겨 가는 데 걸린 걸음 수',
+    '속도 자기상관 함수',
+  ]}
+  answer={0}
+  explanation="둘 다 같은 정준 분포를 표본 추출하므로 배치에 의존하는 평형 평균(g(r), 평균 퍼텐셜 에너지)은 통계 오차 안에서 같습니다. 확산 계수와 속도 자기상관은 시간이 있는 MD에서만 정의되고, MC 걸음 수는 물리적 시간이 아닙니다."
+/>

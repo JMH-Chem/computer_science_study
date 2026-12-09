@@ -1,0 +1,212 @@
+---
+title: '분자 성질: 쌍극자와 분극률'
+titleEn: 'Molecular properties: dipole moments and polarizabilities'
+aliases: [분자 성질, 쌍극자 모멘트, 분극률, 유한 장 방법, 헬만–파인만 정리, molecular property, dipole moment, polarizability, finite field method, Hellmann–Feynman theorem, Hellmann-Feynman theorem]
+level: 3
+tracks: [electronic-structure]
+summary: 쌍극자 모멘트, 분극률처럼 외부장에 대한 에너지 미분으로 정의되는 분자 성질.
+prerequisites: [scf-procedure, perturbation-theory]
+related: [vibrational-analysis, finite-difference-method, response-theory]
+applications: [dispersion-correction, solvation-models]
+contrasts: [population-analysis]
+estimatedMinutes: 50
+references:
+  - text: "Helgaker, Jørgensen & Olsen, Molecular Electronic-Structure Theory (분자 성질을 에너지 미분으로 정의, 헬만–파인만 정리, 변분·비변분 파동함수의 미분)"
+  - text: "Jensen, Introduction to Computational Chemistry (분자 성질: 유한 장 방법과 해석적 미분, 결합 섭동 하트리–폭)"
+  - text: "H₂O의 RHF 쌍극자·분극률(유한 장, CPHF)과 MP2 쌍극자, 유한 차분 간격 실험(PySCF): 이 사이트의 scripts/examples/molecular_property_h2o_field.py, 출력 python/expected/molecular_property_h2o_field.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import ffExpected from '../../../python/expected/molecular_property_finite_field.txt?raw';
+
+export const ffCode = `import numpy as np
+
+# H₂O RHF/aug-cc-pVDZ 에너지 E(F) (Ha), z 방향(C2 축) 균일 전기장 F (원자 단위).
+# 출처: python/expected/molecular_property_h2o_field.txt (scripts/examples/molecular_property_h2o_field.py)
+E0 = -76.041381522979
+table = {  # h: (E(+h), E(−h))
+    1e-1: (-76.162528964327, -76.006741982878),
+    1e-2: (-76.049650316902, -76.033919041456),
+    1e-3: (-76.042172199076, -76.040598905293),
+    1e-4: (-76.041460228043, -76.041302898498),
+    1e-5: (-76.041389389859, -76.041373656904),
+}
+mu_ref, a_ref = 0.786648, 8.058364     # 기댓값 쌍극자, CPHF(해석적) 분극률 (같은 출력 파일)
+
+AU2DEBYE = 2.541746                   # 1 a.u. 쌍극자 = 2.541746 D (PySCF nist.AU2DEBYE)
+BOHR = 0.52917721092                  # Å (PySCF nist.BOHR)
+
+def mu_alpha(ep, em, e0, h):
+    # 중심 차분: μ = −dE/dF,  α = −d²E/dF²
+    return -(ep - em) / (2 * h), -(ep - 2 * e0 + em) / h**2
+
+print("   h        μ_z (au)    α_zz (au)   α 오차")
+for h, (ep, em) in table.items():
+    mu, a = mu_alpha(ep, em, E0, h)
+    print(f"{h:7.0e}   {mu:.6f}   {a:9.4f}   {a - a_ref:+.1e}")
+
+# SCF 를 덜 수렴시킨 것처럼 에너지마다 크기 noise 의 잡음을 더해 봅니다 (시드 고정).
+rng = np.random.default_rng(0)
+noise = 1e-8
+print(f"에너지 잡음 {noise:.0e} Ha 를 넣으면:")
+for h, (ep, em) in table.items():
+    d = noise * rng.standard_normal(3)
+    mu, a = mu_alpha(ep + d[0], em + d[1], E0 + d[2], h)
+    print(f"{h:7.0e}   {mu:.6f}   {a:9.4f}   {a - a_ref:+.1e}   (잡음/h² = {noise / h**2:.0e})")
+
+# 단위 환산
+print(f"μ = {mu_ref} au = {mu_ref * AU2DEBYE:.4f} D")
+print(f"α_zz = {a_ref} au = {a_ref * BOHR**3:.4f} Å³   (1 au = a0³ = {BOHR**3:.6f} Å³)")
+
+# 바꿔 보기
+#   noise = 1e-10 으로 줄이면 어느 h 가 가장 좋은가요?
+#   h = 1e-1 줄의 α 오차가 큰 이유는? (E(F) 의 F⁴ 항, 곧 2차 초분극률이 섞입니다)
+`;
+
+## 왜 중요한가
+
+분자 성질(molecular property)은 전기장, 자기장, 핵의 이동 같은 섭동을 걸었을 때 에너지가 어떻게 변하는지로 정의되는 양입니다. 쌍극자 모멘트(dipole moment)와 분극률(polarizability)은 [[noncovalent-interaction|분자 사이 힘]], 용매 효과, 분광 세기의 바탕이고, 같은 틀에서 힘과 헤시안은 [[geometry-optimization|구조 최적화]]와 [[vibrational-analysis|진동 분석]]에 쓰입니다. 이 본문은 [[scf-procedure|SCF]]로 얻은 에너지에서 이런 값을 꺼내는 방법과, [[perturbation-theory|섭동 이론]]이 그 정의에 어떻게 들어오는지를 다룹니다.
+
+## 직관으로 이해하기
+
+용수철 저울에 걸린 추를 손으로 살짝 당긴다고 해 보세요. 당기기 전에 이미 늘어나 있는 길이가 있고, 당기는 힘을 조금 늘릴 때 더 늘어나는 비율이 있습니다. 분자에 약한 전기장을 걸 때도 비슷합니다. 장의 세기를 바꿔 가며 에너지를 재면 처음 기울기가 영구 쌍극자 모멘트이고, 곡선이 휘는 정도가 분극률입니다. 비유가 맞지 않는 점도 있습니다. 실제 분자는 장이 세지면 선형에서 벗어나는 높은 차수의 응답(초분극률)을 보입니다.
+
+- **1차 미분과 2차 미분**: 전기장에 대한 에너지의 기울기가 쌍극자, 휨이 분극률입니다. 핵을 움직이면 같은 방식으로 힘과 헤시안이 나옵니다.
+- **두 가지 계산 경로**: 장을 실제로 걸고 에너지 차이로 미분하는 유한 장 방법이 있고, 미분 식을 직접 푸는 해석적 미분이 있습니다.
+- **기댓값과 응답**: 파동함수가 에너지에 대해 최적이면 1차 성질은 장이 없을 때의 파동함수로 구한 평균값과 같습니다. 최적이 아닌 근사에서는 둘이 다릅니다.
+
+## 수식으로 보기
+
+정적인 균일 전기장 $\mathbf{F}$ 속에서 핵을 고정한 분자의 에너지를 장의 거듭제곱으로 전개합니다.
+
+$$
+E(\mathbf{F}) = E_0 - \sum_a \mu_a F_a - \frac12\sum_{a,b}\alpha_{ab}F_aF_b - \cdots
+$$
+
+$$
+\mu_a = -\frac{\partial E}{\partial F_a}\bigg\vert_{\mathbf{F}=0}, \qquad
+\alpha_{ab} = -\frac{\partial^2 E}{\partial F_a\,\partial F_b}\bigg\vert_{\mathbf{F}=0}
+$$
+
+- 원자 단위의 쌍극자 1은 2.541746 D이고, 분극률 1은 분극률 부피 $\alpha/4\pi\varepsilon_0$로 $a_0^3$ = 0.148185 Å³입니다{/* src: python/expected/molecular_property_h2o_field.txt (units 줄: PySCF nist.AU2DEBYE, BOHR³) */}.
+- 중성 분자의 쌍극자는 원점에 무관합니다. 이온은 원점(보통 질량 중심)을 함께 밝혀야 합니다.
+- 이 $\alpha$는 핵을 고정한 정적 전자 분극률입니다. 빛의 진동수에서의 동적 분극률은 [[response-theory|응답 이론]]으로 구합니다.
+
+| 섭동 | 1차 미분 | 2차 미분 |
+|---|---|---|
+| 전기장 $\mathbf{F}$ | 쌍극자 $\boldsymbol\mu$ | 분극률 $\boldsymbol\alpha$ |
+| 핵 좌표 $\mathbf{R}$ | 힘 $-\partial E/\partial\mathbf{R}$ | 헤시안 → 진동수 |
+| $\mathbf{F}$와 $\mathbf{R}$ | — | 쌍극자 미분 → IR 세기 |
+| 자기장 $\mathbf{B}$와 핵 자기 모멘트 $\mathbf{m}_N$ | — | NMR 차폐 $\sigma$ |
+
+### 기댓값과 응답: 헬만–파인만 정리
+
+정확한 고유 상태이거나, 섭동이 바꿀 수 있는 모든 매개변수에 대해 에너지가 정류인 변분 파동함수라면 1차 미분이 기댓값과 같습니다(헬만–파인만 정리, Hellmann–Feynman theorem).
+
+$$
+\frac{dE}{d\lambda} = \Big\langle\Psi\Big\vert\frac{\partial\hat H}{\partial\lambda}\Big\vert\Psi\Big\rangle
+$$
+
+전기장에 무관한 원자 중심 기저 집합을 쓴 [[hartree-fock|하트리–폭]]이 그 예입니다. 물의 RHF 쌍극자는 유한 장 값과 기댓값의 차가 모든 기저 집합에서 2×10⁻⁶ a.u. 이내입니다{/* src: python/expected/molecular_property_h2o_field.txt (1) mu_z <r> vs mu_z FF) */}. 반면 핵 좌표로 미분할 때는 기저 함수가 핵과 함께 움직여 기댓값에 없는 항(풀레이 힘, Pulay force)이 생깁니다. [[moller-plesset-perturbation-theory|MP2]]처럼 변분적이지 않은 방법은 장 속에서 오비탈이 바뀌는 효과까지 담은 완화 밀도(relaxed density)가 있어야 미분과 같아집니다.
+
+<Deeper level={3} title="상태 합으로 본 분극률과 결합 섭동 방정식">
+
+1. 섭동 $\hat V = -\hat\mu_zF$에 레일리–슈뢰딩거 식을 쓰면 1차 에너지는 $-F\langle 0\vert\hat\mu_z\vert 0\rangle$입니다. 정확한 상태에서는 쌍극자가 곧 기댓값입니다.
+2. 2차 에너지를 $-\tfrac12\alpha_{zz}F^2$과 맞추면 상태 합(sum-over-states) 식이 나옵니다.
+
+$$
+\alpha_{zz} = 2\sum_{n\ne0}\frac{\lvert\langle n\vert\hat\mu_z\vert 0\rangle\rvert^2}{E_n - E_0}
+$$
+
+3. [[time-dependent-perturbation-theory|전이 쌍극자 모멘트]]가 크고 들뜸 에너지가 낮은 상태일수록 많이 기여합니다. 바닥 상태에서는 분모가 모두 양수라 $\alpha_{zz} > 0$입니다.
+4. 하트리–폭에서는 상태를 하나하나 더하는 대신, 장이 오비탈을 얼마나 회전시키는지를 연립 일차 방정식으로 풉니다. 장이 바꾼 밀도가 다시 폭 연산자를 바꾸므로 방정식이 서로 얽혀 있어 결합 섭동 하트리–폭(coupled-perturbed Hartree–Fock, CPHF) 방정식이라 부릅니다. 섭동 성분 하나에 방정식 하나를 풉니다.
+5. MP2·CCSD의 완화 밀도도 비슷한 일차 방정식 하나(Z 벡터 방정식)를 더 풀어 얻습니다. 이 방정식의 수는 섭동의 개수와 무관합니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+PySCF로 구한 물의 RHF/aug-cc-pVDZ 에너지 $E(\pm h)$로 [[finite-difference-method|중심 차분]]을 계산합니다. 기준은 CPHF로 구한 $\alpha_{zz}$ = 8.058364 a.u.입니다{/* src: python/expected/molecular_property_h2o_field.txt (2) */}.
+
+1. 첫 표에서 $h$ = 10⁻³의 오차가 +4.7×10⁻⁵로 가장 작습니다. $h$ = 10⁻¹은 $F^4$ 항이 섞여 +0.59, $h$ = 10⁻⁵는 열두 자리로 적은 에너지의 반올림이 $1/h^2$배로 커져 −8.2×10⁻³입니다{/* src: python/expected/molecular_property_finite_field.txt */}.
+2. 둘째 표는 에너지마다 10⁻⁸ Ha의 잡음을 넣은 것입니다. 이제 가장 좋은 간격이 10⁻²로 커지고, $h$ = 10⁻⁴에서는 오차가 +2.0 a.u.입니다{/* src: python/expected/molecular_property_finite_field.txt */}.
+3. 마지막 두 줄에서 단위 환산을 확인하세요. 0.786648 a.u. = 1.9995 D, 8.058364 a.u. = 1.1941 Å³입니다.
+
+<PyRunner client:visible code={ffCode} expected={ffExpected} title="유한 장으로 쌍극자와 분극률 구하기" />
+
+## 코드로 확인하기
+
+`scripts/examples/molecular_property_h2o_field.py`는 물(중성 단일항, O–H 0.958 Å, ∠HOH 104.5°, z가 C₂ 축)의 RHF 쌍극자를 기댓값과 유한 장($h$ = 10⁻³)으로, 분극률을 CPHF와 유한 장으로 구합니다. 분극률 단위는 a.u.입니다.
+
+| 기저 집합 | 함수 | $\mu$ (D) | $\alpha_{xx}$ | $\alpha_{yy}$ | $\alpha_{zz}$ | 평균 $\bar\alpha$ | $\bar\alpha$ (Å³) |
+|---|---|---|---|---|---|---|---|
+| 6-31G(d) | 18 | 2.2195 | 2.678 | 6.826 | 4.909 | 4.804 | 0.7119 |
+| cc-pVDZ | 24 | 2.0573 | 3.040 | 6.922 | 5.093 | 5.018 | 0.7436 |
+| aug-cc-pVDZ | 41 | 1.9995 | 7.326 | 9.048 | 8.058 | 8.144 | 1.2068 |
+| aug-cc-pVTZ | 92 | 1.9834 | 7.725 | 9.175 | 8.392 | 8.431 | 1.2493 |
+
+{/* src: python/expected/molecular_property_h2o_field.txt (1); 6-31G(d) 쌍극자는 python/expected/dft_vs_hf_h2o.txt 의 HF 값 2.2195 D 와 같음 */}
+
+분자 평면에 수직인 $\alpha_{xx}$는 확산 함수를 더하면 3.040에서 7.326으로 2.4배가 됩니다{/* src: 유도 — 7.326/3.040 = 2.41 */}. 평면 밖으로 퍼지는 전자 구름을 표현할 함수가 기저에 없었기 때문입니다. aug-cc-pVDZ에서 MP2로 바꾸면 쌍극자는 1.9995에서 1.8676 D로, $\alpha_{zz}$는 8.058에서 9.050 a.u.로 바뀝니다. MP2의 비완화 밀도로 구한 기댓값 1.9616 D는 MP2 에너지의 미분 1.8676 D와 다릅니다{/* src: python/expected/molecular_property_h2o_field.txt (3) */}.
+
+## 계산화학 실무에서는
+
+쌍극자와 분극률은 [[polarizable-force-field|분극 힘장]]의 매개변수, 용매화 모형의 입력, 분산 보정의 $C_6$ 계수(진동수 의존 분극률의 적분)로 쓰입니다. 힘과 헤시안은 해석적 미분([[analytic-gradient]])으로, NMR 차폐는 자기장 응답으로([[nmr-parameter-calculation]]) 구합니다. 유한 장 방법은 에너지만 있으면 어떤 방법에도 쓸 수 있어, 해석적 미분이 구현되지 않은 방법에서 자주 씁니다.
+
+- **확산 함수 없는 기저**: 분극률이 크게 작게 나옵니다(위 표 cc-pVDZ 5.018 대 aug-cc-pVDZ 8.144 a.u.). 분극률에는 확산 함수가 있는 [[basis-sets|기저 집합]]을 씁니다.
+- **전자 상관**: HF와 MP2의 차이가 기저 집합 효과와 비슷한 크기일 수 있습니다. 실험값과 비교하려면 진동 평균과 기준 계산의 수준을 따로 따져야 합니다.
+- **유한 차분 간격**: 큰 $h$는 높은 차수 항, 작은 $h$는 에너지 오차($\delta E/h^2$)가 지배합니다. SCF를 단단히 수렴시키고 간격 두세 개로 결과가 안정한지 확인합니다.
+- **비변분 방법의 기댓값**: MP2·CC의 비완화 밀도로 구한 쌍극자는 에너지 미분이 아닙니다. 완화 밀도나 유한 장 값을 씁니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="쌍극자 모멘트는 원자 전하로부터 계산하는 값이다">
+쌍극자는 전자 밀도에서, 또는 에너지의 장 미분으로 바로 정해지는 관측 가능량입니다. 원자 전하는 밀도를 원자에 나누는 규칙에 따라 달라지는 모형 값이고([[population-analysis]]), 같은 쌍극자를 주는 전하 배치는 여럿입니다.
+</Callout>
+
+<Callout type="misconception" title="기댓값으로 구한 성질과 에너지 미분으로 구한 성질은 항상 같다">
+헬만–파인만 정리의 조건이 맞을 때만 같습니다. 장에 무관한 기저의 HF 쌍극자는 같지만, aug-cc-pVDZ MP2에서는 비완화 밀도의 기댓값 1.9616 D와 에너지 미분 1.8676 D가 0.094 D 다릅니다{/* src: python/expected/molecular_property_h2o_field.txt (3); 차는 유도 */}. 핵 좌표 미분에서는 HF도 풀레이 항 때문에 다릅니다.
+</Callout>
+
+<Callout type="misconception" title="유한 차분 간격은 작을수록 정확하다">
+중심 차분의 절단 오차는 $h^2$에 비례해 줄지만, 에너지의 작은 오차는 2차 미분에서 $1/h^2$배로 커집니다. 실습에서 잡음 10⁻⁸ Ha를 넣으면 $h$ = 10⁻²가 10⁻⁴보다 400배 이상 정확합니다{/* src: python/expected/molecular_property_finite_field.txt (4.9e-03 대 2.0e+00) */}.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="물의 RHF/6-31G(d) 쌍극자가 0.873217 a.u.입니다. 1 a.u. = 2.541746 D일 때 디바이 단위로는?"
+  options={['0.3435 D', '2.2195 D', '0.8732 D', '1.9995 D']}
+  answer={1}
+  explanation="0.873217 × 2.541746 = 2.2195 D입니다. 0.3435는 곱하는 대신 나눈 값이고, 1.9995 D는 aug-cc-pVDZ 기저의 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="h = 0.01 a.u.에서 E(+h) − E(0) = −0.0082688 Ha, E(−h) − E(0) = +0.0074625 Ha입니다. 중심 차분으로 구한 α_zz는?"
+  options={['0.786 a.u.', '157.3 a.u.', '4.03 a.u.', '8.06 a.u.']}
+  answer={3}
+  explanation="α = −[E(+h) − 2E(0) + E(−h)] / h² = −(−0.0082688 + 0.0074625) / 0.0001 = 0.0008063 / 0.0001 = 8.06 a.u.입니다. 0.786 a.u.은 같은 자료로 구한 쌍극자 −[E(+h) − E(−h)]/2h이고, 4.03은 분모를 2h²로 잘못 둔 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="다음 가운데 기댓값과 에너지 미분이 같아야 하는 경우는?"
+  options={['MP2 비완화 밀도로 구한 쌍극자', '원자 중심 기저를 쓴 HF의 핵에 대한 힘을 기댓값 ⟨∂H/∂R⟩로 구한 것', '장에 무관한 기저를 쓴 RHF의 쌍극자', '수렴하지 않은 SCF 파동함수의 쌍극자']}
+  answer={2}
+  explanation="RHF는 오비탈에 대해 에너지가 정류이고 기저가 장에 따라 변하지 않으므로 헬만–파인만 정리가 성립합니다. MP2는 변분적이지 않고, 원자 중심 기저는 핵과 함께 움직여 풀레이 항이 생기며, 수렴하지 않은 SCF는 정류 조건을 만족하지 않습니다."
+/>
+
+<Quiz
+  client:visible
+  question="실습 둘째 표(에너지 잡음 10⁻⁸ Ha)에서 h를 10⁻²에서 10⁻⁴로 줄였더니 α_zz 오차가 4.9×10⁻³에서 2.0 a.u.로 커졌습니다. 가장 알맞은 해석은?"
+  options={['h가 작을수록 F⁴ 항이 커지기 때문', '잡음이 2차 차분에서 대략 잡음/h²의 크기로 커지기 때문', 'CPHF 기준값이 틀렸기 때문', '쌍극자가 원점에 의존하기 때문']}
+  answer={1}
+  explanation="2차 차분은 에너지 세 개의 차를 h²로 나누므로 10⁻⁸ Ha의 잡음이 h = 10⁻⁴에서 1 a.u. 규모가 됩니다. F⁴ 항의 영향은 h가 클 때 커지고(h = 10⁻¹에서 +0.59), 중성 분자의 쌍극자는 원점에 무관합니다."
+/>

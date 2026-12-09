@@ -1,0 +1,262 @@
+---
+title: 산과 염기
+titleEn: Acids and bases
+aliases: [브뢴스테드 산, 루이스 산, 산 해리 상수, pKa, 짝염기, 짝산, Brønsted acid, Bronsted acid, Lewis acid, acid dissociation constant, conjugate base]
+level: 1
+tracks: [organic]
+summary: 양성자 주고받기와 산 해리 상수로 산과 염기의 세기를 비교하는 기초.
+prerequisites: [chemical-equilibrium, chemical-bonding-and-lewis-structure]
+related: [resonance-and-hybridization, periodic-trend, solvation-models]
+applications: [protein-ligand-binding]
+contrasts: []
+estimatedMinutes: 30
+references:
+  - text: "Clayden, Greeves & Warren, Organic Chemistry (산과 염기, pKa, 짝염기 안정화 요인)"
+  - text: "Atkins & de Paula, Physical Chemistry (산 해리 평형과 pH, 표준 반응 깁스 에너지와 평형 상수)"
+  - text: "기체상 탈양성자화 에너지: 이 사이트의 scripts/examples/acid_base_chemistry_deprotonation.py, 출력 python/expected/acid_base_chemistry_deprotonation.txt (B3LYP/6-31+G(d), PySCF 2.15.1)"
+  - text: "RT ln 10 = 1.364 kcal/mol과 보른 모형 값: 이 사이트의 python/expected/chemical_equilibrium_constants.txt, python/expected/solvation_born_model.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import pkaExpected from '../../../python/expected/acid_base_chemistry_pka.txt?raw';
+import gasExpected from '../../../python/expected/acid_base_chemistry_gas_vs_pka.txt?raw';
+
+export const pkaCode = `import numpy as np
+
+# 상수: src/lib/units.ts (CODATA 2018). R = k_B (Ha/K) × 1 Ha 의 kcal/mol
+R = 3.166811563e-6 * 627.5094740631      # kcal/(mol K)
+T = 298.15
+RT = R * T
+RT10 = RT * np.log(10.0)
+print(f"RT = {RT:.4f} kcal/mol,  RT ln 10 = {RT10:.3f} kcal/mol  (T = {T} K)")
+
+# (1) pKa 와 ΔG°: HA → A⁻ + H⁺ (1 mol/L 표준 상태, 물 속의 묽은 용액)
+print()
+print("   pKa        Ka       ΔG°/kcal/mol")
+for pKa in [-3.0, 0.0, 4.0, 7.0, 10.0, 15.0]:
+    print(f"  {pKa:5.1f}   {10.0 ** -pKa:9.2e}     {RT10 * pKa:+7.2f}")
+
+# (2) 모형 산 HA (pKa = 4.0, 실제 물질이 아닌 모형 값)의 이온화 분율
+pKa = 4.0
+print()
+print(f"pKa = {pKa} 인 모형 산의 pH 에 따른 [A⁻]/([HA]+[A⁻])")
+print("   pH    [A⁻]/[HA]    분율     ΔG_eff = RT ln10 (pKa - pH)")
+for pH in [2.0, 3.0, 4.0, 5.0, 6.0, 7.4]:
+    ratio = 10.0 ** (pH - pKa)
+    print(f"  {pH:4.1f}   {ratio:9.3g}   {ratio / (1.0 + ratio):.4f}     {RT10 * (pKa - pH):+7.3f} kcal/mol")
+
+# (3) 두 산의 pKa 차이와 자유 에너지 차이
+print()
+for d in [1.0, 3.0, 5.0]:
+    print(f"ΔpKa = {d:.0f}  →  ΔΔG° = {RT10 * d:.2f} kcal/mol,  Ka 비 = {10.0 ** d:.0e}")
+
+# 바꿔 보기
+#   pKa = 10.0           → pH 7.4 에서 이온화 분율은? (pKa - pH) 의 부호가 분율을 어떻게 정하나요?
+#   T = 310.15           → RT ln 10 이 1.364 에서 얼마로 바뀌나요?
+#   pH 목록에 pKa 와 같은 값을 넣기 → 분율은 왜 정확히 0.5 인가요?
+`;
+
+export const gasCode = `import numpy as np
+
+R = 3.166811563e-6 * 627.5094740631      # kcal/(mol K)
+RT10 = R * 298.15 * np.log(10.0)
+
+# PySCF 출력 (python/expected/acid_base_chemistry_deprotonation.txt)
+# B3LYP/6-31+G(d), 기체상, 전자 에너지만: ΔE = E(A⁻) - E(HA), kcal/mol
+dE = {"에탄 CH3-H": 429.5, "물 HO-H": 392.7, "메탄올 CH3O-H": 383.8, "플루오린화 수소 F-H": 365.9,
+      "황화 수소 HS-H": 351.4, "아세트산 CH3COO-H": 349.4, "염화 수소 Cl-H": 328.4}
+
+print("기체상 ΔE_deprot (작은 순)   그대로 ΔG° 로 읽은 가짜 'pKa' = ΔE / (RT ln 10)")
+for name, v in sorted(dE.items(), key=lambda kv: kv[1]):
+    print(f"  {name:20s} {v:6.1f}   {v / RT10:6.1f}")
+
+# 이웃한 두 산의 값 차이는 pKa 로 환산하면 몇 단위인가
+vals = sorted(dE.values())
+gaps = [b - a for a, b in zip(vals, vals[1:])]
+print()
+print(f"이웃 산 사이의 간격: 최소 {min(gaps):.1f}, 최대 {max(gaps):.1f} kcal/mol")
+
+# 보른 모형 (python/expected/solvation_born_model.txt): 반지름만 다른 음이온 모형의 용매화 자유 에너지
+g20, g30 = -81.96, -54.64
+print(f"반지름 2.0 → 3.0 Å 일 때 ΔG_solv 변화 = {g30 - g20:.2f} kcal/mol = pKa 단위로 {(g30 - g20) / RT10:.1f}")
+print(f"이웃 간격 {len(gaps)}개 중 {sum(g < g30 - g20 for g in gaps)}개가 이 변화보다 작습니다")
+print(f"물 대 메탄올 간격 {dE['물 HO-H'] - dE['메탄올 CH3O-H']:.1f} kcal/mol 은 그 {(dE['물 HO-H'] - dE['메탄올 CH3O-H']) / (g30 - g20):.2f} 배")
+
+# 바꿔 보기
+#   dE 딕셔너리의 값을 하나 바꿔 정렬 순서가 어떻게 달라지는지 보세요.
+#   g30 을 -70.0 으로 바꾸면 반지름 효과는 몇 pKa 단위가 되나요?
+`;
+
+## 왜 중요한가
+
+산과 염기(acids and bases)는 분자가 양성자(H⁺)를 주고받는 반응으로 정의하는 짝이고, 산의 세기는 산 해리 상수 $K_a$와 그 상용로그인 pKa로 나타냅니다. 이것은 [[chemical-equilibrium|화학 평형]]의 평형 상수를 산 해리 반응에 적용한 것입니다. 약물 분자나 단백질 곁사슬이 어떤 pH에서 전하를 띠는지는 pKa가 정하고, 그 전하가 용해와 결합을 좌우합니다. 계산화학에서는 pKa를 자유 에너지로 바꿔 [[pka-calculation|pKa 계산]]의 목표값으로 삼습니다.
+
+## 직관으로 이해하기
+
+양성자를 공이라고 하고 캐치볼을 떠올려 보세요. 산은 공을 던질 수 있는 쪽이고 염기는 받을 수 있는 쪽입니다. 던지고 나면 산은 공이 없는 짝염기(conjugate base)가 되고, 염기가 공을 받으면 짝산(conjugate acid)이 됩니다. 비유와 달리 양성자는 공중을 날아가지 않고, 용액에서는 용매 분자 사이를 건너뜁니다.
+
+- **브뢴스테드(Brønsted) 정의**: 양성자를 내놓는 쪽이 산, 받는 쪽이 염기입니다.
+- **루이스(Lewis) 정의**: 전자쌍을 받는 쪽이 산, 내놓는 쪽이 염기입니다. 염기의 비공유 전자쌍이 H⁺로 향하는 양성자 이동은 그중 한 경우이고, 양성자 없이 전자쌍만 받는 BF₃나 금속 이온([[coordination-compound|배위 화합물]]의 중심 금속)도 루이스 산입니다.
+- **산이 센 정도는 짝염기가 얼마나 안정한가로 읽습니다.** 짝염기가 안정하면 산이 쉽게 양성자를 내놓습니다.
+
+짝염기를 안정하게 하는 요인은 크게 네 가지입니다.
+
+1. **음전하가 놓인 원자의 전기음성도**: 같은 주기에서 오른쪽 원자일수록 음전하를 잘 견딥니다([[periodic-trend]]).
+2. **원자의 크기**: 같은 족에서 아래쪽 원자일수록 음전하가 넓게 퍼집니다.
+3. **공명**: 음전하가 여러 원자에 나뉩니다([[resonance-and-hybridization|공명 구조]]).
+4. **유도 효과**: 전자를 당기는 원자가 가까이 있으면 음전하가 덜 몰립니다. 치환기가 이 효과를 어떻게 바꾸는지는 [[substituent-effect]]에서 다룹니다.
+
+## 수식으로 보기
+
+물에서 산 HA의 해리 반응과 상수는 다음과 같습니다. 묽은 용액이라서 활동도 대신 농도를 쓰고, 농도는 1 mol/L로 나눈 값으로 읽습니다.
+
+$$
+\mathrm{HA} + \mathrm{H_2O} \rightleftharpoons \mathrm{A^-} + \mathrm{H_3O^+},
+\qquad K_a = \frac{[\mathrm{A^-}][\mathrm{H_3O^+}]}{[\mathrm{HA}]},
+\qquad \mathrm{p}K_a = -\log_{10} K_a
+$$
+
+[[law-of-thermodynamics|열역학]]의 $\Delta G^\circ = -RT\ln K$를 대입하면 pKa가 자유 에너지로 바뀝니다. 아래 식은 1 mol/L 표준 상태의 해리 반응에 대한 것입니다.
+
+$$
+\Delta G^\circ = -RT\ln K_a = (RT\ln 10)\,\mathrm{p}K_a
+$$
+
+묽은 용액에서 pH와 두 형태의 비율은 다음 관계에 있습니다.
+
+$$
+\mathrm{pH} = \mathrm{p}K_a + \log_{10}\frac{[\mathrm{A^-}]}{[\mathrm{HA}]}
+$$
+
+- 298.15 K에서 $RT\ln 10$은 1.364 kcal/mol입니다{/* src: python/expected/acid_base_chemistry_pka.txt, python/expected/chemical_equilibrium_constants.txt (RT ln 10 = 1.364) */}. 화학 평형 본문의 수치와 같습니다.
+- pKa가 1 단위 다르면 $\Delta G^\circ$가 1.364 kcal/mol, 3 단위 다르면 4.09 kcal/mol 다릅니다{/* src: python/expected/acid_base_chemistry_pka.txt (ΔpKa = 1, 3) */}.
+- pH가 pKa와 같으면 두 형태가 반반이고, pH가 pKa보다 1 높으면 A⁻의 분율이 0.9091입니다{/* src: python/expected/acid_base_chemistry_pka.txt (pKa = 4.0 모형 산, pH 5.0) */}.
+
+<Deeper level={2} title="ΔG° = RT ln 10 · pKa에서 헨더슨–하젤바흐 식까지">
+
+1. 해리의 평형 상수는 $K_a$이므로 $\Delta G^\circ = -RT\ln K_a$입니다. $\ln K_a = \ln 10 \cdot \log_{10} K_a = -\ln 10 \cdot \mathrm{p}K_a$를 넣으면 $\Delta G^\circ = RT\ln 10 \cdot \mathrm{p}K_a$가 됩니다.
+2. 고정된 pH에서 $K_a$ 식을 $[\mathrm{H_3O^+}] = 10^{-\mathrm{pH}}$로 정리하면 $[\mathrm{A^-}]/[\mathrm{HA}] = 10^{\mathrm{pH}-\mathrm{p}K_a}$입니다. 양변에 상용로그를 취하면 헨더슨–하젤바흐 식입니다.
+3. 이온화 분율은 $[\mathrm{A^-}]/([\mathrm{HA}]+[\mathrm{A^-}]) = 1/(1 + 10^{\mathrm{p}K_a - \mathrm{pH}})$입니다. 분모의 지수 $\mathrm{p}K_a - \mathrm{pH}$에 $RT\ln 10$을 곱한 값이 그 pH에서 HA에서 A⁻로 가는 실효 자유 에너지입니다.
+
+</Deeper>
+
+<Deeper level={3} title="기체상 계산에서 수용액 pKa로 가는 열역학 사이클">
+
+1. 기체상에서 HA가 A⁻와 H⁺로 갈라지는 $\Delta G^\circ_{\text{gas}}$는 전자 구조 계산과 열 보정으로 얻습니다.
+2. 세 화학종(HA, A⁻, H⁺)을 기체에서 물로 옮기는 용매화 자유 에너지 $\Delta G^{*}_{\text{solv}}$를 더하고 뺍니다([[solvation-models]]).
+
+$$
+\Delta G^\circ_{\text{aq}} = \Delta G^\circ_{\text{gas}} + \Delta G^{*}_{\text{solv}}(\mathrm{A^-}) + \Delta G^{*}_{\text{solv}}(\mathrm{H^+}) - \Delta G^{*}_{\text{solv}}(\mathrm{HA})
+$$
+
+3. 이 식은 기체상과 용액 모두 1 mol/L 표준 상태로 쓸 때 성립합니다. 기체상 값이 1 atm 기준이면 반응 분자 수가 하나 늘어나는 해리 반응에서 298.15 K에 1.894 kcal/mol을 더해야 합니다{/* src: python/expected/chemical_equilibrium_constants.txt (Δν = +1 줄) */}.
+4. 마지막으로 $\mathrm{p}K_a = \Delta G^\circ_{\text{aq}}/(RT\ln 10)$입니다. H⁺의 용매화 자유 에너지는 따로 정해서 넣어야 하는 입력이며, 이 부분은 [[pka-calculation]]에서 다룹니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+PyRunner에서 pKa를 자유 에너지와 이온화 분율로 바꿔 봅니다. 모형 산 HA의 pKa는 4.0이고 실제 물질의 값이 아닙니다. **실행**을 누르고 세 가지를 확인하세요.
+
+- 첫 표에서 pKa가 4.0이면 $\Delta G^\circ$가 +5.46 kcal/mol, 10.0이면 +13.64 kcal/mol입니다{/* src: python/expected/acid_base_chemistry_pka.txt (첫 표) */}. 모두 1.364에 pKa를 곱한 값입니다.
+- 둘째 표에서 pH 4.0은 분율이 0.5000이고 실효 $\Delta G$가 0입니다. pH 3.0과 5.0에서는 실효 $\Delta G$의 부호만 바뀌고 크기가 1.364 kcal/mol로 같습니다{/* src: python/expected/acid_base_chemistry_pka.txt (둘째 표) */}.
+- 코드 아래 주석대로 pKa를 10.0으로 바꾸고 pH 7.4에서 분율이 어떻게 바뀌는지 직접 보세요.
+
+<PyRunner client:visible code={pkaCode} expected={pkaExpected} title="pKa, ΔG°, 이온화 분율 (모형 산)" />
+
+## 코드로 확인하기
+
+PySCF(B3LYP/6-31+G(d), 중성 분자와 −1가 음이온, 닫힌 껍질)로 산의 기체상 탈양성자화 에너지 $\Delta E = E(\mathrm{A^-}) - E(\mathrm{HA})$를 구했습니다. 각 구조는 geomeTRIC으로 최적화했고, 영점 에너지·열 보정·용매는 넣지 않은 전자 에너지입니다{/* src: python/expected/acid_base_chemistry_deprotonation.txt, scripts/examples/acid_base_chemistry_deprotonation.py */}.
+
+| 산 (끊는 결합) | $\Delta E$ (kcal/mol) |
+|---|---|
+| 염화 수소 Cl–H | 328.4 |
+| 아세트산 CH₃COO–H | 349.4 |
+| 황화 수소 HS–H | 351.4 |
+| 플루오린화 수소 F–H | 365.9 |
+| 메탄올 CH₃O–H | 383.8 |
+| 물 HO–H | 392.7 |
+| 에탄 CH₃–H | 429.5 |
+
+{/* src: python/expected/acid_base_chemistry_deprotonation.txt (표 전체) */}
+
+앞의 네 요인이 이 표에서 읽힙니다. 같은 족에서는 아래로 갈수록 값이 작아집니다(HF 365.9에서 HCl 328.4, 물 392.7에서 황화 수소 351.4). 끊는 결합의 원자가 C에서 O로 가면 크게 작아집니다(에탄 429.5에서 메탄올 383.8). 같은 O–H라도 아세트산이 메탄올보다 34.4 kcal/mol 작은데, 아세트산 음이온(아세테이트)의 두 C–O 결합이 1.263 Å와 1.262 Å로 같아 전하가 두 산소에 나뉘어 있기 때문입니다{/* src: python/expected/acid_base_chemistry_deprotonation.txt (acetate C–O 두 길이); 349.4와 383.8의 차는 유도 */}. 중성 아세트산에서는 C=O 1.213 Å, C–OH 1.360 Å로 서로 다릅니다.
+
+이 값을 pKa와 섞으면 안 됩니다. 아래 코드는 일부러 이 값을 $RT\ln 10$으로 나눠 "pKa"로 읽어 보고, 이온 용매화가 얼마나 큰 항인지 가늠합니다. 용매화 값은 이 사이트의 보른 모형 출력에서 가져옵니다.
+
+<PyRunner client:visible code={gasCode} expected={gasExpected} title="기체상 에너지를 pKa로 읽으면 생기는 일" />
+
+가짜 "pKa"가 241에서 315에 걸쳐 나오고, 구형 이온의 반지름이 2.0 Å에서 3.0 Å로 바뀌는 것만으로 용매화가 27.32 kcal/mol, pKa 단위로 20.0이나 달라집니다{/* src: python/expected/solvation_born_model.txt (a = 2.0, 3.0 Å), python/expected/acid_base_chemistry_gas_vs_pka.txt */}. 표의 이웃한 산 사이 간격 6개 중 5개가 이 변화보다 작으므로, 물에서의 순서는 기체상 순서와 달라질 수 있습니다.
+
+## 계산화학 실무에서는
+
+pKa는 단백질과 약물의 양성자화 상태를 정하는 데 먼저 쓰입니다. 구조를 준비할 때 어느 pH에서 어느 곁사슬이 전하를 띨지 가정해 입력의 전하를 정하고, 그 가정이 틀리면 뒤의 계산 전체가 다른 계를 푼 것이 됩니다. 새로운 분자의 pKa를 예측할 때는 열역학 사이클로 용액 자유 에너지를 구합니다.
+
+- **기체상 값은 pKa가 아닙니다.** 위 표처럼 기체상 에너지는 이온 용매화와 양성자 항이 빠져 있어 349.4에서 429.5 kcal/mol에 이르는 반면, pKa −3에서 15에 해당하는 $\Delta G^\circ$는 −4.09에서 +20.46 kcal/mol입니다{/* src: python/expected/acid_base_chemistry_deprotonation.txt, python/expected/acid_base_chemistry_pka.txt (첫 표) */}. 용매 효과는 [[solvation-models]]로 따로 넣습니다.
+- **오차가 지수로 증폭됩니다.** 자유 에너지 1.364 kcal/mol의 오차가 pKa 1 단위이므로, 흔히 목표로 삼는 1 kcal/mol 오차도 pKa 0.73 단위에 해당합니다{/* src: 유도 — 1/1.364 = 0.733 */}.
+- **용매와 이온 세기에 따라 값이 다릅니다.** pKa는 물(특정 온도)을 기준으로 정의되며, 다른 용매나 높은 이온 세기에서는 같은 값이 아닙니다.
+- **다양성자 산과 호변이성질체**: 양성자를 여러 개 내놓는 분자는 pKa가 여러 개이고, 같은 전하의 형태가 여럿이면 어느 형태를 기준으로 삼을지 정해야 합니다.
+- **평형이지 속도가 아닙니다.** 양성자 이동이 평형에 닿는 속도는 따로 정해집니다([[chemical-kinetics]]).
+
+## 흔한 오해
+
+<Callout type="misconception" title="강산의 짝염기는 강한 염기다">
+반대입니다. 산이 강하다는 것은 짝염기가 안정해 양성자를 다시 받으려는 경향이 작다는 뜻이므로, 센 산의 짝염기는 약한 염기입니다. 짝염기가 안정하다는 것이 산을 강하게 하는 원인이자 짝염기를 약한 염기로 만드는 원인이기도 합니다.
+</Callout>
+
+<Callout type="misconception" title="루이스 산·염기는 브뢴스테드 산·염기와 별개의 반응이다">
+루이스 정의가 더 넓은 정의입니다. 브뢴스테드 염기는 H⁺에 전자쌍을 내주므로 루이스 염기이고, H⁺는 전자쌍을 받는 루이스 산입니다. 루이스 정의에만 들어가는 것이 양성자 없이 전자쌍만 받는 BF₃나 금속 이온입니다.
+</Callout>
+
+<Callout type="misconception" title="기체상에서 탈양성자화 에너지가 작은 산이 물에서도 같은 순서로 강하다">
+기체상 에너지에는 음이온의 용매화가 없습니다. 이 페이지에서 확인했듯 구형 이온의 반지름이 1 Å 다를 때의 용매화 차이(27.32 kcal/mol)가 표의 이웃 간격 대부분보다 큽니다. 순서가 같은지는 용매화를 포함해 따로 계산해야 압니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="298.15 K에서 RT ln 10 = 1.364 kcal/mol입니다. 두 산의 pKa가 3.0 단위 다르면 ΔG°는 얼마나 다른가요?"
+  options={['1.364 kcal/mol', '0.455 kcal/mol', '4.09 kcal/mol', '13.6 kcal/mol']}
+  answer={2}
+  explanation="ΔG° = 1.364 × pKa이므로 3.0 단위면 3 × 1.364 = 4.09 kcal/mol입니다. 1.364는 1 단위 차이이고, 0.455는 3으로 나눈 값입니다. 13.6은 10 단위 차이에 해당합니다."
+/>
+
+<Quiz
+  client:visible
+  question="실습의 모형 산(pKa = 4.0)을 pH 5.0 용액에 넣었습니다. A⁻의 분율에 가장 가까운 값은?"
+  options={['0.5000', '0.0909', '0.9091', '0.9999']}
+  answer={2}
+  explanation="pH − pKa = 1이므로 [A⁻]/[HA] = 10이고 분율은 10/11 = 0.9091입니다. 0.5는 pH가 pKa와 같을 때, 0.0909는 pH가 pKa보다 1 낮을 때(분율 1/11)입니다."
+/>
+
+<Quiz
+  client:visible
+  question="표에서 아세트산(349.4)이 메탄올(383.8)보다 탈양성자화 에너지가 작습니다. 이 페이지의 계산이 직접 보여 주는 근거는?"
+  options={[
+    '아세트산이 메탄올보다 가벼워서',
+    '아세테이트의 두 C–O 길이가 1.263 Å와 1.262 Å로 같아 음전하가 두 산소에 나뉘어서',
+    '아세트산의 탄소 원자 수가 더 많아서',
+    '메탄올에서는 O–H 결합이 끊기지 않아서'
+  ]}
+  answer={1}
+  explanation="C=O와 C–O가 구별되는 중성 산(1.213 Å, 1.360 Å)과 달리 아세테이트는 두 C–O가 같아 공명으로 전하가 나뉩니다. 질량은 에너지 차의 원인이 아니고, 두 산 모두 O–H가 끊깁니다."
+/>
+
+<Quiz
+  client:visible
+  question="아세트산의 기체상 ΔE = 349.4 kcal/mol을 RT ln 10으로 나눠 pKa가 256이라고 결론 내렸습니다. 무엇이 잘못인가요?"
+  options={[
+    '나누는 수가 1.364가 아니라 4.184여야 한다',
+    '아세트산은 약산이라 pKa가 항상 0보다 작다',
+    '기체상 전자 에너지에는 이온 용매화와 양성자 항이 없어 수용액 ΔG°가 아니다',
+    'B3LYP로는 음이온의 에너지를 계산할 수 없다'
+  ]}
+  answer={2}
+  explanation="pKa는 수용액 ΔG°를 RT ln 10으로 나눈 값입니다. 기체상 ΔE는 용매화 자유 에너지와 H⁺의 항, 열 보정이 빠진 다른 양이라 이 변환이 성립하지 않습니다. 1.364는 298.15 K의 RT ln 10으로 맞는 값입니다."
+/>

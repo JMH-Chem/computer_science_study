@@ -10,7 +10,11 @@ T =  298.15 K: q_vib HCN 1.02818, TS 1.00002;  <k(E)> = 2.9809e-23, (kT/h)(Q‡/
 T = 1000.00 K: q_vib HCN 1.99248, TS 1.05892;  <k(E)> = 3.2927e+02, (kT/h)(Q‡/Q)exp(-E0/kT) = 3.2925e+02 s^-1
 fall-off at 1000.0 K (100 cm^-1 칸): k_inf = 3.2730e+02 s^-1, E0 위 분자의 몫 F = 2.6764e-09
   omega = 1e+06 s^-1   k_uni = 2.6764e-03 s^-1   k_uni/k_inf = 0.0000
+  omega = 1e+07 s^-1   k_uni = 2.6761e-02 s^-1   k_uni/k_inf = 0.0001
   omega = 1e+08 s^-1   k_uni = 2.6734e-01 s^-1   k_uni/k_inf = 0.0008
+  omega = 1e+09 s^-1   k_uni = 2.6465e+00 s^-1   k_uni/k_inf = 0.0081
   omega = 1e+10 s^-1   k_uni = 2.4126e+01 s^-1   k_uni/k_inf = 0.0737
+  omega = 1e+11 s^-1   k_uni = 1.3658e+02 s^-1   k_uni/k_inf = 0.4173
   omega = 1e+12 s^-1   k_uni = 2.8252e+02 s^-1   k_uni/k_inf = 0.8632
+  omega = 1e+13 s^-1   k_uni = 3.2199e+02 s^-1   k_uni/k_inf = 0.9838
   omega = 1e+14 s^-1   k_uni = 3.2676e+02 s^-1   k_uni/k_inf = 0.9983

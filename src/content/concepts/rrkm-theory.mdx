@@ -1,0 +1,109 @@
+---
+title: RRKM 이론
+titleEn: RRKM theory
+aliases: [RRKM, 라이스–람스퍼거–카셀–마커스 이론, 단분자 반응 이론, 미시정준 속도 상수, k(E), Rice–Ramsperger–Kassel–Marcus theory, unimolecular rate theory, microcanonical rate constant]
+level: 4
+tracks: [physical-chemistry]
+summary: 에너지가 정해진 분자의 단분자 반응 속도를 상태 밀도로 계산하는 미시적 속도 이론.
+prerequisites: [transition-state-theory]
+related: [statistical-ensemble, statistical-thermochemistry, tunneling-correction]
+applications: [reaction-mechanism-calculation, reaction-network-exploration]
+contrasts: []
+estimatedMinutes: 60
+references:
+  - text: "Baer & Hase, Unimolecular Reaction Dynamics: Theory and Experiments (린데만–힌셜우드 메커니즘, RRKM 이론의 k(E), 상태 수와 상태 밀도, 분자 내 진동 에너지 재분배)"
+  - text: "Holbrook, Pilling & Robertson, Unimolecular Reactions (압력 의존과 fall-off, 강한 충돌 근사, 마스터 방정식)"
+  - text: "Steinfeld, Francisco & Hase, Chemical Kinetics and Dynamics (단분자 반응 이론과 전이상태 이론의 관계)"
+  - text: "T. Beyer & D. F. Swinehart, Communications of the ACM 16, 379 (1973) (조화 진동자 상태 수의 직접 세기 알고리즘)"
+  - text: "HCN 진동수와 장벽(HF/6-31G(d), PySCF): 이 사이트의 python/expected/transition_state_theory_hcn.txt(scripts/examples/transition_state_theory_hcn.py), 상태 세기 출력 python/expected/rrkm_theory_beyer_swinehart.txt"
+status: published
+reviewed: false
+---
+
+import Chart from '../../components/viz/Chart';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import rrkmExpected from '../../../python/expected/rrkm_theory_beyer_swinehart.txt?raw';
+
+export const rrkmCode = `import numpy as np
+
+C = 2.99792458e10              # 빛의 속도, cm/s
+KB_CM = 0.6950348005           # k_B/(hc), cm^-1/K
+CM_PER_KCAL = 349.7550881      # 1 kcal/mol = 349.76 cm^-1
+
+# HF/6-31G(d) 조화 진동수 (python/expected/transition_state_theory_hcn.txt)
+nu_hcn = [887.6, 887.6, 2436.4, 3677.2]   # 반응물 HCN, 진동 4개
+nu_ts = [2238.3, 2858.7]                  # TS, 허수 모드(반응 좌표)를 뺀 2개
+E0 = 48.1674 * CM_PER_KCAL                # ZPE를 넣은 장벽, cm^-1
+
+dE = 0.1                                  # 에너지 칸 0.1 cm^-1 (진동수가 칸의 정수배)
+n = int(45000 / dE)
+
+def beyer_swinehart(nus):
+    """조화 진동자들의 상태 수를 칸마다 직접 센다: t[i] = 에너지 i*dE 에 있는 상태 수."""
+    t = np.zeros(n)
+    t[0] = 1.0
+    for nu in nus:
+        m = int(round(nu / dE))
+        for s in range(m, n, m):          # t[i] += t[i - m] 를 한 블록씩
+            e = min(s + m, n)
+            t[s:e] += t[s - m:e - m]
+    return t
+
+t_r, t_ts = beyer_swinehart(nu_hcn), beyer_swinehart(nu_ts)
+N_r, N_ts = np.cumsum(t_r), np.cumsum(t_ts)     # 상태 합 N(E): E 이하 상태 수
+E = np.arange(n) * dE
+
+def N_at(Ncum, e):
+    return Ncum[int(round(e / dE))] if e >= 0 else 0.0
+
+def rho(e, w=200.0):
+    """상태 밀도: 폭 w (cm^-1) 창 안의 상태 수 / w."""
+    return (N_at(N_r, e + w / 2) - N_at(N_r, e - w / 2)) / w
+
+print(f"E0 = {E0:.1f} cm^-1,  HCN 상태 수 N(E0) = {N_at(N_r, E0):.0f}")
+print("  E-E0/cm^-1   N‡(E-E0)   rho(E)/(1/cm^-1)   k(E)/s^-1")
+for x in [100, 1000, 2500, 5000, 10000, 20000]:
+    e = E0 + x
+    k = C * N_at(N_ts, x) / rho(e)         # k(E) = N‡/(h rho), rho 를 cm^-1 단위로
+    print(f"  {x:9d}   {N_at(N_ts, x):8.0f}   {rho(e):15.4f}   {k:11.3e}")
+
+# 고압 극한: 볼츠만 분포로 평균한 k(E) = 정준 TST (진동만 넣은 모형)
+for T in [298.15, 1000.0]:
+    b = 1 / (KB_CM * T)
+    Q = np.sum(t_r * np.exp(-b * E))
+    Qts = np.sum(t_ts * np.exp(-b * E))
+    i0 = int(round(E0 / dE))
+    # (1/Q) ∫ k(E) rho(E) exp(-bE) dE = (c/Q) ∫ N‡(E - E0) exp(-bE) dE
+    k_avg = C / Q * np.sum(N_ts[: n - i0] * np.exp(-b * E[i0:])) * dE
+    k_tst = KB_CM * T * C * Qts / Q * np.exp(-b * E0)
+    print(f"T = {T:7.2f} K: q_vib HCN {Q:.5f}, TS {Qts:.5f};  <k(E)> = {k_avg:.4e}, "
+          f"(kT/h)(Q‡/Q)exp(-E0/kT) = {k_tst:.4e} s^-1")
+
+# 압력 의존(fall-off): 강한 충돌 근사, 충돌 빈도 omega (압력에 비례), T = 1000 K
+T, w = 1000.0, 100.0                         # 100 cm^-1 칸으로 묶기
+b = 1 / (KB_CM * T)
+g = int(w / dE)
+cnt = t_r.reshape(-1, g).sum(axis=1)           # 칸 [e, e + w) 안의 반응물 상태 수
+i0 = int(round(E0 / dE))
+N_shift = np.zeros(n)
+N_shift[i0:] = N_ts[: n - i0]                    # 반응물 에너지 E 에서의 N‡(E - E0)
+N_bin = N_shift.reshape(-1, g).mean(axis=1)      # 칸 안에서 평균한 N‡
+kE = np.where(cnt > 0, C * N_bin * w / np.maximum(cnt, 1), 0.0)   # k = N‡/(h rho), rho = cnt/w
+f = (t_r * np.exp(-b * E)).reshape(-1, g).sum(axis=1)
+f /= f.sum()                                     # 칸마다 열평형 분포의 몫
+k_inf = np.sum(f * kE)
+F_hot = np.sum(f[kE > 0])                        # 반응할 수 있는 칸(E0 위)의 몫
+print(f"fall-off at {T} K (100 cm^-1 칸): k_inf = {k_inf:.4e} s^-1, E0 위 분자의 몫 F = {F_hot:.4e}")
+for om in 10.0 ** np.arange(6, 15):
+    k_uni = np.sum(f * kE / (1 + kE / om))
+    print(f"  omega = {om:.0e} s^-1   k_uni = {k_uni:.4e} s^-1   k_uni/k_inf = {k_uni / k_inf:.4f}")
+
+# 바꿔 보기
+#   nu_hcn 의 887.6 두 개를 443.8 로 → rho(E)와 k(E)는 어떻게 바뀌나요?
+#   E0 를 10 % 낮추기                → 같은 E-E0 에서 k(E)가 커지는 이유는?
+#   T = 600.0 으로                   → k_uni/k_inf = 0.5 가 되는 omega 는 커지나요, 작아지나요?
+`;
+

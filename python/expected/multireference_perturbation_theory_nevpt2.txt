@@ -1,0 +1,24 @@
+PySCF 2.15.1; NEVPT2 = strongly contracted NEVPT2 (mrpt.NEVPT)
+
+1. H2, cc-pVDZ, singlet ground state (energies in Ha; differences from FCI in kcal/mol)
+   RHF, CASSCF(2,2), FCI checked against public/data/h2_dissociation.json
+    R/A     E_CASSCF     E_NEVPT2        E_FCI  RMP2-FCI  CAS-FCI  NEV-FCI
+   0.75  -1.14720742  -1.15782544  -1.16359356     5.264   10.282    3.620
+   1.00  -1.12719940  -1.13566090  -1.14007348     7.037    8.079    2.769
+   1.50  -1.05612538  -1.05985676  -1.06153495    14.871    3.395    1.053
+   2.00  -1.01629929  -1.01724941  -1.01759411    29.130    0.813    0.216
+   3.00  -0.99950779  -0.99954041  -0.99955062    46.367    0.027    0.006
+   4.00  -0.99860320  -0.99860534  -0.99860619    28.498    0.002    0.001
+   all RHF / CASSCF(2,2) / FCI values agree with h2_dissociation.json
+
+2. H2O, 6-31G, singlet 1A1, C2v; r(O-H) = f x 0.96866 A, angle 103.866 deg fixed
+   (geometry: public/data/h2o_normal_modes.json meta.geometry)
+   CAS(4,4): O-H sigma, sigma* (a1, b2 pairs);  CAS(8,6): full valence
+      f      E_FCI/Ha | CAS(4,4)-FCI NEV(4,4)-FCI | CAS(8,6)-FCI NEV(8,6)-FCI |  RMP2-FCI   (kcal/mol)
+    1.0  -76.12138834 |       52.617        4.091 |       51.206        7.065 |     5.105
+    1.5  -75.98761135 |       50.255        4.830 |       48.411        8.263 |    12.256
+    2.0  -75.87748524 |       43.641        6.147 |       42.847       10.280 |    29.160
+
+3. size consistency: (H2)2 with R(H-H) = 1.5 A, molecules 100.0 A apart, cc-pVDZ
+   CASSCF(4,4) dimer           -2.1122507653   2 x CASSCF(2,2) monomer    -2.1122507653   diff  6.23e-12
+   NEVPT2 on CAS(4,4) dimer    -2.1197134881   2 x NEVPT2 monomer         -2.1197135199   diff  3.18e-08

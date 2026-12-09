@@ -117,7 +117,7 @@ def part_water():
     print("   CAS(4,4): O-H sigma, sigma* (a1, b2 pairs);  CAS(8,6): full valence")
     print(f"   {'f':>4} {'E_FCI/Ha':>13} | {'CAS(4,4)-FCI':>12} {'NEV(4,4)-FCI':>12} |"
           f" {'CAS(8,6)-FCI':>12} {'NEV(8,6)-FCI':>12} | {'RMP2-FCI':>9}   (kcal/mol)")
-    for f in [1.0, 1.5, 2.0, 2.5]:
+    for f in [1.0, 1.5, 2.0]:
         mol, _ = water(f)
         mf = rhf(mol)
         e_fci = fci_energy(mf)

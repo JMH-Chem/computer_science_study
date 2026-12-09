@@ -1,0 +1,298 @@
+---
+title: 스핀 교차
+titleEn: Spin crossover
+aliases: [스핀 전이, 열 스핀 교차, 고스핀–저스핀 전이, 슬리히터–드리카머 모형, SCO, spin transition, thermal spin crossover, Slichter–Drickamer model]
+level: 4
+tracks: [inorganic]
+summary: 온도나 압력에 따라 스핀 상태가 바뀌는 착물의 열역학과 계산적 예측.
+prerequisites: [spin-state-energetics, statistical-thermochemistry]
+related: [chemical-equilibrium, vibrational-analysis, magnetic-exchange-coupling]
+applications: []
+contrasts: []
+estimatedMinutes: 55
+references:
+  - text: "O. Kahn, Molecular Magnetism (VCH, 1993) (스핀 전이의 열역학, 협동성과 히스테리시스)"
+  - text: "P. Gütlich, H. A. Goodwin (편), Spin Crossover in Transition Metal Compounds I–III, Topics in Current Chemistry (Springer, 2004) (스핀 교차 착물의 실험과 이론 개관)"
+  - text: "C. P. Slichter, H. G. Drickamer, J. Chem. Phys. 56, 2142 (1972) (상호작용 매개변수를 넣은 고스핀 분율의 열역학 모형)"
+  - text: "McQuarrie, Statistical Mechanics (조화 진동자의 엔트로피, 전자 분배함수의 축퇴도)"
+  - text: "이 사이트의 모형 계산: python/expected/spin_crossover_model.txt(이 페이지의 PyRunner 코드), 범함수 의존성 수치 python/expected/spin_state_energetics_fe_aqua.txt(scripts/examples/spin_state_energetics_fe_aqua.py)"
+status: published
+reviewed: false
+---
+
+import BoltzmannPopulation from '../../components/viz/BoltzmannPopulation';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import scoExpected from '../../../python/expected/spin_crossover_model.txt?raw';
+
+export const scoCode = `import numpy as np
+
+# 기체 상수: src/lib/units.ts 의 k_B (Ha/K) × 1 Ha 의 kcal/mol
+R = 3.166811563e-6 * 627.5094740631          # kcal/(mol K)
+
+# 모형 값(특정 착물의 실험값이 아님): ΔH = H(HS) − H(LS), ΔS = S(HS) − S(LS)
+dH = 3.0                                     # kcal/mol
+dS = 12.0e-3                                 # kcal/(mol K) = 12.0 cal/(mol K)
+T_half = dH / dS
+print(f"모형: ΔH = {dH} kcal/mol, ΔS = {dS * 1e3:.1f} cal/(mol K)  ->  T½ = ΔH/ΔS = {T_half:.1f} K")
+
+# (1) 이상 용액(협동성 없음): γ_HS = 1 / (1 + exp[(ΔH − TΔS)/RT])
+def gamma_ideal(T, dH, dS):
+    return 1.0 / (1.0 + np.exp((dH - T * dS) / (R * T)))
+
+print()
+print("  T/K    ΔG/(kcal/mol)   γ_HS")
+for T in [100, 150, 200, 225, 250, 275, 300, 350, 400]:
+    print(f"{T:5d}      {dH - T * dS:+6.3f}      {gamma_ideal(T, dH, dS):.4f}")
+
+# (2) 엔트로피의 몫: 스핀 다중도(5 대 1)와 진동(모형 진동수)
+S_spin = R * np.log(5)
+def s_vib(nu, T):                             # 조화 진동자 한 모드의 엔트로피, nu 는 cm-1
+    x = nu / (0.6950348 * T)                  # hc nu / k_B T  (k_B = 0.6950348 cm-1/K)
+    return R * (x / np.expm1(x) - np.log(1.0 - np.exp(-x)))
+nu_LS, ratio, n_modes = 300.0, 0.8, 15        # 모형: 금속-리간드 골격 모드 15개, 고스핀에서 진동수 0.8배
+dS_vib = n_modes * (s_vib(ratio * nu_LS, T_half) - s_vib(nu_LS, T_half))
+dZPE = n_modes * 0.5 * (ratio - 1.0) * nu_LS / 349.7551   # cm-1 -> kcal/mol
+print()
+print(f"스핀 다중도 몫 R ln 5 = {S_spin * 1e3:.3f} cal/(mol K)")
+print(f"진동 몫(모형, {n_modes}개 모드 {nu_LS:.0f} -> {ratio * nu_LS:.0f} cm-1, {T_half:.0f} K) = {dS_vib * 1e3:.3f} cal/(mol K)")
+print(f"같은 모형의 영점 에너지 차 ΔZPE(HS − LS) = {dZPE:+.3f} kcal/mol")
+
+# (3) ΔH 오차가 T½ 를 얼마나 움직이나: δT½ = δ(ΔH)/ΔS
+print()
+print("ΔH 오차/(kcal/mol)   T½/K    (ΔS 고정)")
+for err in [-2.0, -1.0, 0.0, 1.0, 2.0, 4.53]:
+    T = (dH + err) / dS
+    print(f"      {err:+5.2f}         {T:7.1f}")
+
+# (4) 슬리히터–드리카머 모형: 상호작용 매개변수 Γ (kcal/mol)
+#     G(x) = x ΔH − x T ΔS + Γ x(1 − x) + RT[x ln x + (1 − x) ln(1 − x)]
+#     평형 조건 dG/dx = 0 의 해를 x 격자에서 찾고, 가열·냉각 때 직전 해에 가까운 가지를 따라갑니다.
+def sd_roots(T, Gam):
+    x = np.linspace(1e-9, 1 - 1e-9, 20001)
+    f = dH - T * dS + Gam * (1 - 2 * x) + R * T * np.log(x / (1 - x))
+    idx = np.where(np.sign(f[:-1]) != np.sign(f[1:]))[0]
+    return x[idx]
+
+def sweep(Gam, temps):
+    out, prev = [], None
+    for T in temps:
+        r = sd_roots(T, Gam)
+        prev = r[0] if prev is None else r[np.argmin(np.abs(r - prev))]
+        out.append(prev)
+    return np.array(out)
+
+print()
+print(f"2RT½ = {2 * R * T_half:.3f} kcal/mol (Γ 가 이보다 크면 히스테리시스)")
+temps = np.arange(200.0, 300.1, 1.0)
+
+def t_cross(g):                               # γ_HS 가 0.5 를 지나는 온도(격자 사이는 선형 보간)
+    i = np.argmax(g >= 0.5)
+    return temps[i - 1] + (0.5 - g[i - 1]) / (g[i] - g[i - 1])
+
+for Gam in [0.0, 0.8, 1.5]:
+    up = sweep(Gam, temps)
+    down = sweep(Gam, temps[::-1])[::-1]
+    print(f"Γ = {Gam:.1f}: γ_HS = 0.5 를 지나는 온도  가열 {t_cross(up):.0f} K, 냉각 {t_cross(down):.0f} K"
+          f"  (240 K 의 γ_HS  가열 {up[40]:.3f} / 냉각 {down[40]:.3f})")
+
+# 바꿔 보기
+#   dS = 8.0e-3                → 같은 ΔH 에서 T½ 와 곡선의 가파름은?
+#   ratio = 0.9                → 진동 엔트로피 몫은 얼마나 줄어드나요?
+#   Gam 목록에 1.0, 1.2 추가    → 히스테리시스가 생기기 시작하는 Γ 는?
+`;
+
+## 왜 중요한가
+
+스핀 교차(spin crossover, SCO)는 한 전이금속 [[coordination-compound|착물]]이 온도, 압력, 빛 같은 바깥 조건에 따라 저스핀(low-spin, LS) 상태와 고스핀(high-spin, HS) 상태 사이를 오가는 현상입니다. 자기적 성질, 색, 부피가 함께 바뀌므로 분자 스위치와 감지 소재의 후보로 연구됩니다. 계산화학에서는 [[spin-state-energetics|스핀 상태 에너지 차]]를 [[statistical-thermochemistry|통계 열역학]]의 자유 에너지로 옮겨 전이 온도를 예측하려 하는데, 이 문제는 에너지 차에 대한 요구 정확도가 특히 높은 시험대입니다.
+
+## 직관으로 이해하기
+
+추운 날에는 좁은 방 하나에 모여 앉고, 더운 날에는 넓은 거실로 흩어지는 가족을 떠올려 보세요. 좁은 방은 난방비(에너지)가 싸고, 넓은 거실은 움직일 여지(엔트로피)가 많습니다. 기온이 낮으면 난방비가 결정을 좌우하고, 기온이 오르면 움직일 여지의 가치가 커져 거실로 옮깁니다.
+
+착물에서 "좁은 방"은 저스핀 상태입니다. d 전자가 아래쪽 $t_{2g}$ 오비탈에 짝지어 들어가 에너지가 낮고, 금속–리간드 결합이 짧고 단단합니다. "거실"은 고스핀 상태입니다. 반결합성 $e_g$ 오비탈에 전자가 들어가 결합이 길어지고 무르며, 홀전자의 스핀 방향도 여러 가지로 놓일 수 있습니다.
+
+- 낮은 온도에서는 에너지가 낮은 저스핀이 우세합니다.
+- 온도가 오르면 고스핀이 가진 많은 상태 수, 곧 엔트로피가 이깁니다.
+- 두 상태가 반반이 되는 온도가 전이 온도입니다. 에너지 차가 조금만 달라도 이 온도는 크게 움직입니다.
+- 고체에서는 분자들이 부피 변화를 서로 전달해 전이가 가팔라지거나, 가열과 냉각 때의 전이 온도가 달라지기도 합니다.
+
+비유는 한 가족의 선택처럼 보이게 하지만, 실제로는 많은 분자가 각자 열평형에 따라 나뉘는 통계적 분율입니다. 저스핀 분자와 고스핀 분자가 일정 비율로 섞여 있는 것이지, 분자 하나가 "반쯤 고스핀"인 것이 아닙니다.
+
+## 수식으로 보기
+
+### 전이 조건과 전이 온도
+
+저스핀(LS)과 고스핀(HS)을 평형 LS ⇌ HS로 보면 [[chemical-equilibrium|화학 평형]]의 식을 그대로 씁니다. 차이는 모두 HS에서 LS를 뺀 값입니다.
+
+$$
+\Delta G(T) = \Delta H - T\Delta S, \qquad K = \frac{\gamma_{\text{HS}}}{1 - \gamma_{\text{HS}}} = e^{-\Delta G/RT}
+$$
+
+- $\gamma_{\text{HS}}$: 고스핀 분율(mole fraction)
+- $\Delta H$, $\Delta S$: 몰당 엔탈피 차와 엔트로피 차, 이 구간에서 온도에 무관하다고 가정
+- 이상 용액(ideal solution) 가정: 분자 사이 상호작용이 스핀 상태에 따라 달라지지 않음
+
+열에 의한 스핀 교차가 일어나려면 $\Delta H > 0$(저온에서 저스핀이 바닥)이고 $\Delta S > 0$(고온에서 고스핀이 유리)이어야 합니다. 이때 $\Delta G = 0$, 곧 $\gamma_{\text{HS}} = 1/2$가 되는 온도가 전이 온도입니다.
+
+$$
+T_{1/2} = \frac{\Delta H}{\Delta S}
+$$
+
+정리하면 고스핀 분율은 다음과 같습니다.
+
+$$
+\gamma_{\text{HS}}(T) = \frac{1}{1 + \exp\!\left[(\Delta H - T\Delta S)/RT\right]}
+$$
+
+$\Delta H$가 $\Delta S$에 비해 크면 $T_{1/2}$가 분해 온도 위로 올라가 저스핀으로만 관측되고, 반대로 $\Delta H \le 0$이면 모든 온도에서 고스핀이 우세합니다.
+
+### 엔트로피는 어디서 오나
+
+$\Delta S$에는 두 몫이 있습니다.
+
+- **전자(스핀) 몫**: Fe(II) d⁶의 저스핀은 일중항, 고스핀은 오중항이므로 스핀 축퇴도의 비가 5 대 1입니다. 이 몫은 $R\ln 5 = 3.198$ cal/(mol·K)입니다{/* src: python/expected/spin_crossover_model.txt (R ln 5); spin-state-energetics 본문의 298.15 K 값 0.954 kcal/mol = 298.15 × 3.198×10⁻³ 와 같음 */}. 팔면체의 고스핀 ⁵T₂g는 궤도 축퇴도 3을 더 가져 상한이 $R\ln 15$이지만, 실제 착물에서는 낮은 대칭과 스핀–궤도 결합이 이 축퇴를 풀어 몫이 줄어듭니다([[term-symbol]]).
+- **진동 몫**: 고스핀에서는 반결합성 $e_g$가 채워져 금속–리간드 결합이 길어지고 약해집니다. 진동수가 낮은 모드는 같은 온도에서 더 많은 준위가 열리므로 엔트로피가 큽니다([[harmonic-oscillator]]). 금속–리간드 골격 모드 15개의 진동수가 300에서 240 cm⁻¹로 0.8배가 되는 모형에서 이 몫은 250 K에서 5.467 cal/(mol·K)로, 스핀 몫보다 큽니다{/* src: python/expected/spin_crossover_model.txt (진동 몫, 모형 진동수) */}.
+
+같은 진동수 감소는 영점 에너지도 바꿉니다. 이 모형의 $\Delta\text{ZPE}$는 −1.287 kcal/mol이어서 전자 에너지 차가 주는 $\Delta H$를 그만큼 줄입니다{/* src: python/expected/spin_crossover_model.txt (ΔZPE) */}. 고스핀이 긴 결합을 선호한다는 점은 계산으로도 보입니다. PBE0에서 [Fe(H₂O)₆]²⁺의 Fe–O를 2.10 Å에서 2.00 Å로 줄이면 고스핀은 12.40 kcal/mol 올라가고 저스핀은 5.52 kcal/mol 내려갑니다{/* src: python/expected/spin_state_energetics_fe_aqua.txt (geometry dependence); spin-state-energetics 본문과 같은 값 */}. 이 착물 자체는 이 계산에서 고스핀이 수십 kcal/mol 낮아 스핀 교차 착물이 아니며, 여기서는 결합 길이의 경향만 빌려 옵니다.
+
+<Deeper level={4} title="조화 진동자 엔트로피와 진동수 비의 효과">
+
+1. 진동수 $\nu$인 조화 진동자 한 모드의 몰 엔트로피는 $x = h\nu/k_BT$로 다음과 같습니다([[statistical-thermochemistry]]).
+
+$$
+S_{\text{vib}} = R\left[\frac{x}{e^{x} - 1} - \ln\!\left(1 - e^{-x}\right)\right]
+$$
+
+2. 고온 극한 $x \ll 1$에서는 $S_{\text{vib}} \approx R\,[1 - \ln x]$이므로 진동수 비가 $r = \nu_{\text{HS}}/\nu_{\text{LS}}$인 모드 하나의 엔트로피 차는 $-R\ln r$에 다가갑니다. $r = 0.8$이면 모드당 $R\ln 1.25 = 0.443$ cal/(mol·K)이고 15개 모드면 6.65 cal/(mol·K)입니다{/* src: 유도 — 1.98720 × ln 1.25 = 0.4434, × 15 = 6.65 */}.
+3. 250 K에서 300 cm⁻¹ 모드의 $x$는 1.73으로 고온 극한이 아니라서, 실제 몫은 이 극한값보다 작은 5.467 cal/(mol·K)입니다{/* src: 유도 — 300/(0.6950348 × 250) = 1.727; python/expected/spin_crossover_model.txt */}.
+4. 같은 모드의 영점 에너지 차는 모드마다 $\tfrac12 h(\nu_{\text{HS}} - \nu_{\text{LS}})$입니다. 진동수가 낮아지는 고스핀 쪽에서 영점 에너지가 줄어 $\Delta H$를 낮춥니다.
+5. 리간드 내부의 높은 진동수 모드는 스핀 상태에 따라 거의 변하지 않고 $x$가 커서, 차이에 대한 기여가 작습니다. 실제 계산은 이 구분 없이 [[vibrational-analysis|진동 분석]]으로 얻은 모든 모드를 씁니다.
+
+</Deeper>
+
+### 협동성: 슬리히터–드리카머 모형
+
+고체에서는 한 분자의 스핀 상태가 이웃의 부피와 탄성 에너지를 바꿉니다. 슬리히터–드리카머(Slichter–Drickamer) 모형은 이 효과를 상호작용 매개변수 $\Gamma$ 하나로 넣은 평균장 모형입니다.
+
+$$
+\begin{aligned}
+G(x) &= x\,(\Delta H - T\Delta S) + \Gamma\,x(1 - x) \\
+&\quad + RT\left[x\ln x + (1 - x)\ln(1 - x)\right]
+\end{aligned}
+$$
+
+여기서 $x = \gamma_{\text{HS}}$이고 저스핀만 있는 상태의 $G$를 0으로 둡니다. $\Gamma > 0$이면 두 상태가 섞인 것이 불리해 같은 상태끼리 모이려 하고 전이가 가팔라집니다. $\Gamma = 0$이면 이상 용액의 식으로 돌아갑니다.
+
+<Deeper level={4} title="평형 조건과 히스테리시스 조건 Γ > 2RT½ 유도">
+
+1. 평형 분율은 $\partial G/\partial x = 0$에서 나옵니다.
+
+$$
+\ln\frac{1 - x}{x} = \frac{\Delta H - T\Delta S + \Gamma(1 - 2x)}{RT}
+$$
+
+2. $x = 1/2$이면 $\Gamma(1 - 2x) = 0$이므로 $T = \Delta H/\Delta S = T_{1/2}$에서 $x = 1/2$이 언제나 해입니다. 협동성은 전이 온도를 옮기지 않고 곡선의 모양을 바꿉니다(이 모형에서 $\Gamma$가 상수일 때).
+3. 그 해가 극소인지 보려면 2차 도함수를 봅니다.
+
+$$
+\frac{\partial^2 G}{\partial x^2} = -2\Gamma + \frac{RT}{x(1 - x)}
+$$
+
+4. $x = 1/2$에서 $x(1 - x) = 1/4$이므로 값은 $-2\Gamma + 4RT_{1/2}$입니다. $\Gamma > 2RT_{1/2}$이면 음수가 되어 $x = 1/2$은 극대이고, 양쪽에 극소 두 개가 생깁니다.
+5. 두 극소 사이에는 자유 에너지 장벽이 있어, 가열할 때는 저스핀 쪽 가지를, 냉각할 때는 고스핀 쪽 가지를 따라가다가 그 가지가 사라지는 온도에서 뛰어넘습니다. 이것이 열 히스테리시스(thermal hysteresis)입니다. 실제 고체의 히스테리시스는 결정 크기, 결함, 상전이 동역학에도 좌우되며, 평균장 모형은 그 폭을 정량적으로 예측하지 못하는 경우가 많습니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 위젯의 **두 상태 (형태 이성질체)** 모드는 축퇴도 1인 두 상태를 에너지 차만으로 나눕니다. 엔트로피가 없는 스핀 교차를 흉내 내는 셈입니다.
+
+1. 위젯은 **에너지 차 ΔE** 3.0 kcal/mol, **온도 T** 250 K에서 시작합니다. 모형의 $\Delta H$와 $T_{1/2}$와 같은 값입니다. 상태 2(고스핀 역할)의 백분율은 0.24 %로, 엔트로피를 넣은 모형의 50 %와 크게 다릅니다{/* src: 유도 — exp(−3.0/(1.98720e-3 × 250)) = 0.0024, src/lib/physics/boltzmann.ts (twoStateUpperFraction) */}.
+2. **온도 T**를 2000 K까지 올리세요. 상태 2의 백분율은 31.98 %에 그칩니다{/* src: 유도 — exp(−3.0/3.9744) = 0.4701, 0.4701/1.4701 = 0.3198 */}. 에너지만 다르고 축퇴도가 같으면 위쪽 상태는 어떤 온도에서도 50 %를 넘지 못합니다.
+3. **에너지 차 ΔE**를 0.0으로 내리면 온도와 상관없이 50 %가 됩니다. 반반을 넘어 고스핀이 우세해지려면 $\Delta S > 0$이 필요하다는 점을 이 세 단계로 확인할 수 있습니다.
+
+<BoltzmannPopulation client:visible initialMode="two" initialDE={3} initialT={250} />
+
+## 코드로 확인하기
+
+코드는 모형 값 $\Delta H$ = 3.0 kcal/mol, $\Delta S$ = 12.0 cal/(mol·K)로 $T_{1/2}$ = 250.0 K를 정하고, 이상 용액의 $\gamma_{\text{HS}}(T)$를 계산합니다. 200 K에서 0.1810, 300 K에서 0.7323입니다{/* src: python/expected/spin_crossover_model.txt */}. 이 값들은 특정 착물의 측정값이 아니라 크기 감각을 위한 모형 값입니다.
+
+(3)은 $\Delta H$의 오차가 $T_{1/2}$를 얼마나 옮기는지 계산합니다. $\delta T_{1/2} = \delta(\Delta H)/\Delta S$이므로 1 kcal/mol 오차가 83.3 K, 2 kcal/mol이 166.7 K를 옮깁니다{/* src: python/expected/spin_crossover_model.txt (T½ 166.7, 250.0, 333.3, 416.7); 1/0.012 = 83.3 유도 */}. [Fe(H₂O)₆]²⁺에서 정확한 교환 비율 $a_x$를 0.1 바꿀 때 에너지 차가 4.53 kcal/mol 달라졌는데{/* src: python/expected/spin_state_energetics_fe_aqua.txt (linear fit: per 0.10 of a_x 4.53 kcal/mol) */}, 같은 오차를 이 모형에 넣으면 $T_{1/2}$가 250.0 K에서 627.5 K로 옮겨 갑니다{/* src: python/expected/spin_crossover_model.txt (+4.53 행) */}.
+
+(4)는 슬리히터–드리카머 모형입니다. $2RT_{1/2}$는 0.994 kcal/mol입니다. $\Gamma$ = 0.8이면 전이 온도는 250 K 그대로이고 곡선만 가팔라져 240 K의 $\gamma_{\text{HS}}$가 0.437에서 0.254로 줄어듭니다. $\Gamma$ = 1.5이면 가열 때 264 K, 냉각 때 227 K에서 전이해 히스테리시스가 생깁니다{/* src: python/expected/spin_crossover_model.txt (Γ = 0.0, 0.8, 1.5 행) */}.
+
+<PyRunner client:visible code={scoCode} expected={scoExpected} title="스핀 교차의 고스핀 분율, 엔트로피, 협동성" />
+
+## 계산화학 실무에서는
+
+스핀 교차 후보 착물을 계산할 때는 두 스핀 상태의 구조를 각각 [[geometry-optimization|최적화]]하고 진동수를 구해 다음 값을 만듭니다.
+
+$$
+\Delta H(T) \approx \Delta E_{\text{el}}^{\text{adiabatic}} + \Delta\text{ZPE} + \Delta H_{\text{thermal}}(T)
+$$
+
+$\Delta E_{\text{el}}^{\text{adiabatic}}$는 각자의 최적 구조에서 잰 전자 에너지 차, 곧 단열 차입니다. 한 구조에서 잰 수직 차와 다릅니다. $\Delta S$는 진동 분배함수와 스핀 축퇴도에서 얻습니다. 이렇게 얻은 $\Delta H$와 $\Delta S$로 $T_{1/2}$를 추정하거나, 실험 $T_{1/2}$가 알려진 여러 착물에서 계산 $\Delta H$의 순서가 맞는지를 봅니다.
+
+다음 경우에 예측이 틀어집니다.
+
+- **범함수 의존성**: 열 스핀 교차가 관측되는 착물은 $\Delta H$가 $\Delta S \times T_{1/2}$ 규모, 모형 값으로는 수 kcal/mol입니다. [[xc-functionals|교환–상관 범함수]]의 HF 교환 비율만 바꿔도 에너지 차가 그보다 크게 움직이므로, 계산 $T_{1/2}$의 절댓값은 수백 K 틀릴 수 있습니다. 여러 범함수의 결과와 경향을 함께 보고합니다.
+- **수직 차를 단열 차로 쓰기**: 고스핀과 저스핀의 결합 길이가 다르므로 한 구조의 에너지 차는 $\Delta H$의 근사가 아닙니다.
+- **환경과 협동성**: 기체상 분자 하나의 계산에는 결정 속 분자 사이 상호작용, 반대 이온, 용매가 없습니다. 이들은 $T_{1/2}$를 옮기고, 협동성과 히스테리시스는 분자 하나의 계산으로 나오지 않습니다. 결정 전체를 다루는 [[periodic-dft|주기 경계 DFT]]나 [[solvation-models|용매화 모형]]으로 일부를 보완합니다.
+- **낮은 진동수 모드의 엔트로피**: 조화 근사는 수십 cm⁻¹ 모드의 엔트로피를 과대평가할 수 있어 $\Delta S$가 흔들립니다. 준-RRHO 같은 처방을 썼는지 밝힙니다.
+- **기준 방법의 한계**: CCSD(T)나 [[multireference-perturbation-theory|CASPT2]] 같은 기준 방법도 스핀 상태 에너지 차에서 수 kcal/mol 수준의 불확실성을 가질 수 있어, "기준값"과의 비교 자체를 조심스럽게 읽어야 합니다([[benchmarking]]).
+
+## 흔한 오해
+
+<Callout type="misconception" title="온도가 오르면 에너지가 높은 고스핀 상태가 열로 채워져 우세해진다">
+에너지만 다르고 상태 수가 같으면 위쪽 상태는 어떤 온도에서도 절반을 넘지 못합니다. 위젯의 두 상태 모드에서 2000 K로 올려도 31.98 %입니다. 고온에서 고스핀이 우세해지는 이유는 스핀 축퇴도와 낮은 진동수에서 오는 엔트로피 $T\Delta S$가 $\Delta H$를 넘기 때문입니다.
+</Callout>
+
+<Callout type="misconception" title="스핀 교차의 엔트로피는 스핀 다중도에서 나오는 R ln 5가 전부다">
+스핀 몫 $R\ln 5$는 3.198 cal/(mol·K)입니다. 금속–리간드 결합이 길어져 진동수가 낮아지는 효과가 이와 같은 크기이거나 더 클 수 있으며, 진동수가 0.8배가 되는 모형에서는 5.467 cal/(mol·K)였습니다{/* src: python/expected/spin_crossover_model.txt */}. 진동 몫을 빼면 $T_{1/2}$를 크게 잘못 잡습니다.
+</Callout>
+
+<Callout type="misconception" title="협동성이 크면 전이 온도가 높아진다">
+슬리히터–드리카머 모형에서 $x = 1/2$은 $\Gamma$와 상관없이 $T_{1/2} = \Delta H/\Delta S$에서 평형 조건을 만족합니다. $\Gamma$는 곡선을 가파르게 하고, $\Gamma > 2RT_{1/2}$이면 가열·냉각의 전이 온도를 $T_{1/2}$ 양쪽으로 벌려 히스테리시스를 만듭니다. 실제 물질에서 전이 온도를 옮기는 것은 결정 환경이 $\Delta H$와 $\Delta S$ 자체를 바꾸는 효과입니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="이상 용액 모형에서 ΔH = 3.6 kcal/mol, ΔS = 12 cal/(mol·K)인 착물의 전이 온도 T½는?"
+  options={['0.3 K', '43 K', '300 K', '3000 K']}
+  answer={2}
+  explanation="T½ = ΔH/ΔS = 3600 cal/mol ÷ 12 cal/(mol·K) = 300 K입니다. 0.3 K는 kcal과 cal의 단위를 맞추지 않은 값(3.6/12)이고, 43 K는 ΔH와 ΔS를 곱한 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="ΔS = 12 cal/(mol·K)로 같을 때, 계산한 ΔH가 실제보다 2 kcal/mol 크면 T½는 얼마나 틀리나요?"
+  options={['약 2 K', '약 24 K', '약 167 K', '약 600 K']}
+  answer={2}
+  explanation="δT½ = δ(ΔH)/ΔS = 2000/12 = 166.7 K입니다. 범함수 하나를 바꾸는 정도의 에너지 차 변화가 T½를 수백 K 옮길 수 있으므로, 계산 T½의 절댓값보다 여러 착물 사이의 경향을 보는 경우가 많습니다. 24 K는 2 × 12로 곱한 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="볼츠만 위젯의 두 상태 모드(축퇴도 1, ΔE = 3.0 kcal/mol)에서 온도를 아무리 올려도 상태 2가 50 %를 넘지 못합니다. 이 관찰에서 내릴 수 있는 결론은?"
+  options={[
+    '스핀 교차가 일어나려면 고스핀 쪽 엔트로피가 커야 한다(ΔS > 0)',
+    '2000 K보다 높은 온도에서는 상태 2가 우세해진다',
+    '에너지 차가 3 kcal/mol보다 크면 스핀 교차가 일어난다',
+    '위젯은 고체의 협동성을 넣지 않아 50 %를 넘지 못한다',
+  ]}
+  answer={0}
+  explanation="N₂/N₁ = exp(−ΔE/RT)는 ΔE > 0인 한 1보다 작아 분율이 1/2 아래에 머뭅니다. 고스핀이 우세해지려면 −TΔS가 ΔH를 넘어 ΔG < 0이 되어야 하므로 ΔS > 0이 필요합니다. 위젯에 협동성이 없는 것은 사실이지만, 협동성은 분율이 1/2을 넘는 온도가 어디인지를 바꿀 뿐이고 그 조건(ΔG < 0)이 엔트로피를 요구한다는 결론은 그대로입니다."
+/>
+
+<Quiz
+  client:visible
+  question="T½ = 250 K인 슬리히터–드리카머 모형에서 히스테리시스가 나타나는 상호작용 매개변수 Γ는? (R = 1.987 cal/(mol·K))"
+  options={['Γ > 0.50 kcal/mol', 'Γ > 0.99 kcal/mol', 'Γ > 1.99 kcal/mol', 'Γ > 0인 모든 값']}
+  answer={1}
+  explanation="x = 1/2에서 ∂²G/∂x² = −2Γ + 4RT½가 음수가 되는 조건은 Γ > 2RT½ = 2 × 1.987 × 250 cal/mol = 0.994 kcal/mol입니다. 그보다 작은 Γ = 0.8에서는 곡선이 가팔라지기만 하고(240 K에서 γ_HS 0.437 → 0.254), 1.5에서는 가열 264 K, 냉각 227 K로 갈립니다. 0.50은 RT½, 1.99는 4RT½입니다."
+/>

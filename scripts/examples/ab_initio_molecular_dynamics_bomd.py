@@ -17,7 +17,9 @@ System and method
     converged to conv_tol (energy change, Ha; PySCF sets the orbital-gradient threshold to
     sqrt(conv_tol)); then the analytic nuclear gradient of that (possibly unconverged) solution.
 Reported per run: E_tot = E_pot + kinetic energy; fluctuation = max - min of E_tot over the run;
-drift = slope of a least-squares line through E_tot(t), in micro-Ha per ps.
+drift = (mean E_tot over the last 50 fs) - (mean E_tot over the first 50 fs), in micro-Ha; averaging
+over windows removes the bounded oscillation of velocity Verlet and leaves the systematic change.
+If the SCF fails (trajectory blown up), the time of failure and the largest O-H length are printed.
 """
 import json
 import os
@@ -35,6 +37,7 @@ ROOT = Path(__file__).resolve().parents[2]
 AU_TIME_FS = nist.HBAR / nist.HARTREE2J * 1e15
 BOHR = nist.BOHR  # Angstrom per bohr
 T_TOTAL_FS = 200.0
+WINDOW_FS = 50.0  # drift = mean E_tot of the last 50 fs - mean E_tot of the first 50 fs
 
 
 def start_geometry():
@@ -76,7 +79,7 @@ def run(dt_fs, conv_tol, report=False):
     v = np.zeros_like(x)
     dt = dt_fs / AU_TIME_FS
     nstep = int(round(T_TOTAL_FS / dt_fs))
-    times, etot, rows = [], [], []
+    times, etot, rows, rmax = [], [], [], 0.0
     for step in range(nstep + 1):
         ekin = 0.5 * float(np.sum(m[:, None] * v * v))
         t = step * dt_fs
@@ -86,19 +89,24 @@ def run(dt_fs, conv_tol, report=False):
             r1 = np.linalg.norm(x[1] - x[0]) * BOHR
             r2 = np.linalg.norm(x[2] - x[0]) * BOHR
             rows.append((t, r1, r2, e_pot, ekin, e_pot + ekin))
+        rmax = max(rmax, np.linalg.norm(x[1] - x[0]) * BOHR, np.linalg.norm(x[2] - x[0]) * BOHR)
         if step == nstep:
             break
         a = f / m[:, None]
         x = x + v * dt + 0.5 * a * dt * dt          # velocity Verlet: positions
-        e_pot, f_new, _ = model.energy_force(x)
+        try:
+            e_pot, f_new, _ = model.energy_force(x)
+        except RuntimeError:
+            return {"failed": (step + 1) * dt_fs, "rmax": rmax, "nstep": nstep}
         v = v + 0.5 * (a + f_new / m[:, None]) * dt  # velocity Verlet: velocities
         f = f_new
-    etot = np.array(etot)
-    slope = np.polyfit(np.array(times) / 1000.0, etot, 1)[0]  # Ha per ps
+    etot, times = np.array(etot), np.array(times)
+    first = etot[times <= WINDOW_FS].mean()
+    last = etot[times >= T_TOTAL_FS - WINDOW_FS].mean()
     return {
         "nstep": nstep,
         "fluct": float(etot.max() - etot.min()),
-        "drift": float(slope),
+        "drift": float(last - first),
         "cycles": float(np.mean(model.cycles[1:])),
         "rows": rows,
     }
@@ -120,17 +128,23 @@ def main():
     print()
 
     print("A. time step (SCF conv_tol = 1e-10 Ha)")
-    print(f"{'dt/fs':>6} {'steps':>6} {'E_tot max-min/uHa':>18} {'drift/(uHa/ps)':>15} {'SCF cycles/step':>16}")
-    for dt in [0.25, 0.5, 1.0, 2.0]:
-        r = ref if dt == 0.25 else run(dt, 1e-10)
-        print(f"{dt:6.2f} {r['nstep']:6d} {r['fluct'] * 1e6:18.2f} {r['drift'] * 1e6:15.2f} {r['cycles']:16.1f}")
+    print(f"{'dt/fs':>6} {'steps':>6} {'E_tot max-min/uHa':>18} {'drift/uHa':>10} {'SCF cycles/step':>16}")
+    done = {0.25: ref}
+    for dt in [0.25, 0.5, 1.0, 1.5, 2.0]:
+        r = done[dt] if dt in done else run(dt, 1e-10)
+        done[dt] = r
+        if "failed" in r:
+            print(f"{dt:6.2f} {r['nstep']:6d}   blew up: SCF failed at t = {r['failed']:.1f} fs, "
+                  f"largest r(O-H) before that = {r['rmax']:.2f} A")
+            continue
+        print(f"{dt:6.2f} {r['nstep']:6d} {r['fluct'] * 1e6:18.2f} {r['drift'] * 1e6:10.2f} {r['cycles']:16.1f}")
     print()
 
     print("B. SCF convergence threshold (dt = 0.5 fs, SCF started from the previous density)")
-    print(f"{'conv_tol/Ha':>11} {'E_tot max-min/uHa':>18} {'drift/(uHa/ps)':>15} {'SCF cycles/step':>16}")
+    print(f"{'conv_tol/Ha':>11} {'E_tot max-min/uHa':>18} {'drift/uHa':>10} {'SCF cycles/step':>16}")
     for tol in [1e-10, 1e-6, 1e-4, 1e-3]:
-        r = run(0.5, tol)
-        print(f"{tol:11.0e} {r['fluct'] * 1e6:18.2f} {r['drift'] * 1e6:15.2f} {r['cycles']:16.1f}")
+        r = done[0.5] if tol == 1e-10 else run(0.5, tol)
+        print(f"{tol:11.0e} {r['fluct'] * 1e6:18.2f} {r['drift'] * 1e6:10.2f} {r['cycles']:16.1f}")
 
 
 if __name__ == "__main__":
