@@ -66,7 +66,7 @@ for name, run in runs.items():
 
 - **프로그램은 기저의 종류로 크게 나뉩니다.** 분자 계산은 대개 원자 중심의 가우스 기저를, 고체 계산은 평면파 기저를 씁니다.
 - **기본값은 프로그램과 버전마다 다릅니다.** 입력에 적지 않은 설정도 결과의 일부입니다.
-- **총에너지는 설정에 민감하고, 같은 설정끼리의 에너지 차는 덜 민감한 경우가 많습니다.** 그래도 비교하는 계산은 같은 설정으로 합니다.
+- **설정이 바꾼 총에너지가 에너지 차에서 얼마나 상쇄되는지는 설정마다 다릅니다.** 크게 상쇄되는 설정도 있고 거의 상쇄되지 않는 설정도 있으므로, 비교하는 계산은 같은 설정으로 합니다.
 
 ## 수식으로 보기
 
@@ -75,7 +75,7 @@ for name, run in runs.items():
 | 기저 | 계 | 예 |
 |---|---|---|
 | 가우스형 [[basis-sets]] | 분자, 클러스터 | Gaussian, ORCA, Q-Chem, Psi4, PySCF, NWChem |
-| 평면파([[plane-wave-basis]]) + 유사 퍼텐셜 | 주기적 고체, 표면 | VASP, Quantum ESPRESSO |
+| 평면파([[plane-wave-basis]]) + 의사퍼텐셜 | 주기적 고체, 표면 | VASP, Quantum ESPRESSO |
 | 가우스 + 평면파 혼합 | 큰 주기계, 분자동역학 | CP2K |
 
 배포 방식도 다릅니다. Gaussian, Q-Chem, VASP는 상용 라이선스로, ORCA는 학술 사용자에게 무료로 배포되고, PySCF(Apache 2.0), Psi4, NWChem, Quantum ESPRESSO, CP2K는 오픈 소스입니다{/* src: PySCF 라이선스는 설치된 소스 파일 머리말(Apache License 2.0); 나머지는 배포 형태의 일반적 구분만 적음 */}. 라이선스 조건은 버전에 따라 바뀔 수 있으니 사용 전에 각 프로그램의 문서를 확인합니다.
@@ -91,7 +91,7 @@ for name, run in runs.items():
 
 ### 같은 이름, 다른 숫자
 
-B3LYP의 교환–상관 에너지는 PySCF 소스에 다음 조합으로 적혀 있습니다{/* src: pyscf/dft/libxc.py, B3LYP5 = '.2*HF + .08*SLATER + .72*B88, .81*LYP + .19*VWN' */}.
+B3LYP의 교환–상관 에너지는 PySCF 소스의 B3LYP5 정의로 보면 다음과 같습니다. B3LYP5는 B3LYP와 계수가 같고 VWN 항의 형태만 다릅니다{/* src: pyscf/dft/libxc.py, B3LYP5 = '.2*HF + .08*SLATER + .72*B88, .81*LYP + .19*VWN' */}.
 
 $$
 \begin{aligned}
@@ -110,13 +110,13 @@ $$
 1. 직교 가우스 d 껍질은 $x^2, y^2, z^2, xy, xz, yz$에 $e^{-\alpha r^2}$을 곱한 여섯 함수입니다.
 2. 이 중 $x^2 + y^2 + z^2 = r^2$인 조합은 방향이 없는 $r^2e^{-\alpha r^2}$, 곧 s형 함수입니다.
 3. 나머지 다섯 조합($xy, xz, yz, x^2-y^2, 2z^2-x^2-y^2$)이 구면 조화 함수에 대응하는 진짜 d 함수입니다.
-4. 그래서 직교 d를 쓰면 원자마다 s형 함수가 하나씩 더 들어간 다른 기저 집합이 됩니다. 물의 6-31G(d)는 18개에서 19개가 됩니다{/* src: python/expected/quantum_chemistry_software_defaults.txt (nbf 18 / 19) */}. 이 함수는 에너지를 낮추고 에너지 차에도 영향을 줍니다.
+4. 그래서 직교 d를 쓰면 d 껍질마다 s형 함수가 하나씩 더 들어간 다른 기저 집합이 됩니다. 물의 6-31G(d)는 산소에만 d 껍질이 하나 있고 수소에는 d가 없어 18개에서 19개가 됩니다{/* src: python/expected/quantum_chemistry_software_defaults.txt (nbf 18 / 19) */}. 이 함수는 에너지를 낮추고 에너지 차에도 영향을 줍니다.
 
 </Deeper>
 
 ## 직접 해 보기
 
-아래 코드는 계산 기록 두 개를 항목별로 비교해, 이름이 같은 두 계산에서 무엇이 달랐는지와 숫자가 얼마나 바뀌었는지 출력합니다. 에너지는 아래 PySCF 계산의 실제 출력입니다. **실행**을 누르고 세 비교를 보세요. 직교 d로 바꾸면 총에너지가 1.206 kcal/mol 내려가고 에너지 차가 0.401 kcal/mol 바뀝니다. VWN5 형태로 바꾸면 총에너지는 23.305 kcal/mol 올라가지만 에너지 차는 0.004 kcal/mol만 바뀝니다{/* src: python/expected/quantum_chemistry_software_record.txt */}. 주석대로 밀도 맞춤 계산을 추가해 보세요.
+아래 코드는 계산 기록 두 개를 항목별로 비교해, 이름이 같은 두 계산에서 무엇이 달랐는지와 숫자가 얼마나 바뀌었는지 출력합니다. 에너지는 아래 PySCF 계산의 실제 출력입니다. **실행**을 누르고 세 비교를 보세요. 직교 d로 바꾸면 총에너지가 1.206 kcal/mol 내려가고 에너지 차가 0.401 kcal/mol 바뀝니다. VWN5 형태로 바꾸면 총에너지는 23.305 kcal/mol 올라가지만 에너지 차는 0.004 kcal/mol만 바뀝니다{/* src: python/expected/quantum_chemistry_software_record.txt */}. 반대로 격자를 level 1로 낮추면 총에너지는 0.010 kcal/mol만 바뀌는데 에너지 차는 −0.021 kcal/mol로 더 크게 바뀝니다{/* src: python/expected/quantum_chemistry_software_record.txt */}. 상쇄의 정도는 설정마다 다릅니다. 주석대로 밀도 맞춤 계산을 추가해 보세요.
 
 <PyRunner client:visible code={recordCode} expected={recordExpected} title="계산 기록 비교: 같은 이름, 다른 설정" />
 
@@ -142,7 +142,7 @@ PySCF 2.15.1, libxc 7.1.2; H2O at public/data/xyz/h2o.xyz, charge 0, singlet
 
 {/* src: python/expected/quantum_chemistry_software_defaults.txt (grids.level=5 행과 E(RHF) 줄 생략) */}
 
-VWN 형태의 차이는 총에너지를 37139.19 µHa 옮기지만 두 구조에 거의 같은 양을 더해 에너지 차는 0.00445 kcal/mol만 바뀝니다. 직교 d는 함수 자체가 늘어난 다른 기저라 에너지 차도 0.40116 kcal/mol 바뀝니다. 코어를 얼리면 MP2 상관 에너지가 1.619 mHa(1.016 kcal/mol) 작아집니다{/* src: python/expected/quantum_chemistry_software_defaults.txt; 1.619 mHa × 627.509 = 1.016 kcal/mol */}.
+VWN 형태의 차이는 총에너지를 37139.19 µHa 옮기지만 두 구조에 거의 같은 양을 더해 에너지 차는 0.00445 kcal/mol만 바뀝니다. 직교 d는 함수 자체가 늘어난 다른 기저라 에너지 차도 0.40116 kcal/mol 바뀝니다. 코어를 얼리면 MP2 상관 에너지의 크기가 1.619 mHa(1.016 kcal/mol) 줄어듭니다(덜 음수){/* src: python/expected/quantum_chemistry_software_defaults.txt; 1.619 mHa × 627.509 = 1.016 kcal/mol */}.
 
 ## 계산화학 실무에서는
 
@@ -172,8 +172,8 @@ HF와 콘–샴 DFT의 SCF 에너지는 변분적이어서 오비탈의 작은 �
 <Quiz
   client:visible
   question="물의 B3LYP/6-31G(d)에서 구면 d(18개 함수)를 직교 d(19개)로 바꾸었더니 총에너지가 1922.17 µHa 내려갔습니다. kcal/mol로는? (1 Ha = 627.5095 kcal/mol)"
-  options={['0.193 kcal/mol', '1.206 kcal/mol', '12.06 kcal/mol', '0.0019 kcal/mol']}
-  answer={1}
+  options={['0.193 kcal/mol', '12.06 kcal/mol', '0.0019 kcal/mol', '1.206 kcal/mol']}
+  answer={3}
   explanation="1922.17 µHa = 1.92217×10⁻³ Ha이고 × 627.5095 = 1.206 kcal/mol입니다. 0.0019는 Ha 단위 값을 그대로 쓴 것이고, 0.193과 12.06은 자릿수를 잘못 옮긴 값입니다."
 />
 
@@ -181,12 +181,12 @@ HF와 콘–샴 DFT의 SCF 에너지는 변분적이어서 오비탈의 작은 �
   client:visible
   question="PySCF 2.15.1에서 xc='b3lyp'와 xc='b3lyp5'의 에너지가 37 mHa 다릅니다. 이 차이의 원인은?"
   options={[
-    'HF 교환 비율이 다르기 때문',
     'B3LYP 안의 VWN 상관 항의 형태가 다르기 때문',
+    'HF 교환 비율이 다르기 때문',
     '적분 격자가 다르기 때문',
     '기저 집합이 다르기 때문',
   ]}
-  answer={1}
+  answer={0}
   explanation="두 키워드는 HF 교환 0.20을 포함한 계수가 같고, 0.19가 곱해지는 VWN 상관 항의 형태만 다릅니다. 격자와 기저는 같게 두고 계산했습니다. 이 차이는 두 구조의 에너지 차에서는 0.004 kcal/mol로 거의 상쇄됩니다."
 />
 
@@ -195,11 +195,11 @@ HF와 콘–샴 DFT의 SCF 에너지는 변분적이어서 오비탈의 작은 �
   question="출력 표에서 총에너지를 가장 크게 옮긴 설정과, 굽은·선형 구조의 에너지 차를 가장 크게 옮긴 설정은?"
   options={[
     '둘 다 VWN5 형태',
-    '총에너지는 VWN5 형태, 에너지 차는 직교 d 함수',
     '총에너지는 격자 level 1, 에너지 차는 밀도 맞춤',
+    '총에너지는 VWN5 형태, 에너지 차는 직교 d 함수',
     '둘 다 직교 d 함수',
   ]}
-  answer={1}
+  answer={2}
   explanation="VWN5 형태는 총에너지를 37139.19 µHa 옮기지만 에너지 차는 0.00445 kcal/mol만 바꿉니다. 직교 d는 총에너지 −1922.17 µHa, 에너지 차 0.40116 kcal/mol로 에너지 차를 가장 크게 바꿉니다. 함수가 늘어난 다른 기저이기 때문입니다."
 />
 
