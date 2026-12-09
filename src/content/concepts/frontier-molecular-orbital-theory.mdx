@@ -1,0 +1,235 @@
+---
+title: 프런티어 분자 오비탈 이론
+titleEn: Frontier molecular orbital theory
+aliases: [FMO, FMO 이론, 프런티어 오비탈 이론, 경계 오비탈 이론, frontier orbital theory, FMO theory]
+level: 2
+tracks: [organic]
+summary: 최고 점유 오비탈과 최저 비점유 오비탈의 상호작용으로 반응성과 선택성을 설명한다.
+prerequisites: [huckel-theory, reaction-mechanism-basics]
+related: [perturbation-theory, aromaticity, molecular-symmetry]
+applications: [selectivity-prediction]
+contrasts: [population-analysis]
+estimatedMinutes: 40
+references:
+  - text: "I. Fleming, Molecular Orbitals and Organic Chemical Reactions (프런티어 오비탈, 고리화 첨가와 오비탈 대칭, 전하 조절과 오비탈 조절)"
+  - text: "K. Fukui, T. Yonezawa, H. Shingu, Journal of Chemical Physics 20, 722 (1952) (프런티어 전자로 본 방향족 탄화수소의 반응성)"
+  - text: "R. B. Woodward, R. Hoffmann, Angewandte Chemie International Edition in English 8, 781 (1969) (오비탈 대칭 보존)"
+  - text: "G. Klopman, Journal of the American Chemical Society 90, 223 (1968) (전하 조절 반응과 프런티어 조절 반응)"
+  - text: "에틸렌·부타디엔의 RHF/STO-3G 분자 오비탈: 이 사이트의 public/data/mo_index.json(scripts/gen_mo_cubes.py), 휘켈 섭동 계산 python/expected/frontier_molecular_orbital_theory_huckel.txt"
+status: published
+reviewed: false
+---
+
+import MOViewer from '../../components/viz/MOViewer';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import fmoExpected from '../../../python/expected/frontier_molecular_orbital_theory_huckel.txt?raw';
+
+export const fmoCode = `import numpy as np
+
+# 휘켈 모형, 에너지 단위 |β| (α = 0, β = −1). 음수일수록 안정합니다.
+def chain(n):
+    H = np.zeros((n, n))
+    for i in range(n - 1):
+        H[i, i + 1] = H[i + 1, i] = -1.0
+    return H
+
+def mos(H):
+    e, c = np.linalg.eigh(H)
+    return e, c * np.sign(c[0])            # 첫 원자 계수가 양수가 되게 부호를 고정합니다
+
+def z(x):
+    return round(x, 6) + 0.0               # −0.000000 을 0 으로
+
+def pi_energy(H):
+    e = np.linalg.eigvalsh(H)
+    return 2 * e[: len(e) // 2].sum()      # 원자마다 π 전자 1개, 아래 준위부터 2개씩
+
+def cycloaddition(nA, nB, bonds, k):
+    # bonds: (A의 원자, B의 원자, 부호). 새 결합의 공명 적분 = 부호 × k × β
+    eA, cA = mos(chain(nA))
+    eB, cB = mos(chain(nB))
+    V = np.zeros((nA, nB))
+    for i, j, s in bonds:
+        V[i, j] = -s * k
+    W = cA.T @ V @ cB                       # A의 MO p 와 B의 MO q 사이 상호작용
+    hA, hB = nA // 2 - 1, nB // 2 - 1       # HOMO 번호 (LUMO 는 +1)
+    fmo = (-2 * W[hA, hB + 1] ** 2 / (eB[hB + 1] - eA[hA])
+           - 2 * W[hA + 1, hB] ** 2 / (eA[hA + 1] - eB[hB]))
+    full = 0.0                               # 점유–비점유 쌍을 전부 더한 2차 섭동
+    for p in range(nA):
+        for q in range(nB):
+            if (p <= hA) != (q <= hB):
+                full -= 2 * W[p, q] ** 2 / abs(eA[p] - eB[q])
+    H = np.zeros((nA + nB, nA + nB))
+    H[:nA, :nA], H[nA:, nA:] = chain(nA), chain(nB)
+    E0 = pi_energy(H)
+    H[:nA, nA:], H[nA:, :nA] = V, V.T
+    return W[hA, hB + 1], W[hA + 1, hB], fmo, full, pi_energy(H) - E0
+
+for n, name in ((4, "부타디엔"), (2, "에틸렌")):
+    e, c = mos(chain(n))
+    h = n // 2 - 1
+    print(f"{name} HOMO {e[h]:+.3f} {np.round(c[:, h], 4)}  LUMO {e[h + 1]:+.3f} {np.round(c[:, h + 1], 4)}")
+print()
+cases = {"[4+2] 부타디엔 C1·C4 + 에틸렌": (4, 2, [(0, 0, 1), (3, 1, 1)]),
+         "[2+2] 에틸렌 + 에틸렌": (2, 2, [(0, 0, 1), (1, 1, 1)])}
+for name, (nA, nB, bonds) in cases.items():
+    print(name, "(같은 면에서 두 결합)")
+    for k in (0.1, 0.2, 0.3):
+        w1, w2, fmo, full, exact = cycloaddition(nA, nB, bonds, k)
+        print(f"  k = {k}: 행렬 원소 {z(w1):+.4f}, {z(w2):+.4f}  FMO {z(fmo):+.5f}  "
+              f"2차 전체 {z(full):+.5f}  정확 {z(exact):+.5f}")
+
+# 바꿔 보기
+#   한 결합의 부호를 -1 로 바꾸면(예: (1, 1, -1)) 한쪽 π 계의 반대 면에서 결합하는 배치를 흉내 냅니다.
+#   [2+2]와 [4+2]에서 FMO 값이 각각 어떻게 바뀌나요?
+#   k 를 0.5 로 키우면 2차 섭동과 정확한 값의 차이는 어떻게 변하나요?
+`;
+
+## 왜 중요한가
+
+프런티어 분자 오비탈 이론(frontier molecular orbital theory, FMO)은 두 분자가 만날 때 생기는 수많은 오비탈 상호작용 가운데 한 분자의 최고 점유 분자 오비탈(HOMO)과 다른 분자의 최저 비점유 분자 오비탈(LUMO) 사이의 상호작용만 골라 반응성과 선택성을 읽는 방법입니다. [[huckel-theory|휘켈 이론]]의 오비탈 계수와 에너지만으로 친핵체가 어디를 공격할지, 고리화 첨가가 열로 일어날지를 가늠하게 해 줍니다. 계산화학에서는 DFT나 HF로 얻은 오비탈을 해석하는 언어로 쓰입니다.
+
+## 직관으로 이해하기
+
+두 분자가 다가오면 모든 오비탈 쌍이 조금씩 섞입니다. 섞임의 효과는 두 가지 조건에서 큽니다. 두 오비탈의 에너지가 가까워야 하고, 새 결합이 생길 원자에서 두 오비탈의 겹침이 커야 합니다.
+
+- **채워진 오비탈끼리** 섞이면 하나는 내려가고 하나는 올라가며, 전자 네 개가 둘 다 채우므로 얻는 것이 없습니다. 실제로는 겹침 때문에 반발이 남습니다.
+- **채워진 오비탈과 빈 오비탈**이 섞이면 전자 두 개가 내려간 쪽에만 들어가 안정해집니다.
+- 채워진 것 중 가장 높은 HOMO와 빈 것 중 가장 낮은 LUMO가 에너지 차가 가장 작은 쌍입니다. 그래서 이 한 쌍이 상호작용의 큰 몫을 차지하는 경우가 많습니다.
+
+[[reaction-mechanism-basics|굽은 화살표]]의 언어로 옮기면 친핵체(nucleophile)는 HOMO의 전자를 내주는 쪽이고, 친전자체(electrophile)는 LUMO로 받는 쪽입니다. HOMO가 높을수록 좋은 전자 주개, LUMO가 낮을수록 좋은 전자 받개로 읽고, 계수가 큰 원자가 공격받는 자리입니다.
+
+## 수식으로 보기
+
+분자 A의 점유 오비탈 $r$과 분자 B의 비점유 오비탈 $s$가 새 결합 원자 쌍 $(a,b)$에서 공명 적분 $\beta_{ab}$로 상호작용하면, [[perturbation-theory|2차 섭동]]의 안정화 에너지는 다음과 같습니다(겹침과 전하 항을 무시한 휘켈 수준).
+
+$$
+\Delta E^{(2)} = \sum_{r}^{\text{occ}}\sum_{s}^{\text{unocc}} \frac{2\left(\sum_{ab} c_{ra}\,c_{sb}\,\beta_{ab}\right)^2}{E_r - E_s} \;+\; (\mathrm{A}\leftrightarrow\mathrm{B})
+$$
+
+- $c_{ra}$: 오비탈 $r$의 원자 $a$ 계수. 분자는 2: 오비탈마다 전자 두 개.
+- $E_r - E_s$가 음수이므로 $\Delta E^{(2)}$는 음수(안정화)입니다.
+- 분모가 가장 작은 HOMO–LUMO 항만 남긴 것이 FMO 근사입니다.
+
+분자의 합 $\sum_{ab} c_{ra}c_{sb}\beta_{ab}$에서 두 결합의 기여가 서로 지우면 그 쌍은 분모와 무관하게 0입니다. 이것이 고리화 첨가(cycloaddition)의 오비탈 대칭(orbital symmetry) 조건입니다. 같은 면에서 두 결합을 만드는 열 반응에서 부타디엔 HOMO는 양 끝 계수의 부호가 반대이고 에틸렌 LUMO도 반대라 두 기여가 더해집니다(허용). 에틸렌 두 개의 [2+2]에서는 HOMO 양 끝이 같은 부호, LUMO가 반대 부호라 기여가 지워집니다(금지). 우드워드–호프만(Woodward–Hoffmann) 규칙은 오비탈 대칭 보존으로 같은 결론을 얻고, FMO는 그것을 HOMO–LUMO 한 쌍으로 읽는 지름길입니다. 빛으로 들뜬 상태에서는 전자 하나가 LUMO로 올라가 새 HOMO가 되므로 두 반응의 허용·금지가 뒤바뀝니다. 자세한 분류는 [[pericyclic-reaction]]에서 다룹니다.
+
+<Deeper level={2} title="두 준위 섞임에서 2차 안정화 식까지">
+
+1. 에너지 $E_1 < E_2$인 두 오비탈이 행렬 원소 $W$로 섞이면 2×2 행렬의 고유값은 다음과 같습니다.
+
+$$
+E_\pm = \frac{E_1+E_2}{2} \pm \sqrt{\left(\frac{E_2-E_1}{2}\right)^2 + W^2}
+$$
+
+2. $\lvert W\rvert$가 간격보다 작으면 아래 준위는 $E_1 - W^2/(E_2-E_1)$로 내려가고 위 준위는 같은 양만큼 올라갑니다.
+3. 아래 준위에만 전자 두 개가 있으면 안정화는 $2W^2/(E_2-E_1)$입니다. 두 준위가 모두 차 있으면 내려간 양과 올라간 양이 지워집니다.
+4. $W$를 두 MO의 계수로 펼치면 $W = \sum_{ab} c_{ra}c_{sb}\beta_{ab}$이고, 점유–비점유 쌍을 모두 더하면 위 식이 됩니다.
+
+</Deeper>
+
+<Deeper level={3} title="클롭만–살렘 식의 나머지 항">
+
+겹침과 전하를 넣은 전개에는 세 항이 있습니다. 채워진 오비탈 사이의 겹침에서 오는 1차 반발 항, 원자 전하 사이의 쿨롱 항 $-Q_aQ_b/(\varepsilon R_{ab})$, 그리고 위의 2차 항입니다. FMO는 셋째 항의 한 쌍만 씁니다. 쿨롱 항이 크면 반응 위치는 오비탈 계수가 아니라 전하가 정하며, 이를 전하 조절(charge control) 반응이라 합니다. 계수로 정해지는 경우는 오비탈 조절(orbital control)입니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+RHF/STO-3G로 계산한 실제 오비탈에서 위의 대칭 조건을 확인합니다. 위젯의 부타디엔은 s-trans 형태라 디엘스–알더 반응의 s-cis와 모양이 다르지만, 양 끝 계수의 부호 관계는 마디 수로 정해지므로 같습니다.
+
+1. 처음 화면은 부타디엔 **π2 (HOMO) · −0.2615 Ha**입니다{/* src: public/data/mo_index.json (butadiene π2 HOMO −0.26145045) */}. 가운데 C–C 사이에 마디가 있어 양 끝 로브의 색이 서로 반대입니다.
+2. **오비탈** 메뉴에서 π3 (LUMO) · 0.2450 Ha를 고르세요{/* src: public/data/mo_index.json (butadiene π3 LUMO 0.24502593) */}. 양 끝의 색이 같아집니다.
+3. **분자**를 에틸렌으로 바꾸면 HOMO π1 · −0.3230 Ha가 나옵니다. π2 (LUMO) · 0.3175 Ha는 두 탄소의 색이 반대입니다{/* src: public/data/mo_index.json (ethylene π1 −0.32304104, π2 0.31749873) */}.
+
+부타디엔 HOMO에서 에틸렌 LUMO까지 간격은 0.5789 Ha, 에틸렌 HOMO에서 부타디엔 LUMO까지는 0.5681 Ha입니다{/* src: 유도 — 0.31749873 + 0.26145045 = 0.57894918, 0.24502593 + 0.32304104 = 0.56806697 (public/data/mo_index.json) */}. 이 치환기 없는 짝에서는 두 방향의 간격이 비슷해 한쪽만 고를 수 없습니다.
+
+<MOViewer
+  client:visible
+  molecule="butadiene"
+  orbital="HOMO"
+  molecules={['butadiene', 'ethylene']}
+  question="부타디엔 HOMO와 에틸렌 LUMO에서 양 끝 원자의 색(위상) 관계가 같은가요? 에틸렌 HOMO와는 어떤가요?"
+/>
+
+## 코드로 확인하기
+
+휘켈 모형에서 부타디엔의 C1·C4와 에틸렌을 공명 적분 $k\beta$로 잇고, FMO 두 쌍만의 2차 섭동, 모든 점유–비점유 쌍의 2차 섭동, 6×6 행렬을 다시 푼 정확한 π 에너지 변화를 비교합니다. $k$ = 0.1에서 [4+2]는 FMO −0.01789, 정확 −0.01785 $\lvert\beta\rvert$입니다{/* src: python/expected/frontier_molecular_orbital_theory_huckel.txt */}. 이 예에서는 다른 쌍이 대칭으로 0이라 FMO와 2차 전체가 같습니다. [2+2]는 행렬 원소부터 0이고 정확한 값도 0입니다. 주석대로 결합 하나의 부호를 바꿔 보세요.
+
+<PyRunner client:visible code={fmoCode} expected={fmoExpected} title="고리화 첨가의 FMO 섭동 (휘켈 모형)" />
+
+## 계산화학 실무에서는
+
+DFT나 HF 계산 뒤 HOMO·LUMO의 모양과 에너지를 보고 반응 위치와 전자 주개·받개를 가늠하는 데 씁니다. 치환기가 LUMO를 낮춘 친전자체와 HOMO를 높인 친핵체의 짝처럼 간격이 한쪽으로 벌어진 경우에 판단이 쉽습니다. 정량 결론은 [[transition-state|전이상태]] 계산으로 확인합니다.
+
+- **전하 조절 반응**: 작은 이온이나 전하가 큰 원자가 관여하면 쿨롱 항이 커서 오비탈 계수로 고른 위치가 틀릴 수 있습니다. 전하 분포는 [[population-analysis]]로 따로 봅니다.
+- **입체 효과**: FMO는 겹침과 에너지만 보므로 큰 치환기가 막는 자리나 변형 에너지를 담지 못합니다. 장벽을 변형과 상호작용으로 나누는 분석은 [[distortion-interaction-analysis]]에서 다룹니다.
+- **오비탈 에너지의 뜻**: HF의 비점유 오비탈 에너지는 기저 집합에 민감하고, DFT의 HOMO–LUMO 간격은 범함수에 따라 다릅니다. 같은 수준에서 계산한 분자끼리만 비교합니다.
+- **반응 초기의 그림**: 섭동은 상호작용이 작은 출발점 근처에서 성립합니다. 위 코드에서도 $k$가 커질수록 FMO와 정확한 값이 벌어집니다.
+- **가까운 다른 오비탈**: HOMO−1이 HOMO와 에너지가 가까우면 그 오비탈도 함께 봐야 합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="HOMO–LUMO 간격이 작은 짝이 언제나 더 빨리 반응한다">
+간격은 2차 항의 분모 하나일 뿐입니다. 분자의 겹침 합이 대칭으로 0이면 간격이 작아도 기여가 없고, 쿨롱 항·입체 반발·변형 에너지가 장벽을 바꿉니다. FMO는 비슷한 반응끼리의 경향을 비교하는 도구로 씁니다.
+</Callout>
+
+<Callout type="misconception" title="열 [2+2] 고리화 첨가가 금지인 것은 에틸렌이 너무 안정하기 때문이다">
+위 코드에서 같은 면의 두 결합은 에틸렌 HOMO와 LUMO 사이의 행렬 원소를 정확히 0으로 만듭니다. 에너지 간격이 아니라 위상의 부호가 만든 결과입니다. 한 결합의 부호를 바꾸는 배치에서는 행렬 원소가 0이 아니게 됩니다.
+</Callout>
+
+<Callout type="misconception" title="계산 프로그램이 출력한 HOMO 모양이 곧 반응 위치다">
+정준 오비탈은 퍼져 있고, 거의 축퇴된 오비탈 둘이 임의로 섞여 출력될 수 있습니다. 계수를 원자별로 비교하고, 전하와 입체 요인을 함께 보고, 필요하면 전이상태를 직접 찾습니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="에틸렌 두 개가 같은 면에서 두 결합을 만드는 열 [2+2]에서 HOMO(A)–LUMO(B) 행렬 원소가 0이 되는 까닭은?"
+  options={[
+    '두 오비탈의 에너지 차가 너무 커서',
+    'HOMO는 양 끝 부호가 같고 LUMO는 반대라 두 결합의 기여가 지워져서',
+    '에틸렌에는 LUMO가 없어서',
+    '공명 적분 β가 양수라서',
+  ]}
+  answer={1}
+  explanation="W = Σ c(HOMO)·c(LUMO)·β에서 HOMO 계수 (0.7071, 0.7071)과 LUMO 계수 (0.7071, −0.7071)의 곱이 +0.5와 −0.5로 지워집니다. 에너지 간격 2|β|는 분모일 뿐 W를 0으로 만들지 않습니다. β는 음수입니다."
+/>
+
+<Quiz
+  client:visible
+  question="두 준위 E₁ < E₂가 W로 섞이고 아래 준위에만 전자 두 개가 있습니다. 간격이 1.618|β|, W가 0.0851|β|일 때 2차 안정화는?"
+  options={['0.0045|β|', '0.0089|β|', '0.0526|β|', '0.1052|β|']}
+  answer={1}
+  explanation="2W²/(E₂ − E₁) = 2 × 0.00724 / 1.618 = 0.00895|β|입니다. 0.0045는 전자 하나만 셌을 때, 0.0526은 W²으로 제곱하지 않고 W/1.618을 쓴 값입니다. 코드의 [4+2] k = 0.1 FMO 값 0.01789는 이런 쌍 두 개의 합입니다."
+/>
+
+<Quiz
+  client:visible
+  question="한 반응에서 친핵체의 원자별 HOMO 계수는 C가 크고, 원자 전하는 O가 훨씬 음수입니다. 작은 양이온 친전자체가 O를 공격했다면 어떻게 해석하나요?"
+  options={[
+    'FMO 계산이 틀렸으므로 오비탈을 다시 계산한다',
+    '오비탈 조절 반응이다',
+    '쿨롱 항이 큰 전하 조절 반응으로 해석된다',
+    'HOMO–LUMO 간격이 0이 되었다',
+  ]}
+  answer={2}
+  explanation="클롭만 식의 쿨롱 항이 2차 오비탈 항보다 크면 전하가 반응 위치를 정합니다. 계수가 큰 C를 고르는 것은 오비탈 조절일 때입니다. 오비탈 계산 자체가 틀린 것이 아니라 FMO가 버린 항이 중요한 경우입니다."
+/>
+
+<Quiz
+  client:visible
+  question="실습 출력에서 k가 0.1, 0.2, 0.3으로 커질 때 [4+2]의 FMO 값과 정확한 값의 차이는 어떻게 되나요?"
+  options={[
+    '0.00004, 0.00056, 0.00280 |β|로 커진다',
+    '항상 0이다',
+    '점점 작아진다',
+    'FMO 값이 정확한 값보다 항상 작은 안정화를 준다',
+  ]}
+  answer={0}
+  explanation="−0.01789와 −0.01785, −0.07155와 −0.07099, −0.16100과 −0.15820의 차가 0.00004, 0.00056, 0.00280입니다. 섭동 전개는 상호작용이 작을 때 성립하므로 k가 커질수록 높은 차수 항이 커집니다. 이 범위에서 FMO는 정확한 값보다 조금 큰 안정화를 줍니다."
+/>
