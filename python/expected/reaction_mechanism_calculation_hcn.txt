@@ -1,0 +1,14 @@
+HCN -> HNC, RHF/6-31G(d), PySCF 2.15.1; structures from public/data/hcn_isomerization.json; T = 298.15 K, 1 atm; water = IEF-PCM single points
+[HCN] E = -92.87453891 Ha  max|g| = 9.2e-06 Ha/bohr  imaginary = 0  freq/cm-1: 887.6  887.6  2436.4  3677.2
+[TS] E = -92.79141900 Ha  max|g| = 6.3e-05 Ha/bohr  imaginary = 1  freq/cm-1: 1227.0i  2238.3  2858.7
+[HNC] E = -92.85446846 Ha  max|g| = 3.6e-06 Ha/bohr  imaginary = 0  freq/cm-1: 532.9  532.9  2308.5  4090.9
+[scan 75 deg] E = -92.79163402 Ha  max|g| = 4.6e-03 Ha/bohr  imaginary = 1  freq/cm-1: 1205.4i  2244.1  2809.5
+
+point        dE    dZPE   dG gas   dGsolv  dG water   (kcal/mol, relative to HCN)
+HCN       0.000   0.000    0.000    0.000     0.000
+TS       52.159  -3.991   47.126    2.738    49.864
+HNC      12.594  -0.606   11.919    0.955    12.874
+dGsolv of HCN itself (PCM - gas) = -6.696 kcal/mol
+
+gas    dG(TS) = 47.126, dG(HNC) = 11.919 kcal/mol; k(HCN->HNC) = 1.777e-22 s^-1, k(HNC->HCN) = 9.688e-14 s^-1, K = [HNC]/[HCN] = 1.834e-09
+water  dG(TS) = 49.864, dG(HNC) = 12.874 kcal/mol; k(HCN->HNC) = 1.749e-24 s^-1, k(HNC->HCN) = 4.784e-15 s^-1, K = [HNC]/[HCN] = 3.657e-10

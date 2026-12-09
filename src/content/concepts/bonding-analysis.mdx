@@ -1,0 +1,206 @@
+---
+title: 결합 분석(NBO·QTAIM)
+titleEn: Chemical bonding analysis (NBO, QTAIM)
+aliases: [결합 분석, 결합 차수 분석, 마이어 결합 차수, 위버그 결합 지수, 국소화 오비탈, 자연 결합 오비탈, NBO, QTAIM, 분자 속 원자의 양자 이론, 결합 임계점, bonding analysis, bond order analysis, Mayer bond order, Wiberg bond index, localized orbitals, natural bond orbital, atoms in molecules, bond critical point]
+level: 3
+tracks: [organic, electronic-structure]
+summary: 자연 결합 오비탈과 전자 밀도 위상 분석으로 계산 결과에서 화학 결합을 해석한다.
+prerequisites: [population-analysis, density-matrix]
+related: [lcao-molecular-orbitals, aromaticity]
+applications: [reaction-mechanism-calculation]
+contrasts: []
+estimatedMinutes: 50
+references:
+  - text: "I. Mayer, Chemical Physics Letters, 1983 (닫힌 껍질 SCF 파동함수의 결합 차수와 원자가)"
+  - text: "K. B. Wiberg, Tetrahedron, 1968 (직교 기저 밀도 행렬로 쓴 결합 지수)"
+  - text: "A. E. Reed, L. A. Curtiss & F. Weinhold, Chemical Reviews, 1988 (자연 결합 오비탈과 공여체–받개 해석)"
+  - text: "R. F. W. Bader, Atoms in Molecules: A Quantum Theory, Oxford University Press (전자 밀도의 임계점, 원자 영역, 결합 경로)"
+  - text: "J. Pipek & P. G. Mezey, Journal of Chemical Physics, 1989 (점유 분석에 기반한 오비탈 국소화)"
+  - text: "G. Knizia, Journal of Chemical Theory and Computation, 2013 (내재 원자 오비탈과 내재 결합 오비탈, IBO)"
+  - text: "C–C 결합 지수와 에틸렌 국소화 오비탈(RHF, PySCF 2.15.1, 구조는 RHF/6-31G(d) 최적화): 이 사이트의 scripts/examples/bonding_analysis_bond_orders.py, 출력 python/expected/bonding_analysis_bond_orders.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import boExpected from '../../../python/expected/bonding_analysis_two_center.txt?raw';
+
+export const boCode = `import numpy as np
+import hf_h2_sto3g as m
+
+# 기저 함수가 원자마다 하나(0번 = 원자 A, 1번 = 원자 B)인 RHF/STO-3G 밀도 행렬로 세 가지 결합 지수를 셉니다.
+def bond_indices(res):
+    P, S = res["density"], res["S"]
+    PS = P @ S
+    mulliken = 2 * P[0, 1] * S[0, 1]                 # 멀리컨 겹침 점유
+    mayer = PS[0, 1] * PS[1, 0]                       # 마이어: (PS)_AB (PS)_BA
+    e, U = np.linalg.eigh(S)
+    Sh = U @ np.diag(np.sqrt(e)) @ U.T
+    wiberg = (Sh @ P @ Sh)[0, 1] ** 2                 # 위버그(뢰브딘 직교화 기저)
+    return mulliken, mayer, wiberg
+
+print("분자   R/bohr   S_AB     멀리컨 겹침 점유   마이어   위버그")
+for R in [1.0, 1.4, 3.0, 6.0]:
+    res = m.run_scf(R=R, verbose=False)
+    mu, ma, wi = bond_indices(res)
+    print(f"H2    {R:6.2f}   {res['S'][0, 1]:.4f}   {mu:12.4f}      {ma:7.4f}  {wi:7.4f}")
+for R in [1.0, 1.4632, 3.0, 6.0]:
+    res = m.run_scf_heh(R=R, verbose=False)
+    mu, ma, wi = bond_indices(res)
+    print(f"HeH+  {R:6.2f}   {res['S'][0, 1]:.4f}   {mu:12.4f}      {ma:7.4f}  {wi:7.4f}")
+
+# 바꿔 보기
+#   H2의 R 을 10.0 까지 늘려도 마이어 결합 차수가 1 에서 움직이지 않는 이유는 무엇일까요? (RHF 의 한계)
+#   HeH+ 에서 마이어 값이 R 에 따라 줄어드는 것과 전자가 He 쪽으로 쏠리는 것은 어떤 관계일까요?
+`;
+
+## 왜 중요한가
+
+결합 분석(chemical bonding analysis)은 계산으로 얻은 파동함수나 전자 밀도에서 "어느 원자 사이에 결합이 몇 겹 있는가", "비공유 전자쌍은 어디 있는가"를 읽어 내는 방법들입니다. [[population-analysis|전하 분포 분석]]이 원자마다 전자를 나눈다면, 결합 분석은 원자 쌍과 결합 단위로 나눕니다. 재료는 대부분 [[density-matrix|밀도 행렬]]이고, 결과는 [[chemical-bonding-and-lewis-structure|루이스 구조]]나 [[resonance-and-hybridization|혼성]] 같은 화학자의 언어로 옮겨집니다.
+
+## 직관으로 이해하기
+
+여러 사람이 함께 쓴 공동 계좌의 거래 내역을 떠올려 보세요. 잔액은 하나로 정해져 있지만, "누가 누구에게 얼마를 보냈나"를 정리하는 방식은 여러 가지입니다. 사람별로 묶을 수도 있고, 두 사람 사이의 거래만 모아 볼 수도 있습니다. 계산된 전자 밀도가 잔액이고, 결합 분석은 그것을 원자 쌍이나 결합 단위로 정리한 장부입니다. 비유가 틀리는 곳은, 전자에는 "이 전자는 이 결합 것"이라는 꼬리표가 원래 없다는 점입니다.
+
+- **결합 차수 지수**는 두 원자의 기저 함수가 밀도 행렬로 얼마나 묶여 있는지를 숫자 하나로 셉니다. 에탄·에틸렌·아세틸렌의 C–C에서 1, 2, 3에 가까운 값이 나옵니다{/* src: python/expected/bonding_analysis_bond_orders.txt (Wiberg(NAO) 열) */}.
+- **국소화 오비탈**은 점유 오비탈을 서로 섞어 결합 하나, 비공유쌍 하나씩에 모은 것입니다. 섞어도 전체 밀도와 에너지는 그대로입니다.
+- **자연 결합 오비탈(NBO)**은 밀도 행렬에서 루이스 구조에 가장 가까운 결합·비공유쌍 오비탈을 찾고, 루이스 구조에서 벗어난 부분을 따로 셉니다.
+- **QTAIM**은 오비탈 없이 전자 밀도의 모양만 봅니다. 두 핵 사이 밀도의 안장점과 원자 영역의 경계로 결합과 원자를 정의합니다.
+
+## 수식으로 보기
+
+### 결합 차수 지수
+
+닫힌 껍질 단일 행렬식 파동함수([[hartree-fock|하트리–폭]] 등)의 밀도 행렬 $\mathbf P$($\mathrm{Tr}(\mathbf{PS}) = N$)와 겹침 행렬 $\mathbf S$로 원자 $A$, $B$ 사이의 지수를 다음처럼 씁니다.
+
+$$
+B_{AB}^{\text{Mayer}} = \sum_{\mu\in A}\sum_{\nu\in B}(\mathbf{PS})_{\mu\nu}(\mathbf{PS})_{\nu\mu},
+\qquad
+W_{AB} = \sum_{\mu\in A}\sum_{\nu\in B}\big(\mathbf P^{\perp}_{\mu\nu}\big)^2
+$$
+
+- 마이어 결합 차수(Mayer bond order)는 겹치는 원자 오비탈 기저에서 바로 계산합니다.
+- 위버그 결합 지수(Wiberg bond index)는 직교 기저의 밀도 행렬 $\mathbf P^{\perp}$로 계산합니다. 뢰브딘 직교화($\mathbf S^{1/2}\mathbf P\mathbf S^{1/2}$)를 쓸 수도 있고, NBO 프로그램은 자연 원자 오비탈(NAO) 기저를 씁니다. 직교 기저가 무엇이냐에 따라 값이 달라집니다.
+- 열린 껍질에서는 α와 β 밀도로 따로 계산해 더하는 식을 씁니다(인자 관례는 문헌마다 확인). 위 식을 그대로 쓰면 안 됩니다.
+
+### 국소화 오비탈, NBO, QTAIM
+
+점유 오비탈 행렬 $\mathbf C_{\text{occ}}$에 유니터리 행렬 $\mathbf U$를 곱해도 $\mathbf P = 2\mathbf C_{\text{occ}}\mathbf U\mathbf U^{\mathsf T}\mathbf C_{\text{occ}}^{\mathsf T}$는 변하지 않습니다. 국소화(localization)는 이 자유도로 어떤 기준을 최적화합니다. 보이스(Boys) 방법은 오비탈의 공간 퍼짐을 최소화하고, 피펙–메제이(Pipek–Mezey) 방법은 원자별 점유가 한두 원자에 몰리도록 하며, IBO는 내재 원자 오비탈(IAO)의 점유로 비슷한 기준을 씁니다.
+
+NBO는 밀도 행렬을 대각화해 얻는 자연 오비탈의 생각을 원자와 원자 쌍 블록에 적용해 자연 원자 오비탈 → 자연 혼성 오비탈 → 자연 결합 오비탈 순으로 만듭니다. 루이스 구조에 해당하는 오비탈의 점유가 2에서 얼마나 모자라는지, 비어 있는 반결합 오비탈로 전자가 얼마나 흘러드는지(2차 섭동 에너지로 표현)를 봅니다.
+
+분자 속 원자의 양자 이론(quantum theory of atoms in molecules, QTAIM)은 밀도 $\rho(\mathbf r)$의 기울기가 0인 임계점을 찾습니다. 결합 임계점(bond critical point)은 헤시안 고유값이 음수 둘, 양수 하나인 점입니다. 결합 축 방향으로는 극소, 수직 방향으로는 극대입니다. 원자 영역은 $\nabla\rho\cdot\mathbf n = 0$인 경계면으로 나뉩니다. 에너지를 정전기·파울리 반발·오비탈 상호작용 같은 항으로 나누는 [[energy-decomposition-analysis|에너지 분해 분석]]은 밀도가 아니라 결합 에너지를 쪼개는 다른 계열입니다.
+
+<Deeper level={3} title="마이어 지수의 합이 원자의 전자 수와 이어지는 이유">
+
+1. 닫힌 껍질 단일 행렬식에서는 밀도 행렬 본문의 멱등 조건 $\mathbf{PSP} = 2\mathbf P$가 성립합니다. 오른쪽에서 $\mathbf S$를 곱하면 다음과 같습니다.
+
+$$
+(\mathbf{PS})^2 = 2\,\mathbf{PS}
+$$
+
+2. 대각 원소만 보면 $\sum_\nu(\mathbf{PS})_{\mu\nu}(\mathbf{PS})_{\nu\mu} = 2(\mathbf{PS})_{\mu\mu}$입니다.
+3. $\mu\in A$로 더하고 $\nu$를 원자별로 묶으면 $\sum_B B_{AB} = 2N_A$입니다. 여기서 $B = A$ 항도 들어 있고 $N_A$는 원자 $A$의 멀리컨 점유입니다.
+4. 따라서 다른 원자와의 결합 차수 합은 $2N_A - B_{AA}$입니다. 이 성질은 멱등성에 기대므로 상관 계산의 밀도 행렬에서는 성립하지 않습니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+기저 함수가 원자마다 하나인 H₂와 HeH⁺의 RHF/STO-3G 밀도로 세 지수를 셉니다. **실행**을 누르고 다음을 확인하세요.
+
+1. H₂에서 마이어와 위버그 지수는 R = 1.0에서 6.0 bohr까지 모두 1.0000입니다. 멀리컨 겹침 점유는 0.8868에서 0.0248로 겹침 $S_{AB}$를 따라 줄어듭니다{/* src: python/expected/bonding_analysis_two_center.txt */}.
+2. HeH⁺에서는 R = 1.4632 bohr에서 마이어 0.7195, 위버그 0.7765이고 6.0 bohr에서 0.0007로 줄어듭니다{/* src: python/expected/bonding_analysis_two_center.txt */}. 두 전자가 He 쪽으로 모이며 결합이 사라지는 것과 맞습니다.
+3. H₂의 값이 늘 1인 것은 RHF 한계 탓입니다. 최소 기저 RHF는 어떤 R에서도 대칭 결합 오비탈에 전자 둘을 넣으므로 해리 극한에서도 결합 하나를 줍니다([[unrestricted-hartree-fock|UHF]]와 비교).
+
+<PyRunner client:visible module="hf_h2_sto3g" code={boCode} expected={boExpected} title="H₂·HeH⁺의 멀리컨·마이어·위버그 지수" />
+
+## 코드로 확인하기
+
+PySCF로 에탄, 에틸렌, 아세틸렌, 벤젠(모두 전하 0, 일중항)을 RHF/6-31G(d)로 최적화한 뒤, 같은 구조에서 기저 집합만 바꿔 C–C 지수를 구했습니다{/* src: scripts/examples/bonding_analysis_bond_orders.py */}. NAO 기저의 위버그 지수는 PySCF의 `lo.nao` 구현으로 계산한 값이며 NBO 프로그램의 출력은 아닙니다.
+
+```text
+  molecule   basis         nbf  Mulliken ov.pop   Mayer  Wiberg(Loewdin)  Wiberg(NAO)
+  ethane     STO-3G         16            0.731   1.011            1.025        1.022
+  ethane     6-31G(d)       40            0.652   0.973            1.130        1.032
+  ethane     cc-pVTZ       144            0.685   0.952            1.095        1.039
+  ethane     aug-cc-pVDZ   100            1.090   1.267            1.327        1.027
+  ethylene   STO-3G         14            1.216   2.018            2.026        2.024
+  ethylene   6-31G(d)       36            1.284   1.980            2.161        2.032
+  ethylene   cc-pVTZ       116            1.266   1.888            2.057        2.034
+  ethylene   aug-cc-pVDZ    82            1.322   2.101            2.128        2.026
+  acetylene  STO-3G         12            1.816   2.999            3.003        2.997
+  acetylene  6-31G(d)       32            2.233   3.173            3.139        2.983
+  acetylene  cc-pVTZ        88            1.851   2.779            3.035        2.987
+  acetylene  aug-cc-pVDZ    64            1.959   3.304            2.967        2.984
+  benzene    STO-3G         36            1.021   1.435            1.444        1.441
+  benzene    6-31G(d)       96            1.112   1.453            1.500        1.434
+  benzene    cc-pVTZ       264            1.028   1.373            1.488        1.436
+  benzene    aug-cc-pVDZ   192           -6.529   1.818            1.496        1.428
+```
+
+{/* src: python/expected/bonding_analysis_bond_orders.txt */}
+
+이 네 기저에서 NAO 위버그 지수는 에탄 1.022–1.039, 아세틸렌 2.983–2.997로 좁은 범위에 있습니다. 마이어 지수는 아세틸렌에서 2.779–3.304, 벤젠에서 1.373–1.818로 더 흔들리고, 확산 함수가 든 aug-cc-pVDZ에서 크게 벗어납니다. 멀리컨 겹침 점유는 벤젠 aug-cc-pVDZ에서 −6.529로 의미를 잃었습니다{/* src: python/expected/bonding_analysis_bond_orders.txt */}.
+
+에틸렌(RHF/6-31G(d))의 점유 오비탈을 국소화하면, 보이스와 피펙–메제이는 분자면 위아래로 0.353 Å, 0.324 Å 비켜난 같은 모양의 C–C 오비탈 두 개("바나나 결합")를 줍니다. IBO는 면 안의 σ 오비탈 하나와 면에 수직인 p 성분이 0.992인 π 오비탈 하나를 줍니다. 세 경우 모두 밀도 행렬은 정준 오비탈의 것과 2.0×10⁻¹⁴ 이내로 같습니다{/* src: python/expected/bonding_analysis_bond_orders.txt (Localized occupied orbitals) */}.
+
+## 계산화학 실무에서는
+
+결합 분석은 반응 중간체에서 결합이 끊어지고 생기는 순서를 따라가거나([[reaction-mechanism-calculation]]), 금속–리간드 결합의 성격, 방향족 고리의 결합 고르기, 공여체–받개 상호작용을 설명할 때 씁니다. NBO 분석은 양자화학 프로그램과 연결해 쓰는 별도 프로그램으로 많이 하고, QTAIM은 계산이 끝난 밀도 파일을 읽는 분석 프로그램으로 합니다.
+
+- **기저 의존성**: 겹치는 [[basis-sets|기저 함수]]에서 바로 정의한 지수(멀리컨, 마이어)는 확산 함수가 들어가면 흔들립니다. 위 표처럼 기저를 바꿔 경향이 유지되는지 확인합니다.
+- **방법 의존성**: 같은 밀도도 국소화 기준에 따라 바나나 결합 두 개나 σ와 π 하나씩으로 그려집니다. 어느 그림이 "맞다"는 판정은 계산이 내려 주지 않습니다.
+- **단일 행렬식의 한계**: RHF는 결합이 끊어지는 영역에서 결합 차수를 잘못 줍니다(위 H₂ 실습). 이 영역은 상관 계산의 자연 오비탈이나 [[casscf|다중 참조]] 파동함수로 분석합니다.
+- **관측 가능량이 아님**: 결합 차수, NBO 점유, QTAIM 원자 전하는 모두 정의에 따른 값입니다. 서로 다른 정의의 숫자를 섞어 비교하지 않습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="결합 차수는 계산이 알려 주는 하나의 정해진 숫자다">
+결합 차수에 대응하는 연산자는 없고, 정의와 기저 집합이 값을 정합니다. 같은 아세틸렌 C–C의 마이어 결합 차수가 위 표에서 2.779(cc-pVTZ)부터 3.304(aug-cc-pVDZ)까지 나왔고, NAO 위버그 지수는 2.983–2.997이었습니다{/* src: python/expected/bonding_analysis_bond_orders.txt */}. 경향을 볼 때는 한 정의, 한 기저로 통일합니다.
+</Callout>
+
+<Callout type="misconception" title="보이스 방법이 바나나 결합을 주었으니 σ–π 그림은 틀렸다">
+바나나 결합 두 개와 σ·π 하나씩은 같은 점유 공간을 다르게 섞은 것이라 밀도 행렬이 같고 에너지도 같습니다. 국소화 기준이 다르면 다른 모양을 고를 뿐입니다. 같은 파동함수의 다른 표현이므로, 계산 결과로 한쪽 그림을 반박할 수는 없습니다.
+</Callout>
+
+<Callout type="misconception" title="QTAIM에서 결합 임계점이 보이면 두 원자 사이에 화학 결합이 있다">
+결합 임계점과 결합 경로는 밀도의 위상에서 수학적으로 정의되는 대상입니다. 그것을 화학 결합과 같은 것으로 읽을지에는 연구자 사이에 이견이 있고, 서로 밀어내는 원자 쌍 사이에서도 경로가 나타날 수 있다는 지적이 있습니다. 에너지 분석이나 다른 지표와 함께 해석합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="기저 함수가 원자마다 하나인 닫힌 껍질 분자에서 (PS)_AB = 0.80, (PS)_BA = 0.90입니다. 마이어 결합 차수는?"
+  options={['1.70', '0.85', '0.72', '0.64']}
+  answer={2}
+  explanation="B_AB = (PS)_AB × (PS)_BA = 0.80 × 0.90 = 0.72입니다. 1.70은 곱 대신 합을, 0.85는 두 값의 평균을, 0.64는 한쪽 값만 제곱한 것입니다."
+/>
+
+<Quiz
+  client:visible
+  question="H₂ RHF/STO-3G에서 R = 6.0 bohr인데도 마이어 결합 차수가 1.0000입니다. 가장 알맞은 해석은?"
+  options={['6 bohr에서도 H₂는 결합해 있다', '최소 기저 RHF가 해리 극한에서도 대칭 결합 오비탈에 전자 둘을 넣기 때문이다', '마이어 정의는 늘 정수를 준다', 'SCF가 수렴하지 않았다']}
+  answer={1}
+  explanation="두 원자가 같은 최소 기저 RHF는 R에 관계없이 같은 행렬식을 주므로 지수도 1입니다. 실제로는 결합이 끊어졌고, 이것은 RHF의 해리 문제가 결합 분석에도 드러난 것입니다. 같은 실습의 HeH⁺는 0.7195, 0.0007처럼 정수가 아닌 값을 줍니다."
+/>
+
+<Quiz
+  client:visible
+  question="표에서 기저 집합을 바꿔도 가장 좁은 범위에 머문 C–C 지수는?"
+  options={['NAO 기저의 위버그 지수', '멀리컨 겹침 점유', '마이어 결합 차수', '뢰브딘 기저의 위버그 지수']}
+  answer={0}
+  explanation="NAO 위버그 지수는 네 기저에서 에탄 1.022–1.039, 벤젠 1.428–1.441처럼 0.02 안팎의 범위에 있습니다. 멀리컨 겹침 점유는 벤젠 aug-cc-pVDZ에서 −6.529가 되었고, 마이어는 벤젠에서 1.373–1.818, 뢰브딘 위버그는 에틸렌에서 2.026–2.161로 움직였습니다."
+/>
+
+<Quiz
+  client:visible
+  question="에틸렌의 점유 오비탈을 보이스 방법과 IBO로 각각 국소화했습니다. 두 결과 사이에서 같은 것은?"
+  options={['C–C 오비탈의 모양', 'C–C 오비탈 중심이 분자면에서 떨어진 거리', 'C–C 오비탈의 p 성분 비율', '밀도 행렬과 총에너지']}
+  answer={3}
+  explanation="국소화는 점유 오비탈끼리의 유니터리 변환이므로 P = 2 C Cᵀ와 에너지가 그대로입니다(차이 2.0×10⁻¹⁴ 이내). 오비탈의 모양, 중심 위치(보이스 ±0.353 Å, IBO 0), p 성분(0.496 대 0.000·0.992)은 기준마다 다릅니다."
+/>

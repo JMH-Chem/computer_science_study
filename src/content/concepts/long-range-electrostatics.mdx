@@ -1,0 +1,233 @@
+---
+title: 장거리 정전기(Ewald·PME)
+titleEn: Long-range electrostatics (Ewald summation, PME)
+aliases: [장거리 정전기, 에발트 합, 에발트 방법, 입자-격자 에발트, PME, 마델룽 상수, Ewald summation, particle mesh Ewald, smooth particle mesh Ewald, SPME, Madelung constant, lattice sum]
+level: 3
+tracks: [simulation]
+summary: 주기계의 느리게 감소하는 정전기 상호작용을 실공간과 역공간으로 나누어 계산한다.
+prerequisites: [periodic-boundary-condition, fourier-transform, force-fields]
+related: [water-model, reciprocal-lattice, crystal-structure]
+applications: [protein-md-simulation, quantum-mechanics-molecular-mechanics]
+contrasts: []
+estimatedMinutes: 50
+references:
+  - text: "P. P. Ewald, Annalen der Physik, 1921 (격자 퍼텐셜을 실공간 합과 역공간 합으로 나누는 방법)"
+  - text: "T. Darden, D. York & L. Pedersen, Journal of Chemical Physics, 1993 (입자-격자 에발트, PME)"
+  - text: "U. Essmann, L. Perera, M. L. Berkowitz, T. Darden, H. Lee & L. G. Pedersen, Journal of Chemical Physics, 1995 (매끄러운 PME, B-스플라인 보간)"
+  - text: "Allen & Tildesley, Computer Simulation of Liquids (장거리 힘: 에발트 합, 격자 방법, 경계 조건)"
+  - text: "Kittel, Introduction to Solid State Physics (이온 결정의 마델룽 에너지와 에발트 방법)"
+  - text: "암염형 격자의 직접 합·에브옌 합·에발트 합(NumPy): 이 사이트의 python/expected/long_range_electrostatics_direct.txt, python/expected/long_range_electrostatics_ewald.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import directExpected from '../../../python/expected/long_range_electrostatics_direct.txt?raw';
+import ewaldExpected from '../../../python/expected/long_range_electrostatics_ewald.txt?raw';
+
+export const directCode = `import numpy as np
+
+# 암염(NaCl)형 격자: 이온이 정수 좌표 (i, j, k)에 있고 전하는 (−1)^(i+j+k).
+# 가장 가까운 이온 사이 거리를 1로 둡니다. 원점의 +1 이온이 느끼는 퍼텐셜 φ에서
+# 마델룽 상수 M = −φ. "알짜 전하"는 원점 이온을 포함해 더한 이온들의 전하 합입니다.
+def grid(n):
+    r = np.arange(-n, n + 1)
+    i, j, k = np.meshgrid(r, r, r, indexing="ij")
+    q = (-1.0) ** (i + j + k)
+    d = np.sqrt(i**2 + j**2 + k**2)
+    d[n, n, n] = np.inf                      # 원점 이온 자신은 뺍니다
+    return i, j, k, q, d
+
+# 1) 반지름 R 안의 이온만 더하기 (단순 차단)
+print("1) 공 모양으로 자르기: 반지름 R 안의 이온만 더함")
+i, j, k, q, d = grid(30)
+for R in [5.0, 5.5, 10.0, 10.5, 20.0, 20.5, 30.0]:
+    m = d <= R
+    print(f"   R = {R:4.1f}   이온 {m.sum():6d}개   알짜 전하 {q[m].sum() + 1:+5.0f}   M = {-(q[m] / d[m]).sum():+9.4f}")
+
+# 2) 정육면체 |i|,|j|,|k| ≤ n 안의 이온을 그대로 더하기
+print("2) 정육면체로 자르기 (전하 그대로)")
+for n in [4, 5, 10, 11, 20, 21]:
+    i, j, k, q, d = grid(n)
+    print(f"   n = {n:2d}   알짜 전하 {q.sum():+3.0f}   M = {-(q / d).sum():+10.4f}")
+
+# 3) 에브옌 방법: 면 위 이온은 1/2, 모서리 1/4, 꼭짓점 1/8 만 세어 정육면체를 중성으로
+print("3) 정육면체 + 경계 전하를 나눠 중성으로 (에브옌)")
+for n in [1, 2, 4, 8, 16]:
+    i, j, k, q, d = grid(n)
+    w = np.ones_like(q)
+    for a in (i, j, k):
+        w = w * np.where(np.abs(a) == n, 0.5, 1.0)
+    print(f"   n = {n:2d}   알짜 전하 {abs((w * q).sum()):.1f}   M = {-(w * q / d).sum():.6f}")
+
+# 바꿔 보기
+#   1)의 R 목록에 25.0, 25.5 를 넣으면 M 이 한 값으로 모이나요?
+#   2)에서 짝수 n 과 홀수 n 의 M 이 각각 어느 쪽에서 다가가나요? n = 40, 41 도 넣어 보세요.
+`;
+
+export const ewaldCode = `import numpy as np
+from math import erfc, sqrt, pi
+
+# 같은 암염형 격자를 단위 세포(한 변 2, 이온 8개, 알짜 전하 0)의 주기 반복으로 보고 에발트 합을 합니다.
+cell = np.array([[a, b, c] for a in (0, 1) for b in (0, 1) for c in (0, 1)], float)
+qc = (-1.0) ** cell.sum(axis=1)
+L = 2.0
+V = L**3
+
+def ewald_M(alpha, nr, nk):
+    phi = 0.0
+    # 실공간: 가우스 가리기 전하로 가려진 점전하, erfc(alpha r)/r 는 빨리 줄어듭니다
+    for a in range(-nr, nr + 1):
+        for b in range(-nr, nr + 1):
+            for c in range(-nr, nr + 1):
+                r = np.linalg.norm(cell + L * np.array([a, b, c]), axis=1)
+                ok = r > 1e-12                         # 원점 이온 자신은 뺍니다
+                phi += np.sum(qc[ok] * np.array([erfc(alpha * x) for x in r[ok]]) / r[ok])
+    # 역공간: 가리기 전하를 되돌려 놓는 매끄러운 분포의 퍼텐셜, 역격자 벡터 k = 2π m / L
+    m = np.arange(-nk, nk + 1)
+    mx, my, mz = np.meshgrid(m, m, m, indexing="ij")
+    kv = 2 * pi / L * np.stack([mx.ravel(), my.ravel(), mz.ravel()], axis=1)
+    k2 = np.sum(kv**2, axis=1)
+    kv, k2 = kv[k2 > 0], k2[k2 > 0]                    # k = 0 항은 중성 세포에서 뺍니다
+    Sk = np.exp(1j * kv @ cell.T) @ qc                 # 구조 인자
+    phi += np.sum(4 * pi / V * np.exp(-k2 / (4 * alpha**2)) / k2 * Sk.real)
+    phi -= 2 * alpha / sqrt(pi)                        # 자기 가리기 전하와의 상호작용 빼기
+    return -phi
+
+print("에발트 합으로 구한 마델룽 상수 (실공간 영상 범위 nr, 역공간 범위 nk)")
+for alpha in [0.8, 1.2, 1.8]:
+    vals = [ewald_M(alpha, nr, nk) for nr, nk in [(1, 2), (2, 4), (3, 6)]]
+    print(f"   alpha = {alpha:.1f}   (1,2): {vals[0]:.10f}   (2,4): {vals[1]:.10f}   (3,6): {vals[2]:.10f}")
+
+# 바꿔 보기
+#   alpha = 0.3 이나 3.0 으로 바꾸면 같은 (nr, nk)에서 수렴이 어떻게 달라지나요?
+#   qc 에서 한 이온의 전하를 0 으로 바꾸면(알짜 전하 ≠ 0) alpha 마다 같은 답이 나오나요?
+`;
+
+## 왜 중요한가
+
+장거리 정전기(long-range electrostatics)는 [[periodic-boundary-condition|주기 경계 조건]]으로 무한히 반복되는 상자에서 모든 전하 쌍의 쿨롱 에너지를 바르게 더하는 문제입니다. [[force-fields|힘장]]의 부분 전하를 쓰는 물·단백질·이온 용액 시뮬레이션과, 결정 고체의 이온–이온 에너지가 모두 이 합을 필요로 합니다. 쿨롱 퍼텐셜은 거리에 반비례해 느리게 줄어서 레너드–존스 항처럼 잘라 버릴 수 없습니다. 에발트 합(Ewald summation)과 그 격자 판인 PME(particle mesh Ewald)가 표준 해법입니다.
+
+## 직관으로 이해하기
+
+운동장 한가운데 서서 양전하와 음전하를 띤 사람들이 번갈아 서 있는 줄을 센다고 해 봅시다. 가까운 사람의 영향이 크지만, 멀리 있는 사람도 수가 많습니다. 원을 넓혀 갈 때마다 새로 들어오는 사람의 수는 거리의 제곱으로 늘어나고, 한 사람의 영향은 거리에 반비례해서만 줄어듭니다. 그래서 원의 경계에서 양이 몇 명 더 들어왔는지, 음이 몇 명 더 들어왔는지에 따라 합계가 크게 출렁입니다. 비유가 틀리는 점은, 실제 결정에는 "원"이라는 경계가 없다는 것입니다. 합을 어떤 순서로 하느냐는 계산하는 사람이 정한 것입니다.
+
+- **조건부 수렴**: 양과 음이 섞인 쿨롱 합은 더하는 순서와 모양에 따라 다른 값을 주거나 아예 모이지 않습니다.
+- **중성 조건**: 더하는 덩어리가 전기적으로 중성이면 먼 쪽의 출렁임이 크게 줄어듭니다.
+- **에발트의 생각**: 각 점전하에 반대 부호의 가우스 구름을 씌워 짧은 거리에서만 작용하게 만들고(실공간), 씌운 구름을 되돌려 놓는 매끄러운 분포는 [[fourier-transform|푸리에 변환]]으로 역공간에서 더합니다. 매끄러운 함수는 적은 진동수 성분으로 충분합니다.
+- **PME**: 역공간 부분을 전하를 격자에 퍼뜨려 고속 푸리에 변환(FFT)으로 계산합니다. 원자가 많을 때 비용이 크게 줄어듭니다.
+
+## 수식으로 보기
+
+가우스 단위계(원자 단위에서 $4\pi\varepsilon_0 = 1$)로, 한 변 $L$인 세포 안의 전하 $q_i$가 격자 벡터 $\mathbf n L$만큼 반복될 때 에너지는 다음 합입니다. 프라임은 $\mathbf n = 0$에서 $i = j$를 빼라는 뜻입니다.
+
+$$
+E = \frac12\sum_{\mathbf n}{\sum_{i,j}}' \frac{q_iq_j}{\lvert\mathbf r_{ij} + \mathbf nL\rvert}
+$$
+
+에발트 합은 $1/r = \operatorname{erfc}(\alpha r)/r + \operatorname{erf}(\alpha r)/r$로 나누어 세 항을 만듭니다.
+
+$$
+\begin{aligned}
+E_{\text{real}} &= \frac12\sum_{\mathbf n}{\sum_{i,j}}' q_iq_j\,\frac{\operatorname{erfc}(\alpha\lvert\mathbf r_{ij}+\mathbf nL\rvert)}{\lvert\mathbf r_{ij}+\mathbf nL\rvert} \\
+E_{\text{recip}} &= \frac{2\pi}{V}\sum_{\mathbf k\neq 0}\frac{e^{-k^2/4\alpha^2}}{k^2}\,\lvert S(\mathbf k)\rvert^2,
+\qquad S(\mathbf k) = \sum_j q_j e^{i\mathbf k\cdot\mathbf r_j} \\
+E_{\text{self}} &= -\frac{\alpha}{\sqrt\pi}\sum_i q_i^2
+\end{aligned}
+$$
+
+- $\alpha$: 가르기 매개변수. 가우스 구름의 폭이 $1/\alpha$ 정도입니다. 크게 잡으면 실공간 합이 빨리 끝나고 역공간 합이 길어지며, 작게 잡으면 반대입니다.
+- $\mathbf k = 2\pi\mathbf m/L$: [[reciprocal-lattice|역격자]] 벡터, $V = L^3$: 세포 부피.
+- $\mathbf k = 0$ 항을 빼는 것은 세포의 알짜 전하가 0이고, 무한 격자를 둘러싼 바깥을 도체로 보는 경계 조건에서 성립합니다. 바깥이 진공이면 세포의 쌍극자 모멘트에 의존하는 표면 항이 더 붙습니다.
+- 알짜 전하가 0이 아니면 $\mathbf k = 0$ 항이 발산합니다. 프로그램은 균일한 반대 전하 배경을 더해 중화하는데, 그 배경이 에너지에 인공적인 기여를 남깁니다.
+
+비용은 매개변수를 잘 고른 에발트 합이 원자 수 $N$의 $N^{3/2}$, 역공간을 FFT로 푸는 PME가 $N\log N$에 비례합니다. PME는 전하를 B-스플라인 같은 보간 함수로 격자점에 나누어 주고, 격자 간격과 보간 차수가 오차를 정합니다.
+
+<Deeper level={3} title="가우스 가리기에서 역공간 항이 나오는 과정">
+
+1. 점전하 $q_j$ 각각에 전하 $-q_j$, 분포 $(\alpha^2/\pi)^{3/2}e^{-\alpha^2r^2}$인 가우스 구름을 씌우면, 거리 $r$에서의 퍼텐셜이 $q_j\operatorname{erfc}(\alpha r)/r$로 빠르게 줄어듭니다. 이것이 실공간 항입니다.
+2. 씌운 구름을 상쇄하려면 같은 자리에 $+q_j$의 가우스 구름을 다시 더해야 합니다. 이 분포는 주기적이고 매끄럽습니다.
+3. 주기 분포는 푸리에 급수 $\rho(\mathbf r) = V^{-1}\sum_{\mathbf k}\hat\rho(\mathbf k)e^{i\mathbf k\cdot\mathbf r}$로 씁니다. 가우스 구름의 푸리에 변환이 $e^{-k^2/4\alpha^2}$이므로 $\hat\rho(\mathbf k) = S(\mathbf k)e^{-k^2/4\alpha^2}$입니다.
+4. 푸아송 방정식 $\nabla^2\phi = -4\pi\rho$는 역공간에서 $\hat\phi(\mathbf k) = 4\pi\hat\rho(\mathbf k)/k^2$입니다. 점전하들이 이 매끄러운 퍼텐셜에서 갖는 에너지 $\tfrac12\sum_j q_j\phi(\mathbf r_j)$를 계산하면 위의 $E_{\text{recip}}$가 됩니다.
+5. 이 매끄러운 분포에는 각 전하가 자기 가우스 구름과 상호작용하는 몫이 들어 있습니다. 가우스 구름이 자기 중심에 만드는 퍼텐셜 $2\alpha q_j/\sqrt\pi$에서 나오는 그 몫을 빼는 것이 $E_{\text{self}}$입니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+암염(NaCl)형 격자에서 한 이온이 느끼는 퍼텐셜을 직접 더해 마델룽 상수(Madelung constant) $M$을 구합니다. 가장 가까운 이온 사이 거리를 1로 둔 값입니다. **실행**을 누르고 세 가지 순서를 비교하세요.
+
+1. 공 모양으로 자르면 R = 5.0에서 +5.2458, R = 10.0에서 −6.0350, R = 30.0에서 +6.3693으로, 이 범위에서는 한 값으로 모이지 않습니다. 알짜 전하가 −139에서 +113까지 출렁입니다{/* src: python/expected/long_range_electrostatics_direct.txt */}.
+2. 정육면체로 자르면 알짜 전하가 ±1이고, 짝수 n은 1.6193, 1.6926, 1.7194로 아래에서, 홀수 n은 1.8525, 1.7978, 1.7744로 위에서 천천히 다가갑니다.
+3. 경계 이온의 전하를 나눠 정육면체를 중성으로 만들면(에브옌 방법, Evjen method) n = 16에서 1.747565입니다{/* src: python/expected/long_range_electrostatics_direct.txt */}.
+
+<PyRunner client:visible code={directCode} expected={directExpected} title="쿨롱 격자 합: 더하는 순서에 따라" />
+
+## 코드로 확인하기
+
+같은 격자를 이온 8개짜리 중성 단위 세포의 반복으로 보고 에발트 합을 계산합니다. 가르기 매개변수 $\alpha$ = 0.8, 1.2, 1.8 모두 실공간·역공간 범위를 늘리면 1.7475645946으로 모입니다{/* src: python/expected/long_range_electrostatics_ewald.txt */}. 가장 작은 범위 (1, 2)에서는 $\alpha$ = 1.2가 1.7475644939로 가장 가깝고, 0.8과 1.8은 1.7475464851과 1.7482046566에 머뭅니다. 남은 항의 크기 $\operatorname{erfc}(\alpha r)$와 $e^{-k^2/4\alpha^2}$로 보면 0.8은 실공간 합이, 1.8은 역공간 합이 덜 끝난 것입니다. $\alpha$는 답이 아니라 수렴 속도만 바꿉니다. 이 값은 문헌의 NaCl 마델룽 상수 1.747565와 같습니다{/* src: Kittel, Introduction to Solid State Physics (NaCl 1.747565) */}.
+
+<PyRunner client:visible code={ewaldCode} expected={ewaldExpected} title="에발트 합과 가르기 매개변수" />
+
+## 계산화학 실무에서는
+
+물과 이온, 단백질을 다루는 [[molecular-dynamics|분자동역학]] 계산은 흔히 PME를 쓰고, 실공간 절단 반경은 레너드–존스 절단과 함께 정합니다. [[water-model|물 모형]]처럼 전하 자리가 많은 계에서 정전기 계산이 시간의 큰 몫을 차지합니다. 평면파 DFT 같은 주기 전자 구조 계산도 이온–이온 에너지에 에발트 합을 씁니다.
+
+- **알짜 전하가 있는 상자**: 균일 배경으로 중화하면 에너지에 상자 크기에 따라 변하는 인공 항이 남습니다. 반대 이온을 넣거나 보정 항을 씁니다.
+- **주기성의 인공 효과**: 용질 하나를 다루는 계산에서도 상자 복사본끼리 상호작용합니다. 상자가 작으면 쌍극자끼리의 상호작용이 결과를 흔듭니다.
+- **2차원 주기계**: 표면이나 막처럼 한 방향이 비주기인 계에 3차원 에발트를 그대로 쓰면 슬랩 복사본끼리 상호작용합니다. 진공층을 두고 보정을 더합니다.
+- **매개변수의 정확도**: 격자 간격, 보간 차수, 절단 반경, $\alpha$가 오차를 정합니다. 기본값이 자기 계의 성질(힘, 압력, 자유 에너지 차)에 충분한지 한 번 확인합니다.
+- **단순 절단과 반응장**: 정전기를 그냥 자르면 위 공 모양 합처럼 경계의 알짜 전하에 따라 결과가 흔들립니다. 반응장(reaction field) 같은 대안은 균일한 바깥 유전체를 가정합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="쿨롱 합은 충분히 멀리까지 더하면 한 값으로 수렴한다">
+양과 음이 섞인 격자 합은 조건부 수렴합니다. 공 모양 합은 위 실습에서 R = 30까지 −6.04에서 +6.37 사이를 출렁였고, 정육면체 합은 같은 격자에서도 짝·홀 n이 서로 다른 쪽에서 다가갔습니다. 순서를 정하는 규칙(중성 덩어리, 에발트 분리, 경계 조건)이 있어야 값이 정해집니다.
+</Callout>
+
+<Callout type="misconception" title="에발트의 가르기 매개변수에 따라 에너지가 달라진다">
+실공간과 역공간을 충분히 더하면 $\alpha$와 관계없이 같은 값입니다. 실습에서 세 $\alpha$가 모두 1.7475645946을 주었습니다. $\alpha$는 두 합에 일을 나누는 비율이라 계산 시간과 유한한 범위에서의 오차만 바꿉니다.
+</Callout>
+
+<Callout type="misconception" title="PME를 쓰면 정전기는 정확하다">
+PME는 역공간 합을 격자 보간과 FFT로 근사합니다. 격자가 거칠거나 보간 차수가 낮으면 힘에 오차가 생기고, 실공간 절단에도 오차가 있습니다. 또 에발트 계열 방법은 주기 반복된 계의 정확한 답이지, 고립된 분자나 실험 시료의 답이 아닙니다.
+</Callout>
+
+## 확인 문제
+
+{/* src: 첫 문제의 e²/(4πε₀) = 14.40 eV·Å 는 CODATA 2018 상수(e, ε₀)에서 유도한 1.439964 eV·nm 를 반올림한 값 */}
+
+<Quiz
+  client:visible
+  question="암염형 결정에서 이온 하나가 다른 모든 이온과 갖는 정전기 에너지는 −M e²/(4πε₀ r₀)입니다. M = 1.7476, r₀ = 3.0 Å, e²/(4πε₀) = 14.40 eV·Å이면 이 에너지는?"
+  options={['−4.80 eV', '−25.2 eV', '−8.39 eV', '−2.47 eV']}
+  answer={2}
+  explanation="−1.7476 × 14.40 / 3.0 = −8.39 eV입니다. −4.80 eV는 M을 빼먹은 값이고, −25.2 eV는 r₀로 나누지 않은 값입니다. 결정 전체의 격자 에너지는 이온 쌍마다 한 번만 세도록 따로 따져야 합니다."
+/>
+
+<Quiz
+  client:visible
+  question="에발트 역공간 합에서 k = 0 항을 빼도 되는 조건은?"
+  options={['세포의 알짜 전하가 0이고 바깥을 도체로 보는 경계 조건일 때', 'α가 충분히 클 때', '세포가 정육면체일 때', '실공간 절단 반경이 세포 길이의 절반보다 작을 때']}
+  answer={0}
+  explanation="k = 0 항은 S(0) = Σqⱼ, 곧 알짜 전하에 비례하며 1/k² 때문에 알짜 전하가 있으면 발산합니다. 중성 세포에서는 남는 부분이 표면 항뿐이고, 바깥을 도체로 보면 그것도 0입니다. α나 세포 모양은 이 조건과 관계없습니다."
+/>
+
+<Quiz
+  client:visible
+  question="실습의 공 모양 합에서 R = 20.0일 때 M = −3.8674, R = 20.5일 때 +3.2252였습니다. 반지름을 조금 바꿨을 뿐인데 크게 달라진 주된 이유는?"
+  options={['부동소수점 반올림 오차', '포함된 이온들의 알짜 전하가 +113에서 −31로 바뀌었기 때문', '원점 이온을 빼지 않았기 때문', 'R이 격자 상수의 정수배가 아니기 때문']}
+  answer={1}
+  explanation="경계 껍질에 같은 부호 이온이 몰려 들어오면 알짜 전하가 크게 바뀌고, 그 전하가 거리 R에서 만드는 퍼텐셜이 합을 흔듭니다. 에브옌 방법처럼 덩어리를 중성으로 만들면 이 문제가 사라져 n = 16에서 1.747565가 됩니다."
+/>
+
+<Quiz
+  client:visible
+  question="에발트 합에서 α를 크게 잡으면 어떻게 되나요?"
+  options={['답이 커진다', '실공간 합은 더 빨리 끝나고 역공간 합은 더 많은 k가 필요하다', '두 합 모두 더 빨리 끝난다', '자기 에너지 항이 사라진다']}
+  answer={1}
+  explanation="erfc(αr)/r는 α가 클수록 빨리 줄어 실공간 합이 짧아지지만, 역공간 항의 e^(−k²/4α²)는 천천히 줄어 더 많은 k가 필요합니다. 실습의 (1, 2) 범위에서 α = 1.8은 역공간 합이 모자라 1.7482로 벗어났습니다. 자기 에너지 −α Σqᵢ²/√π는 α에 비례해 오히려 커집니다."
+/>
