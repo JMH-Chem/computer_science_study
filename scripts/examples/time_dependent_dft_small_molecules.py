@@ -86,13 +86,18 @@ def dominant(td, x):
 
 
 def run_td(mf, tda):
-    td = mf.TDA() if tda else mf.TDDFT()
-    td.nstates = NSTATES + 3          # extra roots help the Davidson solver; only NSTATES are reported
-    td.singlet = True
-    td.conv_tol = 1e-6
-    td.max_cycle = 300
-    td.kernel()
-    if not np.all(np.atleast_1d(td.converged)[:NSTATES]):
+    # extra roots help the Davidson solver; only NSTATES are reported. If one of the reported
+    # roots is not converged, solve again with more roots.
+    for extra in (3, 6, 10):
+        td = mf.TDA() if tda else mf.TDDFT()
+        td.nstates = NSTATES + extra
+        td.singlet = True
+        td.conv_tol = 1e-6
+        td.max_cycle = 300
+        td.kernel()
+        if np.all(np.atleast_1d(td.converged)[:NSTATES]):
+            break
+    else:
         raise RuntimeError(f"TD{'A' if tda else 'DFT'} roots not converged: {td.converged}")
     f = td.oscillator_strength(gauge="length")
     xsym = td_rhf._get_x_sym_table(td)
