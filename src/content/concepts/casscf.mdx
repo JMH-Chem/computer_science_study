@@ -190,7 +190,7 @@ F_{pq} &= \sum_r D_{pr}h_{qr} + \sum_{rst} d_{prst}\,(qr\vert st)
 $$
 
 5. **일반화 브릴루앙 조건**(generalized Brillouin condition). 수렴한 MCSCF는 모든 비중복 $(p, q)$에서 $g_{pq} = 0$을 만족합니다. 행렬식 하나이면 $\langle\Phi\vert\hat E_{ia}\hat H\vert\Phi\rangle = 0$이 남아 HF의 브릴루앙 정리 $\langle\Phi\vert\hat H\vert\Phi_i^a\rangle = 0$이 됩니다. CI 계수 쪽의 정류 조건은 CI 고유값 문제입니다.
-6. **뉴턴 단계.** $\mathbf H\boldsymbol\lambda = -\mathbf g$를 풀면 해 근처에서 2차 수렴합니다([[numerical-optimization]]). 오비탈–CI 결합 블록을 무시하고 두 단계를 번갈아 푸는 방식은 단순하지만 느리게 수렴할 수 있어, 실제 프로그램은 결합 블록을 넣거나 근사하고 보폭 제어(증강 헤시안, 수준 이동)를 씁니다.
+6. **뉴턴 단계.** $\mathbf H\boldsymbol\lambda = -\mathbf g$를 풀면 해 근처에서 2차 수렴합니다([[numerical-optimization]]). 오비탈–CI 결합 블록을 무시하고 두 단계를 번갈아 푸는 방식은 단순하지만 느리게 수렴할 수 있어, 실제 프로그램은 결합 블록을 넣거나 근사하고 보폭 제어(증강 헤시안, 준위 이동)를 씁니다.
 
 LiH/STO-3G의 CAS(2,2)로 4번 식을 확인했습니다. 오비탈을 $e^{-\boldsymbol\kappa}$로 조금씩 돌려 구한 수치 미분과 $2(F_{pq} - F_{qp})$가 $2.6\times10^{-10}$ 이내로 같습니다. RHF 오비탈의 CASCI에서 기울기의 최대 성분은 $3.03\times10^{-3}$이고, CASSCF 수렴 후에는 $2.98\times10^{-6}$입니다{/* src: python/expected/casscf_orbital_gradient.txt (scripts/examples/casscf_orbital_gradient.py) */}.
 
@@ -208,7 +208,7 @@ $$
 
 CASSCF 에너지는 동적 상관을 거의 담지 못하므로 그 위에 보완 방법을 얹습니다.
 
-- **CASPT2·NEVPT2**: CASSCF를 0차로 한 2차 섭동 이론입니다([[multireference-perturbation-theory]]). CASPT2는 0차 에너지 분모가 0에 가까워지는 침입자 상태(intruder state) 문제가 생길 수 있어 수준 이동(level shift)을 씁니다. NEVPT2는 이 문제를 대체로 덜 겪습니다.
+- **CASPT2·NEVPT2**: CASSCF를 0차로 한 2차 섭동 이론입니다([[multireference-perturbation-theory]]). CASPT2는 0차 에너지 분모가 0에 가까워지는 침입자 상태(intruder state) 문제가 생길 수 있어 준위 이동(level shift)을 씁니다. NEVPT2는 이 문제를 대체로 덜 겪습니다.
 - **MRCI(+Q)**: 기준 배치 모두에서 단일·이중 들뜸을 더한 CI입니다. 크기 일관성이 없으므로 +Q(데이비드슨 보정)로 근사적으로 보정합니다.
 - **큰 활성 공간**: [[density-matrix-renormalization-group|DMRG]]와 선택 CI(selected CI)는 완전 CI를 근사해 수십 개 오비탈의 활성 공간을 다룹니다.
 
@@ -220,7 +220,7 @@ $$
 E^{(2)} = -\sum_K \frac{\lvert\langle K\vert\hat V\vert\Psi_0\rangle\rvert^2}{E_K^{(0)} - E_0^{(0)}}
 $$
 
-2. CASPT2의 0차 해밀토니안은 일반화 폭 연산자에 기반한 1체 연산자라 어떤 $E_K^{(0)}$가 $E_0^{(0)}$에 가까워질 수 있습니다. 분모가 0에 가까우면 $E^{(2)}$가 발산하거나 곡선에 뾰족한 점이 생기는데, 이것이 침입자 상태입니다. 실수 또는 허수 수준 이동 $\varepsilon$을 분모에 더하고 그 효과를 1차로 되돌려 보정합니다.
+2. CASPT2의 0차 해밀토니안은 일반화 폭 연산자에 기반한 1체 연산자라 어떤 $E_K^{(0)}$가 $E_0^{(0)}$에 가까워질 수 있습니다. 분모가 0에 가까우면 $E^{(2)}$가 발산하거나 곡선에 뾰족한 점이 생기는데, 이것이 침입자 상태입니다. 실수 또는 허수 준위 이동 $\varepsilon$을 분모에 더하고 그 효과를 1차로 되돌려 보정합니다.
 3. NEVPT2는 활성 공간 안의 2전자 상호작용을 그대로 둔 다이얼 해밀토니안(Dyall Hamiltonian)을 0차로 씁니다. 활성 전자의 들뜸 에너지가 분모에 정확히 들어가므로 분모가 작아지는 일이 드물고, 크기 일관성도 갖습니다.
 4. MRCI의 데이비드슨 보정은 기준 가중치 $c_0^2 = \sum_{I \in \text{ref}} c_I^2$로 빠진 고차 들뜸 효과를 어림합니다.
 

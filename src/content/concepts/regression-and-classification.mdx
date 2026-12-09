@@ -137,7 +137,7 @@ $\lambda$가 크면 계수가 0 쪽으로 줄어 모형이 단순해지고, 너�
 2. [[multivariable-calculus|기울기]]는 $\nabla L = 2\mathbf X^{\mathsf T}\mathbf X\mathbf w - 2\mathbf X^{\mathsf T}\mathbf y$입니다. 이것을 0으로 두면 정규 방정식이 나옵니다.
 3. 헤시안 $2\mathbf X^{\mathsf T}\mathbf X$는 양의 준정부호 [[vector-and-matrix|행렬]]이라 $L$은 볼록 함수이고, 정류점은 최소점입니다. $\mathbf X$의 열이 선형 독립이면 해가 하나입니다.
 4. 릿지 항 $\lambda\mathbf w^{\mathsf T}\mathbf w$의 기울기 $2\lambda\mathbf w$를 더하면 $(\mathbf X^{\mathsf T}\mathbf X + \lambda\mathbf I)\mathbf w = \mathbf X^{\mathsf T}\mathbf y$입니다. $\lambda > 0$이면 행렬이 양의 정부호라 언제나 풀립니다.
-5. $\mathbf X^{\mathsf T}\mathbf X$를 직접 만들면 조건수가 $\mathbf X$의 제곱이 되어 반올림 오차가 커집니다. 실습 코드처럼 특잇값 분해(SVD)를 쓰는 최소 제곱 함수(`np.linalg.lstsq`)로 풉니다. 릿지는 $\mathbf X$ 아래에 $\sqrt\lambda\,\mathbf I$를, $\mathbf y$ 아래에 0을 덧붙인 최소 제곱과 같습니다.
+5. $\mathbf X^{\mathsf T}\mathbf X$를 직접 만들면 조건수가 $\mathbf X$의 제곱이 되어 반올림 오차가 커집니다. 실습 코드처럼 특이값 분해(SVD)를 쓰는 최소 제곱 함수(`np.linalg.lstsq`)로 풉니다. 릿지는 $\mathbf X$ 아래에 $\sqrt\lambda\,\mathbf I$를, $\mathbf y$ 아래에 0을 덧붙인 최소 제곱과 같습니다.
 
 </Deeper>
 

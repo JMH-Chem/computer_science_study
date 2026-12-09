@@ -12,7 +12,7 @@ contrasts: [huckel-theory]
 estimatedMinutes: 40
 references:
   - text: "Szabo & Ostlund, Modern Quantum Chemistry, 3장 (3.4절 로타안 방정식과 SCF 절차, 3.5절 H₂·HeH⁺ 모형 계산)"
-  - text: "Jensen, Introduction to Computational Chemistry (하트리–폭 이론의 SCF 수렴 기법: 감쇠, 레벨 시프트, DIIS)"
+  - text: "Jensen, Introduction to Computational Chemistry (하트리–폭 이론의 SCF 수렴 기법: 감쇠, 준위 이동, DIIS)"
 status: published
 reviewed: false
 ---
@@ -171,7 +171,7 @@ SCF는 모든 HF·DFT 계산의 첫 단계입니다. [[geometry-optimization]]�
 1. 입력의 전하, 스핀 다중도, 구조를 먼저 확인합니다.
 2. 초기 추측을 바꿉니다. 원자 밀도를 겹친 추측, 작은 기저 집합이나 비슷한 구조에서 수렴한 오비탈을 읽어 오는 방법이 있습니다.
 3. 감쇠를 켜거나 DIIS 시작을 늦춥니다.
-4. 레벨 시프트(level shift)로 비점유 오비탈 에너지를 인위적으로 올려 점유·비점유 오비탈의 섞임을 줄입니다. 느려지지만 안정해집니다.
+4. 준위 이동(level shift)로 비점유 오비탈 에너지를 인위적으로 올려 점유·비점유 오비탈의 섞임을 줄입니다. 느려지지만 안정해집니다.
 5. 그래도 안 되면 2차 수렴법(second-order SCF)처럼 비싸지만 견고한 알고리즘으로 바꿉니다.
 
 **수렴이 곧 정답은 아닙니다.** 수렴한 해가 가장 낮은 해라는 보장은 없어서, 결합이 늘어난 분자에서는 RHF 해가 [[unrestricted-hartree-fock|UHF]] 쪽으로 더 낮은 해를 두고 멈춰 있을 수 있습니다. 의심스러우면 안정성 분석(stability analysis)으로 확인합니다.
@@ -231,7 +231,7 @@ SCF는 "답에 의존하는 행렬을 반복해서 푸는 절차"의 이름이�
   question="SCF가 수십 번 반복해도 에너지가 두 값 사이를 오가며 수렴하지 않습니다. 다음 중 수렴 문제의 처방으로 보기 가장 어려운 것은?"
   options={[
     '감쇠를 켠다',
-    '레벨 시프트를 준다',
+    '준위 이동를 준다',
     '작은 기저 집합에서 수렴한 오비탈을 초기 추측으로 쓴다',
     '확산 함수가 많은 더 큰 기저 집합으로 바꾼다',
   ]}

@@ -13,7 +13,7 @@ estimatedMinutes: 45
 references:
   - text: "P. Pulay, Chemical Physics Letters 73, 393 (1980) (DIIS 원 논문: 반복 수열의 수렴 가속과 SCF)"
   - text: "P. Pulay, Journal of Computational Chemistry 3, 556 (1982) (폭 행렬과 밀도 행렬의 교환자를 오차 벡터로 쓰는 개선된 SCF DIIS)"
-  - text: "Jensen, Introduction to Computational Chemistry (SCF 수렴 기법: 감쇠, 레벨 시프트, DIIS)"
+  - text: "Jensen, Introduction to Computational Chemistry (SCF 수렴 기법: 감쇠, 준위 이동, DIIS)"
   - text: "단순 반복·감쇠·DIIS 비교(RHF/cc-pVDZ, PySCF 적분): 이 사이트의 scripts/examples/direct_inversion_in_iterative_subspace_scf.py, 출력 python/expected/direct_inversion_in_iterative_subspace_scf.txt"
 status: published
 reviewed: false
@@ -175,7 +175,7 @@ SCF처럼 "결과를 다시 넣는" 6차원 선형 반복으로 세 방식을 �
 
 대부분의 경우 DIIS는 손댈 필요 없이 켜 두는 기본 장치입니다. 수렴이 안 될 때 설정을 바꾸는데, 먼저 DIIS가 왜 실패하는지 알아야 합니다.
 
-- **작은 HOMO–LUMO 간격**: 전이금속 화합물, 늘어난 결합, 라디칼에서는 흔히 반복마다 어느 오비탈이 채워지는지가 뒤바뀝니다. 오차가 폭 행렬에 선형이라는 가정이 깨져 외삽이 엉뚱한 곳으로 갑니다. 레벨 시프트로 간격을 인위적으로 벌리거나, 처음 몇 번은 감쇠만 쓰고 DIIS를 늦게 시작합니다.
+- **작은 HOMO–LUMO 간격**: 전이금속 화합물, 늘어난 결합, 라디칼에서는 흔히 반복마다 어느 오비탈이 채워지는지가 뒤바뀝니다. 오차가 폭 행렬에 선형이라는 가정이 깨져 외삽이 엉뚱한 곳으로 갑니다. 준위 이동로 간격을 인위적으로 벌리거나, 처음 몇 번은 감쇠만 쓰고 DIIS를 늦게 시작합니다.
 - **진동과 엉뚱한 해**: DIIS는 오차를 0으로 만들 뿐 에너지를 낮추라고 요구하지 않으므로, 에너지가 반복 중에 오르내리고 들뜬 배치의 자기무모순 해에 멈출 수 있습니다. [[unrestricted-hartree-fock|UHF]] 안정성 분석으로 확인하고, 에너지를 함께 쓰는 변형(EDIIS, ADIIS)이나 2차 수렴법으로 바꿉니다.
 - **부분공간의 선형 종속**: 해에 가까워지면 오차 벡터들이 거의 평행해져 $\mathbf{B}$가 특이에 가까워지고 계수가 크게 흔들립니다. 오래된 벡터를 버리거나 부분공간을 비우고 다시 시작합니다. 기억하는 벡터 수를 무작정 늘리는 것은 처방이 아닙니다.
 - **기저 집합의 선형 의존**: 확산 함수가 많아 [[generalized-eigenvalue-problem|겹침 행렬]]이 거의 특이하면 DIIS 이전에 직교화 단계가 불안정합니다. 작은 고유값의 방향을 지우는 것이 먼저입니다.

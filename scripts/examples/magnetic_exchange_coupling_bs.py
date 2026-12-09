@@ -60,14 +60,18 @@ def make_mf(mol, a_x):
 
 
 def converge_stable(mf, dm0):
+    """SCF, then internal stability analysis; re-optimize from the unstable direction up to 5 times.
+
+    Returns the SCF object, the final internal-stability status and the number of re-optimizations.
+    """
     mf.kernel(dm0=dm0)
-    for _ in range(5):
+    n_reopt = 0
+    while True:
         mo_new, _, stable, _ = mf.stability(internal=True, external=False, return_status=True)
-        if stable:
-            break
-        dm = mf.make_rdm1(mo_new, mf.mo_occ)
-        mf.kernel(dm0=dm)
-    return mf
+        if stable or n_reopt == 5:
+            return mf, bool(stable), n_reopt
+        mf.kernel(dm0=mf.make_rdm1(mo_new, mf.mo_occ))
+        n_reopt += 1
 
 
 def bs_guess(mol_bs, mf_hs):
@@ -88,7 +92,7 @@ def bs_guess(mol_bs, mf_hs):
 
 
 def spin_densities_on_H(mf):
-    """Mulliken spin populations on the two terminal H atoms."""
+    """Mulliken spin populations (alpha - beta Mulliken populations) summed on the two terminal H atoms."""
     mol = mf.mol
     s = mol.intor("int1e_ovlp")
     dma, dmb = mf.make_rdm1()
@@ -163,13 +167,13 @@ for system, Rs in (("H2", (1.5, 2.0, 2.5, 3.0)), ("H-He-H", (1.25, 1.5, 1.75))):
               f"  E_T - E_S = {(eT - eS) * HARTREE_IN_CM:9.1f} cm-1  J_FCI = {J_fci:9.1f} cm-1")
         cS, cT = casscf_gap(mol_bs, mol_hs)
         print(f"          CASSCF(2,2): E_S = {cS:.8f}  E_T = {cT:.8f} Ha  J_CASSCF = {(cS - cT) / 2 * HARTREE_IN_CM:9.1f} cm-1")
-        print("   method   E_HS/Ha         E_BS/Ha        <S2>HS  <S2>BS  spin(H1,H2)BS     "
-              "J_Noodleman  J_strong  J_Yamaguchi  (cm-1)")
+        print("   method   E_HS/Ha         E_BS/Ha        <S2>HS  <S2>BS  MullikenSpin(H1,H2)BS  "
+              "J_Noodleman  J_strong  J_Yamaguchi  (cm-1)  stable(HS,BS) reopt(HS,BS)")
         for name, a_x in METHODS:
             hs = make_mf(mol_hs, a_x)
-            hs = converge_stable(hs, None)
+            hs, st_hs, nr_hs = converge_stable(hs, None)
             bs = make_mf(mol_bs, a_x)
-            bs = converge_stable(bs, bs_guess(mol_bs, hs))
+            bs, st_bs, nr_bs = converge_stable(bs, bs_guess(mol_bs, hs))
             assert hs.converged and bs.converged
             s2hs = hs.spin_square()[0]
             s2bs = bs.spin_square()[0]
@@ -179,7 +183,7 @@ for system, Rs in (("H2", (1.5, 2.0, 2.5, 3.0)), ("H-He-H", (1.25, 1.5, 1.75))):
             jy = dE / (s2hs - s2bs) * HARTREE_IN_CM if s2hs - s2bs > 1e-6 else float("nan")
             sp = spin_densities_on_H(bs)
             print(f"   {name:6s} {hs.e_tot:14.8f} {bs.e_tot:14.8f}  {s2hs:6.4f}  {s2bs:6.4f}  "
-                  f"{sp[0]:+.3f} {sp[1]:+.3f}   {jn:11.1f} {js:9.1f} {jy:11.1f}")
+                  f"{sp[0]:+.3f} {sp[1]:+.3f}   {jn:11.1f} {js:9.1f} {jy:11.1f}          {st_hs!s:5s},{st_bs!s:5s}  {nr_hs},{nr_bs}")
 
 print(f"\n1 Ha = {HARTREE_IN_CM} cm-1 = {HARTREE_IN_KCAL} kcal/mol")
 print(f"wall time {time.time() - t0:.0f} s (single thread)")

@@ -1368,7 +1368,7 @@ terms:
     def: 겹침 행렬의 고유벡터로 직교화하면서 작은 고유값 방향을 버리는 방법.
   - ko: 조건수
     en: condition number
-    def: 행렬의 가장 큰 고유값과 가장 작은 고유값의 비.
+    def: 행렬의 가장 큰 특이값과 가장 작은 특이값의 비. 대칭 양의 정부호 행렬에서는 고유값의 비와 같다.
   - ko: 신뢰 영역
     en: trust region
     def: 모형 함수를 믿을 수 있다고 보는 범위 안에서만 걸음을 정하는 최적화 방식.
@@ -1531,3 +1531,205 @@ terms:
   - ko: 뢰브딘 점유 분석
     en: Löwdin population analysis
     def: 대칭 직교화한 기저에서 원자 전하를 매기는 방법.
+  - ko: 준위 이동
+    en: level shift
+    avoid:
+      - 레벨 시프트
+      - 수준 이동
+    def: 비점유 오비탈 에너지나 섭동 분모를 인위적으로 옮겨 수렴이나 발산 문제를 다스리는 기법.
+  - ko: 침입자 상태
+    en: intruder state
+    avoid:
+      - 침입 상태
+    def: 0차 에너지가 기준 상태와 거의 같아 섭동 분모를 0에 가깝게 만드는 상태.
+  - ko: 분극률
+    en: polarizability
+    avoid:
+      - 편극률
+    def: 전기장에 의해 유도되는 쌍극자 모멘트의 비례 계수.
+  - ko: 규제
+    en: regularization
+    def: 매개변수의 크기에 벌점을 주어 과적합을 줄이는 방법. 이 사이트는 규격화·정준화와 구분하려고 정규화라고 쓰지 않는다.
+  - ko: 과적합
+    en: overfitting
+    def: 모형이 훈련 자료의 잡음까지 맞추어 새 자료에서 오차가 커지는 현상.
+  - ko: 특이값 분해
+    en: singular value decomposition
+    avoid:
+      - 특잇값 분해
+    def: 행렬을 직교 행렬 둘과 음이 아닌 대각 행렬의 곱으로 쓰는 분해.
+  - ko: 촐레스키 분해
+    en: Cholesky decomposition
+    def: 대칭 양의 정부호 행렬을 아래 삼각 행렬과 그 전치의 곱으로 쓰는 분해.
+  - ko: 저랭크 근사
+    en: low-rank approximation
+    avoid:
+      - 저차원 근사
+    def: 행렬을 랭크가 낮은 행렬로 근사해 저장량과 계산량을 줄이는 방법.
+  - ko: 일중항
+    en: singlet
+    avoid:
+      - 단일항
+    def: 전체 스핀 양자수가 0이어서 스핀 다중도가 1인 상태.
+  - ko: 삼중항
+    en: triplet
+    def: 전체 스핀 양자수가 1이어서 스핀 다중도가 3인 상태.
+  - ko: 깨진 대칭
+    en: broken symmetry
+    avoid:
+      - 대칭 깨진
+    def: α와 β 전자를 서로 다른 자리에 두어 스핀 대칭을 포기한 단일 행렬식 해.
+  - ko: 스핀 사영
+    en: spin projection
+    avoid:
+      - 스핀 투영
+    def: 스핀 상태가 섞인 파동함수에서 원하는 스핀 성분을 골라내는 처리.
+  - ko: 정준화
+    en: canonicalization
+    def: 같은 분자가 늘 같은 문자열이나 번호 매김을 갖도록 표준 형태로 바꾸는 일.
+  - ko: 세부 균형
+    en: detailed balance
+    def: 두 상태 사이를 오가는 확률 흐름이 평형에서 서로 같다는 조건.
+  - ko: 수용률
+    en: acceptance ratio
+    def: 몬테카를로에서 제안한 이동 가운데 받아들인 비율.
+  - ko: 메트로폴리스 기준
+    en: Metropolis criterion
+    def: 에너지가 오르는 이동을 볼츠만 인자의 확률로 받아들이는 규칙.
+  - ko: 노제–후버 사슬
+    en: Nosé–Hoover chain
+    def: 열욕 변수에 다시 열욕 변수를 이어 붙여 정준 분포를 더 잘 내게 한 온도 조절 방법.
+  - ko: 랑주뱅 동역학
+    en: Langevin dynamics
+    def: 마찰력과 무작위 힘을 운동 방정식에 더해 온도를 유지하는 동역학.
+  - ko: 비리얼
+    en: virial
+    def: 입자 위치와 힘의 곱을 모두 더한 양으로, 압력 계산에 쓰인다.
+  - ko: 스칼라 상대론 효과
+    en: scalar relativistic effect
+    def: 스핀–궤도 결합을 뺀 상대론 효과로, 질량–속도 항과 다윈 항이 대표적이다.
+  - ko: 디랙 방정식
+    en: Dirac equation
+    def: 특수 상대성 이론과 맞는 전자의 양자역학 운동 방정식.
+  - ko: 미세 구조
+    en: fine structure
+    def: 스핀–궤도 결합 등 상대론 효과로 준위가 잘게 갈라지는 현상.
+  - ko: 그림 변화 오차
+    en: picture-change error
+    def: 상대론 변환을 해밀토니안에만 하고 성질 연산자에는 하지 않아 생기는 오차.
+  - ko: 가상 질량
+    en: fictitious mass
+    def: 카–파리넬로 분자동역학에서 오비탈 자유도에 준 인위적 질량.
+  - ko: 에너지 표류
+    en: energy drift
+    def: 보존되어야 할 총에너지가 시간에 따라 한쪽으로 서서히 변하는 현상.
+  - ko: 상태 밀도
+    en: density of states
+    def: 단위 에너지 구간에 들어 있는 상태의 수.
+  - ko: 상태 수
+    en: sum of states
+    def: 주어진 에너지 이하에 있는 상태의 총수.
+  - ko: 분자 내 진동 에너지 재분배
+    en: intramolecular vibrational energy redistribution
+    def: 분자 안에서 진동 에너지가 여러 모드로 퍼지는 과정.
+  - ko: 마스터 방정식
+    en: master equation
+    def: 에너지 준위별 개수의 시간 변화를 충돌과 반응 속도로 적은 방정식.
+  - ko: 교차 온도
+    en: crossover temperature
+    def: 그 아래에서 터널링이 장벽 넘기보다 우세해지는 온도.
+  - ko: 에카르트 장벽
+    en: Eckart barrier
+    def: 투과 확률을 닫힌 식으로 구할 수 있는 해석적 모형 장벽.
+  - ko: 재배열 에너지
+    en: reorganization energy
+    def: 전자 이동 없이 반응물의 구조와 용매 배치를 생성물의 평형 배치로 바꾸는 데 드는 에너지.
+  - ko: 역전 영역
+    en: inverted region
+    def: 반응이 더 발열적일수록 전자 이동 속도가 오히려 느려지는 영역.
+  - ko: 전자 결합
+    en: electronic coupling
+    def: 전자 이동의 처음 상태와 나중 상태를 잇는 해밀토니안 행렬 원소.
+  - ko: 스핀 교차
+    en: spin crossover
+    def: 온도나 압력 등에 따라 착물의 바닥 스핀 상태가 바뀌는 현상.
+  - ko: 교환 결합 상수
+    en: exchange coupling constant
+    def: 두 스핀 중심의 상호작용 세기와 부호를 나타내는 하이젠베르크 해밀토니안의 계수.
+  - ko: 초교환
+    en: superexchange
+    def: 다리 리간드를 거쳐 일어나는 금속 중심 사이의 교환 상호작용.
+  - ko: 전이성
+    en: transferability
+    def: 한 계에서 정한 매개변수가 다른 계에서도 통하는 정도.
+  - ko: 히스테리시스
+    en: hysteresis
+    def: 가열과 냉각에서 전이가 서로 다른 온도에서 일어나는 현상.
+  - ko: 짝염기
+    en: conjugate base
+    def: 산이 양성자를 내놓고 남은 화학종.
+  - ko: 친핵체
+    en: nucleophile
+    def: 전자쌍을 내주어 결합을 만드는 화학종.
+  - ko: 친전자체
+    en: electrophile
+    def: 전자쌍을 받아 결합을 만드는 화학종.
+  - ko: 중간체
+    en: intermediate
+    def: 반응 경로에서 퍼텐셜 에너지 곡면의 극소에 해당하는 화학종.
+  - ko: 선택 규칙
+    en: selection rule
+    def: 어떤 전이가 허용되는지를 정하는 규칙.
+  - ko: 파수
+    en: wavenumber
+    def: 파장의 역수로, 분광학에서 흔히 쓰는 에너지 단위.
+  - ko: 펩타이드 결합
+    en: peptide bond
+    def: 한 아미노산의 카복실기와 다음 아미노산의 아미노기가 이룬 아마이드 결합.
+  - ko: 라마찬드란 도표
+    en: Ramachandran plot
+    def: 단백질 뼈대의 두 이면각 φ와 ψ를 축으로 그린 도표.
+  - ko: 브라베 격자
+    en: Bravais lattice
+    def: 모든 격자점의 환경이 같은 주기적 점 배열. 3차원에 14가지가 있다.
+  - ko: 밀러 지수
+    en: Miller index
+    def: 결정면의 방향을 정수 세 개로 나타내는 표기.
+  - ko: 분율 좌표
+    en: fractional coordinate
+    def: 격자 벡터를 단위로 나타낸 원자 위치.
+  - ko: 푸리에 변환
+    en: Fourier transform
+    def: 함수를 여러 진동수 성분의 합으로 나타내는 변환.
+  - ko: 나이퀴스트 진동수
+    en: Nyquist frequency
+    def: 주어진 표본 간격으로 구별할 수 있는 가장 높은 진동수.
+  - ko: 켤레 기울기법
+    en: conjugate gradient method
+    def: 앞선 방향과 켤레인 방향으로 차례로 나아가는 최소화 방법.
+  - ko: 동결 코어 근사
+    en: frozen-core approximation
+    def: 상관 계산에서 코어 오비탈의 들뜸을 빼는 근사.
+  - ko: 밀도 맞춤
+    en: density fitting
+    def: 오비탈 곱을 보조 기저로 전개해 2전자 적분의 비용을 줄이는 근사.
+  - ko: 반경험적 방법
+    en: semiempirical method
+    def: 적분 일부를 버리거나 매개변수로 바꾸어 비용을 줄인 전자 구조 방법.
+  - ko: 진동–전자 결합
+    en: vibronic coupling
+    def: 핵의 운동과 전자 상태 사이의 결합.
+  - ko: 페르미 황금률
+    en: Fermi's golden rule
+    def: 약한 섭동으로 연속 상태로 전이하는 속도를 주는 1차 섭동 공식.
+  - ko: 전이 쌍극자 모멘트
+    en: transition dipole moment
+    def: 두 상태 사이에서 계산한 쌍극자 연산자의 행렬 원소.
+  - ko: 헬만–파인만 정리
+    en: Hellmann–Feynman theorem
+    def: 변분적으로 최적화한 파동함수에서 에너지의 미분이 해밀토니안 미분의 기댓값과 같다는 정리.
+  - ko: 헨더슨–하셀바흐 식
+    en: Henderson–Hasselbalch equation
+    avoid:
+      - 헨더슨–하젤바흐
+    def: pH와 pKa, 산과 짝염기의 농도 비를 잇는 식.
