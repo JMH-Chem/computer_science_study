@@ -1,7 +1,7 @@
 ---
 title: 커널 방법과 가우스 과정 회귀
 titleEn: Kernel methods and Gaussian process regression
-aliases: [가우스 과정, 가우스 과정 회귀, 핵 방법, 커널 방법, 핵 함수, 커널 함수, 핵 릿지 회귀, 커널 릿지 회귀, 길이 눈금, 주변 우도, GPR, GP, KRR, Gaussian process, Gaussian process regression, kernel method, kernel function, kernel ridge regression, length scale, marginal likelihood]
+aliases: [가우스 과정, 가우스 과정 회귀, 커널 방법, 커널 함수, 커널 릿지 회귀, 길이 눈금, 주변 우도, GPR, GP, KRR, Gaussian process, Gaussian process regression, kernel method, kernel function, kernel ridge regression, length scale, marginal likelihood]
 level: 3
 tracks: [data-ml]
 summary: 커널로 유사도를 정의해 비선형 회귀와 예측 불확실성을 함께 얻는 방법.
@@ -12,7 +12,7 @@ contrasts: [neural-network]
 estimatedMinutes: 55
 references:
   - text: "Rasmussen & Williams, Gaussian Processes for Machine Learning, 2장 (회귀), 4장 (공분산 함수), 5장 (하이퍼매개변수의 선택과 주변 우도)"
-  - text: "Schölkopf & Smola, Learning with Kernels (핵 방법과 재생 핵 힐베르트 공간, 표현자 정리)"
+  - text: "Schölkopf & Smola, Learning with Kernels (커널 방법과 재생 커널 힐베르트 공간, 표현자 정리)"
   - text: "Bartók, Payne, Kondor & Csányi, Physical Review Letters 104, 136403 (2010) (가우스 근사 퍼텐셜)"
   - text: "이 페이지의 코드 출력: python/expected/gaussian_process_regression_morse.txt (모스 곡선에 잡음을 더한 모형 자료, 실제 계산값이 아님)"
 status: published
@@ -37,12 +37,12 @@ def make_data(seed, n=15, noise=0.05):
     return r, morse(r) + rng.normal(0.0, noise, n)
 
 def kernel(a, b, ell, amp):
-    """제곱 지수(RBF) 핵: k(a, b) = amp^2 exp(-(a-b)^2 / (2 ell^2))."""
+    """제곱 지수(RBF) 커널: k(a, b) = amp^2 exp(-(a-b)^2 / (2 ell^2))."""
     return amp ** 2 * np.exp(-0.5 * (a[:, None] - b[None, :]) ** 2 / ell ** 2)
 
 def gp_fit(r, y, ell, amp, sn):
     """촐레스키 분해로 (K + sn^2 I) alpha = y - 평균 을 풀고, 로그 주변 우도도 돌려 줍니다."""
-    m = y.mean()
+    m = y.mean()                                             # 사전 평균을 훈련 값의 평균으로 둡니다
     K = kernel(r, r, ell, amp) + sn ** 2 * np.eye(len(r))
     L = np.linalg.cholesky(K)
     alpha = np.linalg.solve(L.T, np.linalg.solve(L, y - m))
@@ -87,13 +87,13 @@ for seed in range(5):
     mi, _ = gp_predict(gp_fit(r, y, best, 1.0, 0.05), r_in)
     print(f"{seed:4d}  {best:18.1f}   {rmse(mi, morse(r_in)):10.3f}")
 
-# 3) 핵 릿지 회귀와의 일치: 같은 핵, 릿지 세기 lam = sn^2
+# 3) 커널 릿지 회귀와의 일치: 같은 커널, 릿지 세기 lam = sn^2
 r, y = make_data(0)
 f = gp_fit(r, y, 1.0, 1.0, 0.05)
 alpha_krr = np.linalg.solve(kernel(r, r, 1.0, 1.0) + 0.05 ** 2 * np.eye(len(r)), y - y.mean())
 pred_krr = y.mean() + kernel(r_in, r, 1.0, 1.0) @ alpha_krr
 print()
-print(f"GP 예측 평균과 핵 릿지 회귀 예측의 최대 절대 차이가 1e-10 미만인가: {np.abs(gp_predict(f, r_in)[0] - pred_krr).max() < 1e-10}")
+print(f"GP 예측 평균과 커널 릿지 회귀 예측의 최대 절대 차이가 1e-10 미만인가: {np.abs(gp_predict(f, r_in)[0] - pred_krr).max() < 1e-10}")
 print(f"훈련점 {len(r)}개: 촐레스키 연산 N^3/3 = {len(r)**3 / 3:.0f}, N을 10배(150개)로 하면 {150**3 / 3:.0f} (1000배)")
 
 # 바꿔 보기
@@ -104,13 +104,13 @@ print(f"훈련점 {len(r)}개: 촐레스키 연산 N^3/3 = {len(r)**3 / 3:.0f}, 
 
 ## 왜 중요한가
 
-커널 방법(kernel method)은 두 입력이 얼마나 닮았는지를 함수로 정의하고, 그 유사도로 새 입력의 값을 예측하는 방법입니다. 가우스 과정 회귀(Gaussian process regression, GPR)는 같은 예측을 확률 모형으로 해석해, 예측값과 함께 그 불확도를 줍니다. 비싼 양자화학 계산이 수백에서 수천 개뿐인 영역에서 [[machine-learning-potential|머신러닝 퍼텐셜]]이나 [[potential-energy-surface|퍼텐셜 에너지 곡면]]의 보간에 쓰이고, 불확도를 이용해 다음에 계산할 점을 고르는 [[active-learning|능동 학습]]의 바탕이 됩니다. 계산의 중심은 [[matrix-decomposition|촐레스키 분해]]이고, 하이퍼매개변수와 성능은 [[model-validation]]의 규칙으로 점검합니다.
+커널 방법(kernel method)은 두 입력이 얼마나 닮았는지를 함수로 정의하고, 그 유사도로 새 입력의 값을 예측하는 방법입니다. 가우스 과정 회귀(Gaussian process regression, GPR)는 같은 예측을 확률 모형으로 해석해, 예측값과 함께 그 불확도를 줍니다. 비싼 양자화학 계산의 수가 적은 영역에서 [[machine-learning-potential|머신러닝 퍼텐셜]]이나 [[potential-energy-surface|퍼텐셜 에너지 곡면]]의 보간에 쓰이고, 불확도를 이용해 다음에 계산할 점을 고르는 [[active-learning|능동 학습]]의 바탕이 됩니다. 계산의 중심은 [[matrix-decomposition|촐레스키 분해]]이고, 하이퍼매개변수와 성능은 [[model-validation]]의 규칙으로 점검합니다.
 
 ## 직관으로 이해하기
 
 새 점의 값을 알고 싶을 때, 이미 값을 아는 점들에게 의견을 묻는다고 해 보세요. 가까운 점의 의견은 크게, 먼 점의 의견은 거의 반영하지 않습니다. "얼마나 가까워야 가깝다고 보는가"를 정하는 것이 커널입니다. 훈련 점 근처에서는 의견이 모여 있어 예측에 자신이 있고, 아무도 가깝지 않은 곳에서는 의견을 구할 데가 없어 자료를 보기 전의 믿음으로 돌아갑니다. 이 비유가 틀리는 곳은 자신의 근거입니다. 이 "자신"은 커널과 하이퍼매개변수가 맞다는 가정 아래의 값이어서, 가정이 틀리면 실제 오차보다 작게 나올 수 있습니다.
 
-- **커널**(핵 함수, kernel)은 두 입력의 유사도로, 같으면 가장 크고 멀수록 0에 가까워집니다. 어떤 커널을 쓰느냐가 곧 모형의 가정입니다.
+- **커널**(kernel)은 두 입력의 유사도로, 흔히 쓰는 RBF 커널은 같으면 가장 크고 멀수록 0에 가까워집니다. 어떤 커널을 쓰느냐가 곧 모형의 가정입니다.
 - **길이 눈금**(length scale)은 가깝다고 볼 거리입니다. 너무 작으면 훈련 점마다 따로 튀고, 너무 크면 곡선이 거의 평평해집니다.
 - **잡음 크기**는 훈련 값을 얼마나 믿는가입니다. 키우면 곡선이 점을 그대로 지나지 않고 매끄러워집니다.
 - **예측은 두 개**입니다. 평균(가장 그럴듯한 값)과 분산(그 값을 얼마나 믿는가)을 함께 얻습니다.
@@ -139,8 +139,8 @@ $$
 
 이 식에서 읽히는 결론은 네 가지입니다.
 
-- $\mu_*$는 훈련 값 $y_i$의 선형 결합입니다. 핵 릿지 회귀(kernel ridge regression, [[regression-and-classification|릿지 회귀]]에 커널을 쓴 것)에서 릿지 세기를 $\lambda=\sigma_n^2$으로 둔 예측과 같은 식이므로, 평균만 보면 두 방법은 같습니다. 가우스 과정은 거기에 분산 $\sigma_*^2$을 더해 줍니다.
-- $\sigma_*^2$은 훈련 값 $\mathbf y$에 의존하지 않고 입력의 위치와 하이퍼매개변수에만 의존합니다. 훈련 점에서 멀어지면 $\mathbf k_*\to0$이라 $\mu_*\to m$, $\sigma_*^2\to s^2$으로 사전 분포로 돌아갑니다.
+- $\mu_*$는 훈련 값 $y_i$의 선형 결합입니다. 커널 릿지 회귀(kernel ridge regression, [[regression-and-classification|릿지 회귀]]에 커널을 쓴 것)에서 릿지 세기를 $\lambda=\sigma_n^2$으로 둔 예측과 같은 식이므로, 평균만 보면 두 방법은 같습니다. 가우스 과정은 거기에 분산 $\sigma_*^2$을 더해 줍니다. 이 $\sigma_*^2$은 잠재 함수 $f(x_*)$의 분산이고, 잡음이 섞인 새 관측 $y_*$의 예측 분산은 여기에 $\sigma_n^2$을 더한 값입니다. 이 페이지의 실습은 잡음 없는 참값과 비교하므로 앞의 것을 씁니다.
+- 하이퍼매개변수를 고정하면 $\sigma_*^2$은 훈련 값 $\mathbf y$에 의존하지 않고 입력의 위치에만 의존합니다. 훈련 점에서 멀어지면 $\mathbf k_*\to0$이라 $\mu_*\to m$, $\sigma_*^2\to s^2$으로 사전 분포로 돌아갑니다.
 - 로그 주변 우도의 둘째 항은 모형이 복잡할수록(길이 눈금이 작을수록) 커지는 벌점이라, 자료 적합과 복잡도 사이의 균형을 훈련 자료만으로 잡아 줍니다. 다만 이 값이 시험 오차를 최소로 만든다는 보증은 없습니다.
 - $N\times N$ 행렬의 분해가 필요해 비용은 $O(N^3)$, 저장은 $O(N^2)$입니다.
 
@@ -157,9 +157,9 @@ $\mathbf K$의 고윳값이 0에 가까워지면(훈련 점이 서로 매우 가
 
 </Deeper>
 
-<Deeper level={4} title="핵 릿지 회귀와 가우스 과정 사후 평균이 같은 이유">
+<Deeper level={4} title="커널 릿지 회귀와 가우스 과정 사후 평균이 같은 이유">
 
-1. 커널 $k$가 정하는 함수 공간(재생 핵 힐베르트 공간)에서 $\sum_i\bigl(y_i-f(x_i)\bigr)^2+\lambda\lVert f\rVert^2$을 최소화하는 $f$를 찾는다고 합니다.
+1. 커널 $k$가 정하는 함수 공간(재생 커널 힐베르트 공간)에서 $\sum_i\bigl(y_i-f(x_i)\bigr)^2+\lambda\lVert f\rVert^2$을 최소화하는 $f$를 찾는다고 합니다.
 2. 표현자 정리에 따르면 최소점은 $f(\cdot)=\sum_i\alpha_i k(x_i,\cdot)$ 꼴입니다. 훈련 점 밖의 성분은 훈련 오차에 기여하지 않고 노름만 키우기 때문입니다.
 3. 이 꼴을 대입하면 목적 함수는 $\lVert\mathbf y-\mathbf K\boldsymbol\alpha\rVert^2+\lambda\boldsymbol\alpha^{\mathsf T}\mathbf K\boldsymbol\alpha$가 되고, 이를 $\boldsymbol\alpha$로 미분해 0으로 두면 $\boldsymbol\alpha=(\mathbf K+\lambda\mathbf I)^{-1}\mathbf y$입니다($\mathbf K$가 가역일 때).
 4. 가우스 과정의 사후 평균에서 $\boldsymbol\alpha=(\mathbf K+\sigma_n^2\mathbf I)^{-1}(\mathbf y-m)$이므로 $\lambda=\sigma_n^2$일 때 두 예측이 같습니다. 같은 것은 평균뿐이고, 분산은 확률 모형을 가정해야만 정의됩니다.
@@ -172,7 +172,7 @@ $\mathbf K$의 고윳값이 0에 가까워지면(훈련 점이 서로 매우 가
 
 ## 코드로 확인하기
 
-이번에는 같은 계산을 훈련점 15개로 합니다. 모스 곡선에 잡음 0.05를 더한 모형 자료입니다. 코드는 촐레스키 분해로 $\mu_*$, $\sigma_*$, 로그 주변 우도를 계산합니다. 시드 0의 자료 한 벌에서 길이 눈금이 0.1과 3.0이면 시험 RMSE(훈련 구간 안)가 0.265와 0.170으로 나쁘고, 0.5와 1.0이면 0.042와 0.060입니다. 로그 주변 우도는 $\ell=1.0$에서 11.14로 가장 컸지만 시험 RMSE가 가장 작은 쪽은 $\ell=0.5$였습니다{/* src: python/expected/gaussian_process_regression_morse.txt */}. 같은 코드로 시드 5개의 자료에서 주변 우도로 고른 길이 눈금은 1.0, 1.0, 1.0, 1.5, 0.7로 자료마다 달랐습니다{/* src: python/expected/gaussian_process_regression_morse.txt */}. 훈련 구간 밖(r = 0.6–1.0)에서는 모든 설정에서 RMSE가 1.17–1.65이고, 평균 예측 표준 편차는 0.039–0.782에 그쳤습니다{/* src: python/expected/gaussian_process_regression_morse.txt */}. 마지막 두 줄은 GP 평균이 핵 릿지 회귀의 예측과 일치한다는 것과, 훈련점이 10배가 되면 촐레스키 연산량이 1000배가 된다는 것을 보여 줍니다.
+이번에는 같은 계산을 훈련점 15개로 합니다. 모스 곡선에 잡음 0.05를 더한 모형 자료입니다. 코드는 촐레스키 분해로 $\mu_*$, $\sigma_*$, 로그 주변 우도를 계산합니다. 시드 0의 자료 한 벌에서 길이 눈금이 0.1과 3.0이면 시험 RMSE(훈련 구간 안)가 0.265와 0.170으로 나쁘고, 0.5와 1.0이면 0.042와 0.060입니다. 로그 주변 우도는 $\ell=1.0$에서 11.14로 가장 컸지만 시험 RMSE가 가장 작은 쪽은 $\ell=0.5$였습니다{/* src: python/expected/gaussian_process_regression_morse.txt */}. 같은 코드로 시드 5개의 자료에서 주변 우도로 고른 길이 눈금은 1.0, 1.0, 1.0, 1.5, 0.7로 자료마다 달랐습니다{/* src: python/expected/gaussian_process_regression_morse.txt */}. 훈련 구간 밖(r = 0.6–1.0)에서는 모든 설정에서 RMSE가 1.17–1.65이고, 평균 예측 표준 편차는 0.039–0.782에 그쳤습니다{/* src: python/expected/gaussian_process_regression_morse.txt */}. 마지막 두 줄은 GP 평균이 커널 릿지 회귀의 예측과 일치한다는 것과, 훈련점이 10배가 되면 촐레스키 연산량이 1000배가 된다는 것을 보여 줍니다.
 
 <PyRunner client:visible code={morseCode} expected={morseExpected} title="NumPy로 짠 가우스 과정 회귀: 길이 눈금, 잡음, 불확도" />
 
@@ -189,10 +189,10 @@ $\mathbf K$의 고윳값이 0에 가까워지면(훈련 점이 서로 매우 가
 ## 흔한 오해
 
 <Callout type="misconception" title="가우스 과정의 예측 표준 편차는 실제 오차의 크기다">
-표준 편차는 모형 가정 아래에서 계산한 불확실성이지 측정된 오차가 아닙니다. 이 실습에서 훈련 구간 안의 ±2σ 포함 비율은 설정마다 0.50–1.00으로 달랐고, 구간 밖에서는 평균 표준 편차가 0.039–0.782인데 RMSE는 1.17–1.65였습니다{/* src: python/expected/gaussian_process_regression_morse.txt */}. 표준 편차가 작다는 말은 가정이 맞을 때의 확신일 뿐이므로, 시험 자료로 보정을 확인합니다.
+표준 편차는 모형 가정 아래에서 계산한 불확도이지 측정된 오차가 아닙니다. 이 실습에서 훈련 구간 안의 ±2σ 포함 비율은 설정마다 0.50–1.00으로 달랐고, 구간 밖에서는 평균 표준 편차가 0.039–0.782인데 RMSE는 1.17–1.65였습니다{/* src: python/expected/gaussian_process_regression_morse.txt */}. 표준 편차가 작다는 말은 가정이 맞을 때의 확신일 뿐이므로, 시험 자료로 보정을 확인합니다.
 </Callout>
 
-<Callout type="misconception" title="가우스 과정 회귀와 핵 릿지 회귀는 다른 예측을 한다">
+<Callout type="misconception" title="가우스 과정 회귀와 커널 릿지 회귀는 다른 예측을 한다">
 같은 커널이고 $\lambda=\sigma_n^2$이면 예측 평균은 대수적으로 같고, 코드의 두 계산도 $10^{-10}$ 아래로 일치했습니다{/* src: python/expected/gaussian_process_regression_morse.txt */}. 차이는 가우스 과정이 확률 모형이라 분산과 주변 우도를 함께 준다는 점입니다.
 </Callout>
 

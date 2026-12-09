@@ -111,7 +111,7 @@ H⁺ 항과 표준 상태 보정이 지워지고, 비슷한 두 음이온의 용
 
 ### 포름산과 아세트산의 계산
 
-[[density-functional-theory|DFT]] B3LYP/6-31+G(d)로 기체상 구조를 최적화하고 진동수를 구한 뒤, 같은 구조에서 IEF-PCM과 SMD 단일점을 계산했습니다. 중성 분자는 전하 0, 음이온은 −1, 닫힌 껍질입니다. 아세트산의 전자 에너지 차 349.43 kcal/mol은 산과 염기 본문의 349.4와 같은 계산입니다{/* src: python/expected/pka_calculation_cycle.txt (CH3COOH dE_elec); python/expected/acid_base_chemistry_deprotonation.txt */}.
+[[density-functional-theory|DFT]] B3LYP/6-31+G(d)로 기체상 구조를 최적화하고 진동수를 구한 뒤, 같은 구조에서 IEF-PCM과 SMD 단일점을 계산했습니다. 이 계산의 IEF-PCM 값은 정전기 항뿐이고, SMD 값은 비정전기(CDS) 항을 포함합니다. 중성 분자는 전하 0, 음이온은 −1, 닫힌 껍질입니다. 아세트산의 전자 에너지 차 349.43 kcal/mol은 산과 염기 본문의 349.4와 같은 계산입니다{/* src: python/expected/pka_calculation_cycle.txt (CH3COOH dE_elec); python/expected/acid_base_chemistry_deprotonation.txt */}.
 
 | 양 (kcal/mol) | HCOOH | CH₃COOH |
 |---|---|---|
@@ -122,7 +122,7 @@ H⁺ 항과 표준 상태 보정이 지워지고, 비슷한 두 음이온의 용
 
 {/* src: python/expected/pka_calculation_cycle.txt ([absolute cycle]) */}
 
-양성자 교환 HCOOH + CH₃COO⁻ → HCOO⁻ + CH₃COOH는 기체에서 $\Delta G$ = −3.99 kcal/mol이고, 용매 항이 PCM에서 +0.19, SMD에서 +0.71입니다. 그 결과 포름산의 pKa가 아세트산보다 PCM에서 2.79, SMD에서 2.40 단위 낮게 나옵니다{/* src: python/expected/pka_calculation_cycle.txt ([proton exchange]) */}. 열 보정과 영점 에너지는 교환 반응에서 +0.88 kcal/mol만 남습니다. 실험 pKa와의 비교는 문헌의 값을 찾아 직접 해 보세요.
+양성자 교환 HCOOH + CH₃COO⁻ → HCOO⁻ + CH₃COOH는 기체에서 $\Delta G$ = −3.99 kcal/mol이고, 용매 항이 PCM에서 +0.19, SMD에서 +0.71입니다. 그 결과 포름산의 pKa가 아세트산보다 PCM에서 2.79, SMD에서 2.40 단위 낮게 나옵니다{/* src: python/expected/pka_calculation_cycle.txt ([proton exchange]) */}. 열 보정과 영점 에너지는 교환 반응에서 +0.88 kcal/mol 남으며, 이는 pKa 0.65 단위입니다{/* src: python/expected/pka_calculation_cycle.txt (thermal/ZPE part +0.88); 0.88 / 1.3642 = 0.645 유도 */}. 실험 pKa와의 비교는 문헌의 값을 찾아 직접 해 보세요.
 
 <Deeper level={3} title="기체 H⁺의 자유 에너지를 사쿠르–테트로드 식으로">
 
@@ -149,7 +149,7 @@ $$
 
 ## 코드로 확인하기
 
-PySCF 스크립트의 핵심입니다{/* src: scripts/examples/pka_calculation_cycle.py */}. 단일 스레드로 수 분이 걸려 브라우저에서는 돌리지 않습니다.
+PySCF 스크립트의 핵심입니다{/* src: scripts/examples/pka_calculation_cycle.py */}. 단일 스레드로 약 10분이 걸려 브라우저에서는 돌리지 않습니다.
 
 ```python
 from pyscf.hessian import thermo
@@ -162,13 +162,13 @@ smd = mf.SMD(); smd.with_solvent.solvent = "water"
 dG_solv = {"pcm": pcm.kernel() - mf.e_tot, "smd": smd.kernel() - mf.e_tot}
 ```
 
-출력의 화학종 표에서 아세테이트의 가장 낮은 진동수가 16.5 cm⁻¹, 아세트산은 69.0 cm⁻¹입니다{/* src: python/expected/pka_calculation_cycle.txt (lowest/cm-1) */}. 메틸기 회전에 해당하는 이런 모드는 조화 근사에서 엔트로피를 부풀립니다. 포름산에는 이런 모드가 없어(가장 낮은 621.7 cm⁻¹) 교환 반응에서 지워지지 않을 수 있습니다.
+출력의 화학종 표에서 아세테이트의 가장 낮은 진동수가 16.5 cm⁻¹, 아세트산은 69.0 cm⁻¹입니다{/* src: python/expected/pka_calculation_cycle.txt (lowest/cm-1) */}. 메틸기 회전으로 보이는 이런 모드는 조화 근사에서 엔트로피를 부풀립니다. 포름산에는 이런 모드가 없어(가장 낮은 621.7 cm⁻¹) 교환 반응에서 지워지지 않을 수 있습니다.
 
 ## 계산화학 실무에서는
 
 흔한 선택은 관심 있는 산과 구조가 비슷하고 실험 pKa가 알려진 기준 산을 골라 상대 pKa를 계산하는 것입니다. 절대 pKa가 필요하면 H⁺의 용매화 문헌값을 넣고, 같은 모형으로 계산한 여러 산의 결과를 실험값과 직선 맞춤해 보정하기도 합니다.
 
-- **이온 용매화 오차**: 음이온의 용매화 자유 에너지는 수십 kcal/mol이고, 위 표에서 PCM과 SMD의 용매화 차가 2.9–3.5 kcal/mol 다릅니다{/* src: 유도 — −63.49 − (−60.56) = −2.93, −64.20 − (−60.74) = −3.46 */}. pKa로 2 단위가 넘습니다.
+- **이온 용매화 오차**: 음이온의 용매화 자유 에너지는 수십 kcal/mol이고, 위 표에서 두 모형의 용매화 차가 2.9–3.5 kcal/mol 다릅니다(일부는 비정전기 항을 넣었는지의 차이입니다){/* src: 유도 — −63.49 − (−60.56) = −2.93, −64.20 − (−60.74) = −3.46 */}. pKa로 2 단위가 넘습니다.
 - **특이적 수화**: 음이온과 물의 강한 수소 결합은 연속 매질이 평균으로만 담습니다. 물 분자 몇 개를 명시적으로 넣는 클러스터–연속체 방식을 씁니다.
 - **형태와 호변이성질체**: 산과 짝염기 각각의 가장 낮은 [[conformational-analysis|형태]]를 찾아야 합니다. 이 계산은 산의 O–H가 C=O 쪽을 향한 형태 하나만 썼습니다.
 - **용액 구조와 열 보정**: 기체상 구조와 기체상 열 보정을 용액에 그대로 썼습니다. 용액에서 구조가 크게 바뀌는 이온에서는 이 가정이 깨집니다.
@@ -185,7 +185,7 @@ H⁺는 전자가 없는 점전하라 공동 반지름을 정할 근거가 없�
 </Callout>
 
 <Callout type="misconception" title="상대 pKa가 실험과 맞으면 각 화학종의 용매화 에너지도 맞은 것이다">
-교환 반응에서는 비슷한 두 음이온의 오차가 서로 지워집니다. 위 계산에서 PCM과 SMD는 음이온 용매화 차가 3 kcal/mol 가까이 달라도 상대 pKa는 0.39 단위만 다릅니다{/* src: python/expected/pka_calculation_cycle.txt (−2.79, −2.40) */}. 오차 상쇄 덕분이지 개별 값이 정확하다는 뜻이 아닙니다.
+교환 반응에서는 비슷한 두 음이온의 오차가 서로 지워집니다. 위 계산에서 두 모형은 용매화 차가 3 kcal/mol 가까이 달라도(일부는 비정전기 항의 포함 여부) 상대 pKa는 0.39 단위만 다릅니다{/* src: python/expected/pka_calculation_cycle.txt (−2.79, −2.40) */}. 오차 상쇄 덕분이지 개별 값이 정확하다는 뜻이 아닙니다.
 </Callout>
 
 ## 확인 문제
@@ -222,4 +222,12 @@ H⁺는 전자가 없는 점전하라 공동 반지름을 정할 근거가 없�
   ]}
   answer={3}
   explanation="pKa = c₀ + ΔG*solv(H⁺)/1.364에서 H⁺ 항은 모형과 상관없이 같으므로 두 c₀의 차 198.84 − 196.69 = 2.15만 남습니다. 어느 모형도 H⁺를 계산하지 않았고, 실험 pKa는 이 계산에 쓰지 않았습니다."
+/>
+
+<Quiz
+  client:visible
+  question="기체 1 atm 값에 1 mol/L 기준 용매화 자유 에너지를 더하면서 해리 반응 HA → A⁻ + H⁺의 표준 상태 보정(298.15 K, 1.894 kcal/mol)을 빠뜨렸습니다. pKa는 어떻게 틀리나요?"
+  options={['1.39 단위 낮게 나온다', '1.89 단위 높게 나온다', '변하지 않는다', '2.78 단위 낮게 나온다']}
+  answer={0}
+  explanation="해리로 화학종이 하나 늘어나므로 ΔG*_aq에 +1.894 kcal/mol이 들어가야 합니다. 빠뜨리면 ΔG가 그만큼 작아져 pKa가 1.894/1.364 = 1.39 단위 낮게 나옵니다. 1.89는 kcal/mol을 pKa 단위로 읽은 값, 2.78은 보정을 두 번 센 값이고, '변하지 않는다'는 화학종 수가 같은 교환 반응에만 맞습니다."
 />
