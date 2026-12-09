@@ -1,0 +1,12 @@
+H+(g): H = 1.481, S = 26.012 cal/(mol K), G = -6.274 kcal/mol
+1 atm -> 1 mol/L, 화학종마다 RT ln(24.465) = 1.894 kcal/mol
+
+PCM: dG_aq = -3.80 kcal/mol -> pKa(HCOOH) - pKa(CH3COOH) = -2.79
+SMD: dG_aq = -3.28 kcal/mol -> pKa(HCOOH) - pKa(CH3COOH) = -2.40
+
+HCOOH    c0: PCM 198.84, SMD 196.69  -> 두 모형의 절대 pKa 차 2.15
+CH3COOH  c0: PCM 201.63, SMD 199.09  -> 두 모형의 절대 pKa 차 2.54
+
+dGsolv(A-) 오차 1.0 kcal/mol -> pKa 오차 0.73
+dGsolv(A-) 오차 3.0 kcal/mol -> pKa 오차 2.20
+dGsolv(A-) 오차 5.0 kcal/mol -> pKa 오차 3.67

@@ -1,0 +1,225 @@
+---
+title: pKa 계산
+titleEn: pKa calculation
+aliases: [pKa 예측, 산 해리 상수 계산, 열역학 순환, thermodynamic cycle, pKa prediction, relative pKa]
+level: 3
+tracks: [organic, physical-chemistry]
+summary: 열역학 순환과 용매화 자유 에너지로 산 해리 상수를 예측하는 방법과 오차 요인.
+prerequisites: [solvation-models, acid-base-chemistry, statistical-thermochemistry]
+related: [chemical-equilibrium, substituent-effect, water-model]
+applications: [drug-design-workflow, enzyme-mechanism]
+contrasts: []
+estimatedMinutes: 50
+references:
+  - text: "Cramer, Essentials of Computational Chemistry (용매화 모형, 열역학 순환과 표준 상태, 산 해리 상수 계산)"
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach (병진 분배함수와 사쿠르–테트로드 식)"
+  - text: "포름산·아세트산의 열역학 순환(B3LYP/6-31+G(d), IEF-PCM·SMD, PySCF 2.15.1): 이 사이트의 scripts/examples/pka_calculation_cycle.py, 출력 python/expected/pka_calculation_cycle.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import cycleExpected from '../../../python/expected/pka_calculation_cycle_numpy.txt?raw';
+
+export const cycleCode = `import numpy as np
+
+KB, H, NA = 1.380649e-23, 6.62607015e-34, 6.02214076e23   # SI 정의값
+M_P = 1.672621898e-27                                      # 양성자 질량, kg (PySCF data.nist)
+T, P0 = 298.15, 101325.0
+RT = KB * T * NA / 4184                                    # kcal/mol
+RTLN10 = RT * np.log(10)
+
+# 1) 기체 H+ 의 자유 에너지: 병진만 있는 이상 기체 (사쿠르–테트로드)
+q = (2 * np.pi * M_P * KB * T / H**2) ** 1.5 * KB * T / P0   # 분자 하나당, V = kT/p
+S = KB * NA * (np.log(q) + 2.5) / 4184                       # kcal/(mol K)
+G_H = 2.5 * RT - T * S
+print(f"H+(g): H = {2.5 * RT:.3f}, S = {S * 1000:.3f} cal/(mol K), G = {G_H:.3f} kcal/mol")
+print(f"1 atm -> 1 mol/L, 화학종마다 RT ln(24.465) = {RT * np.log(24.465):.3f} kcal/mol")
+print()
+
+# 2) 양성자 교환 HCOOH + CH3COO- -> HCOO- + CH3COOH (python/expected/pka_calculation_cycle.txt)
+dG_gas = -3.99
+for model, solv in (("PCM", 0.19), ("SMD", 0.71)):
+    dG = dG_gas + solv
+    print(f"{model}: dG_aq = {dG:.2f} kcal/mol -> pKa(HCOOH) - pKa(CH3COOH) = {dG / RTLN10:+.2f}")
+print()
+
+# 3) 절대 pKa = c0 + dGsolv(H+)/RT ln10 의 c0 (같은 파일). 모형 사이 차이는 H+ 값과 무관합니다.
+c0 = {"HCOOH": (198.84, 196.69), "CH3COOH": (201.63, 199.09)}
+for acid, (pcm, smd) in c0.items():
+    print(f"{acid:8s} c0: PCM {pcm:.2f}, SMD {smd:.2f}  -> 두 모형의 절대 pKa 차 {pcm - smd:.2f}")
+print()
+
+# 4) 오차 전파: 음이온 하나의 용매화 자유 에너지가 틀렸을 때
+for err in (1.0, 3.0, 5.0):
+    print(f"dGsolv(A-) 오차 {err:.1f} kcal/mol -> pKa 오차 {err / RTLN10:.2f}")
+
+# 바꿔 보기
+#   T = 310.15 로 바꾸면 RT ln 10 과 H+ 의 G 는 어떻게 변하나요?
+#   PCM 의 용매 항 0.19 를 0.71 로 바꾸면 상대 pKa 가 얼마나 움직이나요?
+`;
+
+## 왜 중요한가
+
+pKa 계산(pKa calculation)은 산 HA가 물에서 양성자를 내놓는 반응의 자유 에너지를 계산해 [[acid-base-chemistry|산 해리 상수]]를 예측하는 일입니다. 직접 계산하기 어려운 용액 반응을 기체상 반응과 [[solvation-models|용매화 자유 에너지]]로 나눈 열역학 순환(thermodynamic cycle)으로 풉니다. 약물 후보의 전하 상태, 효소 활성 부위의 양성자화 상태, 반응 메커니즘에서 어느 화학종이 존재하는지가 이 값에 달려 있습니다.
+
+## 직관으로 이해하기
+
+산이 양성자를 내놓는 과정을 두 번의 이사로 나눠 보세요. 먼저 진공 속에서 양성자를 떼어 냅니다. 전하가 갈라지므로 비용이 매우 큽니다. 그다음 음이온과 양성자를 물로 옮깁니다. 물이 이온을 감싸 안정시키므로 큰 비용을 거의 되돌려 받습니다. pKa는 이 두 큰 수의 차이로 남는 작은 수입니다.
+
+- 큰 두 수의 차이라서, 어느 한쪽의 작은 오차가 결과에서는 크게 보입니다.
+- 양성자 하나의 수화 에너지는 계산 모형으로 잘 나오지 않아 따로 정한 값을 넣습니다.
+- 두 산을 비교하면 양성자가 양쪽에 똑같이 들어가 지워집니다. 그래서 상대값이 절대값보다 안정적입니다.
+
+비유와 달리 이 두 단계는 실제로 일어나는 순서가 아닙니다. 자유 에너지가 상태 함수라서 어떤 길로 계산해도 같은 답이 나온다는 점을 이용한 회계입니다.
+
+## 수식으로 보기
+
+298.15 K, 1 mol/L 표준 상태에서 해리 자유 에너지와 pKa는 다음과 같습니다.
+
+$$
+\begin{aligned}
+\Delta G^{*}_{\text{aq}} &= \Delta G^{\circ}_{\text{gas}} + \Delta G^{\circ\to *} + \Delta G^{*}_{\text{solv}}(\mathrm{A^-}) \\
+&\quad + \Delta G^{*}_{\text{solv}}(\mathrm{H^+}) - \Delta G^{*}_{\text{solv}}(\mathrm{HA})
+\end{aligned}
+$$
+
+$$
+\mathrm{p}K_a = \frac{\Delta G^{*}_{\text{aq}}}{RT\ln 10}
+$$
+
+- $\Delta G^{\circ}_{\text{gas}}$: 기체 1 atm에서 [[statistical-thermochemistry|RRHO 열화학]]으로 구한 해리 자유 에너지. H⁺의 기체 자유 에너지는 병진만으로 −6.274 kcal/mol입니다{/* src: python/expected/pka_calculation_cycle.txt (H+ Sackur-Tetrode) */}.
+- $\Delta G^{\circ\to *}$: 1 atm에서 1 mol/L로의 표준 상태 보정. 화학종이 하나 늘어나므로 +1.894 kcal/mol입니다{/* src: python/expected/pka_calculation_cycle.txt (RT ln 24.465 = 1.8943) */}.
+- $\Delta G^{*}_{\text{solv}}$: 기체 1 mol/L에서 용액 1 mol/L로 옮기는 용매화 자유 에너지. 암시적 용매 모형의 $E_{\text{solv}} - E_{\text{gas}}$가 이 관례에 해당합니다.
+- $RT\ln 10$ = 1.364 kcal/mol이므로 $\Delta G^{*}_{\text{aq}}$의 1.36 kcal/mol 오차가 pKa 1 단위입니다{/* src: python/expected/pka_calculation_cycle.txt (RT ln 10 = 1.3642) */}.
+
+H⁺의 용매화 자유 에너지는 연속 매질 모형으로 계산하지 않고 문헌값을 씁니다. 이 값은 실험량의 조합에서 얻으므로 출처마다 다르고, 1 atm 기준과 1 mol/L 기준으로 표기한 값이 1.894 kcal/mol 다르므로 위 식의 관례와 맞춰야 합니다.
+
+### 상대 pKa와 등결합 반응
+
+두 산 HA와 HB 사이의 양성자 교환은 결합의 종류와 개수가 양쪽에 같은 등결합 반응(isodesmic reaction)입니다.
+
+$$
+\mathrm{HA} + \mathrm{B^-} \rightarrow \mathrm{A^-} + \mathrm{HB}, \qquad
+\mathrm{p}K_a(\mathrm{HA}) = \mathrm{p}K_a(\mathrm{HB}) + \frac{\Delta G^{*}_{\text{exch}}}{RT\ln 10}
+$$
+
+H⁺ 항과 표준 상태 보정이 지워지고, 비슷한 두 음이온의 용매화 오차도 상당 부분 상쇄됩니다. 대신 기준 산 HB의 실험 pKa가 필요합니다.
+
+### 포름산과 아세트산의 계산
+
+B3LYP/6-31+G(d)로 기체상 구조를 최적화하고 진동수를 구한 뒤, 같은 구조에서 IEF-PCM과 SMD 단일점을 계산했습니다. 중성 분자는 전하 0, 음이온은 −1, 닫힌 껍질입니다. 아세트산의 전자 에너지 차 349.43 kcal/mol은 [[acid-base-chemistry]] 본문의 349.4와 같은 계산입니다{/* src: python/expected/pka_calculation_cycle.txt (CH3COOH dE_elec); python/expected/acid_base_chemistry_deprotonation.txt */}.
+
+| 양 (kcal/mol) | HCOOH | CH₃COOH |
+|---|---|---|
+| $\Delta E_{\text{elec}}$ | 344.56 | 349.43 |
+| $\Delta G^{\circ}_{\text{gas}}$ (H⁺ 포함, 1 atm) | 329.93 | 333.92 |
+| 용매화 차 A⁻ − HA, PCM | −60.56 | −60.74 |
+| 용매화 차 A⁻ − HA, SMD | −63.49 | −64.20 |
+
+{/* src: python/expected/pka_calculation_cycle.txt ([absolute cycle]) */}
+
+양성자 교환 HCOOH + CH₃COO⁻ → HCOO⁻ + CH₃COOH는 기체에서 $\Delta G$ = −3.99 kcal/mol이고, 용매 항이 PCM에서 +0.19, SMD에서 +0.71입니다. 그 결과 포름산의 pKa가 아세트산보다 PCM에서 2.79, SMD에서 2.40 단위 낮게 나옵니다{/* src: python/expected/pka_calculation_cycle.txt ([proton exchange]) */}. 열 보정과 영점 에너지는 교환 반응에서 +0.88 kcal/mol만 남습니다. 실험 pKa와의 비교는 문헌의 값을 찾아 직접 해 보세요.
+
+<Deeper level={3} title="기체 H⁺의 자유 에너지를 사쿠르–테트로드 식으로">
+
+1. 양성자에는 회전·진동이 없고 전자도 없으므로 분배함수는 병진뿐입니다. 이상 기체 1 mol의 엔탈피는 $H = \tfrac52 RT$ = 1.481 kcal/mol입니다.
+2. 엔트로피는 사쿠르–테트로드 식으로, $q$를 분자 하나당 병진 분배함수($V = k_BT/p$)라 하면 다음과 같습니다.
+
+$$
+S = R\left(\ln q + \tfrac52\right), \qquad q = \left(\frac{2\pi m k_B T}{h^2}\right)^{3/2}\frac{k_BT}{p}
+$$
+
+3. 298.15 K, 1 atm에서 $S$ = 26.012 cal/(mol·K), $G = H - TS$ = −6.274 kcal/mol입니다{/* src: python/expected/pka_calculation_cycle.txt (H+ line) */}. 전자의 열역학을 어떻게 셀지에 대한 관례 차이는 여기서 다루지 않습니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래 코드는 PySCF 출력의 숫자로 순환의 각 조각을 다시 계산합니다. **실행**하고 세 가지를 보세요.
+
+1. 기체 H⁺의 $G$가 −6.274 kcal/mol로 PySCF 스크립트와 같습니다.
+2. 두 모형의 절대 pKa 차는 포름산 2.15, 아세트산 2.54입니다{/* src: python/expected/pka_calculation_cycle_numpy.txt */}. H⁺의 용매화 값을 무엇으로 넣어도 이 차는 그대로입니다.
+3. 음이온 하나의 용매화 오차 3 kcal/mol이 pKa 2.20 단위 오차가 됩니다.
+
+<PyRunner client:visible code={cycleCode} expected={cycleExpected} title="열역학 순환의 조각과 오차 전파" />
+
+## 코드로 확인하기
+
+PySCF 스크립트의 핵심입니다{/* src: scripts/examples/pka_calculation_cycle.py */}. 단일 스레드로 수 분이 걸려 브라우저에서는 돌리지 않습니다.
+
+```python
+from pyscf.hessian import thermo
+
+# mf: 최적화한 구조의 B3LYP/6-31+G(d) RKS
+freq = thermo.harmonic_analysis(mf.mol, mf.Hessian().kernel())
+G_gas = thermo.thermo(mf, freq["freq_au"], 298.15, 101325)["G_tot"][0]   # 전자 에너지 포함
+pcm = mf.PCM(); pcm.with_solvent.method = "IEF-PCM"
+smd = mf.SMD(); smd.with_solvent.solvent = "water"
+dG_solv = {"pcm": pcm.kernel() - mf.e_tot, "smd": smd.kernel() - mf.e_tot}
+```
+
+출력의 화학종 표에서 아세테이트의 가장 낮은 진동수가 16.5 cm⁻¹, 아세트산은 69.0 cm⁻¹입니다{/* src: python/expected/pka_calculation_cycle.txt (lowest/cm-1) */}. 메틸기 회전에 해당하는 이런 모드는 조화 근사에서 엔트로피를 부풀립니다. 포름산에는 이런 모드가 없어(가장 낮은 621.7 cm⁻¹) 교환 반응에서 지워지지 않을 수 있습니다.
+
+## 계산화학 실무에서는
+
+흔한 선택은 관심 있는 산과 구조가 비슷하고 실험 pKa가 알려진 기준 산을 골라 상대 pKa를 계산하는 것입니다. 절대 pKa가 필요하면 H⁺의 용매화 문헌값을 넣고, 같은 모형으로 계산한 여러 산의 결과를 실험값과 직선 맞춤해 보정하기도 합니다.
+
+- **이온 용매화 오차**: 음이온의 용매화 자유 에너지는 수십 kcal/mol이고, 위 표에서 PCM과 SMD의 용매화 차가 2.9–3.5 kcal/mol 다릅니다{/* src: 유도 — −63.49 − (−60.56) = −2.93, −64.20 − (−60.74) = −3.46 */}. pKa로 2 단위가 넘습니다.
+- **특이적 수화**: 음이온과 물의 강한 수소 결합은 연속 매질이 평균으로만 담습니다. 물 분자 몇 개를 명시적으로 넣는 클러스터–연속체 방식을 씁니다.
+- **형태와 호변이성질체**: 산과 짝염기 각각의 가장 낮은 형태를 찾아야 합니다. 이 계산은 산의 O–H가 C=O 쪽을 향한 형태 하나만 썼습니다.
+- **용액 구조와 열 보정**: 기체상 구조와 기체상 열 보정을 용액에 그대로 썼습니다. 용액에서 구조가 크게 바뀌는 이온에서는 이 가정이 깨집니다.
+- **기준 산의 선택**: 상대 pKa의 오차 상쇄는 두 산의 전하 분포가 비슷할 때 큽니다. 카복실산을 알코올 기준으로 계산하면 상쇄가 줄어듭니다([[substituent-effect]]).
+
+## 흔한 오해
+
+<Callout type="misconception" title="양성자의 용매화 자유 에너지도 PCM으로 계산하면 된다">
+H⁺는 전자가 없는 점전하라 공동 반지름을 정할 근거가 없고, 실제로는 물 분자와 공유 결합을 이룹니다. 그래서 문헌값을 입력으로 넣습니다. 이 값의 1 kcal/mol 차이는 모든 절대 pKa를 0.733 단위 옮깁니다{/* src: python/expected/pka_calculation_cycle.txt */}.
+</Callout>
+
+<Callout type="misconception" title="기체 1 atm 값과 용매화 자유 에너지를 그냥 더하면 된다">
+기체상 열화학은 1 atm, 용액은 1 mol/L 기준입니다. 해리처럼 화학종 수가 바뀌는 반응에서는 1.894 kcal/mol, pKa로 1.39 단위가 남습니다{/* src: 유도 — 1.8943 / 1.3642 = 1.389 */}. H⁺ 문헌값이 어느 기준으로 표기됐는지도 함께 맞춰야 합니다.
+</Callout>
+
+<Callout type="misconception" title="상대 pKa가 실험과 맞으면 각 화학종의 용매화 에너지도 맞은 것이다">
+교환 반응에서는 비슷한 두 음이온의 오차가 서로 지워집니다. 위 계산에서 PCM과 SMD는 음이온 용매화 차가 3 kcal/mol 가까이 달라도 상대 pKa는 0.39 단위만 다릅니다{/* src: python/expected/pka_calculation_cycle.txt (−2.79, −2.40) */}. 오차 상쇄 덕분이지 개별 값이 정확하다는 뜻이 아닙니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="298.15 K에서 계산한 ΔG*_aq가 실제보다 2.73 kcal/mol 큽니다. pKa는 얼마나 틀리나요?"
+  options={['0.5 단위', '2.73 단위', '2.0 단위', '1.36 단위']}
+  answer={2}
+  explanation="pKa = ΔG/(RT ln 10)이고 RT ln 10 = 1.364 kcal/mol이므로 2.73/1.364 = 2.0 단위입니다. 2.73 단위는 kcal/mol을 그대로 pKa로 읽은 값이고, 1.36은 pKa 1 단위에 해당하는 kcal/mol 값을 답으로 착각한 것입니다. 0.5는 1.364/2.73을 거꾸로 나눈 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="양성자 교환 HA + B⁻ → A⁻ + HB로 상대 pKa를 구할 때 지워지는 항은?"
+  options={[
+    'HA와 A⁻의 용매화 자유 에너지',
+    'H⁺의 용매화 자유 에너지와 1 atm → 1 mol/L 표준 상태 보정',
+    '기체상 전자 에너지 차',
+    '영점 에너지 전부',
+  ]}
+  answer={1}
+  explanation="H⁺가 양쪽 어디에도 없고, 반응물과 생성물이 두 화학종씩이라 표준 상태 보정도 지워집니다. 용매화 항과 전자 에너지는 남고, 영점 에너지와 열 보정은 위 계산에서 +0.88 kcal/mol이 남았습니다."
+/>
+
+<Quiz
+  client:visible
+  question="이 페이지의 계산에서 PCM과 SMD의 절대 pKa 차(포름산 2.15)가 H⁺ 용매화 값과 무관한 이유는?"
+  options={[
+    'SMD가 H⁺를 자동으로 계산해 주어서',
+    '두 모형 모두 H⁺ 항을 0으로 두어서',
+    '포름산의 pKa가 실험으로 알려져 있어서',
+    '두 모형에 같은 H⁺ 값을 더하므로 차이에서 지워져서',
+  ]}
+  answer={3}
+  explanation="pKa = c₀ + ΔG*solv(H⁺)/1.364에서 H⁺ 항은 모형과 상관없이 같으므로 두 c₀의 차 198.84 − 196.69 = 2.15만 남습니다. 어느 모형도 H⁺를 계산하지 않았고, 실험 pKa는 이 계산에 쓰지 않았습니다."
+/>
