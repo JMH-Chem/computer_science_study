@@ -353,7 +353,7 @@ _이 레벨에 개념이 없습니다._
 | 개념 | 영어 | 선수 개념 | 요약 |
 |---|---|---|---|
 | 에너지 최소화 | Energy minimization | 분자역학과 힘장, 수치 최적화 | 힘장 에너지를 최소화해 원자 충돌을 풀고 시뮬레이션의 시작 구조를 준비한다. |
-| 분자역학과 힘장 | Molecular mechanics and force fields | 퍼텐셜 에너지 곡면, 비공유 상호작용 | 결합·각·비틀림·비결합 항의 고전 함수로 분자 에너지를 빠르게 계산하는 모형. |
+| 분자역학과 힘장 | Molecular mechanics and force fields | 퍼텐셜 에너지 곡면, 비공유 상호작용 | 결합·각·비틀림·비결합 상호작용의 고전 함수로 분자 에너지를 빠르게 계산하는 모형. |
 | 주기 경계 조건 | Periodic boundary conditions | 고전역학과 운동 방정식 | 시뮬레이션 상자를 무한히 복제해 유한한 계로 벌크를 흉내 내는 방법과 최소 영상 규약. |
 | 물 모형 | Water models | 분자역학과 힘장 | 점전하 배치와 강체성 여부로 구분되는 물 분자 힘장 모형과 그 선택. |
 
@@ -502,7 +502,7 @@ _이 레벨에 개념이 없습니다._
 | 개념 | 영어 | 선수 개념 | 요약 |
 |---|---|---|---|
 | 화학 데이터셋과 벤치마크 | Chemical datasets and benchmarks | 모델 검증과 과적합, SMILES와 선형 표기법 | 공개 분자·물성 데이터셋의 구성과 편향, 공정한 비교를 위한 벤치마크 설계. |
-| 커널 방법과 가우스 과정 회귀 | Kernel methods and Gaussian process regression | 모델 검증과 과적합, 행렬 분해 | 커널로 유사도를 정의해 비선형 회귀와 예측 불확실성을 함께 얻는 방법. |
+| 커널 방법과 가우스 과정 회귀 | Kernel methods and Gaussian process regression | 모델 검증과 과적합, 행렬 분해 | 커널로 유사도를 정의해 비선형 회귀와 예측 불확도을 함께 얻는 방법. |
 | 고처리량 계산 스크리닝 | High-throughput computational screening | 워크플로 자동화, 화학 데이터셋과 벤치마크 | 많은 후보 물질을 자동화된 계산으로 평가해 유망한 후보를 걸러내는 전략. |
 | 신경망 기초 | Fundamentals of neural networks | 모델 검증과 과적합 | 층을 쌓은 비선형 함수와 역전파 학습으로 복잡한 관계를 근사하는 모델. |
 | 정량적 구조–활성 관계(QSAR) | Quantitative structure–activity relationship (QSAR) | 분자 지문과 기술자, 모델 검증과 과적합 | 분자 기술자와 활성·물성 사이의 통계 모델을 만들어 새 분자의 성질을 예측한다. |
