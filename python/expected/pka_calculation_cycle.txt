@@ -1,0 +1,23 @@
+B3LYP/6-31+G(d), PySCF 2.15.1, closed shell; T = 298.15 K, gas 1 atm; water: IEF-PCM and SMD single points at gas geometries
+RT = 0.5925 kcal/mol, RT ln 10 = 1.3642 kcal/mol, 1 atm -> 1 mol/L: RT ln(24.465) = 1.8943 kcal/mol per species
+
+species       E_elec/Ha      G_gas/Ha  ZPE/kcal imag lowest/cm-1 dGsolv PCM dGsolv SMD
+HCOOH       -189.765736   -189.756139    21.141    0       621.7      -7.16      -6.30
+HCOO-       -189.216640   -189.220364    12.609    0       736.0     -67.72     -69.79
+CH3COOH     -229.092588   -229.058067    38.753    0        69.0      -7.20      -6.82
+CH3COO-     -228.535740   -228.515933    30.204    0        16.5     -67.95     -71.02
+H+ (gas, Sackur-Tetrode): H = 1.481 kcal/mol, S = 26.012 cal/(mol K), G = -6.274 kcal/mol
+
+[absolute cycle]  HA(aq) -> A-(aq) + H+(aq), all in kcal/mol, 1 mol/L standard state
+  HCOOH: dE_elec = 344.56, dG_gas(1 atm) = 329.93, + standard state 1.894
+    PCM  dGsolv(A-) - dGsolv(HA) =  -60.56;  dG_aq = 271.27 + dGsolv(H+)  ->  pKa = 198.84 + dGsolv(H+)/1.3642
+    SMD  dGsolv(A-) - dGsolv(HA) =  -63.49;  dG_aq = 268.33 + dGsolv(H+)  ->  pKa = 196.69 + dGsolv(H+)/1.3642
+  CH3COOH: dE_elec = 349.43, dG_gas(1 atm) = 333.92, + standard state 1.894
+    PCM  dGsolv(A-) - dGsolv(HA) =  -60.74;  dG_aq = 275.07 + dGsolv(H+)  ->  pKa = 201.63 + dGsolv(H+)/1.3642
+    SMD  dGsolv(A-) - dGsolv(HA) =  -64.20;  dG_aq = 271.61 + dGsolv(H+)  ->  pKa = 199.09 + dGsolv(H+)/1.3642
+  1 kcal/mol error in dGsolv(H+) shifts every absolute pKa by 0.733
+
+[proton exchange]  HCOOH + CH3COO- -> HCOO- + CH3COOH   (no H+ term, Delta n = 0)
+  gas: dE_elec = -4.86, dG = -3.99 kcal/mol  (thermal/ZPE part +0.88)
+  PCM  solvation part +0.19; dG_aq = -3.80 kcal/mol  ->  pKa(HCOOH) - pKa(CH3COOH) = -2.79
+  SMD  solvation part +0.71; dG_aq = -3.28 kcal/mol  ->  pKa(HCOOH) - pKa(CH3COOH) = -2.40
