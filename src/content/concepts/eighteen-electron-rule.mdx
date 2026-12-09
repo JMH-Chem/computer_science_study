@@ -1,0 +1,211 @@
+---
+title: 18전자 규칙
+titleEn: 18-electron rule
+aliases: [18전자, 유효 원자 번호 규칙, 전자 세기, 전자 수 세기, 공유 모형, 이온 모형, 16전자 착물, 18-electron rule, eighteen-electron rule, EAN rule, effective atomic number rule, electron counting, covalent model, ionic model]
+level: 2
+tracks: [inorganic]
+summary: 전이금속 착물의 원자가 전자 수를 세어 안정성을 판단하는 경험 규칙과 그 오비탈적 근거.
+prerequisites: [coordination-compound, lcao-molecular-orbitals]
+related: [crystal-field-theory, spin-state-energetics]
+applications: [catalytic-cycle-energy-span]
+contrasts: [chemical-bonding-and-lewis-structure]
+estimatedMinutes: 40
+references:
+  - text: "Crabtree, The Organometallic Chemistry of the Transition Metals (전자 세기의 공유·이온 모형, 18전자 규칙과 16전자 착물)"
+  - text: "Miessler, Fischer & Tarr, Inorganic Chemistry (유기금속 화학: 18전자 규칙과 그 근거, 팔면체 착물의 분자 오비탈)"
+  - text: "Albright, Burdett & Whangbo, Orbital Interactions in Chemistry (전이금속 착물 ML6·ML4의 오비탈 상호작용)"
+  - text: "이 사이트의 계산 출력: python/expected/eighteen_electron_rule_count.txt, python/expected/spin_state_energetics_fe_aqua.txt"
+status: published
+reviewed: false
+---
+
+import CrystalField from '../../components/viz/CrystalField';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import countExpected from '../../../python/expected/eighteen_electron_rule_count.txt?raw';
+
+export const countCode = `# 18전자 규칙: 같은 착물을 공유 모형(중성 리간드)과 이온 모형(산화수)으로 세어 봅니다.
+GROUP = {"Ti": 4, "V": 5, "Cr": 6, "Mn": 7, "Fe": 8, "Co": 9, "Ni": 10, "Cu": 11, "Ir": 9, "Pt": 10}
+# 리간드: (공유 모형에서 주는 전자 수, 이온 모형에서 주는 전자 수, 이온 모형의 리간드 전하)
+LIGAND = {
+    "CO": (2, 2, 0), "NH3": (2, 2, 0), "H2O": (2, 2, 0), "PR3": (2, 2, 0),   # L형: 중성 전자쌍 주개
+    "Cl": (1, 2, -1), "CH3": (1, 2, -1),                                     # X형: 공유 1 / 이온 2
+    "Cp": (5, 6, -1),                                                        # η⁵-C5H5: 공유 5 / 이온 6
+}
+
+# (착물, 금속, {리간드: 개수}, 착물 전체 전하, 금속 하나가 갖는 금속–금속 결합 수)
+COMPLEXES = [
+    ("Cr(CO)6",         "Cr", {"CO": 6}, 0, 0),
+    ("Fe(CO)5",         "Fe", {"CO": 5}, 0, 0),
+    ("Ni(CO)4",         "Ni", {"CO": 4}, 0, 0),
+    ("Fe(Cp)2",         "Fe", {"Cp": 2}, 0, 0),
+    ("Mn2(CO)10, Mn 하나", "Mn", {"CO": 5}, 0, 1),
+    ("[Co(NH3)6]3+",    "Co", {"NH3": 6}, +3, 0),
+    ("V(CO)6",          "V",  {"CO": 6}, 0, 0),
+    ("IrCl(CO)(PR3)2",  "Ir", {"Cl": 1, "CO": 1, "PR3": 2}, 0, 0),
+    ("[PtCl4]2-",       "Pt", {"Cl": 4}, -2, 0),
+    ("TiCl4",           "Ti", {"Cl": 4}, 0, 0),
+    ("[Fe(H2O)6]2+",    "Fe", {"H2O": 6}, +2, 0),
+    ("[Ni(H2O)6]2+",    "Ni", {"H2O": 6}, +2, 0),
+]
+
+print("공유 모형  산화수  d     이온 모형   착물")
+for name, metal, ligs, charge, mm in COMPLEXES:
+    covalent = GROUP[metal] + sum(LIGAND[l][0] * k for l, k in ligs.items()) - charge + mm
+    ox = charge - sum(LIGAND[l][2] * k for l, k in ligs.items())
+    d = GROUP[metal] - ox
+    ionic = d + sum(LIGAND[l][1] * k for l, k in ligs.items()) + mm
+    print(f"{covalent:>6}     {ox:>+3d}    d{d:<2d}  {ionic:>6}      {name}")
+
+# 바꿔 보기
+#   ("[Cu(H2O)6]2+", "Cu", {"H2O": 6}, +2, 0) 을 넣어 몇 전자인지 세어 보세요.
+#   ("Fe(CO)4(CH3)2", "Fe", {"CO": 4, "CH3": 2}, 0, 0) 은 몇 전자이고, 산화수는?
+`;
+
+## 왜 중요한가
+
+18전자 규칙(18-electron rule)은 전이금속 착물에서 금속의 원자가 전자와 리간드가 주는 전자를 더한 수가 18이면 안정한 경우가 많다는 경험 규칙입니다. 주족 원소의 [[chemical-bonding-and-lewis-structure|옥텟 규칙]]에 해당하는 전이금속의 장부입니다. [[organometallic-reaction|유기금속 반응]]의 단계마다 전자 수가 어떻게 바뀌는지 따라가는 데 쓰이고, 계산을 시작하기 전에 착물의 구조 후보와 전하가 그럴듯한지 점검하는 데도 쓰입니다.
+
+## 직관으로 이해하기
+
+방이 아홉 개인 기숙사를 떠올려 보세요. 방마다 두 명이 들어가면 18명으로 꽉 찹니다. 전이금속의 원자가 껍질에는 d 오비탈 다섯, s 하나, p 셋으로 오비탈이 아홉 개 있습니다. 이 아홉 개가 리간드와 결합하는 오비탈이나 결합에 쓰이지 않는 비결합 오비탈로 모두 쓰이고 전자쌍으로 차면 18전자입니다. 주족 원소가 s 하나와 p 셋, 네 개의 오비탈을 채워 8전자를 이루는 것과 같은 셈입니다.
+
+비유가 틀리는 곳이 규칙이 깨지는 곳입니다. 기숙사 방은 모두 같지만, 착물의 아홉 오비탈 가운데 일부는 리간드와 섞여 반결합 쪽으로 밀려 올라가거나 결합 상대 없이 높은 곳에 남습니다. 그런 방은 비워 두는 편이 낫습니다.
+
+- **세는 방법은 둘이지만 답은 하나입니다.** 리간드를 중성으로 보는 공유 모형과, 산화수를 매기는 이온 모형은 같은 수를 줍니다.
+- **일산화탄소 같은 리간드의 착물에서 잘 맞습니다.** 금속의 전자를 되받는 리간드가 비결합 오비탈을 결합 쪽으로 끌어내립니다.
+- **깨지는 경우가 흔합니다.** 평면 사각형 d⁸ 착물은 16전자, 앞전이 금속의 착물은 18보다 적고, 약한 장 리간드의 착물은 18을 넘기기도 합니다.
+
+## 수식으로 보기
+
+### 두 가지 세는 법
+
+공유 모형(covalent model)은 금속을 중성 원자로, 리간드를 중성 조각으로 봅니다. 이온 모형(ionic model)은 [[coordination-compound|배위 화합물]]에서처럼 산화수를 정하고 d 전자 수를 셉니다.
+
+$$
+N_{\text{cov}} = N_{\text{group}} + \sum_L k_L\, e_L^{\text{cov}} - q + n_{\text{MM}}
+$$
+
+$$
+N_{\text{ion}} = n_d + \sum_L k_L\, e_L^{\text{ion}} + n_{\text{MM}},
+\qquad n_d = N_{\text{group}} - \mathrm{OS}
+$$
+
+- $N_{\text{group}}$: 금속의 족 번호, $q$: 착물 전체의 전하, $\mathrm{OS}$: 산화수
+- $k_L$: 리간드 $L$의 개수, $e_L$: 리간드 하나가 주는 전자 수
+- $n_{\text{MM}}$: 그 금속이 이루는 금속–금속 결합의 수(결합 하나에 1)
+
+| 리간드 | 공유 모형 | 이온 모형(리간드 전하) |
+|---|---|---|
+| L형: CO, NH₃, H₂O, PR₃ | 2 | 2 (0) |
+| X형: Cl, H, CH₃ | 1 | 2 (−1) |
+| η⁵-C₅H₅ (Cp) | 5 | 6 (−1) |
+
+{/* src: 교재 일반 결과 — Crabtree의 공유·이온 모형 전자 세기 표; scripts 출력 python/expected/eighteen_electron_rule_count.txt 에서 두 모형이 같은 값 */}
+
+d 전자 수는 coordination-compound 본문과 같은 관례(족 번호 − 산화수)로 셉니다.
+
+<Deeper level={2} title="두 모형이 언제나 같은 수를 주는 이유">
+
+1. 두 식을 빼면 $N_{\text{cov}} - N_{\text{ion}} = N_{\text{group}} - n_d - q + \sum_L k_L(e_L^{\text{cov}} - e_L^{\text{ion}})$입니다.
+2. $n_d = N_{\text{group}} - \mathrm{OS}$이고 $\mathrm{OS} = q - \sum_L k_L q_L$이므로 앞의 세 항은 $\mathrm{OS} - q = -\sum_L k_L q_L$입니다.
+3. 따라서 차이는 $\sum_L k_L\,(e_L^{\text{cov}} - e_L^{\text{ion}} - q_L)$입니다.
+4. 표의 모든 리간드에서 괄호 안이 0입니다. L형은 $2 - 2 - 0$, X형은 $1 - 2 + 1$, Cp는 $5 - 6 + 1$입니다{/* src: 유도 */}. 이온 모형이 리간드에 전자 하나를 더 주는 만큼 금속의 d 전자가 하나 줄어들 뿐입니다.
+
+</Deeper>
+
+### 팔면체 분자 오비탈 그림에서의 근거
+
+σ 결합만 하는 리간드 여섯 개가 팔면체로 둘러싼 ML₆를 [[lcao-molecular-orbitals|LCAO]]로 생각합니다. 리간드의 σ 오비탈 여섯 개는 [[molecular-symmetry|대칭]]에 따라 $a_{1g}$, $e_g$, $t_{1u}$로 묶이고, 같은 대칭의 금속 오비탈 s($a_{1g}$), $d_{z^2}$·$d_{x^2-y^2}$($e_g$), p($t_{1u}$)와 결합 MO 여섯 개, 반결합 MO 여섯 개를 만듭니다. $d_{xy}$, $d_{xz}$, $d_{yz}$($t_{2g}$)는 짝이 되는 σ 오비탈이 없어 비결합으로 남습니다.
+
+- 결합 MO 여섯 개에 리간드 전자 12개가 들어갑니다.
+- 금속의 d 전자는 비결합 $t_{2g}$부터 채웁니다. $t_{2g}$가 다 차면 $12 + 6 = 18$입니다.
+- **σ 리간드만 있으면** $t_{2g}$가 비결합이라 비어 있어도 크게 손해가 없습니다. 그래서 12–18전자 착물이 모두 가능합니다.
+- **π 받개 리간드**(CO 등)는 빈 π* 오비탈로 $t_{2g}$와 결합해 $t_{2g}$를 결합 오비탈로 끌어내리고 분리 에너지 $\Delta_o$를 키웁니다. $t_{2g}$는 채우는 편이 이득이고 반결합 $e_g^*$는 비우는 편이 이득이라 18에 고정됩니다.
+- 반결합 $e_g^*$에 전자가 들어가면 18을 넘습니다. $\Delta_o$가 작은 약한 장 리간드에서 일어납니다([[crystal-field-theory|결정장·리간드장 이론]]).
+
+## 직접 해 보기
+
+아래 위젯은 결정장 이론의 준위도이지만, 가장 높은 준위를 분자 오비탈 그림의 반결합 오비탈로 읽으면 전자 수의 근거를 볼 수 있습니다. 처음에는 **평면 사각형 (D4h)**, **d 전자 수** d⁸입니다. 맨 위 $d_{x^2-y^2}$(+1.228 Δo)이 비어 있고 아래 네 준위에 전자 8개가 들어가 홀전자가 0인 것을 확인하세요{/* src: tests/crystalfield.test.ts (D4h levels −0.514, −0.428, +0.228, +1.228; d8 diamagnetic) */}. 리간드 넷이 주는 8전자를 더하면 16전자입니다. 이어서 배위 구조를 **팔면체 (Oh)** 로 바꾸면 d⁸이 $t_{2g}^6e_g^2$가 됩니다. $e_g$가 반결합이므로 이 배치의 ML₆는 20전자입니다. 마지막으로 **d 전자 수**를 d⁶으로 바꾸고 **분리 에너지 Δ**를 2.00에서 1.0으로 내려, 같은 18전자 세기에서 배치가 $t_{2g}^6$에서 $t_{2g}^4e_g^2$로 바뀌는지 보세요.
+
+<CrystalField client:visible initialGeometry="D4h" initialN={8} />
+
+## 코드로 확인하기
+
+코드는 착물 열두 개를 두 모형으로 세어 나란히 적습니다. 모든 줄에서 두 열이 같습니다. Cr(CO)₆, Fe(CO)₅, Ni(CO)₄, 페로센 Fe(Cp)₂는 모두 18이고, 페로센은 이온 모형에서 Fe(II), d⁶에 Cp⁻ 둘이 6씩 줍니다. Mn₂(CO)₁₀은 Mn–Mn 결합 하나를 더해 Mn마다 18입니다{/* src: python/expected/eighteen_electron_rule_count.txt */}. V(CO)₆는 17, IrCl(CO)(PR₃)₂와 [PtCl₄]²⁻는 16, TiCl₄는 8, [Ni(H₂O)₆]²⁺는 20입니다{/* src: python/expected/eighteen_electron_rule_count.txt */}. 주석의 예를 추가해 [Cu(H₂O)₆]²⁺가 몇 전자인지도 세어 보세요.
+
+<PyRunner client:visible code={countCode} expected={countExpected} title="공유 모형과 이온 모형으로 전자 세기" />
+
+## 계산화학 실무에서는
+
+유기금속 촉매 반응의 메커니즘을 계산할 때는 단계마다 전자 수를 적어 둡니다. 16전자 중간체는 리간드를 받거나 산화성 첨가를 할 자리가 있고, 18전자 착물은 리간드가 먼저 떨어져야 반응하는 경우가 많습니다. 이 장부는 계산할 구조 후보를 고르는 길잡이이고, 어느 경로가 실제로 낮은지는 계산이 정합니다.
+
+- **평면 사각형 d⁸ (16전자)**: Rh(I), Ir(I), Pd(II), Pt(II)의 네 배위 착물은 16전자에서 안정한 경우가 많습니다. 평면 안의 $d_{x^2-y^2}$는 강한 반결합이고, 평면에 수직인 p 오비탈은 σ 결합 상대가 없어 높은 곳에 비어 남습니다. 아홉 방 가운데 하나를 비운 셈입니다.
+- **앞전이 금속**(early transition metal): d 전자가 적은 Ti, V 같은 금속은 18을 채우려면 리간드가 많아야 하는데, 금속 둘레에 그만큼 붙을 자리가 없습니다. TiCl₄는 8전자로 세어지고, V(CO)₆는 17전자로 세어지는 홀전자 착물입니다.
+- **약한 장 리간드와 고스핀**: 물 같은 리간드의 착물에서는 $\Delta_o$가 작아 반결합 $e_g$에 전자가 들어갑니다. [Fe(H₂O)₆]²⁺는 18전자로 세어지지만, Fe–O 2.10 Å로 고정한 모형 구조에서 HF 교환 비율 0–0.5의 범함수 모두가 $t_{2g}^4e_g^2$ 고스핀을 33.35–56.02 kcal/mol 낮게 줍니다{/* src: python/expected/spin_state_energetics_fe_aqua.txt (gap = E(LS) − E(HS), a_x 0.00–0.50, 수직 차이) */}([[spin-state-energetics]]). 전자 수는 같아도 오비탈 점유가 18전자 규칙의 그림과 다릅니다.
+- **전자 수는 스핀 다중도를 정하지 않습니다**: 18이라는 수는 계산 입력의 스핀을 알려 주지 않습니다. 가능한 스핀 상태를 모두 계산해 비교합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="공유 모형과 이온 모형 중 하나는 틀린 답을 준다">
+두 모형은 리간드와 금속 사이에서 전자를 다르게 배정할 뿐이고, 한 리간드에서 리간드 쪽이 하나 더 받으면 금속 쪽이 하나 덜 받습니다. 그래서 전체 수는 언제나 같습니다. 코드 출력의 열두 착물에서 두 열이 모두 같습니다. 섞어 쓰는 것만 피하면 됩니다.
+</Callout>
+
+<Callout type="misconception" title="18전자가 아닌 착물은 불안정해서 존재하지 않는다">
+[PtCl₄]²⁻와 IrCl(CO)(PR₃)₂는 16전자, V(CO)₆는 17전자, TiCl₄는 8전자로 세어지는 알려진 화합물입니다. 18전자 규칙은 강한 π 받개 리간드를 가진 착물에서 잘 맞는 경향이고, 결합의 오비탈 구조가 다르면 다른 수가 안정합니다.
+</Callout>
+
+<Callout type="misconception" title="18전자 착물은 반결합 오비탈이 비어 있다">
+전자 수는 오비탈 점유를 정하지 않습니다. [Fe(H₂O)₆]²⁺는 18전자로 세어지지만 계산에서 고스핀 $t_{2g}^4e_g^2$가 낮고, 이 배치는 반결합 $e_g$에 전자 둘이 있습니다. 규칙의 오비탈 근거는 $\Delta_o$가 큰 경우에만 성립합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="Fe(CO)₄(CH₃)₂를 공유 모형으로 세면 몇 전자인가요? (Fe는 8족, CO는 2, CH₃는 1)"
+  options={['16', '18', '20', '17']}
+  answer={1}
+  explanation="8 + 4 × 2 + 2 × 1 = 18입니다. 이온 모형으로는 Fe(II), d⁶에 CO 4 × 2와 CH₃⁻ 2 × 2를 더해 6 + 8 + 4 = 18로 같습니다. 16은 CH₃를 0으로 센 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="σ 결합만 하는 팔면체 ML₆에서 12–18전자 착물이 모두 가능한 이유는?"
+  options={[
+    't₂g가 비결합 오비탈이라 채우거나 비워도 결합이 크게 바뀌지 않기 때문',
+    'e_g가 비결합 오비탈이기 때문',
+    '금속의 p 오비탈이 결합에 참여하지 않기 때문',
+    '리간드 전자가 12개보다 적게 들어가기 때문',
+  ]}
+  answer={0}
+  explanation="σ 리간드의 대칭 조합은 a₁g, e_g, t₁u뿐이어서 t₂g와 짝이 없습니다. 비결합 t₂g에 d 전자 0–6개가 들어가 12–18이 됩니다. e_g는 σ 결합에 참여해 반결합 e_g*가 생기고, 금속의 p는 t₁u로 결합에 참여합니다."
+/>
+
+<Quiz
+  client:visible
+  question="[PtCl₄]²⁻(평면 사각형, Pt(II) d⁸)의 전자 수와 그 이유로 알맞은 것은?"
+  options={[
+    '18 — 모든 착물은 18을 따른다',
+    '16 — d_x²−y²는 강한 반결합이고 평면에 수직인 p 오비탈이 결합 상대 없이 비어 있다',
+    '20 — Cl⁻가 각각 3쌍씩 준다',
+    '14 — 음전하 둘을 빼야 한다',
+  ]}
+  answer={1}
+  explanation="이온 모형으로 d⁸ + 4 × 2 = 16, 공유 모형으로 10 + 4 × 1 + 2 = 16입니다. 평면 사각형에서는 아홉 오비탈 중 수직 p가 결합에 쓰이지 않아 16이 안정합니다. 위젯에서 d_x²−y²가 비어 있는 것으로 확인할 수 있습니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력에서 [Fe(H₂O)₆]²⁺와 [Co(NH₃)₆]³⁺는 모두 18전자입니다. 이로부터 바로 말할 수 있는 것은?"
+  options={[
+    '둘 다 저스핀 t₂g⁶이다',
+    '둘 다 반결합 오비탈이 비어 있다',
+    '전자 수는 같지만 스핀 상태는 따로 계산하거나 리간드장 세기로 판단해야 한다',
+    '둘 다 π 받개 리간드를 가진다',
+  ]}
+  answer={2}
+  explanation="전자 수는 스핀 상태를 정하지 않습니다. 이 사이트의 계산에서 [Fe(H₂O)₆]²⁺는 고스핀 t₂g⁴e_g²가 낮게 나왔고, [Co(NH₃)₆]³⁺는 저스핀으로 계산한 착물입니다. H₂O와 NH₃는 π 받개가 아닙니다."
+/>

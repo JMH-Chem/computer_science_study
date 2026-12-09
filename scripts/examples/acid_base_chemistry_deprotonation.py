@@ -103,7 +103,7 @@ def main():
     print()
     ma, mb = rows["CH3COOH acetic acid"]
     print("acetic acid  C=O  = {:.3f} A, C-OH = {:.3f} A".format(dist(ma, 2, 3), dist(ma, 2, 1)))
-    print("acetate      C-O  = {:.3f} A and {:.3f} A".format(dist(mb, 1, 2), dist(mb, 1, 3)))
+    print("acetate      C-O  = {:.3f} A and {:.3f} A".format(dist(mb, 0, 1), dist(mb, 1, 2)))
     ma, mb = rows["CH3OH   methanol"]
     print("methanol     C-O  = {:.3f} A;  methoxide C-O = {:.3f} A".format(dist(ma, 1, 2), dist(mb, 0, 1)))
 

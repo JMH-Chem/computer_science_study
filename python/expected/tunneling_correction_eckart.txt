@@ -1,0 +1,19 @@
+[H] nu = 1227.0i cm-1, hnu = 3.5082 kcal/mol, T_c = 281.0 K
+     T/K    u=h|nu|/kT   kappa_W   kappa_Eckart   E_peak/(kcal/mol)
+   298.15       5.921      2.461         8.907        46.75
+   400.00       4.413      1.812         2.647        47.68
+   600.00       2.942      1.361         1.481        48.22
+  1000.00       1.765      1.130         1.148        48.68
+[D] nu = 929.9i cm-1, hnu = 2.6587 kcal/mol, T_c = 212.9 K
+     T/K    u=h|nu|/kT   kappa_W   kappa_Eckart   E_peak/(kcal/mol)
+   298.15       4.487      1.839         2.781        48.57
+   400.00       3.345      1.466         1.678        48.90
+   600.00       2.230      1.207         1.246        49.20
+  1000.00       1.338      1.075         1.082        49.49
+
+  n =     11   kappa_Eckart(H, 298.15 K) = 10.0220
+  n =     41   kappa_Eckart(H, 298.15 K) = 8.9138
+  n =    401   kappa_Eckart(H, 298.15 K) = 8.9067
+  n =   4001   kappa_Eckart(H, 298.15 K) = 8.9067
+
+298.15 K: k_H/k_D  TST 3.273,  x Wigner 4.38,  x Eckart 10.48

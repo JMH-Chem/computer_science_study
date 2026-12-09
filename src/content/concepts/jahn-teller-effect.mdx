@@ -1,0 +1,211 @@
+---
+title: 얀–텔러 효과
+titleEn: Jahn–Teller effect
+aliases: [얀–텔러 정리, 얀–텔러 변형, 유사 얀–텔러 효과, 2차 얀–텔러 효과, Jahn–Teller theorem, Jahn-Teller effect, pseudo Jahn–Teller effect, second-order Jahn–Teller effect, JT]
+level: 3
+tracks: [inorganic]
+summary: 축퇴된 전자 상태를 가진 비선형 분자가 대칭을 낮추며 뒤틀리는 현상.
+prerequisites: [crystal-field-theory, vibrational-analysis]
+related: [group-theory, conical-intersection, spin-state-energetics]
+applications: [epr-parameter-calculation, uv-vis-spectrum-calculation]
+contrasts: []
+estimatedMinutes: 50
+references:
+  - text: "H. A. Jahn & E. Teller, Proceedings of the Royal Society of London A 161, 220 (1937) (축퇴 전자 상태의 불안정성 정리)"
+  - text: "I. B. Bersuker, The Jahn–Teller Effect, Cambridge University Press (2006) (E⊗e 문제, 유사 얀–텔러 효과)"
+  - text: "Miessler, Fischer & Tarr, Inorganic Chemistry (배위 화합물의 얀–텔러 변형)"
+  - text: "H₃ 모형의 FCI 계산(cc-pVDZ, PySCF): 이 사이트의 scripts/examples/jahn_teller_effect_h3.py, 출력 python/expected/jahn_teller_effect_h3.txt"
+status: published
+reviewed: false
+---
+
+import CrystalField from '../../components/viz/CrystalField';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import jtExpected from '../../../python/expected/jahn_teller_effect_exe_model.txt?raw';
+
+export const jtCode = `import numpy as np
+
+# E⊗e 모형: 축퇴한 전자 상태 2개(θ, ε)와 e 진동 좌표 2개(Qθ, Qε).
+# 단위는 무차원입니다: 힘 상수 K, 선형 결합 F, 2차 결합 G.
+K, F = 1.0, 1.0
+
+def levels(qt, qe, G=0.0):
+    rho2 = qt**2 + qe**2
+    H = 0.5 * K * rho2 * np.eye(2)
+    H += F * np.array([[qt, qe], [qe, -qt]])                        # 선형 진동-전자 결합
+    H += G * np.array([[qt**2 - qe**2, -2*qt*qe], [-2*qt*qe, -(qt**2 - qe**2)]])
+    return np.linalg.eigvalsh(H)                                    # 오름차순 (아래 면, 위 면)
+
+# (1) 대칭 구조 Q = 0 에서는 두 상태가 같은 에너지입니다.
+lo, hi = levels(0.0, 0.0)
+print(f"Q = 0: 두 상태 {lo:+.4f}, {hi:+.4f}")
+
+# (2) 한 방향(φ = 0)으로 변형하며 두 면을 봅니다.
+print(" rho    아래 면    위 면    갈라짐")
+for rho in (0.0, 0.25, 0.5, 1.0, 1.5):
+    lo, hi = levels(rho, 0.0)
+    print(f"{rho:4.2f}  {lo:+8.4f}  {hi:+8.4f}  {hi - lo:7.4f}")
+
+# (3) 방향 φ 마다 아래 면의 최소: G = 0 이면 모든 방향이 같고(원형 골짜기), G ≠ 0 이면 120° 마다 골이 생깁니다.
+rhos = np.linspace(0.0, 2.0, 2001)
+for G in (0.0, 0.1):
+    print()
+    print(f"G = {G}")
+    print(" phi/deg   최소 rho   최소 에너지")
+    for phi in (0, 30, 60, 90, 120, 180):
+        p = np.radians(phi)
+        e = [levels(r * np.cos(p), r * np.sin(p), G)[0] for r in rhos]
+        k = int(np.argmin(e))
+        print(f"  {phi:5d}    {rhos[k]:6.3f}    {e[k]:+8.4f}")
+
+print()
+print(f"해석해 (G = 0): rho0 = F/K = {F / K:.3f}, E_JT = F^2/(2K) = {F**2 / (2 * K):.4f}")
+
+# 바꿔 보기
+#   F = 2.0 으로 바꾸면 → 최소 rho 와 E_JT 가 각각 몇 배가 되나요?
+#   G = -0.1 로 바꾸면 → 골이 생기는 방향 φ 는 어떻게 달라지나요?
+`;
+
+## 왜 중요한가
+
+얀–텔러 효과(Jahn–Teller effect)는 공간적으로 축퇴한 전자 상태에 있는 비선형 분자가, 그 대칭 구조에 머물지 않고 대칭을 낮추는 방향으로 뒤틀리는 현상입니다. [[crystal-field-theory|결정장 이론]]으로 d 전자 배치를 세면 어떤 착물이 찌그러질지 미리 짐작할 수 있습니다. 계산에서는 대칭을 강제한 구조 최적화가 극소가 아닌 점에 멈추는 함정으로 나타나므로, [[vibrational-analysis|진동수 계산]]과 함께 꼭 확인해야 할 현상입니다.
+
+## 직관으로 이해하기
+
+둥근 그릇 바닥에 구슬 하나가 놓여 있다고 해 봅시다. 그런데 바닥 한가운데가 뾰족하게 솟아 있다면 구슬은 그 꼭짓점에 머물 수 없고, 어느 쪽으로든 굴러 내려갑니다. 축퇴한 전자 상태를 가진 대칭 구조가 바로 이 뾰족한 꼭짓점입니다.
+
+- 대칭 구조에서는 에너지가 같은 전자 상태가 둘 이상 있습니다. 원자가 조금 움직이면 대칭이 깨지면서 두 상태의 에너지가 갈라집니다.
+- 갈라짐은 움직인 거리에 비례해 시작하므로, 아래 상태의 에너지는 어느 쪽으로 움직이든 처음부터 내려갑니다. 반면 결합을 늘이고 줄이는 데 드는 탄성 에너지는 거리의 제곱으로 늘어 처음에는 작습니다.
+- 그래서 대칭 구조는 극소가 될 수 없고, 두 효과가 균형을 이루는 변형 구조에서 새 극소가 생깁니다.
+
+비유의 그릇과 달리 분자에서 내려가는 방향은 아무 방향이 아니라 대칭으로 정해진 특정 진동 좌표입니다.
+
+## 수식으로 보기
+
+### 정리의 조건과 선형 결합
+
+얀–텔러 정리는 이렇게 말합니다. **비선형** 분자가 **공간 축퇴** 전자 상태에 있으면, 에너지가 변위에 대해 1차로 변하는 비전대칭 진동 좌표가 적어도 하나 있습니다. 축퇴한 두 상태 $\Psi_a$, $\Psi_b$ 사이의 진동-전자 결합(vibronic coupling)이 그 기울기를 만듭니다.
+
+$$
+F_{ab} = \left\langle \Psi_a \left\vert \frac{\partial \hat H}{\partial Q} \right\vert \Psi_b \right\rangle_{Q=0}
+$$
+
+[[group-theory|군론]]으로 보면 이 적분은 $Q$의 기약 표현이 전자 상태 표현의 대칭 직적 $[\Gamma\times\Gamma]$에 들어 있을 때만 0이 아닐 수 있습니다. 팔면체의 $E_g$ 상태는 $[E_g\times E_g] = A_{1g}+E_g$이므로 $e_g$ 진동이, 정삼각형 $D_{3h}$의 $E'$ 상태는 $e'$ 진동이 이 역할을 합니다.
+
+- **크라머스 축퇴는 제외**: 전자 수가 홀수인 분자의 스핀 축퇴(크라머스 축퇴, Kramers degeneracy)는 시간 반전 대칭에서 오므로 어떤 변형으로도 풀리지 않습니다.
+- **선형 분자는 제외**: 선형 분자의 Π 같은 축퇴 상태는 굽힘에 대해 1차 항이 없습니다(레너–텔러 효과).
+
+[[coordination-compound|배위 화합물]]의 팔면체 착물에서 효과가 강한 것은 σ 반결합인 $e_g$ 준위가 홀수로 채워질 때입니다. d⁹($t_{2g}^6e_g^3$, Cu²⁺), 고스핀 d⁴($t_{2g}^3e_g^1$), 저스핀 d⁷($t_{2g}^6e_g^1$)이 여기에 해당합니다. $t_{2g}$만 부분적으로 찬 배치도 축퇴 상태이지만, $t_{2g}$는 리간드 쪽을 향하지 않아 진동-전자 결합이 약하고 변형도 작습니다. 정리는 대칭 구조가 극소가 아니라는 것만 말할 뿐, 축 방향으로 늘어날지 줄어들지는 정해 주지 않습니다.
+
+### 실제 계산: H₃ 모형의 원뿔 꼭짓점
+
+가장 작은 예로 정삼각형 H₃의 바닥 이중항($^2E'$)을 cc-pVDZ 완전 CI로 계산했습니다(전하 0, 이중항, 변 0.90 Å의 모형 구조). H₃는 안정한 분자가 아니지만, 기저 안에서 전자 문제를 정확히 풀어 근사 방법의 대칭 깨짐이 끼어들지 않습니다. $Q$는 세 원자 변위 벡터의 길이(Å)입니다.
+
+| 변형 | $Q$ (Å) | 두 상태의 갈라짐 (kcal/mol) | 갈라짐/$Q$ |
+|---|---|---|---|
+| 없음($D_{3h}$) | 0 | 0.000000 | — |
+| $e'$, 이등변 | −0.02 / +0.02 | 7.2327 / 7.3361 | 361.64 / 366.81 |
+| $e'$, 이등변 | −0.10 / +0.10 | 35.0325 / 37.5809 | 350.33 / 375.81 |
+| $a_1'$, 대칭 신축 | ±0.05 | 0.000000 | — |
+
+{/* src: python/expected/jahn_teller_effect_h3.txt ([1], [3]) */}
+
+갈라짐이 $Q$에 비례하고, 양쪽 부호 모두에서 아래 상태가 내려갑니다. 대칭을 유지하는 $a_1'$ 신축은 축퇴를 풀지 못합니다. $\lvert Q\rvert$ = 0.05 Å에서 방향만 바꾸면 아래 상태는 $Q$ = 0의 에너지를 기준으로 −8.5586에서 −8.3301 kcal/mol 사이에서만 변합니다{/* src: python/expected/jahn_teller_effect_h3.txt ([2]) */}. 이 꼭짓점은 두 퍼텐셜 에너지 곡면이 만나는 [[conical-intersection|원뿔 교차점]]입니다.
+
+<Deeper level={4} title="E⊗e 문제의 '멕시코 모자'와 유사 얀–텔러 효과">
+
+1. 두 상태 θ, ε와 좌표 $(Q_\theta, Q_\varepsilon)=\rho(\cos\varphi,\sin\varphi)$에서 탄성 항과 선형 결합만 두면 두 곡면은 다음과 같습니다.
+
+$$
+E_\pm(\rho) = \tfrac{1}{2}K\rho^2 \pm F\rho
+$$
+
+2. 아래 면은 $\rho_0 = F/K$에서 최소이고 안정화 에너지는 $E_{\text{JT}} = F^2/2K$입니다. $\varphi$가 식에 없으므로 최소는 원 모양의 골짜기입니다. 가운데가 솟은 이 모양을 멕시코 모자라고 부릅니다.
+3. 2차 결합 $G$를 더하면 골짜기에 $\cos 3\varphi$로 변하는 굴곡이 생겨 120°마다 극소 세 개와 안장점 세 개가 나타납니다. 팔면체에서 이 극소는 세 축 중 하나를 따라 늘어나거나 줄어든 구조이고, 어느 쪽인지는 $G$의 부호 같은 고차 항이 정합니다. 위 H₃ 계산에서 $\varphi$ = 0°와 120°가 60°와 180°보다 낮은 것도 같은 3중 굴곡입니다.
+4. 극소 사이의 장벽이 열에너지보다 작으면 분자는 극소 사이를 오가고, 시간 평균 구조는 대칭으로 보입니다. 이것이 동적 얀–텔러 효과입니다.
+5. 바닥 상태가 축퇴하지 않아도 가까운 들뜬 상태 $n$이 있으면 2차 [[perturbation-theory|섭동 이론]]으로 곡률이 줄어듭니다.
+
+$$
+K_{\text{eff}} = K_0 - 2\sum_{n\neq 0}\frac{\lvert\langle 0\vert\partial\hat H/\partial Q\vert n\rangle\rvert^2}{E_n - E_0}
+$$
+
+$K_{\text{eff}} < 0$이면 대칭 구조가 불안정합니다. 이것이 2차(유사) 얀–텔러 효과(pseudo Jahn–Teller effect)입니다. 결합 적분이 0이 아니려면 $\Gamma_0\times\Gamma_n$에 $Q$의 표현이 들어 있어야 합니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+위젯은 팔면체 d⁹로 시작합니다. 배치 $t_{2g}^6e_g^3$에서 $e_g$의 두 오비탈에 전자 3개가 나뉘어 있어, 어느 쪽이 둘인지 대칭으로 정할 수 없습니다. 이것이 축퇴입니다.
+
+1. **d 전자 수**를 d⁴로 바꾸세요. 처음 설정(Δ 2.00, P 1.20)에서는 저스핀 t₂g⁴라 $e_g$가 비어 있습니다. **분리 에너지 Δ**를 1.00으로 내려 고스핀 t₂g³eg¹로 바뀌는지 보세요.
+2. Δ를 1.00에 둔 채 **d 전자 수**를 d⁷로 바꾸면 고스핀 t₂g⁵eg²입니다. Δ를 2.00으로 되돌려 저스핀 t₂g⁶eg¹이 되는지 보세요.
+3. d⁸을 고르세요. $e_g$의 두 오비탈에 하나씩 들어가 전자 상태가 축퇴하지 않습니다.
+
+<CrystalField client:visible initialN={9} />
+
+## 코드로 확인하기
+
+E⊗e 모형 해밀토니안을 무차원 단위로 대각화합니다. 한 방향의 갈라짐이 $\rho$의 2배(0.5000, 1.0000, 2.0000 …)로 정확히 선형이고, $G$ = 0이면 모든 방향에서 최소가 $\rho$ = 1.000, −0.5000입니다{/* src: python/expected/jahn_teller_effect_exe_model.txt */}. $G$ = 0.1이면 0°와 120°에서 −0.6250, 60°와 180°에서 −0.4167로 골짜기가 굴곡집니다.
+
+<PyRunner client:visible code={jtCode} expected={jtExpected} title="E⊗e 모형의 두 퍼텐셜 곡면" />
+
+## 계산화학 실무에서는
+
+Cu(II) 착물, 고스핀 Mn(III)·Cr(II) 착물, 축퇴한 라디칼 양이온의 구조를 계산할 때 얀–텔러 효과를 먼저 의심합니다. 실무의 원칙은 "대칭 구조를 출발점으로 쓰되 결론으로 쓰지 않는다"입니다.
+
+- **대칭을 강제하면 못 봅니다**: [[molecular-symmetry|분자 대칭]]을 켠 최적화는 대칭을 깨는 방향의 힘이 0이라 높은 대칭 구조에 머뭅니다. 대칭을 끄고, 진동수 계산에서 허수 진동수가 없는지 확인합니다.
+- **여러 변형 방향을 시도합니다**: 팔면체라면 늘어난 구조와 줄어든 구조에서 각각 출발해 둘 다 최적화하고 에너지를 비교합니다. 출발 구조 하나로는 극소 중 하나만 찾습니다.
+- **SCF 해가 대칭을 깹니다**: 축퇴 준위를 부분 점유한 단일 행렬식은 구멍을 어느 오비탈에 두느냐에 따라 다른 해로 수렴합니다. 점유를 바꾼 해를 모두 확인하고, 꼭짓점 근처는 [[casscf]] 같은 다참조 방법이 필요할 수 있습니다.
+- **이상화한 모형 구조**: [[spin-state-energetics]] 본문의 [Fe(H₂O)₆]²⁺ 계산은 이상적 대칭 구조에서 잰 수직 차입니다. 고스핀 t₂g⁴eg²처럼 t₂g가 축퇴한 상태는 실제로 약하게 변형될 수 있습니다.
+- **동적 효과**: 계산한 정적 극소가 실온에서 관측되는 평균 구조와 다를 수 있습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="축퇴한 오비탈이 부분적으로 차 있으면 언제나 얀–텔러 변형이 일어난다">
+정리의 조건은 오비탈이 아니라 전자 상태의 축퇴입니다. 팔면체 d⁸의 $e_g^2$는 두 오비탈에 하나씩 들어가 비축퇴 상태를 이룹니다. 사각형 사이클로부타디엔은 [[huckel-theory|휘켈]] 그림에서 오비탈이 축퇴하지만, 일중항 상태 자체는 축퇴하지 않아 직사각형 변형은 2차 효과로 설명합니다.
+</Callout>
+
+<Callout type="misconception" title="홀전자가 있는 분자는 스핀 축퇴가 있으니 찌그러진다">
+홀수 전자 분자의 크라머스 축퇴는 시간 반전 대칭에서 오므로 어떤 변형으로도 풀리지 않습니다. 얀–텔러 정리에서 제외됩니다. 변형 구조의 H₃도 각 상태가 여전히 이중항입니다.
+</Callout>
+
+<Callout type="misconception" title="정리가 Cu(II) 팔면체가 축 방향으로 늘어난다고 예측한다">
+정리는 대칭 구조가 극소가 아니라는 것만 말합니다. 늘어날지 줄어들지는 선형 항이 아니라 고차 항이 정하므로, 계산으로는 두 구조를 모두 최적화해 비교해야 합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="팔면체 착물에서 얀–텔러 변형이 크게 기대되는 배치는?"
+  options={['저스핀 d⁶ (t₂g⁶)', '고스핀 d⁵ (t₂g³eg²)', 'd⁸ (t₂g⁶eg²)', 'd⁹ (t₂g⁶eg³)']}
+  answer={3}
+  explanation="d⁹는 σ 반결합인 eg에 전자 3개가 있어 Eg 상태가 축퇴하고 결합이 강합니다. 나머지 셋은 모두 비축퇴 상태(A₁g, A₁g, A₂g)라 1차 얀–텔러 효과가 없습니다."
+/>
+
+<Quiz
+  client:visible
+  question="얀–텔러 정리가 적용되는 경우는?"
+  options={['Π 상태의 선형 분자', '공간 상태는 비축퇴이고 홀전자가 하나인 라디칼', '정삼각형 구조의 H₃ 바닥 이중항(²E′)', '팔면체 d³ (⁴A₂g)']}
+  answer={2}
+  explanation="비선형이고 공간 축퇴 상태라는 두 조건을 모두 만족합니다. 선형 분자는 레너–텔러 효과로 따로 다루고, 둘째 보기의 축퇴는 크라머스 축퇴뿐이며, d³의 ⁴A₂g는 축퇴하지 않습니다."
+/>
+
+<Quiz
+  client:visible
+  question="E⊗e 모형에서 선형 결합 F를 2배로 키우면 안정화 에너지 E_JT = F²/2K는?"
+  options={['2배', '변하지 않음', '4배', '절반']}
+  answer={2}
+  explanation="E_JT는 F²에 비례하므로 4배입니다. 최소 위치 ρ₀ = F/K는 2배가 됩니다. 실습 코드에서 F = 2.0으로 바꾸면 확인할 수 있습니다."
+/>
+
+<Quiz
+  client:visible
+  question="H₃ 계산에서 |Q| = 0.05 Å로 크기를 고정하고 방향만 바꾸면 아래 상태 에너지가 −8.5586에서 −8.3301 kcal/mol 사이에서만 변합니다. 이것이 뜻하는 것은?"
+  options={['선형 결합에 의한 안정화는 방향과 무관하고, 작은 차이는 고차 항의 굴곡이다', '변형 방향이 에너지와 무관하므로 축퇴가 풀리지 않았다', '대칭 신축과 같은 효과다', '계산의 수치 오차다']}
+  answer={0}
+  explanation="1차 항만 있으면 골짜기가 원형이라 방향과 무관합니다. 0.23 kcal/mol의 차이는 120° 주기로 반복되는 고차 굴곡입니다. 같은 변형에서 두 상태의 갈라짐은 17.88–18.52 kcal/mol이므로 축퇴는 풀렸습니다."
+/>

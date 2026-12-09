@@ -1,0 +1,298 @@
+---
+title: 행렬 분해
+titleEn: Matrix decompositions
+aliases: [LU 분해, 촐레스키 분해, QR 분해, 특이값 분해, SVD, 피벗 촐레스키, 저차원 근사, 조건수, LU decomposition, Cholesky decomposition, QR decomposition, singular value decomposition, low-rank approximation, condition number]
+level: 3
+tracks: [math]
+summary: LU, 촐레스키, 특이값 분해 등 선형 방정식 풀이와 저랭크 근사의 기반이 되는 기법.
+prerequisites: [eigenvalue-problem]
+related: [regression-and-classification, numpy-scientific-computing, tensor-contraction]
+applications: [scf-procedure, molecular-integral-evaluation, local-correlation]
+contrasts: []
+estimatedMinutes: 50
+references:
+  - text: "Golub & Van Loan, Matrix Computations (LU·촐레스키·QR 분해, 특이값 분해, 조건수와 오차 해석)"
+  - text: "Trefethen & Bau, Numerical Linear Algebra (QR과 최소 제곱, SVD와 저차원 근사, 조건수와 후방 안정성)"
+  - text: "N. H. F. Beebe & J. Linderberg, International Journal of Quantum Chemistry 12, 683 (1977) (2전자 적분 행렬의 촐레스키 분해)"
+  - text: "H₂O 2전자 적분 행렬의 고유값·피벗 촐레스키·밀도 맞춤과 겹침 행렬의 조건수(RHF, PySCF): 이 사이트의 scripts/examples/matrix_decomposition_eri.py, 출력 python/expected/matrix_decomposition_eri.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import fourExpected from '../../../python/expected/matrix_decomposition_four.txt?raw';
+import cholExpected from '../../../python/expected/matrix_decomposition_cholesky.txt?raw';
+
+export const fourCode = `import numpy as np
+
+# s형 가우스 함수들의 겹침 행렬 S (일반화 고유값 문제 본문의 선형 의존 예와 같은 식)
+def overlap(ratio):
+    n = int(np.floor(np.log(50 / 0.02) / np.log(ratio))) + 1
+    a = 0.02 * ratio ** np.arange(n)
+    A, B = np.meshgrid(a, a, indexing="ij")
+    return (4 * A * B / (A + B) ** 2) ** 0.75
+
+def lu(A):
+    # 부분 피벗 LU 분해: P A = L U (L 은 대각이 1인 아래 삼각, U 는 위 삼각)
+    n = len(A)
+    U, L, P = A.copy(), np.eye(n), np.eye(n)
+    for k in range(n - 1):
+        p = k + np.argmax(np.abs(U[k:, k]))
+        U[[k, p]], P[[k, p]], L[[k, p], :k] = U[[p, k]], P[[p, k]], L[[p, k], :k]
+        L[k + 1:, k] = U[k + 1:, k] / U[k, k]
+        U[k + 1:] -= np.outer(L[k + 1:, k], U[k])
+    return P, L, U
+
+def forward(L, b):                     # 아래 삼각 행렬: 위에서부터 대입
+    x = np.zeros(len(b))
+    for i in range(len(b)):
+        x[i] = (b[i] - L[i, :i] @ x[:i]) / L[i, i]
+    return x
+
+def backward(U, b):                    # 위 삼각 행렬: 아래에서부터 대입
+    x = np.zeros(len(b))
+    for i in reversed(range(len(b))):
+        x[i] = (b[i] - U[i, i + 1:] @ x[i + 1:]) / U[i, i]
+    return x
+
+# 1) 같은 연립방정식 S x = b 를 LU 와 촐레스키로 풀기 (정답 x = 1, 1, ..., 1)
+S = overlap(3.0)
+x_true = np.ones(len(S))
+b = S @ x_true
+P, L, U = lu(S)
+x_lu = backward(U, forward(L, P @ b))
+C = np.linalg.cholesky(S)              # S = C Cᵀ, 양의 정부호 대칭 행렬에서만 가능
+x_ch = backward(C.T, forward(C, b))
+print(f"함수 {len(S)}개, ratio 3.0:  LU 오차 {np.abs(x_lu - 1).max():.1e},  촐레스키 오차 {np.abs(x_ch - 1).max():.1e}")
+
+# 2) 함수가 서로 닮을수록(ratio → 1) 조건수 κ 가 커지고 같은 풀이의 오차도 커집니다
+eps = np.finfo(float).eps
+print("ratio  함수 수   κ(S)       촐레스키 해의 상대 오차   κ·ε")
+for ratio in [3.0, 2.0, 1.6, 1.4]:
+    S = overlap(ratio)
+    b = S @ np.ones(len(S))
+    C = np.linalg.cholesky(S)
+    x = backward(C.T, forward(C, b))
+    kappa = np.linalg.cond(S)
+    err = np.linalg.norm(x - 1) / np.linalg.norm(np.ones(len(S)))
+    print(f"{ratio:4.1f}   {len(S):5d}   {kappa:9.2e}   {err:9.1e}               {kappa * eps:8.1e}")
+
+# 3) 최소 제곱: 다항식 맞춤을 정규 방정식(AᵀA)과 QR 로 풀기
+t = np.linspace(0, 1, 50)
+A = np.vander(t, 10, increasing=True)  # 열: 1, t, t², ..., t⁹
+c_true = np.ones(10)
+y = A @ c_true
+c_ne = np.linalg.solve(A.T @ A, A.T @ y)
+Q, R = np.linalg.qr(A)                 # A = Q R, Qᵀ Q = 1
+c_qr = backward(R, Q.T @ y)
+print(f"κ(A) = {np.linalg.cond(A):.1e},  κ(AᵀA) = {np.linalg.cond(A.T @ A):.1e}")
+print(f"계수 오차: 정규 방정식 {np.abs(c_ne - 1).max():.1e},  QR {np.abs(c_qr - 1).max():.1e}")
+
+# 4) SVD 저차원 근사: 매끄러운 핵 행렬 K 를 특이값 k 개로 자르기
+x = np.linspace(0, 10, 60)
+K = np.exp(-0.5 * (x[:, None] - x[None, :]) ** 2)
+Uk, s, Vt = np.linalg.svd(K)
+print("k   보관 비율   ‖K − K_k‖₂    σ_(k+1)")
+for k in [5, 10, 15, 20]:
+    Kk = (Uk[:, :k] * s[:k]) @ Vt[:k]
+    print(f"{k:2d}   {k * (2 * len(K) + 1) / K.size:8.3f}   {np.linalg.norm(K - Kk, 2):.2e}   {s[k]:.2e}")
+
+# 바꿔 보기
+#   2)의 목록에 1.2 를 넣으면 np.linalg.cholesky 가 어떻게 되나요?
+#   3)에서 np.vander(t, 10 → 14) 로 차수를 올리면 두 방법의 오차는?
+#   4)에서 0.5 를 0.05 로 바꿔 핵을 넓히면 같은 오차에 필요한 k 는 줄어드나요?
+`;
+
+export const cholCode = `import numpy as np
+from math import erf
+
+# 수소 6개를 1.4 bohr 간격으로 늘어놓고, 원자마다 s형 가우스 함수 4개를 둡니다 (24개).
+centers = np.array([[0.0, 0.0, 1.4 * i] for i in range(6)])
+expos = [0.15, 0.6, 2.5, 10.0]
+fa = np.array([a for c in centers for a in expos])            # 함수별 지수
+fc = np.array([c for c in centers for a in expos])            # 함수별 중심
+n = len(fa)
+
+# 고유한 쌍 (μ ≥ ν) 의 "쌍 밀도" χμχν 는 다시 가우스 함수입니다.
+i, j = np.tril_indices(n)
+p = fa[i] + fa[j]
+P = (fa[i, None] * fc[i] + fa[j, None] * fc[j]) / p[:, None]
+pre = (4 * fa[i] * fa[j] / np.pi ** 2) ** 0.75 * np.exp(-fa[i] * fa[j] / p * np.sum((fc[i] - fc[j]) ** 2, 1))
+
+# 2전자 적분 행렬 V[(μν),(λσ)] = (μν|λσ), 보이스 함수 F0(T) = (1/2)√(π/T) erf(√T)
+F0 = np.vectorize(lambda T: 1.0 if T < 1e-12 else 0.5 * np.sqrt(np.pi / T) * erf(np.sqrt(T)))
+pq = p[:, None] * p[None, :]
+T = pq / (p[:, None] + p[None, :]) * np.sum((P[:, None] - P[None, :]) ** 2, 2)
+V = pre[:, None] * pre[None, :] * 2 * np.pi ** 2.5 / (pq * np.sqrt(p[:, None] + p[None, :])) * F0(T)
+w = np.linalg.eigvalsh(V)[::-1]
+print(f"함수 {n}개, 쌍 {len(V)}개,  V 의 고유값: 최대 {w[0]:.3f}, 음수 고유값 없음(반올림 제외): {w[-1] > -1e-12}")
+
+def pivoted_cholesky(V, tau):
+    # 남은 대각 원소 중 가장 큰 것을 골라 한 열씩 만듭니다. 최대가 tau 보다 작으면 멈춤.
+    d = np.diag(V).copy()
+    cols = []
+    while d.max() >= tau:
+        k = int(np.argmax(d))
+        L = np.array(cols).T if cols else np.zeros((len(V), 0))
+        col = (V[:, k] - L @ L[k]) / np.sqrt(d[k])
+        cols.append(col)
+        d = d - col ** 2
+    return np.array(cols).T
+
+print(" tau     촐레스키 벡터 수   최대 오차      고유값 > tau 개수")
+for tau in [1e-2, 1e-4, 1e-6, 1e-8]:
+    L = pivoted_cholesky(V, tau)
+    print(f"{tau:6.0e}   {L.shape[1]:10d}       {np.abs(V - L @ L.T).max():.1e}      {np.sum(w > tau):6d}")
+
+# 바꿔 보기
+#   간격 1.4 를 3.0 으로 늘리면 같은 tau 에서 벡터 수가 늘어나나요, 줄어드나요?
+#   expos 에 지수 40.0 을 더하면 쌍의 수와 벡터 수가 각각 얼마나 늘어나나요?
+`;
+
+## 왜 중요한가
+
+행렬 분해(matrix decomposition)는 행렬 하나를 삼각 행렬, 직교 행렬, 대각 행렬처럼 다루기 쉬운 행렬의 곱으로 쪼개는 일입니다. [[eigenvalue-problem|고유값 분해]]도 그중 하나이고, 연립방정식(LU), 양의 정부호 행렬(촐레스키), 직교화와 최소 제곱(QR), 저차원 근사(특이값 분해)에는 저마다 맞는 분해가 있습니다. 양자화학에서는 [[generalized-eigenvalue-problem|겹침 행렬의 직교화]]와, 2전자 적분을 줄여 저장하는 [[density-fitting|밀도 맞춤]]·촐레스키 분해 적분이 이 위에 서 있습니다.
+
+## 직관으로 이해하기
+
+분수 180/252를 약분할 때는 두 수를 먼저 소인수로 쪼개면 공통 인수가 한눈에 보입니다. 행렬 분해도 같은 발상입니다. 한 번 쪼개 두면 그 뒤의 계산이 쉬운 조각들의 계산으로 바뀝니다. 비유가 맞지 않는 점도 있습니다. 소인수분해는 하나뿐이지만, 행렬은 목적에 따라 다른 방식으로 쪼갭니다.
+
+- **삼각 행렬**은 맨 위(또는 맨 아래) 줄부터 한 칸씩 대입하면 풀립니다. LU와 촐레스키는 연립방정식을 이 꼴로 바꿉니다.
+- **직교 행렬**은 길이와 각도를 바꾸지 않아 반올림 오차를 키우지 않습니다. QR과 특이값 분해가 수치적으로 안정한 이유입니다.
+- **많은 큰 행렬은 겉보기보다 정보가 적습니다.** 큰 성분 몇 개만 남겨도 거의 같은 행렬이 되며, 이것이 저차원 근사입니다.
+- **거의 특이한 행렬**은 어떤 분해로 풀어도 입력의 작은 오차를 크게 부풀립니다. 그 배율의 척도가 조건수입니다.
+
+## 수식으로 보기
+
+### 다섯 가지 분해
+
+| 분해 | 형태 | 성립 조건 | 주된 쓰임 |
+|---|---|---|---|
+| LU | $\mathbf{P}\mathbf{A} = \mathbf{L}\mathbf{U}$ | 정사각 가역 행렬, 행 교환 $\mathbf{P}$ 포함 | 일반 연립방정식 |
+| 촐레스키 | $\mathbf{A} = \mathbf{L}\mathbf{L}^{\mathsf T}$ | 대칭 양의 정부호 | 정부호 연립방정식, 겹침 행렬 직교화 |
+| QR | $\mathbf{A} = \mathbf{Q}\mathbf{R}$ | 임의의 $m \times n$ 행렬 | 직교화, 최소 제곱 |
+| 고유값 분해 | $\mathbf{A} = \mathbf{V}\boldsymbol{\Lambda}\mathbf{V}^{\mathsf T}$ | 실대칭(에르미트) 행렬 | 대각화, $\mathbf{S}^{-1/2}$ |
+| 특이값 분해 | $\mathbf{A} = \mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^{\mathsf T}$ | 모든 행렬 | 저차원 근사, 랭크, 조건수 |
+
+$\mathbf{L}$은 아래 삼각, $\mathbf{U}$와 $\mathbf{R}$은 위 삼각 행렬이고, $\mathbf{Q}$·$\mathbf{V}$는 열이 정규 직교인 행렬입니다. 특이값 $\sigma_i$는 $\mathbf{A}^{\mathsf T}\mathbf{A}$ 고유값의 제곱근으로 음수가 아닙니다. 대칭 양의 정부호 행렬에서는 특이값 분해와 고유값 분해가 같아집니다.
+
+### 조건수와 저차원 근사
+
+$$
+\kappa(\mathbf{A}) = \frac{\sigma_{\max}}{\sigma_{\min}}, \qquad
+\frac{\lVert\delta\mathbf{x}\rVert}{\lVert\mathbf{x}\rVert} \lesssim \kappa(\mathbf{A})\,\varepsilon
+$$
+
+- $\kappa$: 조건수(condition number). 대칭 양의 정부호 행렬에서는 가장 큰 고유값과 가장 작은 고유값의 비입니다.
+- $\varepsilon$: 배정밀도 부동소수점의 기계 엡실론 $2^{-52} \approx 2.2\times10^{-16}${/* src: IEEE 754 배정밀도의 정의 (numpy.finfo(float).eps) */}. 오른쪽 식은 후방 안정(backward stable)한 알고리즘으로 $\mathbf{A}\mathbf{x} = \mathbf{b}$를 풀었을 때 해의 상대 오차를 어림한 상한입니다.
+
+최소 제곱 문제를 정규 방정식 $\mathbf{A}^{\mathsf T}\mathbf{A}\mathbf{x} = \mathbf{A}^{\mathsf T}\mathbf{b}$로 풀면 $\kappa(\mathbf{A}^{\mathsf T}\mathbf{A}) = \kappa(\mathbf{A})^2$인 행렬을 다루게 됩니다. QR로 풀면 $\kappa(\mathbf{A})$만 들어갑니다. 저차원 근사에서는 특이값 $k$개만 남긴 $\mathbf{A}_k$가 2-노름으로 가장 좋은 랭크 $k$ 근사이고, 그 오차는 버린 첫 특이값입니다(에카르트–영 정리, Eckart–Young theorem).
+
+$$
+\lVert\mathbf{A} - \mathbf{A}_k\rVert_2 = \sigma_{k+1}
+$$
+
+<Deeper level={3} title="촐레스키 분해의 계산과 피벗 촐레스키의 오차 한계">
+
+1. $\mathbf{A} = \mathbf{L}\mathbf{L}^{\mathsf T}$의 원소를 열 순서로 맞추면 다음 식이 나옵니다.
+
+$$
+\begin{aligned}
+L_{jj} &= \Big(A_{jj} - \textstyle\sum_{k<j} L_{jk}^2\Big)^{1/2} \\
+L_{ij} &= \Big(A_{ij} - \textstyle\sum_{k<j} L_{ik}L_{jk}\Big)\big/L_{jj}, \quad i > j
+\end{aligned}
+$$
+
+2. 제곱근 안이 매번 양수인 것이 양의 정부호 조건과 같습니다. 대칭성을 쓰므로 연산량은 $n^3/3$ 정도로, 같은 크기 LU의 절반입니다{/* src: Golub & Van Loan, Matrix Computations (촐레스키 n³/3, LU 2n³/3 flop) */}.
+3. 2전자 적분 행렬처럼 양의 반정부호인 행렬에서는 남은 대각 원소 가운데 가장 큰 것을 골라 그 열부터 만듭니다(피벗). 남은 행렬 $\mathbf{R} = \mathbf{A} - \mathbf{L}\mathbf{L}^{\mathsf T}$도 양의 반정부호이므로 $\lvert R_{ij}\rvert \le (R_{ii}R_{jj})^{1/2}$입니다.
+4. 그래서 가장 큰 남은 대각 원소가 문턱 $\tau$보다 작아질 때 멈추면 모든 원소의 오차가 $\tau$보다 작습니다{/* src: 유도 — 반정부호 행렬의 코시–슈바르츠 부등식 */}. 행렬 전체를 미리 만들 필요 없이 고른 열만 계산하면 됩니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+[[generalized-eigenvalue-problem]] 본문의 s형 가우스 함수 겹침 행렬로 네 분해를 차례로 써 봅니다. **실행**을 누르고 다음을 확인하세요.
+
+1. ratio 3.0에서 LU와 촐레스키가 같은 해를 오차 3.2×10⁻¹⁵, 1.6×10⁻¹⁴로 줍니다{/* src: python/expected/matrix_decomposition_four.txt */}.
+2. ratio를 1.4로 줄이면 $\kappa(\mathbf{S})$가 5.19×10¹⁰이 되고, 해의 상대 오차가 2.4×10⁻⁷로 커집니다. 어림 상한 $\kappa\varepsilon$ = 1.2×10⁻⁵보다는 작습니다{/* src: python/expected/matrix_decomposition_four.txt */}.
+3. 다항식 맞춤에서 $\kappa(\mathbf{A})$ = 3.6×10⁶이 정규 방정식에서는 1.3×10¹³이 되어, 계수 오차가 QR의 9.3×10⁻¹¹보다 훨씬 큰 4.7×10⁻⁴입니다{/* src: python/expected/matrix_decomposition_four.txt */}.
+4. SVD 표의 두 오차 열이 매 줄 같은지 보세요. 특이값 15개를 남기면 저장량이 50.4%이고 오차는 1.80×10⁻³입니다.
+
+<PyRunner client:visible code={fourCode} expected={fourExpected} title="LU·촐레스키·QR·SVD와 조건수" />
+
+## 코드로 확인하기
+
+수소 6개 사슬의 s형 가우스 함수 24개로 2전자 적분 행렬(쌍 300개)을 만들고 피벗 촐레스키로 쪼갭니다. $\tau$ = 10⁻⁶에서 벡터 85개로 모든 원소를 7.7×10⁻⁷ 이내로 재현합니다. 10⁻⁶보다 큰 고유값 86개와 거의 같은 수입니다{/* src: python/expected/matrix_decomposition_cholesky.txt */}.
+
+<PyRunner client:visible code={cholCode} expected={cholExpected} title="2전자 적분 행렬의 피벗 촐레스키" />
+
+같은 일을 PySCF로 실제 물 분자(RHF, 중성 단일항, O–H 0.958 Å, 104.5°)에 해 보면 다음과 같습니다. 에너지 오차는 정확한 적분을 쓴 RHF 에너지와의 차입니다.
+
+| 기저 집합 | 함수 / 쌍 | $\tau$ = 10⁻⁴ 벡터 | 에너지 오차 (Ha) | $\tau$ = 10⁻⁶ 벡터 | RI-JK 보조 함수, 에너지 오차 (Ha) |
+|---|---|---|---|---|---|
+| cc-pVDZ | 24 / 300 | 122 | +4.6×10⁻⁵ | 185 | 116, +2.1×10⁻⁵ |
+| aug-cc-pVDZ | 41 / 861 | 181 | +6.1×10⁻⁵ | 288 | 150, +2.0×10⁻⁵ |
+
+{/* src: python/expected/matrix_decomposition_eri.txt (scripts/examples/matrix_decomposition_eri.py) */}
+
+함수 수가 1.7배, 쌍 수가 2.9배 늘 때 $\tau$ = 10⁻⁴의 벡터 수는 1.5배 늘었습니다{/* src: 유도 — 41/24 = 1.71, 861/300 = 2.87, 181/122 = 1.48 */}. 미리 정한 보조 기저 집합으로 맞추는 밀도 맞춤(RI-JK)은 더 적은 함수로 비슷한 에너지 오차를 줍니다.
+
+## 계산화학 실무에서는
+
+SCF 프로그램은 시작할 때 겹침 행렬을 고유값 분해해 직교화 행렬을 만들고, 일반화 고유값 루틴은 촐레스키로 문제를 보통 고유값 문제로 바꿉니다. 2전자 적분의 4지표 배열을 3지표로 줄이는 밀도 맞춤과 촐레스키 분해 적분은 [[hartree-fock|하트리–폭]]과 상관 계산의 메모리를 크게 줄이고, [[local-correlation|국소 상관]] 방법은 쌍 밀도의 고유값 분해로 버릴 방향을 고릅니다. 데이터 맞춤의 최소 제곱은 [[regression-and-classification]]에서 다룹니다.
+
+- **확산 함수와 조건수**: 물의 $\kappa(\mathbf{S})$는 cc-pVDZ 1.1×10², aug-cc-pVDZ 2.1×10³, aug-cc-pVQZ 9.0×10⁴입니다{/* src: python/expected/matrix_decomposition_eri.txt (overlap condition numbers) */}. 더 커지면 정준 직교화로 작은 방향을 버립니다.
+- **촐레스키가 멈출 때**: 반올림으로 정부호성이 깨지면 제곱근 안이 음수가 되어 분해가 실패합니다. 피벗 촐레스키나 고유값 분해 쪽으로 바꿉니다.
+- **문턱은 원소 오차만 묶음**: 표에서 에너지 오차는 $\tau$와 같은 크기이지만 부호가 정해져 있지 않습니다. 힘이나 [[molecular-property|분자 성질]]의 오차는 따로 확인해야 합니다.
+- **밀집 분해의 비용**: 모두 $n^3$에 비례합니다. 큰 행렬에서 고유값 몇 개만 필요하면 [[iterative-diagonalization]]을 씁니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="연립방정식은 역행렬을 구해 곱해서 푼다">
+역행렬을 만드는 일은 분해 한 번에 대입을 $n$번 더 하는 것과 같아 비용이 크고, 반올림 오차도 더 쌓입니다. 분해해 두고 오른쪽 벡터마다 대입하는 편이 싸고 정확합니다. 직교화에 쓰는 $\mathbf{S}^{-1/2}$처럼 행렬 함수 자체가 필요한 경우에는 고유값 분해로 만듭니다.
+</Callout>
+
+<Callout type="misconception" title="저차원 근사는 정보를 버리므로 결과를 믿을 수 없다">
+버리는 양이 정해져 있습니다. SVD로 자르면 오차가 버린 첫 특이값과 같고, 피벗 촐레스키는 모든 원소 오차를 문턱 아래로 묶습니다. 물 분자에서 $\tau$ = 10⁻⁶이면 RHF 에너지 오차가 2.2×10⁻⁷ Ha입니다{/* src: python/expected/matrix_decomposition_eri.txt (cc-pVDZ, tau 1e-06) */}. 다만 그 오차가 원하는 성질에도 작은지는 확인해야 합니다.
+</Callout>
+
+<Callout type="misconception" title="특이값 분해는 고유값 분해의 다른 이름이다">
+두 분해가 같아지는 것은 대칭 양의 정부호 행렬일 때입니다. 일반 정사각 행렬의 고유값은 복소수일 수 있고 고유벡터가 직교하지 않을 수 있으며, 직사각 행렬에는 고유값이 없습니다. SVD는 모든 행렬에 있고 특이값은 음수가 아닙니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="조건수가 κ(A) = 10⁶인 행렬로 최소 제곱 문제를 정규 방정식 AᵀA x = Aᵀb로 풀었습니다. AᵀA의 조건수는?"
+  options={['10³', '2×10⁶', '10¹²', '10⁶']}
+  answer={2}
+  explanation="AᵀA의 특이값은 A 특이값의 제곱이므로 조건수가 κ(A)² = 10¹²입니다. 배정밀도 ε ≈ 2.2×10⁻¹⁶과 곱하면 상대 오차 상한이 10⁻⁴ 규모가 되어, QR로 풀 때(κ(A) 그대로)보다 훨씬 나빠집니다. 2×10⁶은 제곱 대신 두 배를 한 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="양의 반정부호 행렬 V를 피벗 촐레스키로 쪼개다가 남은 대각 원소의 최댓값이 τ = 10⁻⁶보다 작아져 멈췄습니다. 이때 보장되는 것은?"
+  options={['RHF 에너지 오차가 10⁻⁶ Ha보다 작다', 'V − LLᵀ의 모든 원소의 절댓값이 10⁻⁶보다 작다', '벡터 수가 고유값 분해의 최소 개수와 정확히 같다', 'V의 고유값이 모두 10⁻⁶보다 크다']}
+  answer={1}
+  explanation="남은 행렬 R도 반정부호라 |Rᵢⱼ| ≤ √(Rᵢᵢ Rⱼⱼ) < τ입니다. 에너지 오차는 τ와 비슷한 크기로 나오지만 부호와 크기가 보장되지 않습니다(물 cc-pVDZ, τ = 10⁻³에서 −3.0×10⁻⁴ Ha). 벡터 수는 고유값 개수와 가깝지만 같다는 보장은 없습니다(사슬 예에서 85 대 86)."
+/>
+
+<Quiz
+  client:visible
+  question="물 aug-cc-pVDZ에서 쌍이 861개이고 τ = 10⁻⁴의 촐레스키 벡터가 181개입니다. 861×861 적분 행렬 대신 861×181 벡터를 저장하면 저장량은 원래의 몇 배인가요?"
+  options={['0.86', '0.48', '0.05', '0.21']}
+  answer={3}
+  explanation="(861 × 181) / (861 × 861) = 181/861 = 0.21입니다. 실제 프로그램은 대칭 (pq|rs) = (rs|pq)를 써서 4지표 배열의 절반 정도만 저장하므로 절약 비율은 이 단순 계산과 다를 수 있습니다."
+/>
+
+<Quiz
+  client:visible
+  question="행렬 A의 특이값이 5, 2, 0.5, 0.01입니다. 랭크 2인 행렬 가운데 2-노름으로 A에 가장 가까운 것과 A의 거리는?"
+  options={['0.5', '0.01', '0.51', '2']}
+  answer={0}
+  explanation="에카르트–영 정리에 따라 가장 큰 특이값 2개를 남긴 SVD 절단이 최선이고, 오차는 버린 첫 특이값 σ₃ = 0.5입니다. 0.51은 버린 특이값을 더한 값인데, 이는 2-노름이 아니라 다른 노름(핵 노름)의 오차입니다."
+/>

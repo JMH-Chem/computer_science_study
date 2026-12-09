@@ -1,0 +1,48 @@
+PySCF 2.15.1, speed of light c = 137.03599967994 au (alpha = 1/c)
+
+1. one-electron ions, point nucleus: eigenvalues of the one-electron Hamiltonian (Ha)
+   basis: even-tempered s,p exponents 0.01 Z^2 * 2^k, k = -4..29, uncontracted
+   Z = 36 (Kr35+), 34 s and 34 p primitive functions
+   level              NR       sfX2C-1e         X2C-1e    Dirac exact
+   1s1/2       -648.0000    -659.583507    -659.583507    -659.583512
+   2s1/2       -162.0000    -165.626258    -165.626258    -165.626275
+   2p1/2       -162.0000    -163.659839    -165.626263    -165.626275
+   2p3/2       -162.0000    -163.659839    -162.704844    -162.704858
+   (sfX2C has one 2p level; 2p3/2 - 2p1/2 splitting from X2C-1e = 2.921419 Ha)
+   Z = 80 (Hg79+), 34 s and 34 p primitive functions
+   level              NR       sfX2C-1e         X2C-1e    Dirac exact
+   1s1/2      -3200.0000   -3532.191179   -3532.191179   -3532.192090
+   2s1/2       -800.0000    -904.847545    -904.847545    -904.847782
+   2p1/2       -800.0000    -843.647523    -904.847940    -904.847782
+   2p3/2       -800.0000    -843.647523    -817.807433    -817.807495
+   (sfX2C has one 2p level; 2p3/2 - 2p1/2 splitting from X2C-1e = 87.040507 Ha)
+
+2. noble-gas atoms, RHF, uncontracted ANO-RCC: NR vs spin-free X2C-1e (Ha)
+   atom   Z  nbf             E_NR          E_sfX2C            dE    dE/E_NR exponent p
+   He     2   50        -2.861627        -2.861728     -0.000101   3.53e-05           
+   Ne    10  100      -128.546579      -128.684248     -0.137669   1.07e-03       4.48
+   Ar    18  124      -526.816050      -528.630745     -1.814695   3.44e-03       4.39
+   Kr    36  172     -2752.053165     -2788.294212    -36.241048   1.32e-02       4.32
+   Xe    54  206     -7232.132072     -7443.808663   -211.676590   2.93e-02       4.35
+   exponent p: log(dE2/dE1) / log(Z2/Z1) between neighbouring rows (dE ~ Z^p)
+
+3. Kr orbital energies (Ha), RHF, uncontracted ANO-RCC, shell averages
+   shell       eps_NR    eps_sfX2C      shift  shift/|eps_NR|
+   1s       -520.1653    -529.3751    -9.2098         -0.0177
+   2s        -69.9031     -72.0503    -2.1472         -0.0307
+   2p        -63.0099     -63.5159    -0.5060         -0.0080
+   3s        -10.8495     -11.2205    -0.3710         -0.0342
+   3p         -8.3316      -8.4118    -0.0802         -0.0096
+   3d         -3.8253      -3.7477     0.0776          0.0203
+   4s         -1.1530      -1.1875    -0.0345         -0.0299
+   4p         -0.5242      -0.5232     0.0010          0.0019
+   negative shift = more strongly bound; positive shift = less strongly bound
+
+4. Kr, RHF: effect of the basis-set contraction (Ha)
+   basis                   nbf             E_NR          E_sfX2C           dE
+   cc-pVDZ (NR contr.)      27     -2751.974872     -2779.623168   -27.648296
+   cc-pVDZ-DK (DK contr.)   27     -2728.807349     -2788.074328   -59.266978
+   cc-pVDZ uncontracted     77     -2751.977242     -2788.164693   -36.187451
+   ANO-RCC (DK contr.)     109     -2727.073088     -2788.204064   -61.130976
+   ANO-RCC uncontracted    172     -2752.053165     -2788.294212   -36.241048
+   (PySCF builds the X2C transformation in the uncontracted basis and projects it back)

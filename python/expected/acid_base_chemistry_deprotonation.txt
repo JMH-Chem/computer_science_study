@@ -1,0 +1,15 @@
+B3LYP/6-31+G(d), PySCF, closed-shell; HA charge 0, A- charge -1; geometries optimized with geomeTRIC
+Delta E_deprot = E(A-) - E(HA), electronic only (no ZPE, no thermal, no solvent)
+
+acid HA                         E(HA)/Ha      E(A-)/Ha  dE_deprot/kcal/mol
+CH3CH3  ethane                -79.832217    -79.147813               429.5
+CH3OH   methanol             -115.721521   -115.109826               383.8
+CH3COOH acetic acid          -229.092588   -228.535740               349.4
+H2O     water                 -76.421221    -75.795369               392.7
+H2S     hydrogen sulfide     -399.384380   -398.824464               351.4
+HF      hydrogen fluoride    -100.441881    -99.858840               365.9
+HCl     hydrogen chloride    -460.794746   -460.271464               328.4
+
+acetic acid  C=O  = 1.213 A, C-OH = 1.360 A
+acetate      C-O  = 1.263 A and 1.262 A
+methanol     C-O  = 1.429 A;  methoxide C-O = 1.340 A

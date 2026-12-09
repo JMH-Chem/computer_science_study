@@ -1,0 +1,6 @@
+start      -76.40681686 Ha
+optimized  -76.40702405 Ha
+차이 -0.00020719 Ha = -0.130 kcal/mol
+       = -0.00564 eV
+에너지 변화가 1 mHa보다 작습니다
+False True

@@ -1,0 +1,211 @@
+---
+title: 전하 분포 분석
+titleEn: Population analysis
+aliases: [점유 분석, 원자 전하, 부분 전하, 멀리컨 전하, 뢰브딘 전하, 자연 점유 분석, NPA, ESP 전하, 정전기 퍼텐셜 맞춤 전하, population analysis, atomic charge, partial charge, Mulliken charge, Loewdin charge, Löwdin charge, natural population analysis, ESP charge, CHELPG]
+level: 2
+tracks: [electronic-structure]
+summary: 계산된 전자 밀도를 원자별 부분 전하와 결합 차수로 나누어 해석하는 방법들.
+prerequisites: [hartree-fock]
+related: [density-matrix, molecular-property]
+applications: [force-field-parameterization]
+contrasts: [chemical-bonding-and-lewis-structure]
+estimatedMinutes: 40
+references:
+  - text: "Szabo & Ostlund, Modern Quantum Chemistry, 3장 (밀도 행렬, 멀리컨·뢰브딘 점유 분석, 쌍극자 모멘트)"
+  - text: "Reed, Weinstock & Weinhold, Journal of Chemical Physics, 1985 (자연 점유 분석, NPA)"
+  - text: "Knizia, Journal of Chemical Theory and Computation, 2013 (내재 원자 오비탈, IAO)"
+  - text: "Singh & Kollman, Journal of Computational Chemistry, 1984 (정전기 퍼텐셜에 맞춘 원자 전하)"
+  - text: "이 사이트의 계산 출력: python/expected/population_analysis_h2o_basis.txt (scripts/examples/population_analysis_h2o_basis.py, PySCF 2.15.1), python/expected/population_analysis_heh.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import hehExpected from '../../../python/expected/population_analysis_heh.txt?raw';
+
+export const hehCode = `import numpy as np
+import hf_h2_sto3g as m
+
+# HeH+ RHF/STO-3G (Szabo–Ostlund의 계산과 같은 조건). 밀도 행렬 P와 겹침 행렬 S를 받습니다.
+res = m.run_scf_heh(R=1.4632, verbose=False)
+P, S = res["density"], res["S"]
+Z = np.array([2.0, 1.0])              # 핵전하: He, H (기저 함수 0번은 He 1s, 1번은 H 1s)
+names = ["He", "H"]
+
+print(f"E_total = {res['E_total']:.6f} Ha,  S_12 = {S[0, 1]:.4f}")
+print(f"전자 수 Tr(PS) = {np.trace(P @ S):.6f}   (Tr P = {np.trace(P):.6f} 는 전자 수가 아님)")
+
+# 멀리컨: PS의 대각 원소 = 기저 함수별 점유. 겹침 점유 2 P12 S12는 반씩 나뉨
+PS = P @ S
+overlap_pop = 2 * P[0, 1] * S[0, 1]
+print(f"겹침 점유 2·P12·S12 = {overlap_pop:.4f}  (멀리컨은 두 원자에 반씩)")
+q_mull = Z - np.diag(PS)
+
+# 뢰브딘: S^(1/2) P S^(1/2) 의 대각 원소 = 직교화한 기저 함수의 점유
+e, U = np.linalg.eigh(S)
+S_half = U @ np.diag(np.sqrt(e)) @ U.T
+q_low = Z - np.diag(S_half @ P @ S_half)
+
+print("원자   멀리컨 전하   뢰브딘 전하")
+for a in range(2):
+    print(f"{names[a]:<4} {q_mull[a]:+11.4f} {q_low[a]:+12.4f}")
+print(f"합계 {q_mull.sum():+11.4f} {q_low.sum():+12.4f}   (분자 전하 +1)")
+
+# 바꿔 보기
+#   R=1.0 또는 R=3.0 으로 바꾸면 두 정의의 차이가 겹침 S_12와 함께 어떻게 변하나요?
+#   q_mull 대신 Z - np.diag(P) 를 쓰면(겹침을 무시) 합계가 +1이 되나요?
+`;
+
+## 왜 중요한가
+
+전하 분포 분석(population analysis)은 계산으로 얻은 전자 밀도를 원자마다 나누어 원자 전하(atomic charge)와 결합의 전자 수를 매기는 방법들입니다. [[hartree-fock|하트리–폭]]이나 DFT 계산이 끝나면 "산소에 음전하가 얼마나 몰렸나"를 묻게 되고, 힘장의 부분 전하나 반응성 해석이 이 숫자를 씁니다. 다만 원자 전하는 나누는 규칙이 정하는 값이라서, 규칙과 [[basis-sets|기저 집합]]을 바꾸면 크게 달라집니다.
+
+## 직관으로 이해하기
+
+두 집이 함께 쓰는 마당을 떠올려 보세요. 마당의 넓이는 정해져 있지만, 두 집에 나눌 때는 규칙이 필요합니다. 반씩 나눌 수도 있고, 각 집에서 가까운 쪽을 가져갈 수도 있습니다. 규칙마다 "우리 집 땅"의 넓이가 달라지고, 어느 규칙도 틀렸다고 할 수 없습니다. 분자의 전자 구름도 같습니다. 전자 수의 합은 정해져 있지만 원자 사이에 놓인 전자를 어느 원자 몫으로 셀지는 약속입니다. 비유가 틀리는 곳은 경계입니다. 마당에는 담을 그을 수 있지만, 전자 구름에는 원자 사이의 자연스러운 경계선이 없습니다.
+
+- **정의가 여러 개입니다.** 기저 함수를 원자에 붙여 세는 방법(멀리컨, 뢰브딘), 원자 오비탈을 새로 만들어 세는 방법(자연 점유 분석, IAO), 분자 바깥의 정전기 퍼텐셜을 재현하도록 맞추는 방법(ESP 전하)이 대표적입니다.
+- **원자 전하는 관측 가능량이 아닙니다.** 어떤 실험도 "산소 원자의 전하"를 직접 재지 않습니다. 쌍극자 모멘트(dipole moment)는 분자 전체의 전하 분포에서 정해지는 관측 가능량입니다.
+- **비교는 같은 정의, 같은 기저끼리만 합니다.** 정의가 다르면 부호까지 달라질 수 있습니다.
+
+## 수식으로 보기
+
+닫힌 껍질 [[slater-determinant|슬레이터 행렬식]] 하나로 쓴 계산에서 기저 함수 $\phi_\mu$로 쓴 [[density-matrix|밀도 행렬]] $\mathbf P$와 겹침 행렬 $\mathbf S$가 있으면 전자 수는 다음과 같습니다.
+
+$$
+N = \int \rho(\mathbf r)\,d\mathbf r = \sum_{\mu\nu} P_{\mu\nu} S_{\nu\mu} = \mathrm{Tr}(\mathbf P\mathbf S)
+$$
+
+멀리컨 점유 분석(Mulliken population analysis)과 뢰브딘 점유 분석(Löwdin population analysis)은 이 합을 원자 $A$에 속한 기저 함수끼리 묶습니다.
+
+$$
+q_A^{\text{Mull}} = Z_A - \sum_{\mu\in A} (\mathbf P\mathbf S)_{\mu\mu},
+\qquad
+q_A^{\text{L\"{o}w}} = Z_A - \sum_{\mu\in A} (\mathbf S^{1/2}\mathbf P\mathbf S^{1/2})_{\mu\mu}
+$$
+
+- $Z_A$: 원자 $A$의 핵전하, $\mu\in A$: 원자 $A$에 중심을 둔 기저 함수
+- 멀리컨은 두 원자에 걸친 겹침 점유 $2P_{\mu\nu}S_{\mu\nu}$를 두 원자에 반씩 나눕니다. 원자의 전기음성도와 상관없이 반입니다.
+- 뢰브딘은 기저를 대칭 직교화([[generalized-eigenvalue-problem|S^(−1/2) 변환]])해 겹침을 없앤 뒤 대각 원소를 셉니다.
+
+두 정의 모두 원자 전하의 합은 분자 전하와 같습니다. 그러나 "기저 함수가 어느 원자에 붙어 있는가"에 기대므로, 퍼진 함수(diffuse function)처럼 이웃 원자 영역까지 뻗는 함수가 들어오면 값이 크게 흔들립니다.
+
+자연 점유 분석(natural population analysis, NPA)은 원자 블록의 밀도 행렬에서 자연 원자 오비탈을 만들고 그것을 직교화해 셉니다. IAO 전하는 점유 오비탈을 작은 최소 기저 모양의 원자 오비탈로 다시 표현해 셉니다. ESP 전하는 분자 바깥 점들에서 계산한 정전기 퍼텐셜을 원자 위 점전하가 가장 잘 재현하도록 최소 제곱으로 맞춥니다.
+
+<Deeper level={2} title="Tr(PS)를 멀리컨과 뢰브딘이 다르게 나누는 이유">
+
+1. 전자 밀도는 $\rho(\mathbf r) = \sum_{\mu\nu} P_{\mu\nu}\phi_\mu(\mathbf r)\phi_\nu(\mathbf r)$입니다. 공간 전체로 적분하면 $\int\phi_\mu\phi_\nu\,d\mathbf r = S_{\mu\nu}$이므로 $N = \sum_{\mu\nu}P_{\mu\nu}S_{\mu\nu} = \mathrm{Tr}(\mathbf P\mathbf S)$입니다.
+2. 이 합을 $\mu = \nu$ 항(알짜 점유)과 $\mu \ne \nu$ 항(겹침 점유)으로 가릅니다. 멀리컨은 $\mu$가 속한 원자에 행 $\mu$의 합 $(\mathbf P\mathbf S)_{\mu\mu}$를 줍니다. 그러면 겹침 항 $P_{\mu\nu}S_{\nu\mu}$와 $P_{\nu\mu}S_{\mu\nu}$가 두 원자에 하나씩 가므로 반씩 나눈 것과 같습니다.
+3. 대각합은 순환 순서를 바꿔도 같으므로 $\mathrm{Tr}(\mathbf P\mathbf S) = \mathrm{Tr}(\mathbf S^{1/2}\mathbf P\mathbf S^{1/2})$입니다. 뢰브딘은 같은 합을 직교화한 기저 $\mathbf S^{-1/2}$ 변환 함수의 대각 원소로 나눕니다.
+4. 합계는 같고 나누는 방식만 다릅니다. 그래서 두 정의는 같은 밀도에서 다른 원자 전하를 줍니다.
+
+</Deeper>
+
+<Deeper level={3} title="ESP 전하를 맞추는 연립방정식">
+
+1. 분자 바깥의 점 $\mathbf r_k$에서 계산한 정전기 퍼텐셜을 $V_k$라 하고, 원자 위 점전하 $q_A$가 만드는 퍼텐셜을 $\sum_A q_A/\lvert\mathbf r_k-\mathbf R_A\rvert$라 합니다.
+2. 제곱 오차의 합을 최소화하되 전하의 합이 분자 전하 $Q$가 되도록 라그랑주 승수 $\lambda$를 붙입니다.
+
+$$
+L = \sum_k \Bigl(V_k - \sum_A \frac{q_A}{\lvert\mathbf r_k-\mathbf R_A\rvert}\Bigr)^2 + \lambda\Bigl(\sum_A q_A - Q\Bigr)
+$$
+
+3. $q_A$와 $\lambda$로 미분해 0으로 두면 원자 수보다 하나 큰 선형 연립방정식이 됩니다. 이는 [[regression-and-classification|선형 회귀]]의 정규 방정식과 같은 꼴입니다.
+4. 분자 안쪽에 묻힌 원자는 바깥 점의 퍼텐셜에 거의 영향을 주지 않아, 그 원자의 전하는 맞춤에서 잘 정해지지 않습니다. 점을 고르는 방식(껍질 반지름, 점 밀도)에 따라 값이 달라지는 이유입니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+[[scf-procedure|SCF]] 예제의 HeH⁺ RHF/STO-3G 밀도 행렬로 두 정의를 직접 계산합니다. **실행**을 누르면 $\mathrm{Tr}\,\mathbf P$는 1.513010이고 $\mathrm{Tr}(\mathbf P\mathbf S)$가 전자 수 2.000000인 것을 먼저 보세요{/* src: python/expected/population_analysis_heh.txt */}. 겹침 점유는 0.4870입니다. 멀리컨 전하는 He +0.4704, H +0.5296이고, 뢰브딘 전하는 He +0.5272, H +0.4728입니다{/* src: python/expected/population_analysis_heh.txt */}. 같은 밀도인데 어느 원자가 더 양전하인지가 정의에 따라 뒤바뀝니다. 주석대로 `R`을 바꾸면 겹침 $S_{12}$가 작아질수록 두 정의가 가까워지는지 확인해 보세요.
+
+<PyRunner client:visible module="hf_h2_sto3g" code={hehCode} expected={hehExpected} title="HeH⁺의 멀리컨·뢰브딘 전하" />
+
+## 코드로 확인하기
+
+PySCF로 물 분자(전하 0, 일중항, public/data/xyz/h2o.xyz의 O–H 0.958 Å, H–O–H 104.5° 구조)를 RHF로 계산하고, 같은 밀도에서 다섯 가지 산소 전하와 쌍극자 모멘트를 구했습니다{/* src: scripts/examples/population_analysis_h2o_basis.py */}. NPA는 PySCF의 `lo.nao` 구현이고, ESP 전하는 이 스크립트가 NumPy로 직접 맞춘 값입니다(반데르발스 반지름의 1.4–2.0배 껍질 위 점들, 전하 합 0 제약). 상용 프로그램의 CHELPG 구현과 같은 값은 아닙니다.
+
+```text
+basis         nbf     E_RHF / Ha  Mulliken  Loewdin     NPA     IAO     ESP  |mu| / D
+STO-3G          7     -74.963049    -0.366   -0.253  -0.399  -0.470  -0.615     1.725
+6-31G          13     -75.983979    -0.792   -0.582  -0.954  -0.699  -0.943     2.631
+6-31G(d)       18     -76.009100    -0.897   -0.651  -0.960  -0.703  -0.810     2.219
+cc-pVDZ        24     -76.026761    -0.306   -0.095  -0.918  -0.702  -0.752     2.057
+aug-cc-pVDZ    41     -76.041382    -0.299   +0.192  -0.966  -0.741  -0.742     1.999
+cc-pVTZ        58     -76.057113    -0.483   +0.366  -0.925  -0.732  -0.746     2.026
+aug-cc-pVTZ    92     -76.060559    -0.439   +1.032  -0.933  -0.744  -0.737     1.983
+```
+
+{/* src: python/expected/population_analysis_h2o_basis.txt */}
+
+멀리컨 전하는 −0.897(6-31G(d))에서 −0.299(aug-cc-pVDZ) 사이를 오르내리고, 기저가 커진다고 한 값으로 다가가지 않습니다. 뢰브딘 전하는 퍼진 함수가 들어가자 부호가 뒤집혀 aug-cc-pVTZ에서 산소가 +1.032입니다{/* src: python/expected/population_analysis_h2o_basis.txt */}. 화학적으로 받아들일 수 없는 값입니다. 6-31G 이상에서 NPA는 −0.918 ~ −0.966, IAO는 −0.699 ~ −0.744로 범위가 좁습니다{/* src: python/expected/population_analysis_h2o_basis.txt */}. 그러나 같은 기저에서도 두 값은 0.19–0.26 차이가 나서 "참 전하"가 하나로 정해지지 않습니다{/* src: 유도 — 각 행의 |NPA − IAO|: 6-31G 0.255, 6-31G(d) 0.257, cc-pVTZ 0.193, aug-cc-pVTZ 0.189 (python/expected/population_analysis_h2o_basis.txt) */}. 쌍극자 모멘트는 cc-pVDZ부터 2.057 D에서 1.983 D 사이에 있습니다{/* src: python/expected/population_analysis_h2o_basis.txt */}. 이 값은 RHF 근사의 값이지 실험값이 아닙니다.
+
+## 계산화학 실무에서는
+
+원자 전하는 경향을 비교할 때 씁니다. 치환기를 바꿨을 때 산소의 전하가 어느 쪽으로 움직이는지, [[coordination-compound|착물]]의 금속 전하가 산화수보다 얼마나 작은지(그 본문의 IAO 전하) 같은 질문입니다. 힘장의 부분 전하는 정전기 상호작용을 재현해야 하므로 ESP에 맞춘 전하를 흔히 씁니다([[force-fields|힘장]]). 결합의 성격을 더 자세히 보려면 [[bonding-analysis]]로 넘어갑니다.
+
+- **기저 의존성**: 멀리컨과 뢰브딘은 퍼진 함수가 있는 기저에서 믿기 어렵습니다. 위 표에서 뢰브딘의 산소 전하가 −0.651에서 +1.032까지 바뀌었습니다{/* src: python/expected/population_analysis_h2o_basis.txt */}. 이 두 방법을 쓸 때는 기저 집합을 함께 적고, 기저를 바꿔 경향이 유지되는지 확인합니다.
+- **ESP 전하의 불안정성**: 맞춤 점을 고르는 방식에 따라 값이 바뀝니다. aug-cc-pVTZ 밀도에서 껍질을 바꾸면 산소 전하가 −0.728에서 −0.742 사이로 움직였습니다{/* src: python/expected/population_analysis_h2o_basis.txt (ESP point-set check) */}. 분자 안쪽에 묻힌 원자에서는 흔들림이 더 커질 수 있습니다.
+- **정의 간 비교 금지**: 한 논문의 NPA 전하와 다른 논문의 멀리컨 전하를 나란히 놓으면 차이의 대부분이 정의의 차이입니다.
+- **전하로 쌍극자를 다시 만들 때**: 원자 위 점전하만으로는 원자 자체의 분극과 비공유 전자쌍의 방향성이 빠집니다. 쌍극자가 필요하면 밀도에서 직접 계산합니다([[molecular-property]]).
+
+## 흔한 오해
+
+<Callout type="misconception" title="계산한 원자 전하는 실험으로 확인할 수 있는 물리량이다">
+원자 전하에 대응하는 연산자는 없습니다. 전자 밀도를 원자에 나누는 규칙을 정해야 비로소 값이 나옵니다. 위 물 계산에서 aug-cc-pVTZ 밀도 하나의 산소 전하가 정의에 따라 −0.933에서 +1.032까지 퍼져 있습니다{/* src: python/expected/population_analysis_h2o_basis.txt (aug-cc-pVTZ 행) */}. 실험과 직접 비교할 수 있는 것은 쌍극자 모멘트 같은 [[operators-observables|관측 가능량]]입니다.
+</Callout>
+
+<Callout type="misconception" title="기저 집합을 키우면 멀리컨 전하는 참값에 수렴한다">
+에너지는 기저를 키우면 한쪽으로 수렴하지만, 멀리컨 전하는 기저 함수를 원자에 배정하는 방식에 따르는 값이라 수렴할 대상이 정해져 있지 않습니다. 위 표에서 멀리컨 전하는 기저를 키우는 동안 오르내렸습니다.
+</Callout>
+
+<Callout type="misconception" title="ESP 전하는 쌍극자를 재현하므로 진짜 원자 전하다">
+ESP 전하는 바깥 퍼텐셜을 잘 재현하도록 고른 값일 뿐입니다. 맞춤 점의 위치에 따라 값이 바뀌고, 묻힌 원자의 전하는 잘 정해지지 않습니다. 정전기 상호작용을 다루는 용도에 맞는 전하이지, 원자에 실제로 있는 전하라는 뜻은 아닙니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="기저 함수가 원자 A에 하나(1번), 원자 B에 하나(2번) 있습니다. P₁₁ = 1.2, P₂₂ = 0.4, P₁₂ = 0.5, S₁₂ = 0.4이고 기저 함수는 규격화되어 S₁₁ = S₂₂ = 1, Z_A = 2입니다. A의 멀리컨 전하는?"
+  options={['+0.8', '+0.6', '+0.4', '−0.2']}
+  answer={1}
+  explanation="A의 점유는 (PS)₁₁ = P₁₁S₁₁ + P₁₂S₂₁ = 1.2 + 0.5 × 0.4 = 1.4입니다(겹침 점유 2 × 0.5 × 0.4 = 0.4의 절반). 전하는 2 − 1.4 = +0.6입니다. +0.8은 겹침 점유를 빼먹고 P₁₁만 센 값이고, +0.4는 겹침 점유 전체를 A에 준 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="다음 중 실험으로 직접 잴 수 있는 관측 가능량은?"
+  options={['멀리컨 전하', 'NPA 전하', '분자의 쌍극자 모멘트', 'ESP에 맞춘 원자 전하']}
+  answer={2}
+  explanation="쌍극자 모멘트는 전하 분포 전체에서 정해지는 관측 가능량입니다. 원자 전하는 모두 밀도를 나누는 규칙에 따라 정의되는 값입니다. ESP 전하도 퍼텐셜을 재현하도록 맞춘 모형 매개변수입니다."
+/>
+
+<Quiz
+  client:visible
+  question="물의 aug-cc-pVTZ 계산에서 뢰브딘 산소 전하가 +1.032로 나왔습니다. 가장 알맞은 해석은?"
+  options={[
+    '큰 기저에서 산소가 실제로 양전하를 띤다',
+    '퍼진 기저 함수가 이웃 원자 영역까지 뻗어 기저 함수 단위로 원자를 나누는 정의가 무너졌다',
+    'SCF가 수렴하지 않았다',
+    '쌍극자 모멘트의 부호가 뒤집혔다',
+  ]}
+  answer={1}
+  explanation="같은 계산의 NPA·IAO·ESP 전하는 −0.933, −0.744, −0.737로 모두 음수이고 쌍극자도 1.983 D로 다른 기저와 비슷합니다. 밀도는 정상이고, 기저 함수를 원자에 배정하는 뢰브딘 정의가 퍼진 함수에서 의미를 잃은 것입니다."
+/>
+
+<Quiz
+  client:visible
+  question="HeH⁺ 실습에서 Tr P = 1.513이었습니다. 전자 수 2가 아닌 이유는?"
+  options={[
+    '기저 함수가 서로 직교하지 않아 전자 수는 Tr(PS)로 세야 하기 때문',
+    'SCF가 덜 수렴했기 때문',
+    'HeH⁺의 전자가 1.513개이기 때문',
+    '핵전하를 빼지 않았기 때문',
+  ]}
+  answer={0}
+  explanation="겹침 행렬 S가 단위 행렬이 아니면 전자 수는 Tr(PS) = 2.000000입니다. Tr P는 겹침 점유 0.4870을 빠뜨린 값이라 1.513이 됩니다(1.513 + 0.487 = 2.000)."
+/>

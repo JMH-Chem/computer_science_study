@@ -1,0 +1,25 @@
+PySCF 2.15.1, RHF/cc-pvdz, charge 0, singlet, core-Hamiltonian guess
+converged when |dE| < 1e-08 Ha and max|FDS - SDF| < 1e-06; at most 100 Fock builds
+damping: D_next = 0.5 D_new + 0.5 D_old; DIIS: last 8 Fock matrices, e = FDS - SDF
+
+system                   scheme   Fock builds  status                   E/Ha  max|FDS-SDF|
+H2O (h2o.xyz)            plain             31  converged        -76.02676072      8.30e-07
+H2O (h2o.xyz)            damping           36  converged        -76.02676072      7.35e-07
+H2O (h2o.xyz)            DIIS              12  converged        -76.02676072      1.63e-07
+                         HOMO-LUMO gap at the last step (DIIS run): 0.6785 Ha
+H2O, both O-H x2         plain            100  NOT converged    -68.61651685      1.23e+00
+H2O, both O-H x2         damping          100  NOT converged    -75.60277444      1.52e-06
+H2O, both O-H x2         DIIS              15  converged        -75.60277444      3.33e-07
+                         HOMO-LUMO gap at the last step (DIIS run): 0.3964 Ha
+                         plain, last 6 energies (Ha): -71.5192 -68.6165 -71.5192 -68.6165 -71.5192 -68.6165
+benzene (benzene.xyz)    plain            100  NOT converged   -155.94265870      3.43e+00
+benzene (benzene.xyz)    damping           34  converged       -230.72190309      2.68e-07
+benzene (benzene.xyz)    DIIS              11  converged       -230.72190310      3.19e-07
+                         HOMO-LUMO gap at the last step (DIIS run): 0.4699 Ha
+
+Same final energy within 1e-6 Ha whenever two schemes converge (checked below):
+  H2O (h2o.xyz)            converged: plain, damping, DIIS; spread of E = 2.8e-10 Ha
+  H2O, both O-H x2         converged: DIIS; spread of E = 0.0e+00 Ha
+  benzene (benzene.xyz)    converged: damping, DIIS; spread of E = 5.6e-09 Ha
+PySCF built-in RHF (its own DIIS, default guess) for benzene: E = -230.72190310 Ha
+PySCF RHF defaults: DIIS class CDIIS, diis_space 8, diis_start_cycle 1, damp 0, level_shift 0

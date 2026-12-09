@@ -1,0 +1,283 @@
+---
+title: SMILES와 선형 표기법
+titleEn: SMILES and line notations
+aliases: [SMILES, 스마일즈, 선형 표기법, 정준 SMILES, 분자 문자열 표기, 분자 문자열, canonical SMILES, line notation, Simplified Molecular-Input Line-Entry System]
+level: 1
+tracks: [data-ml]
+summary: 분자 그래프를 문자열로 표기하는 규칙과 정규화, 컴퓨터에서의 분자 표현.
+prerequisites: [chemical-bonding-and-lewis-structure]
+related: [stereochemistry, resonance-and-hybridization]
+applications: [quantitative-structure-activity-relationship, generative-model]
+contrasts: [molecular-file-format]
+estimatedMinutes: 35
+references:
+  - text: "Weininger, Journal of Chemical Information and Computer Sciences, 1988 (SMILES 표기법의 제안)"
+  - text: "OpenSMILES 명세 (유기 부분집합, 대괄호 원자, 고리 닫기, 방향족, 입체 표기의 규칙)"
+    url: "http://opensmiles.org/opensmiles.html"
+  - text: "Clayden, Greeves & Warren, Organic Chemistry (입체화학: R/S와 E/Z 표기)"
+  - text: "이 페이지의 코드 출력: python/expected/smiles_notation_formula.txt (표준 라이브러리만 쓴 간이 분석기, RDKit 등 화학정보학 도구는 쓰지 않음)"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import formulaExpected from '../../../python/expected/smiles_notation_formula.txt?raw';
+
+export const formulaCode = `import re
+
+# 간단한 SMILES 분석기: 분자식과 순전하를 셉니다.
+# 지원 범위: 유기 부분집합(B C N O P S F Cl Br I), 방향족 소문자(c n o s), 대괄호 원자([NH4+], [Na+], [C@@H]),
+#           결합 = #, 가지 ( ), 한 자리 고리 번호, '.', 입체 기호(@ @@ / 역슬래시)는 읽되 무시합니다.
+# 지원하지 않음: 방향족 판정(소문자는 그대로 믿음), %nn 고리 번호, 동위원소, 원자가 검사, 반응 SMILES.
+BACKSLASH = chr(92)
+VALENCE = {"B": [3], "C": [4], "N": [3, 5], "O": [2], "P": [3, 5], "S": [2, 4, 6],
+           "F": [1], "Cl": [1], "Br": [1], "I": [1]}
+# 대괄호 안: 원소, 입체(@, @@), H 개수, 전하 순서. 백슬래시 없이 문자 집합만 씁니다.
+BRACKET = re.compile("^([A-Z][a-z]?|[bcnops])(@{1,2})?(?:H([0-9]*))?([+][0-9]+|[+]{1,2}|[-][0-9]+|[-]{1,2})?$")
+
+def bracket_atom(text):
+    m = BRACKET.match(text)
+    if not m:
+        raise ValueError(f"해석할 수 없는 대괄호 원자 [{text}]")
+    sym, _, h, ch = m.groups()
+    charge = 0
+    if ch:
+        sign = 1 if ch[0] == "+" else -1
+        charge = sign * (int(ch[1:]) if ch[1:].isdigit() else len(ch))
+    hcount = 0 if h is None else (int(h) if h else 1)
+    return {"el": sym.capitalize(), "arom": sym.islower(), "h": hcount, "charge": charge, "bracket": True}
+
+def parse(smiles):
+    atoms, bonds, stack, rings = [], [], [], {}
+    prev, pending, i = None, None, 0
+    while i < len(smiles):
+        ch = smiles[i]
+        if ch == "[":
+            j = smiles.index("]", i)
+            atom, i = bracket_atom(smiles[i + 1:j]), j + 1
+        elif smiles[i:i + 2] in ("Cl", "Br"):
+            atom, i = {"el": smiles[i:i + 2], "arom": False, "bracket": False, "charge": 0}, i + 2
+        elif ch in "BCNOPSFI":
+            atom, i = {"el": ch, "arom": False, "bracket": False, "charge": 0}, i + 1
+        elif ch in "cnos":
+            atom, i = {"el": ch.upper(), "arom": True, "bracket": False, "charge": 0}, i + 1
+        elif ch in "=#":
+            pending, i = {"=": 2, "#": 3}[ch], i + 1
+            continue
+        elif ch in "/" + BACKSLASH:
+            i += 1                       # 방향 표시는 단일 결합으로 취급하고 방향은 무시
+            continue
+        elif ch == "(":
+            stack.append(prev)
+            i += 1
+            continue
+        elif ch == ")":
+            if not stack:
+                raise ValueError("닫는 괄호가 너무 많습니다")
+            prev, i = stack.pop(), i + 1
+            continue
+        elif ch == ".":
+            prev, i = None, i + 1
+            continue
+        elif ch.isdigit():
+            if ch in rings:              # 고리 닫기
+                j0, order0 = rings.pop(ch)
+                order = pending or order0 or (1.5 if atoms[prev]["arom"] and atoms[j0]["arom"] else 1)
+                bonds.append((j0, prev, order))
+            else:                        # 고리 열기
+                rings[ch] = (prev, pending)
+            pending, i = None, i + 1
+            continue
+        else:
+            raise ValueError(f"지원하지 않는 기호 {ch!r}")
+        atoms.append(atom)
+        if prev is not None:
+            order = pending or (1.5 if atom["arom"] and atoms[prev]["arom"] else 1)
+            bonds.append((prev, len(atoms) - 1, order))
+        prev, pending = len(atoms) - 1, None
+    if stack:
+        raise ValueError("닫히지 않은 괄호가 있습니다")
+    if rings:
+        raise ValueError("닫히지 않은 고리 번호: " + ", ".join(sorted(rings)))
+    return atoms, bonds
+
+def implicit_h(atom, total):
+    if atom["bracket"]:
+        return atom["h"]                 # 대괄호 원자는 H 개수를 적힌 대로만 셉니다
+    valences = VALENCE[atom["el"]]
+    if atom["arom"]:
+        return max(0, int(valences[0] - total))        # 방향족 원자: 결합 1.5개씩으로 셈
+    return next((int(v - total) for v in valences if v >= total), 0)   # 허용 원자가 중 total 이상인 가장 작은 값
+
+def summarize(smiles):
+    atoms, bonds = parse(smiles)
+    total = [0.0] * len(atoms)
+    for a, b, order in bonds:
+        total[a] += order
+        total[b] += order
+    counts = {}
+    for atom, t in zip(atoms, total):
+        counts[atom["el"]] = counts.get(atom["el"], 0) + 1
+        counts["H"] = counts.get("H", 0) + implicit_h(atom, t)
+    keys = sorted(counts)
+    if "C" in counts:                    # 힐(Hill) 순서: C, H, 나머지는 알파벳순. C가 없으면 모두 알파벳순
+        keys = ["C", "H"] + [e for e in keys if e not in ("C", "H")]
+    formula = "".join(e + (str(counts[e]) if counts[e] > 1 else "") for e in keys if counts.get(e, 0) > 0)
+    symbol = {1: "-", 2: "=", 3: "#", 1.5: ":"}
+    kinds = sorted(min(atoms[a]["el"], atoms[b]["el"]) + symbol[o] + max(atoms[a]["el"], atoms[b]["el"])
+                   for a, b, o in bonds)
+    return len(atoms), counts.get("H", 0), formula, sum(a["charge"] for a in atoms), ", ".join(kinds)
+
+tests = [("CCO", "에탄올"), ("OCC", "에탄올(거꾸로 씀)"), ("C(C)O", "에탄올(가지로 씀)"), ("COC", "다이메틸 에터"),
+         ("CC(=O)O", "아세트산"), ("c1ccccc1", "벤젠(방향족 표기)"), ("C1=CC=CC=C1", "벤젠(케쿨레 표기)"),
+         ("C1CCCCC1", "사이클로헥세인"), ("c1ccncc1", "피리딘"), ("[NH4+]", "암모늄 이온"), ("[Na+].[Cl-]", "염화 나트륨"),
+         ("N[C@@H](C)C(=O)O", "L-알라닌"), ("N[C@H](C)C(=O)O", "D-알라닌"),
+         ("F/C=C/F", "(E)-1,2-다이플루오로에텐"), ("F/C=C" + BACKSLASH + "F", "(Z)-1,2-다이플루오로에텐"),
+         ("CC(C)Cc1ccc(cc1)C(C)C(=O)O", "이부프로펜")]
+print(f"{'SMILES':<28}{'중원자':>5}{'H':>4}  {'분자식':<11}{'전하':>3}  이름")
+for smi, name in tests:
+    n, h, formula, charge, _ = summarize(smi)
+    print(f"{smi:<28}{n:>5}{h:>4}  {formula:<11}{charge:>3}  {name}")
+
+print()
+for smi in ("CCO", "OCC", "C(C)O", "COC"):
+    print(f"{smi:<8} 결합 요약: {summarize(smi)[4]}")
+
+print()
+for bad in ("C1CC", "CC(C", "CCX"):
+    try:
+        summarize(bad)
+    except ValueError as err:
+        print(f"{bad:<6} -> 오류: {err}")
+
+# 바꿔 보기
+#   "CC(=O)O" 를 "CC(O)=O" 로 쓰면 분자식과 결합 요약이 같은가요?
+#   "OC(C)=O" 처럼 원자 순서를 바꿔 아세트산을 한 번 더 써 보세요.
+#   "C1CCCCC" 처럼 고리를 닫지 않으면 어떤 오류가 나나요?
+`;
+
+## 왜 중요한가
+
+SMILES(Simplified Molecular-Input Line-Entry System)는 분자의 연결 관계를 한 줄의 문자열로 쓰는 표기법입니다. 에탄올은 `CCO`, 아세트산은 `CC(=O)O`입니다. 짧은 문자열이라 데이터베이스 저장, 분자 교환, 기계학습 모델의 입력에 편합니다. 계산화학에서는 SMILES에서 3차원 구조를 만들어 [[molecular-file-format|좌표 파일]]로 저장하는 경우가 많습니다. 이 표기는 [[chemical-bonding-and-lewis-structure|루이스 구조]]의 원자와 결합을 글자로 옮긴 것이어서, 좌표와 달리 어디에 원자가 있는지는 담지 않습니다.
+
+## 직관으로 이해하기
+
+길 안내문을 떠올려 보세요. "출발지에서 한 길을 따라가다가, 갈림길에서는 괄호 안의 샛길을 갔다 돌아오고, 고리 모양 길은 같은 번호표를 두 번 붙여 두 지점이 다시 만난다고 표시합니다." SMILES는 분자라는 지도를 이렇게 한 붓으로 걸으며 쓴 안내문입니다. 안내문은 걷는 순서로 쓰므로 출발지와 갈림길의 순서를 바꾸어도 같은 지도를 가리킬 수 있고, 그래서 한 분자에 문자열이 여러 개입니다.
+
+- **원자는 원소 기호입니다.** 수소는 대개 적지 않고, 각 원자의 일반적인 원자가에서 부족한 만큼 수소가 붙어 있다고 읽습니다.
+- **결합은 기호입니다.** 단일 결합은 생략하고, `=`는 이중 결합, `#`는 삼중 결합입니다. 소문자 `c`, `n`은 방향족 원자입니다.
+- **가지는 괄호, 고리는 숫자입니다.** `CC(=O)O`의 괄호는 가지이고, `C1CCCCC1`의 두 `1`은 같은 번호표라 처음과 끝 원자가 이어집니다.
+- **입체는 별도 기호입니다.** `@`와 `@@`는 사면체 중심의 배열을, `/`와 `\`는 이중 결합 양쪽의 같은 쪽·반대쪽을 가리킵니다.
+- **3차원 좌표는 없습니다.** 문자열은 무엇이 무엇과 이어졌는지(위상)만 알려 줍니다.
+
+## 수식으로 보기
+
+여기서 식은 문법과 수소 세기 규칙입니다. 이 페이지가 다루는 규칙을 모았습니다.
+
+| 요소 | 규칙 | 예 |
+|---|---|---|
+| 유기 부분집합 원자 | B, C, N, O, P, S, F, Cl, Br, I는 대괄호 없이 씀 | `CCO` |
+| 대괄호 원자 | 수소 개수와 전하를 모두 직접 적음 | `[NH4+]`, `[Na+]`, `[C@@H]` |
+| 결합 | 단일 생략, `=` 이중, `#` 삼중, `.` 결합 없음(다른 조각) | `C=C`, `[Na+].[Cl-]` |
+| 가지와 고리 | 괄호는 가지, 같은 숫자 두 개는 고리 닫기 | `CC(C)O`, `C1CCCCC1` |
+| 방향족 | 소문자 원자 | `c1ccccc1` |
+| 사면체 입체 | `@` 또는 `@@` | `N[C@@H](C)C(=O)O` |
+| 이중 결합 입체 | `/`와 `\` | `F/C=C/F` |
+
+{/* src: 규칙 — OpenSMILES 명세. 예의 분자식은 아래 코드 출력 python/expected/smiles_notation_formula.txt 로 확인 */}
+
+대괄호 밖의 원자에 붙는 수소의 수는 원자가에서 이웃과의 결합 차수 합을 뺀 값입니다.
+
+$$
+n_{\mathrm{H}} = v - \sum_{j} b_{j}
+$$
+
+- $v$: 원자의 원자가(C 4, N 3, O 2, F·Cl·Br·I 1 등. [[many-electron-atom|원자가 전자]]가 결합에 쓰이는 수와 관련됩니다). 허용 원자가가 여럿인 원소는 결합 차수 합 이상인 가장 작은 값을 씁니다.
+- $b_j$: 이 원자에 붙은 $j$번째 결합의 차수(단일 1, 이중 2, 삼중 3). 방향족 결합은 이 간이 규칙에서 1.5로 셉니다.
+
+아세트산 `CC(=O)O`로 세어 보면 첫 탄소는 이웃이 하나라 $4 - 1 = 3$개, 둘째 탄소는 $4 - (1 + 2 + 1) = 0$개, 이중 결합 산소는 $2 - 2 = 0$개, 마지막 산소는 $2 - 1 = 1$개입니다. 합이 4이므로 분자식은 C₂H₄O₂입니다{/* src: 유도 — 위 식, python/expected/smiles_notation_formula.txt 의 CC(=O)O 줄(중원자 4, H 4, C2H4O2) */}. 대괄호 안의 원자는 이 규칙을 쓰지 않고 적힌 수소만 셉니다.
+
+입체 기호도 사면체 중심의 이웃들을 글자 순서로 읽는 규칙입니다. 중심 원자 앞에 적힌 이웃에서 바라볼 때 뒤따르는 이웃이 반시계로 늘어서면 `@`, 시계이면 `@@`입니다. 다만 `@`와 `@@`는 이름표일 뿐이고, 같은 입체 배열도 이웃을 적는 순서가 바뀌면 기호가 바뀝니다.
+
+<Deeper level={2} title="@@와 R/S가 같은 것이 아닌 이유: L-알라닌 예">
+
+1. 중심의 이웃 둘의 자리를 맞바꾸면 `@`와 `@@`가 뒤바뀝니다. 두 번 맞바꾸면 그대로입니다. 대괄호 안의 암시적 수소는 앞 원자 바로 다음 이웃으로 셉니다.
+2. `N[C@@H](C)C(=O)O`의 중심 탄소는 이웃 순서가 (N, H, CH₃, COOH)이고 `@@`입니다. `C[C@H](N)C(=O)O`는 (CH₃, H, N, COOH)이고 `@`입니다. 앞의 순서에서 N과 CH₃를 맞바꾸면 뒤의 순서가 되고 기호가 `@@`에서 `@`로 바뀌므로 두 문자열은 같은 분자입니다. 이 배열이 천연 아미노산 L-알라닌의 배열입니다{/* src: OpenSMILES 명세의 L-알라닌 예 N[C@@H](C)C(=O)O; 두 문자열의 동치는 표기 규칙에서 유도 */}.
+3. R/S는 CIP 우선순위(N, COOH, CH₃, H 순)로 정합니다. `N[C@@H](C)C(=O)O`에서 N 쪽에서 보면 H, CH₃, COOH가 시계입니다. N과 H를 맞바꾸면 H 쪽에서 볼 때 N, CH₃, COOH가 반시계가 되고, H의 반대쪽에서 보면 시계입니다. 우선순위 순서 N, COOH, CH₃는 이 방향의 반대이므로 반시계, 곧 S입니다.
+4. 같은 S 배열이 한 문자열에서는 `@@`, 다른 문자열에서는 `@`로 적혔습니다. 그래서 기호만으로 R/S를 읽을 수 없고, 이웃의 순서와 우선순위를 함께 봐야 합니다. R/S의 정의는 [[stereochemistry|입체화학]]에 있습니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+코드를 실행하기 전에 손으로 먼저 세어 보세요. `CC(=O)O`는 중원자가 4개이고 수소는 위에서 센 대로 4개입니다. 이어서 같은 분자를 `OC(C)=O`로 거꾸로 쓰고 중원자와 수소를 다시 세어 같은 값이 나오는지 확인하세요. 마지막으로 벤젠 `c1ccccc1`은 탄소마다 방향족 결합이 두 개이므로 $4 - 3 = 1$개씩 수소가 붙어 6개가 되는지 계산해 보세요{/* src: 유도 — 위 식(방향족 결합 1.5 × 2 = 3), python/expected/smiles_notation_formula.txt 의 벤젠 줄 */}.
+
+## 코드로 확인하기
+
+아래 코드는 이 페이지의 규칙으로 SMILES에서 중원자 수, 수소 수, 분자식, 순전하를 셉니다. 표준 라이브러리만 쓴 간이 분석기라서 지원 범위가 좁습니다. 유기 부분집합 원자, 방향족 소문자, 대괄호 원자, 결합 `=`와 `#`, 가지, 한 자리 고리 번호, `.`만 읽고, 입체 기호는 읽되 무시합니다. 방향족인지 판정하지 않고 소문자를 그대로 믿으며, 원자가 위반도 검사하지 않습니다. 실제 연구에서는 검증된 라이브러리를 씁니다([[ase-and-rdkit]]).
+
+출력에서 확인할 것은 네 가지입니다. 에탄올의 세 가지 표기 `CCO`, `OCC`, `C(C)O`가 모두 C₂H₆O이고 결합 요약(C-C, C-O)이 같습니다. 다이메틸 에터 `COC`는 분자식이 같은 C₂H₆O이지만 결합 요약이 C-O 두 개로 다릅니다. 벤젠은 방향족 표기(`c1ccccc1`)와 케쿨레 표기(`C1=CC=CC=C1`)가 모두 C₆H₆입니다. L-알라닌과 D-알라닌은 분자식이 C₃H₇NO₂로 같고, E와 Z 이성질체도 C₂H₂F₂로 같습니다{/* src: python/expected/smiles_notation_formula.txt */}.
+
+<PyRunner client:visible code={formulaCode} expected={formulaExpected} title="SMILES에서 분자식과 결합 요약 세기" />
+
+## 계산화학 실무에서는
+
+SMILES는 분자 목록을 저장하는 형식, 데이터베이스 검색 키, 모델 입력으로 널리 쓰입니다. 같은 분자를 같은 문자열로 만들기 위해 정준화(canonicalization) 알고리즘을 쓰고, 이렇게 얻은 문자열을 정준 SMILES라 부릅니다. 이 문자열로 중복을 걸러 내고, 이 목록에서 [[molecular-fingerprint|분자 지문]]을 만들어 모델에 넣기도 합니다. 계산 입력으로 쓸 때는 도구로 3차원 좌표를 만든 뒤 구조를 최적화하고 [[first-calculation|첫 계산]]처럼 전하와 스핀 다중도를 따로 정합니다.
+
+다음 경우에는 조심해야 합니다.
+
+- **3차원 정보 없음**: 문자열은 결합 길이, 각도, 비틀림각을 정하지 않습니다. 유연한 분자는 3차원 형태가 여럿이라([[conformational-analysis]]) 하나만 만들면 부족하고, 만든 구조는 최적화해야 합니다.
+- **입체 미지정**: `@`나 `/`가 없는 SMILES는 어느 입체 이성질체인지 알려 주지 않고, 3차원 구조를 만드는 도구가 임의로 하나를 고를 수 있습니다. 필요한 입체는 문자열에 적어 둡니다.
+- **도구마다 다른 정준 형태**: 정준 SMILES의 알고리즘이 라이브러리마다 달라서 서로 다른 도구가 만든 문자열을 그대로 비교하면 안 됩니다. 같은 분자를 한 도구로 정준화한 뒤 비교합니다.
+- **전하·스핀·공명의 한계**: `[CH3]`처럼 수소 수로 홀전자를 암시할 수는 있어도 [[electron-spin|스핀]] 다중도를 적는 항목은 없습니다. 비편재 결합이 큰 금속 착물이나 다중 중심 결합은 원자가 결합 모형으로 표현하기 어렵고, 방향족 판정 규칙도 도구마다 다를 수 있습니다([[resonance-and-hybridization]]).
+
+## 흔한 오해
+
+<Callout type="misconception" title="한 분자의 SMILES는 하나뿐이다">
+같은 연결 관계를 어느 원자에서 출발해 어떤 가지 순서로 걷느냐에 따라 문자열이 달라집니다. 에탄올은 `CCO`, `OCC`, `C(C)O`로 모두 쓸 수 있고 코드 출력에서 분자식과 결합 요약이 같습니다{/* src: python/expected/smiles_notation_formula.txt */}. 그래서 문자열이 다르다고 분자가 다른 것도 아니고, 두 문자열이 같은지만으로 같은 분자인지 판단할 수도 없습니다. 비교 전에 정준화합니다.
+</Callout>
+
+<Callout type="misconception" title="SMILES에는 3차원 구조가 들어 있다">
+SMILES가 알려 주는 것은 연결 관계와 입체 배열(사면체 중심의 방향, 이중 결합의 같은 쪽·반대쪽)이고 좌표는 아닙니다. `@`는 "앞 원자에서 보면 반시계"라는 배열 정보일 뿐 결합 길이나 각도를 주지 않습니다. 좌표를 얻으려면 구조 생성 도구와 구조 최적화가 필요합니다.
+</Callout>
+
+<Callout type="misconception" title="@는 R이고 @@는 S이다">
+`@`와 `@@`는 이웃이 적힌 순서에서의 방향이고 R/S는 CIP 우선순위로 정한 이름표입니다. L-알라닌은 `N[C@@H](C)C(=O)O`로도 `C[C@H](N)C(=O)O`로도 쓰는데 둘 다 같은 (S) 배열입니다. 기호는 이웃을 적는 순서에 따라 바뀌기 때문입니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="아세트산 CC(=O)O에서 암시적 수소는 모두 몇 개인가요?"
+  options={['3개', '4개', '5개', '6개']}
+  answer={1}
+  explanation="첫 탄소는 이웃이 하나라 4 − 1 = 3개, 둘째 탄소는 이웃 결합 차수 합이 1 + 2 + 1 = 4라 0개, 이중 결합 산소는 2 − 2 = 0개, 마지막 산소는 2 − 1 = 1개입니다. 합은 3 + 0 + 0 + 1 = 4이고 분자식은 C₂H₄O₂입니다. 3개는 메틸기의 수소만 센 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력에서 CCO와 COC는 분자식이 모두 C2H6O입니다. 이 결과에 대한 올바른 해석은?"
+  options={['두 문자열은 같은 분자를 나타낸다', '분자식이 같아도 결합 연결이 다르므로 다른 분자(구조 이성질체)이다', 'SMILES 규칙이 틀렸다', 'COC는 에탄올의 정준 SMILES이다']}
+  answer={1}
+  explanation="CCO는 C-C와 C-O 결합을, COC는 C-O 결합 두 개를 가집니다. 분자식은 원자의 종류와 수만 세므로 둘이 같지만 연결이 다른 구조 이성질체입니다. 같은 분자의 다른 표기는 OCC나 C(C)O처럼 결합 요약까지 같은 문자열입니다."
+/>
+
+<Quiz
+  client:visible
+  question="F/C=C/F로 쓴 1,2-다이플루오로에텐에서 두 플루오린은 이중 결합에 대해 어느 쪽에 있나요?"
+  options={['같은 쪽이고 Z 이성질체이다', '반대쪽이고 E 이성질체이다', '반대쪽이고 Z 이성질체이다', '입체가 지정되지 않았다']}
+  answer={1}
+  explanation="같은 방향 기호 /가 이중 결합 양쪽에 있으면 두 치환기가 반대쪽에 있습니다. 두 탄소에서 우선순위가 높은 치환기는 F이므로 반대쪽은 E입니다. 같은 쪽이 되려면 F/C=C\F로 씁니다. 입체 기호가 있으므로 지정된 문자열입니다."
+/>
+
+<Quiz
+  client:visible
+  question="N[C@@H](C)C(=O)O와 N[C@H](C)C(=O)O의 관계는?"
+  options={['같은 분자의 다른 표기이다', '서로 거울상 이성질체이다', '서로 구조 이성질체이다', '둘 다 입체가 지정되지 않았다']}
+  answer={1}
+  explanation="이웃의 순서와 나머지는 모두 같고 사면체 중심의 기호만 반대입니다. 그래서 두 문자열은 같은 연결에 반대 배열을 가진 한 쌍, 곧 거울상 이성질체(L-알라닌과 D-알라닌)입니다. 같은 분자의 다른 표기는 이웃을 두 개 맞바꾸고 기호도 함께 바꾼 경우입니다."
+/>

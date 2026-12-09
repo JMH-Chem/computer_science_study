@@ -1,0 +1,26 @@
+SMILES                        중원자   H  분자식         전하  이름
+CCO                             3   6  C2H6O        0  에탄올
+OCC                             3   6  C2H6O        0  에탄올(거꾸로 씀)
+C(C)O                           3   6  C2H6O        0  에탄올(가지로 씀)
+COC                             3   6  C2H6O        0  다이메틸 에터
+CC(=O)O                         4   4  C2H4O2       0  아세트산
+c1ccccc1                        6   6  C6H6         0  벤젠(방향족 표기)
+C1=CC=CC=C1                     6   6  C6H6         0  벤젠(케쿨레 표기)
+C1CCCCC1                        6  12  C6H12        0  사이클로헥세인
+c1ccncc1                        6   5  C5H5N        0  피리딘
+[NH4+]                          1   4  H4N          1  암모늄 이온
+[Na+].[Cl-]                     2   0  ClNa         0  염화 나트륨
+N[C@@H](C)C(=O)O                6   7  C3H7NO2      0  L-알라닌
+N[C@H](C)C(=O)O                 6   7  C3H7NO2      0  D-알라닌
+F/C=C/F                         4   2  C2H2F2       0  (E)-1,2-다이플루오로에텐
+F/C=C\F                         4   2  C2H2F2       0  (Z)-1,2-다이플루오로에텐
+CC(C)Cc1ccc(cc1)C(C)C(=O)O     15  18  C13H18O2     0  이부프로펜
+
+CCO      결합 요약: C-C, C-O
+OCC      결합 요약: C-C, C-O
+C(C)O    결합 요약: C-C, C-O
+COC      결합 요약: C-O, C-O
+
+C1CC   -> 오류: 닫히지 않은 고리 번호: 1
+CC(C   -> 오류: 닫히지 않은 괄호가 있습니다
+CCX    -> 오류: 지원하지 않는 기호 'X'

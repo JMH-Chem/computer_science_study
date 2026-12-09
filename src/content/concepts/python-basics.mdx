@@ -1,0 +1,224 @@
+---
+title: 파이썬 기초
+titleEn: Python basics
+aliases: [파이썬, 파이썬 입문, 파이썬 문법, Python, Python programming, Python 3]
+level: 1
+tracks: [practice]
+summary: 변수, 제어문, 함수, 모듈 등 계산화학 스크립트 작성을 위한 파이썬 기초.
+prerequisites: []
+related: [linux-command-line, vector-and-matrix]
+applications: [first-calculation, quantum-chemistry-software]
+contrasts: []
+estimatedMinutes: 35
+references:
+  - text: "Python 공식 튜토리얼, docs.python.org (자료형, 제어 흐름, 함수, 리스트·튜플·딕셔너리, 모듈)"
+    url: "https://docs.python.org/3/tutorial/"
+  - text: "이 사이트의 단위 상수: src/lib/units.ts (CODATA 2018)와 계산 출력 python/expected/first_calc_3_opt_freq.txt"
+  - text: "이 페이지의 코드 출력: python/expected/python_basics_units.txt, python/expected/python_basics_geometry.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import unitsExpected from '../../../python/expected/python_basics_units.txt?raw';
+import geometryExpected from '../../../python/expected/python_basics_geometry.txt?raw';
+
+export const unitsCode = `# 사전(dictionary): 이름 → 값. 출처: 이 사이트의 src/lib/units.ts (CODATA 2018)
+UNITS = {
+    "Ha_to_kcal": 627.5094740631,   # 1 Ha = 627.5094740631 kcal/mol
+    "Ha_to_eV": 27.211386245988,    # 1 Ha = 27.211386245988 eV
+    "bohr_to_A": 0.529177210903,    # 1 bohr = 0.529177210903 Å
+}
+
+def convert_energy(value_ha, unit):
+    """Hartree 값을 'kcal' 또는 'eV' 단위로 바꿉니다(함수: 입력 → 출력)."""
+    return value_ha * UNITS["Ha_to_" + unit]
+
+# 리스트 안의 튜플: (이름, 에너지 Ha). first_calc_3_opt_freq 출력의 두 E_total 값
+runs = [("start", -76.40681686), ("optimized", -76.40702405)]
+
+for name, e in runs:                      # 반복문: 리스트의 원소를 차례로
+    print(f"{name:<10} {e:.8f} Ha")
+
+delta = runs[1][1] - runs[0][1]          # 인덱스는 0부터 셉니다
+print(f"차이 {delta:.8f} Ha = {convert_energy(delta, 'kcal'):.3f} kcal/mol")
+print(f"       = {convert_energy(delta, 'eV'):.5f} eV")
+
+# 조건문: 에너지 변화가 1 mHa보다 작은가?
+if abs(delta) < 1e-3:
+    print("에너지 변화가 1 mHa보다 작습니다")
+else:
+    print("에너지 변화가 1 mHa 이상입니다")
+
+# 부동소수점 수는 == 대신 허용 오차로 비교합니다
+print(0.1 + 0.2 == 0.3, abs(0.1 + 0.2 - 0.3) < 1e-12)
+
+# 바꿔 보기
+#   convert_energy(delta, "J")  → 사전에 없는 키를 쓰면 어떤 오류가 나나요?
+#   1e-3 을 1e-4 로 바꾸면 어느 문장이 출력되나요?
+`;
+
+export const geometryCode = `import math
+
+# 좌표 목록: (원소, x, y, z), 단위 Å. public/data/xyz/h2o.xyz 의 세 원자
+atoms = [("O", 0.000000, 0.000000, 0.000000),
+         ("H", 0.757481, 0.586504, 0.000000),
+         ("H", -0.757481, 0.586504, 0.000000)]
+
+ATOMIC_NUMBER = {"H": 1, "C": 6, "N": 7, "O": 8}     # 원소 기호 → 원자 번호
+print("전자 수(중성):", sum(ATOMIC_NUMBER[a[0]] for a in atoms))
+
+def distance(a, b):
+    """두 원자 사이의 거리(Å)."""
+    return math.sqrt(sum((a[k] - b[k]) ** 2 for k in (1, 2, 3)))
+
+# 모든 원자 쌍(i < j)
+for i in range(len(atoms)):
+    for j in range(i + 1, len(atoms)):
+        print(f"{atoms[i][0]}{i + 1}-{atoms[j][0]}{j + 1}  {distance(atoms[i], atoms[j]):.4f} Å")
+
+def angle(center, a, b):
+    """center를 꼭짓점으로 하는 a-center-b 각(도)."""
+    u = [a[k] - center[k] for k in (1, 2, 3)]
+    v = [b[k] - center[k] for k in (1, 2, 3)]
+    dot = sum(x * y for x, y in zip(u, v))
+    norm = math.sqrt(sum(x * x for x in u)) * math.sqrt(sum(y * y for y in v))
+    return math.degrees(math.acos(dot / norm))
+
+print(f"H-O-H 각  {angle(atoms[0], atoms[1], atoms[2]):.2f} 도")
+
+# 바꿔 보기
+#   atoms 에 ("H", 0.0, 0.0, 0.96) 를 하나 더 넣으면 쌍은 몇 개가 되나요?
+#   distance 를 bohr 로 내려면 어느 줄을 고쳐야 하나요? (bohr = Å / 0.529177210903)
+`;
+
+## 왜 중요한가
+
+파이썬(Python)은 계산화학 스크립트에서 가장 널리 쓰이는 프로그래밍 언어입니다. 구조 파일을 읽고, 계산 입력을 만들고, 출력에서 에너지를 뽑아 표로 정리하는 일을 몇 줄로 자동화할 수 있기 때문입니다. 이 사이트의 계산 예제도 파이썬 라이브러리인 PySCF로 쓰였고, 브라우저에서 돌리는 코드 상자도 파이썬입니다. 이 페이지는 그런 스크립트를 읽고 고치는 데 필요한 것만 다룹니다. 수치 배열을 빠르게 다루는 방법은 [[numpy-scientific-computing|NumPy]]에서 이어집니다.
+
+## 직관으로 이해하기
+
+서랍장을 떠올려 보세요. 서랍마다 이름표가 붙어 있고 안에 물건이 하나 들어 있습니다. 변수(variable)는 이 이름표이고, 이름표를 다른 서랍으로 옮겨 붙이면 같은 이름이 다른 값을 가리킵니다. 비유와 달리 서랍은 값을 복사해 담는 것이 아니라 값이 든 물건을 가리킬 뿐이어서, 두 이름표가 같은 물건을 가리킬 수 있습니다. 아래 "흔한 오해"에서 이 점이 문제가 됩니다.
+
+- **값에는 종류(자료형)가 있습니다.** 정수, 소수(실수), 문자열, 참/거짓이 기본입니다.
+- **여러 값은 묶어 둡니다.** 순서가 있고 고칠 수 있는 묶음은 리스트(list), 고칠 수 없는 묶음은 튜플(tuple), 이름표로 찾는 묶음은 딕셔너리(dictionary)입니다. 원자 좌표 목록은 리스트, 원소 기호에서 원자 번호를 찾는 표는 딕셔너리가 자연스럽습니다.
+- **같은 일은 한 번만 적습니다.** 반복문(for)은 묶음의 원소를 차례로 처리하고, 함수(function)는 입력을 받아 결과를 내놓는 작은 레시피입니다.
+- **들여쓰기가 문법입니다.** 같은 칸만큼 들여 쓴 줄들이 한 덩어리(반복문의 몸통, 함수의 몸통)입니다.
+
+## 수식으로 보기
+
+여기서 식은 문법입니다. 자주 쓰는 형태를 표로 모았습니다.
+
+| 하려는 일 | 파이썬 | 뜻 |
+|---|---|---|
+| 변수에 담기 | `x = 0.529` | 이름 x가 값 0.529를 가리킴 |
+| 나눗셈 | `7 / 2`, `7 // 2`, `7 % 2` | 3.5, 3(몫), 1(나머지) |
+| 거듭제곱 | `2 ** 3` | 8 |
+| 리스트 | `atoms[0]`, `len(atoms)` | 첫 원소(인덱스는 0부터), 원소 수 |
+| 딕셔너리 | `Z["O"]` | 키 O에 해당하는 값 |
+| 반복 | `for a in atoms:` | 원소를 차례로 a에 담음 |
+| 조건 | `if d < 1.2:` | 참일 때만 그 아래 덩어리를 실행 |
+| 함수 | `def f(x):` 와 `return` | 입력 x를 받아 값을 돌려줌 |
+| 모듈 | `import math` | 다른 사람이 만든 도구 모음을 불러옴 |
+
+{/* src: 파이썬 언어 규칙, 직접 실행해 확인한 값(7 // 2 = 3, 7 % 2 = 1, 7 / 2 = 3.5, 2 ** 3 = 8) */}
+
+계산화학에서 가장 자주 하는 두 가지가 단위 환산과 좌표에서 거리 구하기입니다. 단위 환산은 곱셈 한 번입니다.
+
+$$
+E_{\text{kcal/mol}} = E_{\text{Ha}} \times 627.5094740631
+$$
+
+- $E_{\text{Ha}}$: 하트리(Ha) 단위의 에너지, 계수는 1 Ha를 kcal/mol로 나타낸 값입니다{/* src: src/lib/units.ts (HARTREE_IN_KCAL_PER_MOL, CODATA 2018) */}.
+
+두 원자의 거리는 [[vector-and-matrix|벡터]]의 길이입니다. 좌표가 $(x_1,y_1,z_1)$, $(x_2,y_2,z_2)$이면 다음과 같습니다.
+
+$$
+d = \sqrt{(x_1-x_2)^2 + (y_1-y_2)^2 + (z_1-z_2)^2}
+$$
+
+이 식이 두 번째 코드의 `distance` 함수입니다.
+
+<Deeper level={2} title="0.1 + 0.2가 0.3과 같지 않은 이유">
+
+1. 컴퓨터는 소수를 이진수로 저장합니다. 파이썬의 실수(float)는 보통 64비트 배정밀도 부동소수점 수이고, 유효 숫자는 이진수로 53자리입니다{/* src: 교재·표준 — IEEE 754 binary64, Python 튜토리얼 '부동 소수점 산술' 절 */}.
+2. 십진수 0.1은 이진수로 쓰면 끝없이 이어지는 소수라 53자리에서 잘라 저장하므로, 저장된 값은 0.1과 아주 조금 다릅니다. 0.2와 0.3도 마찬가지입니다.
+3. 그래서 0.1 + 0.2의 결과는 0.3을 저장한 값과 마지막 비트가 달라, 파이썬은 `0.30000000000000004`를 출력합니다{/* src: 직접 실행한 출력 */}.
+4. 이 오차는 계산이 틀렸다는 뜻이 아니라 표현의 한계입니다. 실수끼리는 `==` 대신 차이가 허용 오차보다 작은지로 비교합니다. [[scf-procedure|SCF]]의 수렴 판정도 허용 오차를 씁니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+첫 번째 코드 상자에서 단위 환산을 직접 해 봅니다. **실행**을 누르고 다음을 확인하세요. 구조 최적화로 내려간 에너지 차이가 −0.00020719 Ha로 나오고, kcal/mol로 바꾸면 −0.130, eV로 바꾸면 −0.00564입니다{/* src: python/expected/python_basics_units.txt; 같은 값이 python/expected/first_calc_3_opt_freq.txt 의 E_opt − E_start 와 같다 */}. 마지막 줄의 `False True`는 `==`로 비교하면 거짓이고 허용 오차로 비교하면 참이라는 뜻입니다. 이어서 코드 끝의 주석대로 사전에 없는 단위 `"J"`를 넣어 오류 메시지를 읽어 보고, 허용 오차를 `1e-4`로 바꿔 출력 문장이 바뀌는지 확인하세요.
+
+<PyRunner client:visible code={unitsCode} expected={unitsExpected} title="사전과 함수로 에너지 단위 환산" />
+
+## 코드로 확인하기
+
+두 번째 코드는 물 분자의 좌표 목록에서 거리와 각을 계산합니다. 좌표는 이 사이트의 `h2o.xyz`와 같습니다{/* src: public/data/xyz/h2o.xyz */}. 출력에서 O–H 거리 0.9580 Å 두 개와 H–O–H 각 104.50도가 [[first-calculation|첫 계산]]의 시작 구조 설명(O–H = 0.9580 Å, H–O–H = 104.50도)과 같은지 보세요{/* src: python/expected/python_basics_geometry.txt, python/expected/first_calc_3_opt_freq.txt */}. 원자 세 개의 쌍은 3개이고, 사이 거리 H2–H3 1.5150 Å은 이 코드가 좌표에서 구한 값입니다{/* src: 유도 — 2 × 0.757481 = 1.514962, python/expected/python_basics_geometry.txt */}. 첫 줄의 전자 수 10은 원자 번호의 합에서 전하 0을 뺀 값입니다([[chemical-bonding-and-lewis-structure|결합과 전자 수 세기]]). 원자를 하나 더 넣어 쌍의 수가 어떻게 늘어나는지도 확인해 보세요.
+
+<PyRunner client:visible code={geometryCode} expected={geometryExpected} title="좌표 리스트에서 거리와 각 구하기" />
+
+## 계산화학 실무에서는
+
+실제 스크립트는 이 페이지의 조각을 이어 붙인 것입니다. 파일을 읽어 좌표 리스트를 만들고, 함수로 필요한 양을 계산하고, 반복문으로 계산 수십 개를 돌고, 결과를 사전이나 표로 모아 저장합니다. 파일에서 줄을 읽는 방법은 [[molecular-file-format|분자 파일 형식]]에서, 계산 프로그램을 파이썬에서 부르는 방법은 [[quantum-chemistry-software]]에서 이어집니다. 명령줄에서 스크립트를 실행하고 출력을 파일로 모으는 일은 [[linux-command-line|리눅스 명령줄]]과 함께 씁니다.
+
+다음 경우에는 조심해야 합니다.
+
+- **느린 반복문**: 원자 수천 개의 거리를 이중 반복문으로 구하면 느립니다. 배열 연산으로 한꺼번에 처리하는 방법이 NumPy입니다.
+- **단위 혼동**: 파이썬은 값에 단위를 붙여 주지 않습니다. 변수 이름이나 주석에 `_A`, `_bohr`, `_Ha`처럼 단위를 적어 두지 않으면 Å와 bohr가 섞여도 오류 없이 계산됩니다.
+- **정수 나눗셈과 인덱스**: `7 // 2`는 3이고 인덱스는 0부터입니다. mol 형식의 결합 줄처럼 원자를 1부터 세는 번호를 그대로 인덱스로 쓰면 한 칸씩 어긋납니다.
+- **같은 객체를 가리키는 이름**: 아래 오해를 보세요.
+- **실수 비교**: `==`로 실수를 비교하면 위 Deeper의 이유로 거짓이 될 수 있습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="b = a 로 쓰면 리스트가 복사된다">
+`b = a`는 이름표 b를 a가 가리키는 같은 리스트에 붙일 뿐입니다. `a = [1, 2, 3]`, `b = a`, `b.append(4)`를 차례로 실행하면 `print(a)`도 `[1, 2, 3, 4]`가 됩니다{/* src: 직접 실행한 출력 */}. 따로 고치고 싶으면 `a.copy()`로 복사본을 만듭니다. 좌표 리스트를 함수에 넘겨 함수 안에서 고치면 밖의 좌표도 바뀌는 것이 같은 이유입니다.
+</Callout>
+
+<Callout type="misconception" title="// 연산자는 나눗셈 결과를 반올림한다">
+`/`는 항상 실수 나눗셈이어서 7 / 2는 3.5이고, `//`는 몫만 남겨 7 // 2는 3입니다{/* src: 직접 실행한 출력 */}. 반올림이 아니라 내림이어서 음수에서는 −7 // 2가 −4입니다{/* src: 직접 실행한 출력 */}.
+</Callout>
+
+<Callout type="misconception" title="들여쓰기는 보기 좋게 하려는 것이라 칸 수가 달라도 된다">
+파이썬에서 들여쓰기는 문법입니다. 같은 덩어리의 줄은 같은 칸 수로 들여 써야 하고, 칸 수가 어긋나면 오류가 나거나 줄이 엉뚱한 덩어리에 속합니다. 반복문 안에 있어야 할 `print`를 한 칸 밖으로 빼면 반복이 끝난 뒤 한 번만 실행됩니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="파이썬에서 7 // 2와 7 % 2의 값은 차례로 무엇인가요?"
+  options={['3.5와 1', '3과 1', '4와 1', '3과 0.5']}
+  answer={1}
+  explanation="//는 몫(3), %는 나머지(1)를 줍니다. 7 / 2가 3.5이고, 3.5는 실수 나눗셈의 결과입니다. 4는 반올림, 0.5는 소수 나머지로 착각한 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="runs = [('start', -76.40681686), ('optimized', -76.40702405)] 일 때 runs[1][1]은?"
+  options={['-76.40681686', "'optimized'", '-76.40702405', '오류가 난다']}
+  answer={2}
+  explanation="인덱스는 0부터 세므로 runs[1]은 두 번째 튜플 ('optimized', -76.40702405)이고, 그 안의 [1]은 둘째 원소인 에너지입니다. 첫째 값은 runs[0][1], 이름 'optimized'는 runs[1][0]입니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 상자의 atoms 리스트에 원자를 하나 더 넣어 4개로 만들면 거리를 구하는 쌍(i < j)은 몇 개인가요?"
+  options={['4개', '12개', '8개', '6개']}
+  answer={3}
+  explanation="4개 중 2개를 고르는 방법은 4 × 3 / 2 = 6가지입니다. 원자가 3개일 때는 3 × 2 / 2 = 3쌍(O1-H2, O1-H3, H2-H3)이었습니다. 12개는 순서를 구별해 센 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="a = [1, 2, 3]을 실행한 뒤 b = a, b.append(4)를 실행했습니다. print(a)의 결과는?"
+  options={['[1, 2, 3]', '[1, 2, 3, 4]', '[4]', '오류']}
+  answer={1}
+  explanation="b = a는 복사가 아니라 같은 리스트에 이름표를 하나 더 붙이는 것이므로 b를 고치면 a로 본 리스트도 바뀝니다. 원래 값을 지키려면 b = a.copy()를 씁니다."
+/>

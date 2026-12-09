@@ -1,0 +1,232 @@
+---
+title: 계산 방법 벤치마킹
+titleEn: Benchmarking computational methods
+aliases: [벤치마킹, 벤치마크, 벤치마크 집합, 평균 절대 오차, 제곱 평균 제곱근 오차, 평균 부호 오차, MAE, RMSE, MSE, benchmark, benchmark set, mean absolute error, root-mean-square error, mean signed error, S22, GMTKN55]
+level: 3
+tracks: [practice]
+summary: 고정밀 기준값과 통계 지표로 방법과 기저 조합의 정확도를 체계적으로 평가한다.
+prerequisites: [xc-functionals, post-hf-methods, probability-and-statistics]
+related: [dataset-and-benchmark, model-validation, basis-set-superposition-error]
+applications: [reaction-mechanism-calculation]
+contrasts: []
+estimatedMinutes: 45
+references:
+  - text: "Jurečka, Šponer, Černý & Hobza, Physical Chemistry Chemical Physics 8, 1985 (2006) (S22 벤치마크 집합)"
+  - text: "Goerigk, Hansen, Bauer, Ehrlich, Najibi & Grimme, Physical Chemistry Chemical Physics 19, 32184 (2017) (GMTKN55 벤치마크 집합과 WTMAD-2)"
+  - text: "Jensen, Introduction to Computational Chemistry (방법의 정확도 비교와 오차 통계)"
+  - text: "이 사이트의 계산 출력: python/expected/dispersion_ar2.txt, python/expected/noncovalent_water_dimer.txt, python/expected/xc_ladder_h2o.txt"
+status: published
+reviewed: false
+---
+
+import Chart from '../../components/viz/Chart';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import benchExpected from '../../../python/expected/benchmarking_noncovalent_stats.txt?raw';
+
+export const benchCode = `import numpy as np
+
+HA = 627.5094740631                 # 1 Ha = 627.509 kcal/mol
+UHA = HA * 1e-6                     # 1 μHa 를 kcal/mol 로
+
+# 기준값: 같은 기저(aug-cc-pVDZ), 같은 구조, 같은 카운터포이즈(CP) 보정의 CCSD(T).
+# 기저 극한 값이 아니므로 여기서 재는 것은 "이 기저에서의 방법 오차"입니다.
+# (1) Ar2 곡선 8점, μHa (python/expected/dispersion_ar2.txt)
+R = [3.4, 3.6, 3.8, 4.0, 4.3, 5.0, 6.0, 7.0]
+ar2 = {
+    "CCSD(T)": [601.2, 57.3, -143.8, -197.0, -180.2, -89.4, -30.1, -11.6],
+    "HF":      [1534.5, 741.5, 358.3, 173.5, 58.7, 4.5, 0.1, 0.0],
+    "PBE":     [547.2, 54.9, -132.0, -182.9, -163.3, -59.3, -8.7, -1.3],
+    "B3LYP":   [1187.1, 619.6, 358.3, 231.9, 140.4, 47.7, 9.2, 2.6],
+    "MP2":     [430.6, -57.9, -223.7, -254.0, -216.1, -103.8, -35.1, -13.7],
+}
+# (2) 물 이합체 1점, kcal/mol (python/expected/noncovalent_water_dimer.txt, aug-cc-pVDZ, CP)
+water = {"CCSD(T)": -4.41, "HF": -3.65, "PBE": -4.96, "B3LYP": -4.50, "MP2": -4.46}
+
+def stats(err):
+    err = np.asarray(err)
+    return err.mean(), np.abs(err).mean(), np.sqrt((err**2).mean()), np.abs(err).max()
+
+methods = ["HF", "PBE", "B3LYP", "MP2"]
+ref = np.array(ar2["CCSD(T)"]) * UHA
+print("오차 = 방법 − 기준 (kcal/mol). 결합 에너지가 음수이므로 + 는 결합을 약하게 준 것")
+print("        Ar2 8점 + 물 이합체 1점 = 9점")
+print(f"{'방법':6s} {'MSE':>8s} {'MAE':>8s} {'RMSE':>8s} {'최대':>8s}   물 이합체 오차")
+for m in methods:
+    e = list(np.array(ar2[m]) * UHA - ref) + [water[m] - water["CCSD(T)"]]
+    mse, mae, rmse, mx = stats(e)
+    print(f"{m:6s} {mse:+8.3f} {mae:8.3f} {rmse:8.3f} {mx:8.3f}   {e[-1]:+.2f}")
+
+print()
+print("Ar2 8점만, 단위 μHa (부분 집합마다 오차의 크기가 다릅니다)")
+for m in methods:
+    e = np.array(ar2[m]) - np.array(ar2["CCSD(T)"])
+    mse, mae, rmse, mx = stats(e)
+    imax = int(np.argmax(np.abs(e)))
+    print(f"{m:6s} MSE {mse:+8.1f}  MAE {mae:7.1f}  RMSE {rmse:7.1f}  최대 {mx:7.1f} (R = {R[imax]} A)")
+
+print()
+print("먼 거리 세 점의 비 (방법 / 기준): 1이면 정확, 분산이 R^-6 으로 줄어드는 꼬리")
+for m in ["PBE", "MP2"]:
+    r = np.array(ar2[m][5:]) / np.array(ar2["CCSD(T)"][5:])
+    print(f"{m:6s} " + "  ".join(f"R = {R[5 + i]}: {x:.2f}" for i, x in enumerate(r)))
+
+print()
+print("기준값을 섞으면: B3LYP 물 이합체(aug-cc-pVDZ) 오차")
+print(f"  CP끼리      {-4.50 - (-4.41):+.2f}  (B3LYP CP − CCSD(T) CP)")
+print(f"  raw vs CP   {-4.73 - (-4.41):+.2f}  (B3LYP 보정 안 함 − CCSD(T) CP)")
+print(f"  vs S22      {-4.50 - (-5.02):+.2f}  (S22 기준값 −5.02: 다른 구조, 기저 극한)")
+
+# 바꿔 보기
+#   water 를 빼고 Ar2 만으로 kcal/mol 통계를 내면 → 순위가 바뀌나요?
+#   R 과 ar2 의 각 목록에서 첫 값(R = 3.4)을 지우면 → HF 와 B3LYP 의 최대 오차는 어떻게 되나요?
+`;
+
+## 왜 중요한가
+
+벤치마킹(benchmarking)은 정확도를 아는 기준값 묶음에 대해 여러 계산 방법을 돌려, 오차를 통계로 요약해 비교하는 일입니다. [[xc-functionals|범함수]]가 수백 가지이고 [[post-hf-methods|상관 방법]]과 기저 집합의 조합도 많아서, "이 문제에 무엇을 쓸까"에 대한 근거는 대부분 벤치마크에서 나옵니다. 오차를 읽는 언어는 [[probability-and-statistics|확률과 통계]]의 평균과 퍼짐입니다.
+
+## 직관으로 이해하기
+
+새 저울을 믿으려면 무게를 아는 분동을 올려 봐야 합니다. 분동 하나로는 부족합니다. 가벼운 것, 무거운 것을 고루 올려 평균적으로 얼마나 틀리는지, 가장 크게는 얼마나 틀리는지, 늘 한쪽으로 치우치는지를 봅니다. 분동의 무게가 엉터리라면 검사 전체가 무의미합니다.
+
+- **기준값**은 시험하는 방법보다 확실히 정확해야 합니다. 높은 수준의 계산이든 실험이든 그 자체의 오차와 조건을 알아야 합니다.
+- **평균 오차 하나**로는 부족합니다. 치우침(부호), 퍼짐, 최악의 경우를 함께 봅니다.
+- **분동의 종류**가 자기 문제와 닮아야 합니다. 유기 분자로 검정한 결과는 금속 착물에 그대로 옮겨지지 않습니다.
+
+이 비유와 달리 계산 방법의 오차는 측정 잡음처럼 무작위가 아닙니다. 같은 근사는 비슷한 계에서 비슷한 방향으로 틀립니다.
+
+## 수식으로 보기
+
+$N$개 항목의 오차를 $e_i = x_i^{\text{method}} - x_i^{\text{ref}}$로 정의합니다.
+
+$$
+\text{MSE} = \frac{1}{N}\sum_i e_i, \qquad \text{MAE} = \frac{1}{N}\sum_i \lvert e_i\rvert
+$$
+
+$$
+\text{RMSE} = \sqrt{\frac{1}{N}\sum_i e_i^2}, \qquad \text{MaxE} = \max_i \lvert e_i\rvert
+$$
+
+- **MSE**(mean signed error, 평균 부호 오차): 치우침. MAE와 크기가 같으면 모든 오차의 부호가 같습니다.
+- **MAE**(mean absolute error): 전형적인 오차 크기. 널리 보고됩니다.
+- **RMSE**(root-mean-square error): 큰 오차에 더 무게를 둡니다.
+- **MaxE**: 최악의 경우. 한 항목의 실패를 평균이 가리는지 확인합니다.
+
+정의에서 $\lvert\text{MSE}\rvert \le \text{MAE} \le \text{RMSE} \le \text{MaxE}$가 늘 성립합니다. 모든 오차에 같은 상수를 더하는 치우침은 MSE에 그대로 나타납니다. 치우침을 빼고 남는 퍼짐은 상수 보정으로 없앨 수 없는 부분입니다.
+
+<Deeper level={3} title="RMSE를 치우침과 퍼짐으로 나누기">
+
+1. 오차의 표본 표준 편차를 $\sigma$($N$으로 나눈 값)라 하면 $\sigma^2 = \frac{1}{N}\sum_i (e_i-\text{MSE})^2$입니다.
+2. 전개하면 $\frac{1}{N}\sum_i e_i^2 - \text{MSE}^2$이므로 다음이 성립합니다.
+
+$$
+\text{RMSE}^2 = \text{MSE}^2 + \sigma^2
+$$
+
+3. 오차가 평균 0인 정규 분포를 따르면 MAE/RMSE는 $\sqrt{2/\pi} = 0.798$입니다. 이 비가 이보다 많이 작으면 몇몇 큰 오차가 RMSE를 끌어올렸을 가능성이 큽니다.
+4. 벤치마크 집합도 표본이므로 MAE의 차이에는 통계 오차가 있습니다. 항목이 적으면 표준 오차 $\sigma/\sqrt N$보다 작은 MAE 차이로 순위를 매기지 않습니다.
+
+</Deeper>
+
+### 기준값은 어디서 오는가
+
+- **높은 수준의 계산**: 흔히 [[coupled-cluster-theory|CCSD(T)]]를 완전 기저 극한으로 외삽한 값을 씁니다. 같은 구조, 같은 성질을 정확히 정의해 비교할 수 있다는 것이 장점입니다. 단일 참조가 성립해야 하고, 기저가 수렴해야 합니다. 중간 크기 기저의 CCSD(T)는 기준값이 아니라 "그 기저에서의 비교값"입니다.
+- **실험값**: 실제로 관측된 양이지만, 계산의 전자 에너지와 같은 양이 아닙니다. 영점 에너지와 열 보정([[statistical-thermochemistry]]), 진동 평균 구조, 용매·상의 차이, 수직과 단열의 차이를 맞춰야 하고, 실험 불확도도 있습니다.
+
+물의 ΔSCF 이온화 에너지를 9개 범함수로 계산하면 같은 6-31G(d) CCSD(T)의 12.003 eV보다 모두 0.187–0.683 eV 큽니다{/* src: python/expected/xc_ladder_h2o.txt (IP_dSCF 열과 CCSD(T) 12.003); 차이는 유도 12.190 − 12.003, 12.686 − 12.003 */}. 이 비교는 같은 기저 안의 방법 차이를 보여 줄 뿐, 실험과의 오차가 아닙니다.
+
+### 공개 벤치마크 집합
+
+S22는 비공유 이합체 22개의 상호작용 에너지 집합이고, 물 이합체의 기준값은 −5.02 kcal/mol입니다{/* src: Jurečka, Šponer, Černý & Hobza, Phys. Chem. Chem. Phys. 8, 1985 (2006) */}. GMTKN55는 주족 원소의 열화학, 반응 장벽, 비공유 상호작용을 55개 부분 집합으로 묶었습니다. 부분 집합마다 에너지 크기가 달라, 가중 평균 지표 WTMAD-2로 요약합니다{/* src: Goerigk 외, Phys. Chem. Chem. Phys. 19, 32184 (2017) */}. 이런 집합에 전이금속, 들뜬 상태, 용액 반응이 충분히 들어 있지 않다면, 그 문제에는 자기 계와 닮은 작은 검증 집합을 따로 만들어야 합니다.
+
+## 직접 해 보기
+
+아래 그래프는 Ar₂ 곡선 8점에서 네 방법의 오차(방법 − CCSD(T), μHa)입니다. 모두 aug-cc-pVDZ, 같은 구조, 카운터포이즈 보정입니다{/* src: python/expected/dispersion_ar2.txt 에서 유도 (방법 열 − CCSD(T) 열) */}.
+
+1. MP2 곡선이 모든 R에서 0 아래인지 보세요. 그러면 MSE = −MAE입니다.
+2. PBE 곡선은 3.4 Å에서 −54.0, 5.0 Å에서 +30.1 μHa로 부호가 바뀝니다. 8개 오차(−54.0, −2.4, 11.8, 14.1, 16.9, 30.1, 21.4, 10.3)로 MSE와 MAE를 직접 구해 보세요.
+3. HF와 B3LYP는 모든 점에서 양수입니다. 결합을 약하게 주는 치우침이 일관됩니다.
+
+<Chart
+  client:visible
+  data={[[3.4, 3.6, 3.8, 4.0, 4.3, 5.0, 6.0, 7.0], [933.3, 684.2, 502.1, 370.5, 238.9, 93.9, 30.2, 11.6], [-54.0, -2.4, 11.8, 14.1, 16.9, 30.1, 21.4, 10.3], [585.9, 562.3, 502.1, 428.9, 320.6, 137.1, 39.3, 14.2], [-170.6, -115.2, -79.9, -57.0, -35.9, -14.4, -5.0, -2.1], [0, 0, 0, 0, 0, 0, 0, 0]]}
+  series={[
+    { label: 'HF', color: '--text-muted' },
+    { label: 'PBE', color: '--track-organic' },
+    { label: 'B3LYP', color: '--track-inorganic' },
+    { label: 'MP2', color: '--accent' },
+    { label: '오차 0', color: '--border' },
+  ]}
+  xLabel="Ar–Ar 거리 R (Å)"
+  yLabel="오차, 방법 − CCSD(T) (μHa)"
+  ariaLabel="Ar2 상호작용 에너지의 오차: HF와 B3LYP는 모든 거리에서 양수이고 3.4 Å에서 각각 933.3, 585.9 μHa로 가장 크며, MP2는 모든 거리에서 음수, PBE는 3.4와 3.6 Å에서 음수이고 그 뒤로 양수입니다."
+/>
+
+3.4 Å에서 위부터 HF(933.3), B3LYP(585.9), 오차 0 선, PBE(−54.0), MP2(−170.6) 곡선입니다. HF와 B3LYP는 3.8 Å에서 502.1 μHa로 만나고, 그 뒤로는 B3LYP가 위에 있습니다.{/* src: python/expected/dispersion_ar2.txt 에서 유도 (방법 − CCSD(T)) */}
+
+## 코드로 확인하기
+
+Ar₂ 8점과 물 이합체 1점으로 작은 벤치마크를 만들어 네 지표를 계산합니다. 9점 MAE는 MP2 0.039, PBE 0.072, B3LYP 0.191, HF 0.284 kcal/mol 순입니다{/* src: python/expected/benchmarking_noncovalent_stats.txt */}. 그런데 B3LYP는 물 이합체 오차가 −0.09로 가장 작은 축이고, PBE는 Ar₂ MAE가 20.1 μHa로 가장 작지만 6.0 Å에서 기준의 0.29배만 결합합니다. 마지막 줄들은 기준값을 섞을 때 B3LYP의 같은 결과가 −0.09, −0.32, +0.52로 달라지는 것을 보여 줍니다.
+
+<PyRunner client:visible code={benchCode} expected={benchExpected} title="작은 벤치마크의 오차 통계" />
+
+## 계산화학 실무에서는
+
+새 계를 계산할 때는 공개 벤치마크로 후보를 좁히고, 자기 계와 닮은 작은 집합(반응 에너지 몇 개, 장벽 한두 개)을 높은 수준으로 계산해 후보를 검증한 뒤, 그 결과로 [[method-basis-selection|방법과 기저를 고릅니다]].
+
+- **조건 통일**: 구조, 기저, [[basis-set-superposition-error|카운터포이즈 보정]], 분산 보정, 열 보정 여부가 기준값과 같아야 합니다. 실습처럼 보정 하나를 섞으면 오차가 −0.09에서 −0.32 kcal/mol로 바뀝니다.
+- **오차 상쇄**: 평균이 좋은 방법은 서로 다른 오차가 우연히 상쇄된 결과일 수 있습니다. 실습의 PBE는 [[dispersion-correction|분산]]을 담지 않으면서 Ar₂ 극소 근처의 결합을 그럴듯하게 줍니다. 먼 거리 꼬리를 보면 드러납니다.
+- **크기가 다른 항목 섞기**: 물 이합체 1점이 kcal/mol 통계를 좌우합니다. 크기가 다른 부분 집합은 따로 보거나 가중합니다.
+- **평균에 숨은 실패**: MAE가 작아도 MaxE가 크면, 그 항목과 닮은 자기 계에서 실패할 수 있습니다.
+- **기준값의 한계**: 실습의 기준은 aug-cc-pVDZ CCSD(T)여서 완전 기저 값이 아닙니다. 다참조 성격이 강한 계는 CCSD(T)도 기준이 되기 어렵습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="벤치마크에서 MAE가 가장 작은 방법이 내 문제에도 가장 정확하다">
+MAE는 그 집합의 평균입니다. 실습에서 9점 순위와 Ar₂만의 순위가 다르듯, 집합 구성이 순위를 바꿉니다. 자기 계와 닮은 항목의 오차와 MaxE를 따로 보고, 작은 검증 계산으로 확인합니다.
+</Callout>
+
+<Callout type="misconception" title="MSE는 평균 제곱 오차다">
+통계와 기계 학습에서 MSE는 보통 평균 제곱 오차(mean squared error)를 뜻합니다. 계산화학 벤치마크 문헌에서는 평균 부호 오차(mean signed error)를 MSE로 쓰는 경우가 많습니다. 숫자가 음수일 수 있으면 부호 오차이니, 정의를 확인하고 읽습니다.
+</Callout>
+
+<Callout type="misconception" title="같은 계의 문헌 기준값과 비교하면 내 계산의 오차를 알 수 있다">
+구조, 기저, 보정이 다르면 차이에 방법 오차 말고도 여러 효과가 섞입니다. 실습의 B3LYP를 다른 구조의 S22 기준값 −5.02 kcal/mol과 비교하면 +0.52로, 같은 조건의 CCSD(T)와 비교한 −0.09와 부호까지 다릅니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="오차가 +1, +2, −3 kcal/mol인 세 항목의 MSE, MAE, RMSE는?"
+  options={['0, 2.00, 2.16 kcal/mol', '2.00, 2.00, 2.16 kcal/mol', '0, 2.16, 2.00 kcal/mol', '0, 2.00, 4.67 kcal/mol']}
+  answer={0}
+  explanation="MSE = (1 + 2 − 3)/3 = 0, MAE = (1 + 2 + 3)/3 = 2.00, RMSE = √((1 + 4 + 9)/3) = √4.667 = 2.16입니다. 4.67은 제곱근을 빼먹은 값입니다. MSE가 0이어도 오차가 없는 것이 아닙니다."
+/>
+
+<Quiz
+  client:visible
+  question="어떤 방법의 MSE가 +0.284, MAE가 0.284 kcal/mol입니다. 알 수 있는 것은?"
+  options={['오차가 정규 분포를 따른다', '모든 항목의 오차가 0 이상이다', '최대 오차가 0.284 kcal/mol이다', '기준값이 틀렸다']}
+  answer={1}
+  explanation="MSE = MAE이려면 모든 오차의 부호가 같아야 합니다(실습의 HF: 결합을 늘 약하게 줌). 최대 오차는 더 클 수 있고(실습에서 0.760), 분포 모양은 알 수 없습니다."
+/>
+
+<Quiz
+  client:visible
+  question="실습에서 PBE는 Ar₂ 8점 MAE가 20.1 μHa로 네 방법 중 가장 작습니다. 이 결과를 가장 바르게 해석한 것은?"
+  options={['PBE는 분산을 정확히 담는다', '이 집합에서는 오차가 작지만, 먼 거리에서 기준의 0.29배(6.0 Å)만 결합해 물리적으로 맞는 이유로 맞은 것이 아니다', 'MP2보다 모든 비공유 상호작용에서 정확하다', '기준값의 기저가 작아서 생긴 착시이므로 무시한다']}
+  answer={1}
+  explanation="분산 에너지는 먼 거리에서 R⁻⁶으로 천천히 줄어야 하는데 PBE의 결합은 6.0 Å에서 0.29배, 7.0 Å에서 0.11배로 빨리 사라집니다. 극소 근처의 결합은 분산이 아닌 범함수 근사의 산물입니다. 물 이합체에서는 PBE 오차가 −0.55로 네 방법 중 둘째로 큽니다."
+/>
+
+<Quiz
+  client:visible
+  question="B3LYP 물 이합체 상호작용 에너지(CP −4.50, 보정 전 −4.73 kcal/mol)를 CCSD(T) CP −4.41과 비교할 때 맞는 오차는?"
+  options={['−0.32 kcal/mol', '+0.52 kcal/mol', '−0.09 kcal/mol', '−0.23 kcal/mol']}
+  answer={2}
+  explanation="기준값이 CP 보정 값이므로 B3LYP도 CP 값을 써서 −4.50 − (−4.41) = −0.09입니다. −0.32는 보정 전 값을 섞은 것이고, +0.52는 구조가 다른 S22 기준값과 비교한 것입니다."
+/>

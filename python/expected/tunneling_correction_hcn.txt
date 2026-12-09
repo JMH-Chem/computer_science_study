@@ -1,0 +1,23 @@
+HCN -> HNC, RHF/6-31G(d), charge 0, singlet, PySCF 2.15.1; structures meta.reactant, meta.ts, meta.product of public/data/hcn_isomerization.json
+[HCN] E = -92.87453891 Ha   max |gradient| = 9.2e-06 Ha/bohr
+[TS] E = -92.79141900 Ha   max |gradient| = 6.3e-05 Ha/bohr
+[HNC] E = -92.85446846 Ha   max |gradient| = 3.6e-06 Ha/bohr
+electronic: forward barrier 52.1585, reverse barrier 39.5641, reaction energy 12.5944 kcal/mol
+
+=== isotopologue H: mass of H = 1.00800 amu
+  HCN    frequencies / cm-1: 887.6  887.6  2436.4  3677.2   ZPE 11.2776 kcal/mol
+  TS     frequencies / cm-1: 1227.0i  2238.3  2858.7   ZPE 7.2865 kcal/mol
+  HNC    frequencies / cm-1: 532.9  532.9  2308.5  4090.9   ZPE 10.6720 kcal/mol
+  imaginary frequency 1227.0i cm-1
+  ZPE-corrected barriers: forward dE0 = 48.1674, reverse dE0 = 36.1786 kcal/mol
+  T = 298.15 K: k_TST = 1.7765e-22 s^-1   (q_TS/q_reactant = 5.7982)
+
+=== isotopologue D: mass of D = 2.01410 amu
+  DCN    frequencies / cm-1: 708.6  708.6  2185.6  2953.4   ZPE 9.3724 kcal/mol
+  TS(D)  frequencies / cm-1: 929.9i  2073.5  2241.3   ZPE 6.1683 kcal/mol
+  DNC    frequencies / cm-1: 419.0  419.0  2194.7  3100.2   ZPE 8.7674 kcal/mol
+  imaginary frequency 929.9i cm-1
+  ZPE-corrected barriers: forward dE0 = 48.9545, reverse dE0 = 36.9650 kcal/mol
+  T = 298.15 K: k_TST = 5.4280e-23 s^-1   (q_TS/q_reactant = 6.6875)
+
+TST isotope effect k_TST(H)/k_TST(D) at 298.15 K = 3.273

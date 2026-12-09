@@ -1,0 +1,17 @@
+PySCF 2.15.1, libxc 7.1.2; H2O at public/data/xyz/h2o.xyz, charge 0, singlet
+[B3LYP/6-31G(d)] reference: xc='b3lyp', spherical d, grids.level=3, conv_tol=1e-10, no density fitting
+  dGap = change of Gap = E(linear, O-H 0.958 A) - E(bent input geometry), kcal/mol
+  setting changed                     nbf          E / Ha   dE / uHa       Gap     dGap
+  (reference)                          18    -76.40681686       0.00  35.61517  0.00000
+  cart=True (6 Cartesian d)            19    -76.40873904   -1922.17  36.01633  0.40116
+  xc='b3lypg'                          18    -76.40681686       0.00  35.61517  0.00000
+  xc='b3lyp5' (VWN5 form)              18    -76.36967767   37139.19  35.61962  0.00445
+  grids.level=1                        18    -76.40680108      15.78  35.59375 -0.02142
+  grids.level=5                        18    -76.40681694      -0.08  35.61522  0.00005
+  conv_tol=1e-5                        18    -76.40681683       0.03  35.61520  0.00003
+  density_fit() (auxiliary basis)      18    -76.40683651     -19.65  35.61544  0.00027
+[MP2/6-31G(d)] RHF reference, conv_tol=1e-10
+  E(RHF)                       = -76.00909978 Ha
+  E_corr all electrons (default) = -0.18624733 Ha
+  E_corr frozen O 1s (frozen=1)  = -0.18462803 Ha
+  difference                     = 1.619 mHa

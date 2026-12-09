@@ -1,0 +1,197 @@
+---
+title: 물 모형
+titleEn: Water models
+aliases: [물 힘장, 물 분자 모형, SPC, SPC/E, TIP3P, TIP4P, TIP5P, 3점 모형, 4점 모형, 5점 모형, water force field, rigid water model]
+level: 2
+tracks: [simulation]
+summary: 점전하 배치와 강체성 여부로 구분되는 물 분자 힘장 모형과 그 선택.
+prerequisites: [force-fields]
+related: [noncovalent-interaction, periodic-boundary-condition]
+applications: [molecular-dynamics, protein-md-simulation]
+contrasts: [solvation-models, polarizable-force-field]
+estimatedMinutes: 40
+references:
+  - text: "Jorgensen, Chandrasekhar, Madura, Impey & Klein, Journal of Chemical Physics 79, 926 (1983) (TIP3P와 TIP4P 모형의 구성과 매개변수)"
+  - text: "Berendsen, Postma, van Gunsteren & Hermans, in Intermolecular Forces (Pullman 편), Reidel, 1981, 331쪽 (SPC 모형)"
+  - text: "Berendsen, Grigera & Straatsma, Journal of Physical Chemistry 91, 6269 (1987) (SPC/E 모형과 자기 분극 보정)"
+  - text: "Mahoney & Jorgensen, Journal of Chemical Physics 112, 8910 (2000) (TIP5P 모형)"
+  - text: "Vega & Abascal, Physical Chemistry Chemical Physics 13, 19663 (2011) (강체 비분극 물 모형들의 성질 비교 개관)"
+  - text: "Clough, Beers, Klein & Rothman, Journal of Chemical Physics 59, 2254 (1973) (기체상 물 분자의 쌍극자 모멘트)"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import waterExpected from '../../../python/expected/water_model_sites.txt?raw';
+
+export const waterCode = `import numpy as np
+
+# 각 모형은 (O–H 거리 Å, H–O–H 각 °, q_H, 음전하 자리의 (전하, 산소에서 이등분선 방향 위치 Å) 목록, LJ σ Å, LJ ε kcal/mol).
+# 값은 원 논문의 매개변수입니다(SPC: Berendsen 1981, SPC/E: Berendsen 1987, TIP3P·TIP4P: Jorgensen 1983, TIP5P: Mahoney & Jorgensen 2000).
+# 음전하 자리의 위치는 H 쪽이 +z 입니다. TIP5P 의 두 자리는 분자 평면에 수직인 평면에서 ±y 로 벌어져 있어
+# z 성분만 쌍극자에 기여합니다.
+models = {
+    "SPC":   (1.0,    109.47, 0.41,   [(-0.82, 0.0)],  3.166,   0.1553),
+    "SPC/E": (1.0,    109.47, 0.4238, [(-0.8476, 0.0)], 3.166,  0.1553),
+    "TIP3P": (0.9572, 104.52, 0.417,  [(-0.834, 0.0)], 3.15061, 0.1521),
+    "TIP4P": (0.9572, 104.52, 0.52,   [(-1.04, 0.15)], 3.15365, 0.1550),
+    "TIP5P": (0.9572, 104.52, 0.241,  [(-0.241, -0.70 * np.cos(np.radians(109.47 / 2)))] * 2, 3.12, 0.16),
+}
+# 1 e·Å = 4.8032 D (D = 10⁻²¹/c C·m 로 정의)
+e, c = 1.602176634e-19, 299792458.0
+EA_TO_DEBYE = e * 1e-10 / (1e-21 / c)
+
+print("모형    전하 자리  전체 전하  쌍극자(D)   O 의 LJ 최소 거리 2^(1/6)σ (Å)  분자 쌍당 쿨롱 항 수")
+for name, (r, ang, qH, neg, sigma, eps) in models.items():
+    zH = r * np.cos(np.radians(ang) / 2)                    # H 의 이등분선 방향 성분
+    q_total = 2 * qH + sum(q for q, _ in neg)
+    mu_z = 2 * qH * zH + sum(q * z for q, z in neg)
+    n_charge = 2 + len(neg)
+    print(f"{name:6s}  {n_charge:5d}   {q_total:10.4f}  {mu_z * EA_TO_DEBYE:8.3f}  {2 ** (1 / 6) * sigma:18.4f}  {n_charge**2:18d}")
+
+print()
+print("강체 물 분자 N 개의 자유도 (3 원자 × 3 = 9 에서 거리 제약 3개를 뺌)")
+for N in [1, 1000]:
+    print(f"  N = {N:4d}: 유연 {9 * N}, 강체 {6 * N}")
+
+# 바꿔 보기
+#   TIP4P 의 거리 0.15 → 0.0   → 쌍극자는 어떻게 되나요? (3점 모형과 같은 배치가 됩니다)
+#   TIP3P 의 qH 를 0.417 → 0.5 → 전체 전하는 얼마가 되나요? 중성이 되려면 q_O 를 얼마로 해야 하나요?
+`;
+
+## 왜 중요한가
+
+물 모형(water model)은 물 분자 하나를 몇 개의 상호작용 자리(점전하와 레너드–존스 중심)로 단순화한 [[force-fields|힘장]]입니다. 용액, 단백질, 막 시뮬레이션에서는 원자의 대부분이 물이어서 물 모형이 계산 비용과 결과의 상당 부분을 정합니다. 물은 [[noncovalent-interaction|수소 결합]]을 하는 극성 액체이므로 고전 모형이 이것을 어떻게 흉내 내는지가 [[molecular-dynamics|분자동역학]]의 신뢰도를 좌우합니다.
+
+## 직관으로 이해하기
+
+물 분자는 산소 쪽이 음이고 수소 두 개 쪽이 양인 작은 자석 같은 막대입니다. 이웃한 막대가 서로 끌어당겨 맞물리는 것이 수소 결합과 액체 물의 구조입니다. 물 모형은 이 전하 분포를 점전하 몇 개로 어디에 놓을지 정하는 규칙입니다. 비유가 틀리는 곳도 있습니다. 막대 자석의 세기는 고정이지만 실제 물 분자의 전하 분포는 이웃에 따라 달라집니다.
+
+- **3점 모형**은 전하를 원자 세 개의 자리(O, H, H)에 놓습니다. 계산이 싸고 널리 쓰입니다.
+- **4점 모형**은 음전하를 산소가 아닌 두 O–H 결합의 이등분선 위 가상 자리(M)에 놓습니다. 산소의 레너드–존스 중심은 그대로 산소에 있습니다.
+- **5점 모형**은 음전하를 산소 비공유 전자쌍이 있을 법한 두 자리에 놓습니다.
+- **어느 모형이든 구조는 고정(강체)이고 전하는 고정입니다.** 결합이 늘어나지도, 전하가 이웃에 반응하지도 않습니다.
+- **매개변수는 몇 가지 실험 성질에 맞춘 것입니다.** 맞춘 성질이 좋다고 다른 성질도 좋다는 보장은 없습니다.
+
+## 수식으로 보기
+
+두 물 분자 $i$, $j$ 사이의 상호작용([[potential-energy-surface|퍼텐셜 에너지 곡면]]의 쌍 항)은 전하 자리 쌍의 쿨롱 항과 산소 사이의 레너드–존스 항입니다. 분자 안의 구조는 고정이어서 결합·각도 항이 없습니다.
+
+$$
+U_{ij}=\sum_{a\in i}\sum_{b\in j}\frac{k_e\,q_a q_b}{r_{ab}}
++4\varepsilon\left[\left(\frac{\sigma}{r_{\mathrm{OO}}}\right)^{12}-\left(\frac{\sigma}{r_{\mathrm{OO}}}\right)^{6}\right]
+$$
+
+$k_e=332.0637$ kcal·Å/(mol·e²)입니다{/* src: tests/forcefield.test.ts (COULOMB_CONSTANT = 332.0637) */}. 아래 표는 이 본문이 다루는 다섯 모형의 구성입니다. 레너드–존스 항은 원 논문의 모형에서 산소에만 있습니다.
+
+| 모형 | 점 수 | O–H (Å) | H–O–H | 음전하 자리 | $q_\mathrm{H}$ (e) | $\sigma$ (Å) | $\varepsilon$ (kcal/mol) |
+|---|---|---|---|---|---|---|---|
+| SPC | 3 | 1.0 | 109.47° | O: −0.82 | +0.41 | 3.166 | 0.1553 |
+| SPC/E | 3 | 1.0 | 109.47° | O: −0.8476 | +0.4238 | 3.166 | 0.1553 |
+| TIP3P | 3 | 0.9572 | 104.52° | O: −0.834 | +0.417 | 3.15061 | 0.1521 |
+| TIP4P | 4 | 0.9572 | 104.52° | M: −1.04 (O에서 0.15 Å) | +0.52 | 3.15365 | 0.1550 |
+| TIP5P | 5 | 0.9572 | 104.52° | L 두 개: −0.241 (O에서 0.70 Å, L–O–L 109.47°) | +0.241 | 3.12 | 0.16 |
+
+{/* src: 원 논문 — SPC: Berendsen et al. 1981 (ε = 0.650 kJ/mol = 0.1553 kcal/mol), SPC/E: Berendsen et al. 1987, TIP3P·TIP4P: Jorgensen et al. 1983, TIP5P: Mahoney & Jorgensen 2000 */}
+
+표에서 읽히는 것이 몇 가지 있습니다. 전체 전하는 모형마다 0입니다. SPC와 SPC/E는 같은 기하이고 SPC/E의 전하가 조금 더 큽니다. TIP 계열은 같은 기하(0.9572 Å, 104.52°)를 쓰고, 전하를 놓는 자리와 점 수만 다릅니다. 이 값들은 이름이 같아도 프로그램과 힘장에 따라 변형이 있을 수 있습니다. 예를 들어 어떤 힘장은 TIP3P에서 수소에도 레너드–존스 중심을 둡니다.
+
+<Deeper level={2} title="점전하 배치에서 쌍극자 모멘트 계산하기">
+
+1. 분자 평면 안에서 이등분선을 $z$축으로 잡고 산소를 원점에 둡니다. 수소 두 개는 $z=r_\mathrm{OH}\cos(\theta/2)$ 높이에 있고, 쌍극자는 $z$ 성분만 남습니다.
+2. 점전하 모형의 쌍극자는 $\mu_z=\sum_a q_a z_a$입니다. 3점 모형이면 산소는 원점이라 $\mu_z=2q_\mathrm{H}\,r_\mathrm{OH}\cos(\theta/2)$입니다.
+3. TIP3P에 값을 넣으면 $2\times0.417\times0.9572\times\cos(52.26^\circ)=0.4887$ e·Å입니다. 1 e·Å = 4.8032 D를 곱하면 2.347 D입니다{/* src: 유도 — 위 식에 TIP3P 매개변수 대입, 환산 계수는 python/expected/water_model_sites.txt 의 코드(e, c 상수)로 계산 */}.
+4. TIP4P는 $2\times0.52\times0.9572\times0.612=0.6094$ e·Å에 M 자리의 $-1.04\times0.15=-0.156$ e·Å를 더해 0.4534 e·Å, 곧 2.177 D입니다{/* src: python/expected/water_model_sites.txt */}.
+
+</Deeper>
+
+### 무엇에 맞췄고, 무엇을 못 맞추는가
+
+SPC, TIP3P, TIP4P의 매개변수는 상온·상압의 액체 물의 밀도와 증발 엔탈피 같은 몇 가지 성질에 맞추어 정해졌습니다{/* src: 원 논문 — Jorgensen et al. 1983, Berendsen et al. 1981 (매개변수 결정에 쓴 성질) */}. SPC/E는 SPC의 전하를 키우고, 액체에서 분자가 분극되는 데 드는 에너지를 보정 항으로 반영해 밀도와 확산을 개선했습니다{/* src: 원 논문 — Berendsen et al. 1987 (자기 분극 보정) */}. TIP5P는 비공유 전자쌍 자리를 두어 밀도의 온도 의존성까지 맞추려 했고, TIP4P/2005 같은 재조정 모형도 있습니다{/* src: 원 논문 — Mahoney & Jorgensen 2000; Abascal & Vega, Journal of Chemical Physics 123, 234505 (2005) */}. 이렇게 한 성질에 맞추면 다른 성질이 어긋나는 일이 있어서 확산 계수, 유전 상수, 녹는점, 표면 장력의 재현 정도가 모형마다 다릅니다. 모형들을 성질별로 비교한 정리는 개관 논문에 있습니다{/* src: 교재 — Vega & Abascal 2011 (강체 비분극 모형의 성질 비교) */}.
+
+## 직접 해 보기
+
+TIP3P의 쌍극자를 손으로 구해 보세요. 수소는 산소에서 0.9572 Å 떨어져 있고, 이등분선과 이루는 각이 52.26°($=104.52^\circ/2$)이며, 이 각의 코사인은 0.612입니다. 두 수소의 전하가 각각 +0.417이므로 $z$ 성분은 $2\times0.417\times0.9572\times0.612$ e·Å입니다. 여기에 4.8032 D/(e·Å)를 곱해 보세요. 다음으로 TIP4P도 같은 방법으로 계산해 보세요. 수소 전하가 0.52, M 전하가 −1.04이고 M은 산소에서 수소 쪽으로 0.15 Å 떨어져 있습니다. 두 값을 아래 코드의 출력과 비교합니다.
+
+## 코드로 확인하기
+
+코드는 다섯 모형의 전하 자리와 기하에서 전체 전하와 쌍극자, 산소의 레너드–존스 최소 위치를 계산하고, 쌍당 쿨롱 항의 수를 셉니다. 출력에서 쌍극자는 SPC 2.274 D, SPC/E 2.351 D, TIP3P 2.347 D, TIP4P 2.177 D, TIP5P 2.292 D입니다{/* src: python/expected/water_model_sites.txt */}. 기체상 물 분자의 쌍극자는 실험에서 1.85 D이므로 다섯 모형 모두 그보다 큽니다{/* src: Clough et al. 1973 (기체상 H2O의 쌍극자 모멘트, 1.85 D) */}. 고정 전하 모형은 액체 속에서 이웃이 분자를 분극시킨 평균 효과를 미리 전하에 넣어 둔 셈이기 때문입니다. 쿨롱 항은 TIP4P가 TIP3P와 같은 9개이고(전하 자리가 M, H, H 셋), TIP5P는 16개입니다{/* src: python/expected/water_model_sites.txt */}. 주석대로 TIP4P의 M 위치를 바꿔 쌍극자가 어떻게 변하는지 확인하세요. 값 하나의 끝자리는 실행 환경에 따라 다를 수 있습니다.
+
+<PyRunner client:visible code={waterCode} expected={waterExpected} title="물 모형 다섯 가지의 전하 자리, 쌍극자, 쿨롱 항 수" />
+
+## 계산화학 실무에서는
+
+물 모형은 단백질, 핵산, 이온, 소분자를 물에 녹인 [[periodic-boundary-condition|주기 경계 조건]]의 상자를 채우는 용매로 쓰입니다. 단백질 힘장은 특정 물 모형과 함께 맞추어졌으므로 힘장 설명서가 권하는 모형을 같이 쓰는 것이 원칙이고, 다른 모형을 섞으면 [[force-field-parameterization|매개변수화]]의 가정이 깨집니다{/* src: 교재 일반 결과 — Leach (힘장과 물 모형을 짝지어 쓰는 관행) */}. 분자 하나당 전하 자리가 많을수록 쿨롱 항이 늘어 비용이 커지므로 3점 모형이 기본이 되는 경우가 많습니다. 강체 모형은 O–H 신축을 없애 [[molecular-dynamics|MD]]의 시간 간격을 크게 잡게 해 주지만, 구조를 고정하는 제약 알고리즘이 필요합니다. 전하 사이의 힘이 멀리까지 미치므로 단순한 절단 대신 [[long-range-electrostatics|장거리 정전기]] 방법을 씁니다. 물의 평균 효과만 필요하면 [[solvation-models|암시적 용매 모형]]으로 충분할 수 있고, 수소 결합 같은 특이적 상호작용이 중요할 때 명시적 물 모형을 씁니다.
+
+다음과 같은 경우에는 조심해야 합니다.
+
+- **분극이 중요한 환경**: 전하가 고정이어서 이온 근처, 계면, 단백질의 소수성 틈처럼 환경이 크게 다르면 물 분자의 쌍극자 변화를 담지 못합니다. 이럴 때는 [[polarizable-force-field|분극 힘장]]이 대안입니다.
+- **결합이 필요한 현상**: 강체여서 O–H 진동수 스펙트럼, 양성자 이동, 물의 자기 이온화를 기술하지 못합니다. 이런 현상에는 전자 구조를 쓰는 방법이 필요합니다.
+- **맞춘 조건 밖**: 상온·상압의 액체에 맞춘 모형이므로 얼음, 고압, 기체, 계면에서는 정확도가 모형마다 크게 다릅니다.
+- **핵 양자 효과**: 수소가 가벼워 영점 에너지와 터널링이 있지만 고전 입자로 다루므로 빠집니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="점의 수가 많은 모형이 더 정확하다">
+점을 늘리면 전하 분포를 더 자유롭게 표현할 수 있을 뿐, 어떤 성질을 재현하는지는 매개변수를 무엇에 맞췄느냐가 정합니다. 비용은 점 수에 따라 늘고, 성질별 재현 정도는 모형마다 다릅니다. 필요한 성질에 대해 비교한 결과를 보고 고릅니다.
+</Callout>
+
+<Callout type="misconception" title="모형의 쌍극자 모멘트는 실제 물 분자의 값을 재현한 것이다">
+출력의 모형 쌍극자 2.18–2.35 D는 기체상 실험값 1.85 D보다 큽니다. 모형 전하는 액체 속에서 이웃이 분자를 분극시킨 평균 효과까지 담은 유효 값이고, 그래서 기체상 이합체나 단일 분자의 성질을 이 모형으로 구하면 어긋납니다.
+</Callout>
+
+<Callout type="misconception" title="TIP3P라는 이름만 같으면 어떤 프로그램에서나 같은 모형이다">
+같은 이름이어도 수소의 레너드–존스 중심, 절단 방식, 제약 방법 등이 힘장과 프로그램에 따라 다를 수 있습니다. 결과를 비교하거나 재현하려면 모형 이름만이 아니라 힘장 이름과 버전, 제약과 절단 설정을 함께 기록합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="TIP4P에서 M 자리의 전하가 −1.04 e이고 분자 전체가 중성이면 수소 한 개의 전하는?"
+  options={['+1.04 e', '+0.417 e', '+0.241 e', '+0.52 e']}
+  answer={3}
+  explanation="전체 전하가 0이므로 2q(H) + (−1.04) = 0, q(H) = +0.52 e입니다. 0.417은 TIP3P, 0.241은 TIP5P의 수소 전하이고, 1.04는 두 수소의 합입니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력에서 TIP3P의 쌍극자는 2.347 D이고 기체상 실험값은 1.85 D입니다. 모형의 값이 더 큰 이유는?"
+  options={[
+    '쌍극자는 계산 단위를 잘못 바꾸었기 때문',
+    '액체 안에서 이웃이 분자를 분극시킨 평균 효과를 고정 전하에 미리 넣어 두었기 때문',
+    '모형이 산소의 레너드–존스 항을 빠뜨렸기 때문',
+    '모형이 기체 분자보다 O–H 거리를 짧게 잡았기 때문'
+  ]}
+  answer={1}
+  explanation="고정 전하 모형은 액체 상태의 평균 환경에 맞춘 유효 값이어서 단일 분자의 기체상 쌍극자보다 큽니다. O–H 거리를 짧게 잡으면 쌍극자는 오히려 줄어듭니다. 레너드–존스 항은 쌍극자와 무관합니다."
+/>
+
+<Quiz
+  client:visible
+  question="출력에서 쌍당 쿨롱 항은 TIP3P와 TIP4P가 9개, TIP5P가 16개입니다. 이유는?"
+  options={[
+    '전하 자리가 각각 3개, 3개, 4개이고 쌍당 항은 자리 수의 제곱이기 때문',
+    'TIP5P만 레너드–존스 항을 산소 두 곳에 두기 때문',
+    'TIP4P의 M 자리는 쿨롱 상호작용에 참여하지 않기 때문',
+    'TIP5P는 분자 하나당 원자가 5개이기 때문'
+  ]}
+  answer={0}
+  explanation="분자 쌍의 쿨롱 항은 한 분자의 전하 자리 수와 다른 분자의 전하 자리 수의 곱입니다. TIP3P는 O, H, H, TIP4P는 M, H, H로 3개, TIP5P는 L, L, H, H로 4개이므로 9, 9, 16입니다. 물 분자의 원자는 어느 모형이든 3개이고, TIP4P의 M은 전하를 가진 자리입니다."
+/>
+
+<Quiz
+  client:visible
+  question="고정 전하의 강체 3점 모형을 쓴 MD에서 결과를 가장 의심해야 하는 경우는?"
+  options={[
+    '상온·상압의 순수한 액체 물의 밀도를 구할 때',
+    '단백질 힘장이 권하는 물 모형으로 단백질을 용매화할 때',
+    '물 분자의 쌍극자가 이웃에 따라 크게 달라지는 이온 근처나 계면의 성질을 구할 때',
+    '물 모형을 바꾸어 같은 계산을 여러 번 비교할 때'
+  ]}
+  answer={2}
+  explanation="고정 전하는 환경에 따른 쌍극자 변화를 담지 못해 이온 근처나 계면처럼 환경이 크게 다른 곳에서 오차가 커질 수 있습니다. 첫째와 둘째는 모형이 맞춰진 조건이고, 넷째는 모형 의존성을 확인하는 좋은 습관입니다."
+/>

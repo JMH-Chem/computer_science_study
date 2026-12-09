@@ -1,0 +1,234 @@
+---
+title: 회귀와 분류 기초
+titleEn: Fundamentals of regression and classification
+aliases: [회귀, 분류, 선형 회귀, 최소 제곱법, 정규 방정식, 릿지 회귀, 과적합, 정규화, 정밀도, 재현율, 지도 학습, regression, classification, linear regression, least squares, normal equation, ridge regression, overfitting, regularization, precision, recall, supervised learning]
+level: 2
+tracks: [data-ml]
+summary: 손실 함수 최소화로 연속값과 범주를 예측하는 지도 학습의 기초.
+prerequisites: [probability-and-statistics, numerical-optimization]
+related: [molecular-fingerprint, benchmarking]
+applications: [quantitative-structure-activity-relationship]
+contrasts: []
+estimatedMinutes: 40
+references:
+  - text: "Bishop, Pattern Recognition and Machine Learning, 1장 (다항식 곡선 맞춤과 과적합, 정규화)"
+  - text: "Hastie, Tibshirani & Friedman, The Elements of Statistical Learning, 3장 (선형 회귀, 최소 제곱, 릿지 회귀)"
+  - text: "이 사이트의 계산 출력: python/expected/regression_and_classification_overfit.txt, python/expected/regression_and_classification_metrics.txt (합성 데이터), python/expected/spin_state_energetics_fe_aqua.txt (직선 맞춤의 예)"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import overfitExpected from '../../../python/expected/regression_and_classification_overfit.txt?raw';
+import metricsExpected from '../../../python/expected/regression_and_classification_metrics.txt?raw';
+
+export const overfitCode = `import numpy as np
+
+# 합성 데이터(실제 측정값이 아님): 참 함수 f(x)에 표준 편차 0.1의 잡음을 더합니다.
+rng = np.random.default_rng(0)
+f = lambda x: np.exp(-2 * x) + 0.5 * x          # 참 함수 (모형은 이것을 모릅니다)
+x_train = np.sort(rng.uniform(-1, 1, 12))        # 훈련 자료 12개
+y_train = f(x_train) + rng.normal(0, 0.1, 12)
+x_test = np.linspace(-1, 1, 101)                 # 시험 자료: 맞춤에 쓰지 않은 점
+y_test = f(x_test) + rng.normal(0, 0.1, 101)
+
+def design(x, degree):
+    """열이 1, x, x², ..., x^degree 인 설계 행렬."""
+    return np.vander(x, degree + 1, increasing=True)
+
+def fit(x, y, degree, lam=0.0):
+    """릿지 최소 제곱: ||Xw - y||² + lam·||w||² 최소화.
+    정규 방정식 (XᵀX + lam·I) w = Xᵀy 와 같은 해를, 행을 덧붙인 최소 제곱으로 안정하게 구합니다."""
+    X = design(x, degree)
+    A = np.vstack([X, np.sqrt(lam) * np.eye(degree + 1)])
+    b = np.concatenate([y, np.zeros(degree + 1)])
+    return np.linalg.lstsq(A, b, rcond=None)[0]
+
+rmse = lambda x, y, w: np.sqrt(np.mean((design(x, len(w) - 1) @ w - y) ** 2))
+
+print("차수   훈련 RMSE   시험 RMSE   max|w|")
+for degree in [1, 2, 3, 5, 8, 11]:
+    w = fit(x_train, y_train, degree)
+    print(f"{degree:4d}   {rmse(x_train, y_train, w):9.4f}   {rmse(x_test, y_test, w):9.4f}   {np.abs(w).max():8.1f}")
+
+print()
+print("차수 11에 릿지 정규화: lam   훈련 RMSE   시험 RMSE   max|w|")
+for lam in [1e-6, 1e-3, 1e-1, 10.0]:
+    w = fit(x_train, y_train, 11, lam)
+    print(f"{lam:28.0e}   {rmse(x_train, y_train, w):9.4f}   {rmse(x_test, y_test, w):9.4f}   {np.abs(w).max():8.2f}")
+
+# 바꿔 보기
+#   훈련 자료를 12개에서 100개로 늘리면(uniform(..., 100), normal(..., 100)) 차수 11의 시험 오차는?
+#   잡음 표준 편차를 0.1에서 0.01로 줄이면 과적합이 시작되는 차수가 바뀌나요?
+`;
+
+export const metricsCode = `import numpy as np
+
+# 합성 데이터(실제 분자 아님): 분자 1000개 중 50개(5 %)만 "활성"입니다.
+# 특성 x 하나(예: 계산한 결합 에너지 같은 서술자)가 활성 분자에서 평균적으로 큽니다.
+rng = np.random.default_rng(1)
+y = np.zeros(1000, dtype=int)
+y[:50] = 1                                       # 1 = 활성(양성), 0 = 비활성(음성)
+x = rng.normal(0.0, 1.0, 1000) + 2.0 * y         # 활성이면 평균 2, 비활성이면 평균 0
+
+def metrics(y_true, y_pred):
+    tp = np.sum((y_pred == 1) & (y_true == 1))   # 참 양성
+    fp = np.sum((y_pred == 1) & (y_true == 0))   # 거짓 양성
+    fn = np.sum((y_pred == 0) & (y_true == 1))   # 거짓 음성
+    tn = np.sum((y_pred == 0) & (y_true == 0))   # 참 음성
+    acc = (tp + tn) / len(y_true)
+    prec = tp / (tp + fp) if tp + fp > 0 else float("nan")
+    rec = tp / (tp + fn)
+    return tp, fp, fn, tn, acc, prec, rec
+
+print("  TP   FP   FN    TN   정확도  정밀도  재현율   분류기")
+rows = [("모두 비활성이라 예측", np.zeros(1000, dtype=int))]
+for t in [0.5, 1.0, 1.5, 2.0, 2.5]:
+    rows.append((f"x > {t} 이면 활성", (x > t).astype(int)))
+for name, pred in rows:
+    tp, fp, fn, tn, acc, prec, rec = metrics(y, pred)
+    print(f"{tp:4d} {fp:4d} {fn:4d} {tn:5d}   {acc:6.3f}  {prec:6.3f}  {rec:6.3f}   {name}")
+
+# 바꿔 보기
+#   y[:500] = 1 로 바꿔 활성과 비활성을 반반으로 만들면 "모두 비활성" 분류기의 정확도는?
+#   2.0 * y 를 4.0 * y 로 바꿔 두 무리를 더 떨어뜨리면 정밀도와 재현율이 함께 올라가나요?
+`;
+
+## 왜 중요한가
+
+회귀(regression)는 입력에서 연속값(에너지, 용해도, 결합 길이)을, 분류(classification)는 범주(활성/비활성, 바닥 상태의 스핀)를 예측하는 규칙을 자료에서 배우는 일입니다. 둘 다 정답이 붙은 자료로 손실 함수를 최소화하는 지도 학습(supervised learning)이고, 그 최소화는 [[numerical-optimization|수치 최적화]] 문제입니다. 계산값을 직선으로 맞추는 일부터 머신러닝 퍼텐셜까지 같은 뼈대를 쓰고, 그 결과를 믿을 수 있는지는 [[probability-and-statistics|통계]]로 판단합니다.
+
+## 직관으로 이해하기
+
+점 몇 개가 찍힌 그래프에 자를 대고 선을 긋는다고 해 보세요. 점에서 선까지의 세로 거리를 모두 줄이도록 선을 놓는 것이 회귀입니다. 자 대신 휘는 철사를 쓰면 점을 더 잘 지나갈 수 있습니다. 철사가 너무 잘 휘면 점마다 섞인 측정 잡음까지 따라가느라 점 사이에서 크게 출렁입니다. 그러면 새로운 점을 예측할 때 오히려 틀립니다. 이것이 과적합(overfitting)입니다. 비유가 틀리는 곳은 차원입니다. 실제 화학 자료의 입력은 숫자 하나가 아니라 분자를 나타내는 수십에서 수천 개의 특성입니다.
+
+- **훈련 오차만 보면 안 됩니다.** 맞춤에 쓰지 않은 시험 자료(test set)의 오차가 모형의 실력입니다.
+- **복잡한 모형일수록 훈련 오차는 줄지만 시험 오차는 다시 늘 수 있습니다.** 정규화(regularization)는 계수가 커지는 것에 벌점을 주어 철사를 덜 휘게 합니다.
+- **분류는 맞힌 비율 하나로 평가하기 어렵습니다.** 드문 범주를 찾는 문제에서는 무엇을 놓쳤는지와 무엇을 잘못 골랐는지를 따로 셉니다.
+
+## 수식으로 보기
+
+### 선형 회귀와 최소 제곱
+
+자료 $n$개의 입력을 행으로 쌓은 설계 행렬 $\mathbf X$($n\times p$)와 목표값 $\mathbf y$가 있을 때, 선형 모형 $\hat{\mathbf y} = \mathbf X\mathbf w$의 계수 $\mathbf w$를 제곱 오차의 합이 최소가 되게 고릅니다.
+
+$$
+L(\mathbf w) = \lVert \mathbf X\mathbf w - \mathbf y\rVert^2,
+\qquad
+\mathbf X^{\mathsf T}\mathbf X\,\mathbf w = \mathbf X^{\mathsf T}\mathbf y
+$$
+
+두 번째 식이 정규 방정식(normal equation)입니다. "선형"은 계수에 대해 선형이라는 뜻이라, 다항식 맞춤도 $\mathbf X$의 열을 $1, x, x^2, \ldots$로 두면 선형 회귀입니다. 실제 계산 예로, [[spin-state-energetics]]에서 [Fe(H₂O)₆]²⁺의 고스핀–저스핀 에너지 차를 HF 교환 비율 $a_x$에 대해 직선으로 맞춘 결과는 절편 33.93 kcal/mol, 기울기 45.33 kcal/mol, 최대 잔차 0.58 kcal/mol입니다{/* src: python/expected/spin_state_energetics_fe_aqua.txt (linear fit) */}.
+
+릿지 회귀(ridge regression)는 계수의 크기에 벌점 $\lambda\lVert\mathbf w\rVert^2$을 더합니다($\lambda \ge 0$).
+
+$$
+\bigl(\mathbf X^{\mathsf T}\mathbf X + \lambda\mathbf I\bigr)\,\mathbf w = \mathbf X^{\mathsf T}\mathbf y
+$$
+
+$\lambda$가 크면 계수가 0 쪽으로 줄어 모형이 단순해지고, 너무 크면 자료를 따라가지 못합니다.
+
+<Deeper level={2} title="정규 방정식 유도와 수치적으로 푸는 법">
+
+1. $L(\mathbf w) = (\mathbf X\mathbf w - \mathbf y)^{\mathsf T}(\mathbf X\mathbf w - \mathbf y)$를 전개하면 $\mathbf w^{\mathsf T}\mathbf X^{\mathsf T}\mathbf X\mathbf w - 2\mathbf y^{\mathsf T}\mathbf X\mathbf w + \mathbf y^{\mathsf T}\mathbf y$입니다.
+2. [[multivariable-calculus|기울기]]는 $\nabla L = 2\mathbf X^{\mathsf T}\mathbf X\mathbf w - 2\mathbf X^{\mathsf T}\mathbf y$입니다. 이것을 0으로 두면 정규 방정식이 나옵니다.
+3. 헤시안 $2\mathbf X^{\mathsf T}\mathbf X$는 양의 준정부호 [[vector-and-matrix|행렬]]이라 $L$은 볼록 함수이고, 정류점은 최소점입니다. $\mathbf X$의 열이 선형 독립이면 해가 하나입니다.
+4. 릿지 항 $\lambda\mathbf w^{\mathsf T}\mathbf w$의 기울기 $2\lambda\mathbf w$를 더하면 $(\mathbf X^{\mathsf T}\mathbf X + \lambda\mathbf I)\mathbf w = \mathbf X^{\mathsf T}\mathbf y$입니다. $\lambda > 0$이면 행렬이 양의 정부호라 언제나 풀립니다.
+5. $\mathbf X^{\mathsf T}\mathbf X$를 직접 만들면 조건수가 $\mathbf X$의 제곱이 되어 반올림 오차가 커집니다. 실습 코드처럼 QR이나 특잇값 분해를 쓰는 최소 제곱 함수(`np.linalg.lstsq`)로 풉니다. 릿지는 $\mathbf X$ 아래에 $\sqrt\lambda\,\mathbf I$를, $\mathbf y$ 아래에 0을 덧붙인 최소 제곱과 같습니다.
+
+</Deeper>
+
+### 분류와 지표
+
+이진 분류에서 로지스틱 회귀(logistic regression)는 $p = 1/(1+e^{-\mathbf w^{\mathsf T}\mathbf x})$를 양성일 확률로 보고, 교차 엔트로피 손실을 최소화해 $\mathbf w$를 정합니다. 닫힌 해가 없어 반복 최적화로 풉니다. 예측을 실제와 맞대어 참 양성(TP), 거짓 양성(FP), 거짓 음성(FN), 참 음성(TN)을 세면 지표는 다음과 같습니다.
+
+$$
+\mathrm{Accuracy} = \tfrac{TP+TN}{N},\qquad
+\mathrm{Precision} = \tfrac{TP}{TP+FP},\qquad
+\mathrm{Recall} = \tfrac{TP}{TP+FN}
+$$
+
+정확도(accuracy)는 전체 중 맞힌 비율, 정밀도(precision)는 "양성이라 고른 것 중 맞은 비율", 재현율(recall)은 "실제 양성 중 찾아낸 비율"입니다. 양성이 드문 불균형 자료에서는 정확도가 높아도 양성을 하나도 못 찾을 수 있습니다.
+
+## 직접 해 보기
+
+합성 데이터로 과적합을 봅니다. 참 함수에 잡음을 더한 훈련 점 12개에 차수가 다른 다항식을 맞추고, 맞춤에 쓰지 않은 시험 점 101개로 오차를 잽니다. **실행**을 누르고 차수 3과 5에서 시험 RMSE가 0.1342와 0.1282로 가장 작은 것을 확인하세요. 차수 11은 훈련 RMSE가 0.0000인데 시험 RMSE가 50.1852이고 계수가 26355.5까지 커집니다{/* src: python/expected/regression_and_classification_overfit.txt */}. 시험 자료에도 표준 편차 0.1의 잡음이 있어 시험 RMSE는 0.1 근처 아래로 내려가기 어렵습니다. 아래 표에서는 같은 차수 11에 릿지 벌점을 주었습니다. $\lambda$ = 10⁻³에서 시험 RMSE가 0.1809로 줄고, $\lambda$ = 10에서는 훈련과 시험 모두 0.9 이상으로 나빠집니다{/* src: python/expected/regression_and_classification_overfit.txt */}.
+
+<PyRunner client:visible code={overfitCode} expected={overfitExpected} title="다항식 맞춤의 과적합과 릿지 정규화" />
+
+## 코드로 확인하기
+
+이번에는 불균형 분류입니다. 합성 데이터의 분자 1000개 중 5 %만 활성이고, 특성 하나가 문턱값보다 크면 활성이라고 예측합니다. 모든 분자를 비활성이라 하면 정확도는 0.950이지만 재현율은 0.000입니다{/* src: python/expected/regression_and_classification_metrics.txt */}. 문턱값을 0.5로 낮추면 재현율 0.940, 정밀도 0.143이고, 2.5로 올리면 재현율 0.260, 정밀도 0.684입니다{/* src: python/expected/regression_and_classification_metrics.txt */}. 정확도가 가장 높은 문턱값 2.0(0.960)도 활성의 절반 가까이를 놓칩니다. 주석대로 활성과 비활성을 반반으로 바꿔 정확도가 어떻게 달라지는지 보세요.
+
+<PyRunner client:visible code={metricsCode} expected={metricsExpected} title="불균형 자료의 정확도·정밀도·재현율" />
+
+## 계산화학 실무에서는
+
+계산화학에서 회귀는 서술자로 성질을 예측하는 데 씁니다. [[molecular-fingerprint|분자 지문]]으로 활성을 예측하는 [[quantitative-structure-activity-relationship|QSAR]], 저렴한 방법의 계산값을 비싼 방법의 값에 맞추는 보정, 힘장 매개변수 맞춤이 그 예입니다. [[population-analysis|ESP 전하]]도 전하 합 제약이 붙은 최소 제곱 맞춤입니다. 분류는 가상 선별에서 활성 후보를 고르거나, 계산을 돌리기 전에 수렴 실패를 미리 가려내는 데 씁니다.
+
+- **훈련 자료로 평가함**: 훈련 오차는 낙관적입니다. 자료를 훈련용과 시험용으로 나누고, 시험 자료는 모형과 하이퍼매개변수($\lambda$, 차수)를 고르는 데 쓰지 않습니다. 고르는 데는 따로 떼어 둔 검증 자료나 교차 검증을 쓰며, 이는 [[model-validation]]에서 다룹니다.
+- **외삽**: 모형은 훈련 자료가 덮은 영역 밖에서 근거가 없습니다. 실습의 차수 11 다항식은 훈련 점 사이와 바깥에서 크게 출렁였습니다. 새 화학 골격에 쓸 때는 특히 조심합니다.
+- **자료 수보다 많은 특성**: 특성이 자료보다 많으면 정규 방정식의 해가 하나로 정해지지 않고 과적합이 쉽습니다. 정규화하거나 특성을 줄입니다.
+- **불균형 자료**: 정확도 대신 정밀도와 재현율을 함께 보고, 어느 쪽 실수가 더 비싼지에 따라 문턱값을 정합니다.
+- **자료 자체의 오차**: 계산값이나 실험값에 섞인 오차보다 모형의 오차를 더 줄일 수는 없습니다. 목표값의 잡음 크기를 먼저 압니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="훈련 자료의 오차가 0이면 가장 좋은 모형이다">
+실습에서 차수 11 다항식은 훈련 RMSE가 0.0000이었지만 시험 RMSE는 50.1852였습니다. 훈련 점의 잡음까지 그대로 외운 결과입니다. 모형의 실력은 맞춤에 쓰지 않은 자료로 잽니다.
+</Callout>
+
+<Callout type="misconception" title="정확도 95 %인 분류기는 쓸 만하다">
+양성이 5 %인 자료에서는 모두 음성이라고 답하는 분류기도 정확도 0.950을 얻습니다. 이 분류기의 재현율은 0이라 찾으려던 활성 분자를 하나도 찾지 못합니다. 불균형 자료에서는 정밀도와 재현율을 같이 봅니다.
+</Callout>
+
+<Callout type="misconception" title="정규화는 강할수록 안전하다">
+벌점이 너무 크면 모형이 자료를 따라가지 못하는 과소적합이 됩니다. 실습에서 $\lambda$ = 10이면 훈련 RMSE가 0.9425로 차수 1 직선의 0.9049보다도 컸습니다. 벌점의 세기는 검증 자료로 고릅니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="활성 분자 40개, 비활성 960개인 자료에서 분류기가 60개를 활성이라 예측했고 그중 30개가 실제 활성이었습니다. 정밀도와 재현율은?"
+  options={['정밀도 0.75, 재현율 0.50', '정밀도 0.50, 재현율 0.75', '정밀도 0.50, 재현율 0.50', '정밀도 0.96, 재현율 0.75']}
+  answer={1}
+  explanation="TP = 30, FP = 60 − 30 = 30, FN = 40 − 30 = 10입니다. 정밀도 = 30/60 = 0.50, 재현율 = 30/40 = 0.75입니다. 0.96은 정확도 (30 + 930)/1000이고, 정밀도 0.75·재현율 0.50은 두 지표의 분모를 뒤바꾼 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="선형 최소 제곱에서 손실 ‖Xw − y‖²를 최소화하는 w가 만족하는 식은?"
+  options={['Xw = 0', 'XᵀXw = Xᵀy', 'XXᵀw = y', 'w = Xᵀy']}
+  answer={1}
+  explanation="손실의 기울기 2XᵀXw − 2Xᵀy를 0으로 두면 정규 방정식 XᵀXw = Xᵀy입니다. w = Xᵀy는 X의 열이 정규 직교일 때만 같은 답이 됩니다."
+/>
+
+<Quiz
+  client:visible
+  question="과적합 실습에서 차수를 1에서 11로 올릴 때 나타난 경향으로 옳은 것은?"
+  options={[
+    '훈련 RMSE와 시험 RMSE가 함께 계속 줄었다',
+    '훈련 RMSE는 계속 줄었지만 시험 RMSE는 차수 5 근처에서 가장 작고 그 뒤 커졌다',
+    '시험 RMSE는 계속 줄었지만 훈련 RMSE는 커졌다',
+    '차수와 상관없이 두 오차가 같았다',
+  ]}
+  answer={1}
+  explanation="훈련 RMSE는 0.9049 → 0.2616 → 0.0612 → 0.0576 → 0.0396 → 0.0000으로 계속 줄었습니다. 시험 RMSE는 차수 5의 0.1282가 가장 작고 차수 8에서 0.3814, 11에서 50.1852로 커졌습니다."
+/>
+
+<Quiz
+  client:visible
+  question="릿지 회귀에서 λ를 0에서 조금씩 키우면 일반적으로 어떤 일이 일어나나요?"
+  options={[
+    '계수의 크기가 줄고 훈련 오차는 늘며, 시험 오차는 줄다가 너무 크면 다시 는다',
+    '계수가 커지고 훈련 오차가 준다',
+    '모형의 차수가 자동으로 줄어 정확히 직선이 된다',
+    '시험 오차가 언제나 단조롭게 준다',
+  ]}
+  answer={0}
+  explanation="실습에서 λ = 10⁻⁶ → 10⁻³ → 10⁻¹ → 10이면 max|w|는 13.07 → 2.50 → 1.37 → 0.72로 줄고 훈련 RMSE는 0.0323 → 0.9425로 늘었습니다. 시험 RMSE는 0.4353 → 0.1809로 줄었다가 1.0338로 다시 커졌습니다. 계수는 작아질 뿐 차수가 없어지지는 않습니다."
+/>

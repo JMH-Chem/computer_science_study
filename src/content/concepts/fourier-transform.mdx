@@ -1,0 +1,254 @@
+---
+title: 푸리에 변환
+titleEn: Fourier transform
+aliases: [FT, FFT, DFT, 푸리에 급수, 이산 푸리에 변환, 고속 푸리에 변환, 푸리에 분석, Fourier series, discrete Fourier transform, fast Fourier transform, spectrum]
+level: 2
+tracks: [math]
+summary: 함수를 진동수 성분으로 분해하는 변환으로 분광학, 평면파, 정전기 계산에 쓰인다.
+prerequisites: [differential-equation]
+related: [operators-observables, wave-particle-duality, finite-difference-method]
+applications: [plane-wave-basis, spectroscopy-basics]
+contrasts: []
+estimatedMinutes: 40
+references:
+  - text: "Bracewell, The Fourier Transform and Its Applications (푸리에 급수에서 변환으로, 가우스 함수의 변환, 폭의 곱, 표본화 정리)"
+  - text: "Press, Teukolsky, Vetterling & Flannery, Numerical Recipes (고속 푸리에 변환, 표본 추출과 앨리어싱, 스펙트럼 분석)"
+  - text: "NumPy 문서, numpy.fft (이산 푸리에 변환의 정의와 정규화 관례)"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import gaussExpected from '../../../python/expected/fourier_transform_gaussian.txt?raw';
+import samplingExpected from '../../../python/expected/fourier_transform_sampling.txt?raw';
+
+export const gaussCode = `import numpy as np
+
+# 관례: F(ν) = ∫ f(t) e^{-2πiνt} dt  (ν는 사이클/시간. 2π는 지수 안에만 있고 앞 계수는 없음)
+N, T = 2**14, 400.0                       # 점 수와 시간 창의 길이 → 간격 dt = T/N
+dt = T / N
+t = (np.arange(N) - N // 2) * dt          # t = 0 이 가운데에 오도록
+nu = np.fft.fftshift(np.fft.fftfreq(N, d=dt))   # FFT가 주는 진동수 격자 (간격 1/T)
+
+def std(x, w):
+    """가중치 w(= 확률 밀도)를 가진 분포의 표준편차."""
+    w = w / w.sum()
+    m = (x * w).sum()
+    return np.sqrt(((x - m) ** 2 * w).sum())
+
+def transform(f):
+    """연속 변환의 근사 F(ν) ≈ dt Σ f(t_n) e^{-2πiν t_n}. ifftshift 는 t=0 을 배열 맨 앞으로 옮겨 위상을 맞춥니다."""
+    return dt * np.fft.fftshift(np.fft.fft(np.fft.ifftshift(f)))
+
+print("가우스 f = exp(-t²/2σ²): FFT 결과가 σ√(2π) exp(-2π²σ²ν²) 와 1e-10 안에서 같은가, 폭의 곱")
+print("   σ    해석식과 일치   Δt      Δν     Δt·Δν   (1/4π = %.5f)" % (1 / (4 * np.pi)))
+for sigma in [0.5, 1.0, 2.0, 4.0]:
+    f = np.exp(-t**2 / (2 * sigma**2))
+    F = transform(f)
+    exact = sigma * np.sqrt(2 * np.pi) * np.exp(-2 * np.pi**2 * sigma**2 * nu**2)
+    dT, dN = std(t, f**2), std(nu, np.abs(F) ** 2)       # |f|², |F|² 의 표준편차
+    print(f"{sigma:5.1f}   {str(np.abs(F - exact).max() < 1e-10):>11s}   {dT:6.4f}  {dN:6.4f}  {dT * dN:8.5f}")
+
+print()
+print("가우스가 아닌 f = exp(-|t|/τ) (양쪽 지수 감쇠), 해석값 1/(2π√2) = %.5f:" % (1 / (2 * np.pi * np.sqrt(2))))
+for tau in [2.0, 4.0, 8.0]:
+    f = np.exp(-np.abs(t) / tau)
+    F = transform(f)
+    dT, dN = std(t, f**2), std(nu, np.abs(F) ** 2)
+    print(f"  τ = {tau:3.1f}:  Δt·Δν = {dT * dN:8.5f}")
+
+# 바꿔 보기
+#   sigma 목록에 8.0 추가      → 곱이 그대로인가요? Δν 는 어떻게 변하나요?
+#   N = 2**9 로 줄이기          → 일치 여부는 어떻게 되나요? (dt 가 커져 ν 범위가 좁아집니다)
+#   f = 1/(1 + t**2)           → 곱이 1/4π 보다 얼마나 커지나요?
+`;
+
+export const samplingCode = `import numpy as np
+
+# 표본 추출 진동수 fs = 10 Hz → 나이퀴스트 진동수 fs/2 = 5 Hz. 20 초 동안 200점을 기록합니다.
+fs, T = 10.0, 20.0
+n = int(fs * T)
+t = np.arange(n) / fs
+nu = np.fft.rfftfreq(n, d=1 / fs)         # 0 ~ fs/2 의 진동수 격자 (간격 1/T = 0.05 Hz)
+
+print("참 진동수 f0   FFT 봉우리   예상 (f0를 [0, fs/2]로 접은 값)")
+for f0 in [1.0, 3.0, 4.9, 6.0, 7.0, 13.0]:
+    x = np.cos(2 * np.pi * f0 * t)
+    peak = nu[np.argmax(np.abs(np.fft.rfft(x)))]
+    folded = abs(f0 - fs * round(f0 / fs))
+    print(f"{f0:10.1f} Hz  {peak:8.2f} Hz  {folded:8.2f} Hz")
+
+# 분해능: 진동수 차이가 1/T 보다 작으면 두 봉우리가 하나로 합쳐집니다.
+print()
+print("진동수 2.0 Hz 와 2.1 Hz 를 함께 기록 (신호 길이 T 마다 분해능 1/T):")
+for T2 in [5.0, 20.0]:
+    n2 = int(fs * T2)
+    t2 = np.arange(n2) / fs
+    x = np.cos(2 * np.pi * 2.0 * t2) + np.cos(2 * np.pi * 2.1 * t2)
+    A = np.abs(np.fft.rfft(x))
+    nu2 = np.fft.rfftfreq(n2, d=1 / fs)
+    is_peak = (A[1:-1] > A[:-2]) & (A[1:-1] > A[2:]) & (A[1:-1] > 0.3 * A.max())
+    print(f"  T = {T2:4.1f} s  (1/T = {1 / T2:.2f} Hz):  봉우리 {is_peak.sum()}개 at", np.round(nu2[1:-1][is_peak], 2), "Hz")
+
+# 바꿔 보기
+#   fs = 10 → 20             → 7.0 Hz 와 13.0 Hz 의 봉우리는 어디로 가나요?
+#   [2.0, 2.1] → [2.0, 2.3]  → T = 5 초에서도 두 봉우리가 보이나요? 1/T 와 비교해 보세요.
+`;
+
+## 왜 중요한가
+
+푸리에 변환(Fourier transform)은 함수를 서로 다른 진동수의 사인파로 쪼개어 각 진동수가 얼마나 들어 있는지 알려 주는 변환입니다. 시간에 따라 변하는 신호를 진동수 스펙트럼으로 바꾸는 일이 [[spectroscopy-basics|분광학]]의 자료 처리이고, 분자동역학 궤적에서 진동 스펙트럼을 얻을 때도 같은 변환을 씁니다. 평면파가 이 변환의 기저 함수여서 [[plane-wave-basis|평면파 기저]]와 [[long-range-electrostatics|장거리 정전기]], [[reciprocal-lattice|역격자]]의 바탕이 됩니다.
+
+## 직관으로 이해하기
+
+피아노에서 여러 건반을 한꺼번에 누르면 소리는 한 덩어리의 파형으로 들어오지만, 귀는 그것을 음높이별로 나누어 듣습니다. 푸리에 변환은 이 일을 수학으로 한 것입니다. 파형을 넣으면 음높이(진동수)마다 얼마나 센 소리가 섞였는지가 나옵니다. 비유가 틀리는 곳도 있습니다. 귀는 위상을 거의 구별하지 못하지만, 푸리에 변환의 결과는 크기와 위상을 함께 가진 복소수입니다.
+
+- **어떤 신호든 사인파의 합으로 쓸 수 있습니다.** 신호가 사인파처럼 생겨야 하는 것은 아닙니다. 뾰족한 펄스도 많은 진동수를 합치면 만들어집니다.
+- **시간에서 좁으면 진동수에서 넓습니다.** 짧은 펄스는 넓은 진동수 범위를 포함하고, 길게 이어지는 파동은 좁은 진동수 하나에 가깝습니다. 둘 다 동시에 좁게 만들 수는 없습니다.
+- **띄엄띄엄 재면 진동수가 접힙니다.** 일정한 간격으로 측정하면 그 간격이 허용하는 최고 진동수보다 빠른 진동이 느린 진동처럼 보입니다.
+- **오래 잴수록 진동수를 정밀하게 구분합니다.** 진동수 해상도는 측정 시간의 역수입니다.
+
+## 수식으로 보기
+
+주기 $L$인 함수는 푸리에 급수(Fourier series)로 씁니다. $\sin(n\pi x/L)$ 꼴의 [[particle-in-a-box|상자 속 입자]] 파동함수가 이 급수의 사인 항과 같은 종류입니다. $L$을 무한히 키우면 이산적인 $n$이 연속 변수가 되어 푸리에 변환이 됩니다. 이 본문은 진동수 $\nu$(사이클/시간)를 쓰는 다음 관례를 씁니다.
+
+$$
+F(\nu)=\int_{-\infty}^{\infty} f(t)\,e^{-2\pi i\nu t}\,dt,
+\qquad
+f(t)=\int_{-\infty}^{\infty} F(\nu)\,e^{2\pi i\nu t}\,d\nu
+$$
+
+**관례에 따라 2π의 위치가 다릅니다.** 책을 바꾸면 반드시 확인해야 합니다.
+
+| 관례 | 변환 | 역변환 | 흔한 곳 |
+|---|---|---|---|
+| 진동수 $\nu$ | $\int f\,e^{-2\pi i\nu t}dt$ | $\int F\,e^{2\pi i\nu t}d\nu$ | 신호 처리, 이 본문 |
+| 각진동수 $\omega$ | $\int f\,e^{-i\omega t}dt$ | $\frac{1}{2\pi}\int F\,e^{i\omega t}d\omega$ | 물리 교재 |
+| 대칭형 | $\frac{1}{\sqrt{2\pi}}\int f\,e^{-i\omega t}dt$ | $\frac{1}{\sqrt{2\pi}}\int F\,e^{i\omega t}d\omega$ | 양자역학 교재 |
+
+{/* src: 교재 — Bracewell (푸리에 변환의 정의와 관례); NumPy 문서 numpy.fft (정방향 변환에는 계수가 없고 역변환에 1/N) */}
+
+세 관례는 $F$의 크기와 축이 다를 뿐 같은 정보를 줍니다. 공간 변수에서는 파수 $k=2\pi/\lambda$가 $\omega$의 자리에 오고, $e^{ikx}$가 평면파입니다.
+
+### 가우스 함수와 폭의 곱
+
+$f(t)=e^{-t^2/2\sigma^2}$의 변환은 다시 가우스 함수입니다.
+
+$$
+F(\nu)=\sigma\sqrt{2\pi}\;e^{-2\pi^2\sigma^2\nu^2}
+$$
+
+$\lvert f\rvert^2$와 $\lvert F\rvert^2$를 확률 밀도처럼 보고 표준편차를 $\Delta t$, $\Delta\nu$로 쓰면 $\Delta t\,\Delta\nu = 1/4\pi$이고, $\omega=2\pi\nu$로 바꾸면 $\Delta t\,\Delta\omega = 1/2$입니다{/* src: 유도 — |f|²의 표준편차 σ/√2, |F|²의 표준편차 1/(2π√2σ); python/expected/fourier_transform_gaussian.txt 의 0.07958 = 1/4π */}. 모양이 가우스에서 벗어난 함수는 곱이 이 값보다 큽니다{/* src: 교재 — Bracewell (폭의 곱의 하한); python/expected/fourier_transform_gaussian.txt 의 지수 감쇠 0.1126–0.1129 */}. 양자역학에서 위치와 운동량의 [[operators-observables|불확정성 원리]] $\sigma_x\sigma_p\ge\hbar/2$는 $p=\hbar k$인 같은 관계입니다. 파동이면 소리든 빛이든 성립하는 푸리에 변환의 성질이며, [[wave-particle-duality|파동–입자 이중성]] 때문에 물질에도 적용됩니다.
+
+<Deeper level={2} title="가우스 함수의 변환 유도하기">
+
+1. 정의에서 $F(\nu)=\int e^{-t^2/2\sigma^2}e^{-2\pi i\nu t}dt$입니다. 지수를 합치면 $-\dfrac{1}{2\sigma^2}\left(t^2+4\pi i\nu\sigma^2 t\right)$입니다.
+2. 제곱을 완성합니다. $t^2+4\pi i\nu\sigma^2 t=(t+2\pi i\nu\sigma^2)^2+4\pi^2\nu^2\sigma^4$이므로 지수는 $-\dfrac{(t+2\pi i\nu\sigma^2)^2}{2\sigma^2}-2\pi^2\sigma^2\nu^2$입니다.
+3. 첫 항의 적분은 $t$를 복소수만큼 밀어도 값이 같아 $\int e^{-s^2/2\sigma^2}ds=\sigma\sqrt{2\pi}$입니다.
+4. 남은 인자 $e^{-2\pi^2\sigma^2\nu^2}$를 곱하면 위의 결과입니다.
+
+</Deeper>
+
+### 이산 변환, 나이퀴스트 진동수
+
+실제 신호는 간격 $\Delta t$로 잰 $N$개의 값 $x_n$입니다. 이산 푸리에 변환(discrete Fourier transform, DFT)은 다음과 같고, 고속 푸리에 변환(fast Fourier transform, FFT)은 이것을 $N^2$이 아닌 $N\log N$번 정도의 연산으로 계산하는 알고리즘입니다{/* src: 교재 — Numerical Recipes (FFT의 연산량) */}.
+
+$$
+X_k=\sum_{n=0}^{N-1}x_n\,e^{-2\pi i kn/N},
+\qquad
+\nu_k=\frac{k}{N\,\Delta t}
+$$
+
+진동수 격자의 간격은 $1/T$($T=N\Delta t$는 전체 측정 시간)이고, 표현할 수 있는 최고 진동수는 나이퀴스트 진동수(Nyquist frequency) $\nu_\text{N}=1/(2\Delta t)$입니다. 이보다 빠른 진동수 $f_0$는 $\lvert f_0-m/\Delta t\rvert$($m$은 정수)로 접혀 낮은 진동수처럼 보이고, 이것이 앨리어싱(aliasing)입니다.
+
+<Deeper level={3} title="앨리어싱과 numpy.fft의 관례">
+
+1. 표본 시각 $t_n=n\Delta t$에서 $e^{2\pi i f_0 t_n}=e^{2\pi i f_0 n\Delta t}$입니다. 여기에 $f_0$ 대신 $f_0+m/\Delta t$를 넣으면 추가 위상은 $e^{2\pi i mn}=1$이어서 값이 같습니다. 표본만으로는 두 진동수를 구별할 수 없습니다.
+2. 따라서 $\lvert\nu\rvert<1/(2\Delta t)$ 안의 값 하나만 남겨 두는 약속이 필요합니다. 신호에 그보다 빠른 성분이 있으면 측정 전에 걸러 내야 합니다.
+3. NumPy의 `fft`는 위 $X_k$ 그대로이고 앞 계수가 없습니다. `ifft`가 $1/N$을 곱합니다. 연속 변환 $F(\nu_k)$에 가까운 값은 $\Delta t\,X_k$이며, 첫 점이 $t=0$일 때입니다. 시간 영점이 가운데이면 `ifftshift`로 영점을 맨 앞으로 옮겨야 위상이 맞습니다(직접 해 보기의 코드).
+4. `fftfreq`는 $0, \nu_1, \ldots$ 다음에 음의 진동수를 이어 붙인 순서로 격자를 줍니다. 실수 신호는 $X_{-k}=X_k^{*}$이므로 `rfft`로 절반만 얻을 수 있습니다.
+
+</Deeper>
+
+### 평면파 기저와의 연결
+
+길이 $L$의 주기 상자에서 [[periodic-boundary-condition|주기 경계 조건]]을 만족하는 평면파는 $e^{ikx}$, $k=2\pi n/L$입니다. 운동량 연산자의 고유함수이므로 운동 에너지는 $\hbar^2k^2/2m$로 대각 행렬이 되고, 푸리에 변환은 실공간 함수를 평면파 계수로 바꾸는 기저 변환입니다. 평면파에서는 [[differential-equation|미분]]이 $ik$를 곱하는 일이 됩니다. $d(e^{ikx})/dx=ik\,e^{ikx}$이기 때문입니다.
+
+## 직접 해 보기
+
+위젯 대신 가우스 신호를 FFT로 변환해 봅니다. **실행**을 누르고 네 가지를 보세요. 첫째, "해석식과 일치"가 네 줄 모두 `True`입니다. 둘째, $\sigma$가 0.5, 1, 2, 4로 두 배씩 커질 때 $\Delta t$는 두 배가 되고 $\Delta\nu$는 절반이 됩니다. 셋째, 곱은 모두 0.07958입니다{/* src: python/expected/fourier_transform_gaussian.txt */}. 넷째, 지수 감쇠 $e^{-\lvert t\rvert/\tau}$의 변환은 가우스가 아니라 로런츠 함수 꼴이고, 곱은 0.1126–0.1129로 가우스보다 큽니다{/* src: python/expected/fourier_transform_gaussian.txt (τ = 2, 4, 8) */}. 주석대로 $N$을 줄이면 좁은 가우스에서 일치가 깨지는지 확인하세요.
+
+<PyRunner client:visible code={gaussCode} expected={gaussExpected} title="가우스 함수의 푸리에 변환과 폭의 곱" />
+
+## 코드로 확인하기
+
+두 번째 코드는 10 Hz로 표본을 추출한 코사인을 FFT로 분석합니다. 참 진동수 1.0, 3.0, 4.9 Hz는 그대로 나오지만, 나이퀴스트 진동수(5 Hz)보다 빠른 6.0, 7.0, 13.0 Hz는 4.00, 3.00, 3.00 Hz에 봉우리가 생깁니다{/* src: python/expected/fourier_transform_sampling.txt */}. 출력의 둘째 부분은 두 진동수 2.0 Hz와 2.1 Hz를 함께 기록한 결과입니다. 기록 시간이 5초($1/T=0.20$ Hz)이면 봉우리가 1개이고, 20초($1/T=0.05$ Hz)이면 2개입니다{/* src: python/expected/fourier_transform_sampling.txt */}. 주석대로 `fs`를 20으로 바꾸고 봉우리가 어디로 가는지 예측해 보세요.
+
+<PyRunner client:visible code={samplingCode} expected={samplingExpected} title="나이퀴스트 진동수, 앨리어싱, 진동수 분해능" />
+
+## 계산화학 실무에서는
+
+분광학에서는 시간 영역으로 측정하는 방법이 많습니다. 핵자기공명(NMR)의 자유 유도 감쇠 신호나 푸리에 변환 적외선(FT-IR)의 간섭 신호가 그 예이고, 푸리에 변환이 이것을 스펙트럼으로 바꿉니다. 분자동역학에서는 속도의 시간 상관 함수를 변환해 진동 스펙트럼을 얻기도 합니다. 주기적 고체의 전자 구조 계산은 오비탈을 평면파로 전개하고, [[long-range-electrostatics|장거리 정전기]]의 입자-격자 에발트(PME) 방법은 전하를 격자에 퍼뜨린 뒤 FFT로 역공간 합을 구합니다{/* src: 교재 일반 결과 — 힘장·PME 개관 (FFT를 쓰는 점만) */}. 이때 FFT의 $N\log N$ 스케일링이 쓸모 있습니다.
+
+다음과 같은 경우에는 조심해야 합니다.
+
+- **앨리어싱**: 측정이나 궤적 저장 간격이 신호의 최고 진동수에 비해 길면 가짜 봉우리가 생깁니다. 분자동역학 궤적을 드문드문 저장하면 빠른 X–H 신축이 낮은 진동수로 접혀 보일 수 있습니다.
+- **유한한 기록 시간**: 분해능은 $1/T$로 정해지고, 기록이 신호의 주기와 맞지 않게 끝나면 봉우리가 퍼지는 누설(leakage)이 생깁니다. 창 함수로 줄이지만 봉우리 폭과 맞바꿉니다.
+- **시간 정보의 소실**: 변환은 신호 전체를 쓰므로 진동수가 시간에 따라 변하면 언제 변했는지를 알려 주지 않습니다. 짧은 구간별 변환 같은 방법이 필요합니다.
+- **뾰족한 함수**: 원자핵 근처의 밀도처럼 급하게 변하는 함수는 많은 진동수 성분을 요구해 평면파 기저에서는 큰 차단 에너지가 필요합니다. [[pseudopotential|유사 퍼텐셜]]을 쓰는 이유 중 하나입니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="푸리에 변환은 신호가 사인파처럼 생겼을 때만 쓸 수 있다">
+사인파는 변환의 기저일 뿐이고, 적분이 가능한 함수라면 모양과 상관없이 변환할 수 있습니다. 가우스 펄스, 지수 감쇠, 사각 펄스 모두 변환됩니다. 신호가 사인파처럼 생겼으면 봉우리가 하나로 좁게 나올 뿐입니다.
+</Callout>
+
+<Callout type="misconception" title="FFT와 푸리에 변환은 같은 것이다">
+푸리에 변환은 연속 함수에 대한 수학적 변환이고, FFT는 이산 푸리에 변환을 빠르게 계산하는 알고리즘입니다. FFT의 출력은 유한한 간격과 길이로 잰 표본의 변환이라 앨리어싱과 분해능 제한이 따라붙고, 연속 변환의 값과 비교하려면 $\Delta t$ 같은 계수를 곱해야 합니다.
+</Callout>
+
+<Callout type="misconception" title="폭의 곱이 일정하다는 불확정성은 양자역학만의 성질이다">
+폭의 곱의 하한은 푸리에 변환의 수학적 성질이라 소리, 빛, 물결에도 똑같이 나타납니다. 짧은 음은 음높이가 불분명하다는 것도 같은 관계입니다. 양자역학은 입자의 위치와 운동량이 이 변환으로 이어진다는 점(드브로이 관계 $p=\hbar k$)을 더했을 뿐입니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="가우스 펄스 f(t) = exp(−t²/2σ²)에서 σ를 2배로 늘리면 변환의 진동수 폭 Δν는 어떻게 되나요?"
+  options={['2배가 된다', '4배가 된다', '변하지 않는다', '절반이 된다']}
+  answer={3}
+  explanation="Δt·Δν = 1/4π로 곱이 일정하고, σ를 2배로 하면 Δt가 2배가 되므로 Δν는 절반입니다. 시간에서 넓은 신호는 진동수에서 좁습니다. 출력에서도 σ가 0.5에서 1.0으로 갈 때 Δν가 0.2251에서 0.1125로 줄었습니다."
+/>
+
+<Quiz
+  client:visible
+  question="20 Hz로 표본을 추출한 신호에 14 Hz의 사인파가 들어 있습니다. FFT에서 봉우리는 어디에 나타나나요?"
+  options={['14 Hz', '6 Hz', '10 Hz', '34 Hz']}
+  answer={1}
+  explanation="나이퀴스트 진동수는 20/2 = 10 Hz이고, 14 Hz는 이보다 빠릅니다. 접힌 값은 |14 − 20| = 6 Hz입니다. 코드 출력에서 fs = 10 Hz일 때 6.0 Hz가 4.00 Hz로 보인 것과 같은 규칙입니다. 14 Hz와 34 Hz는 나이퀴스트 진동수를 넘어 FFT 격자 밖이고, 10 Hz는 나이퀴스트 진동수 자체입니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력에서 T = 5 s로 기록하면 2.0 Hz와 2.1 Hz가 하나의 봉우리로 합쳐집니다. 이유는?"
+  options={[
+    '표본 추출 진동수가 나이퀴스트 조건을 어겼기 때문',
+    '두 진동수가 모두 나이퀴스트 진동수보다 크기 때문',
+    '진동수 격자 간격 1/T = 0.20 Hz가 두 진동수의 차이 0.1 Hz보다 크기 때문',
+    'FFT가 항상 가장 큰 봉우리 하나만 찾아내기 때문'
+  ]}
+  answer={2}
+  explanation="진동수 분해능은 기록 시간의 역수 1/T입니다. 5초 기록은 0.20 Hz보다 가까운 두 진동수를 구별하지 못하고, 20초 기록(1/T = 0.05 Hz)에서는 구별됩니다. 두 진동수는 fs/2 = 5 Hz보다 작아 앨리어싱 문제가 아닙니다."
+/>
+
+<Quiz
+  client:visible
+  question="각진동수 관례로 F(ω) = ∫ f(t) e^(−iωt) dt를 쓸 때 가우스 함수의 폭의 곱 Δt·Δω(|f|²와 |F|²의 표준편차)는?"
+  options={['1/4π', '1/2', '2π', '1']}
+  answer={1}
+  explanation="ω = 2πν이므로 Δω = 2πΔν이고 Δt·Δω = 2π × (1/4π) = 1/2입니다. 1/4π는 진동수 ν 관례의 값입니다. 관례를 바꾸면 곱의 값도 달라지므로 어떤 관례인지부터 확인해야 합니다."
+/>

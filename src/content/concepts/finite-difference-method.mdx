@@ -1,0 +1,249 @@
+---
+title: 유한차분법
+titleEn: Finite difference method
+aliases: [차분법, 수치 미분, 차분 근사, 중심 차분, finite difference, numerical differentiation, central difference, FDM]
+level: 1
+tracks: [math]
+summary: 도함수를 격자점 값의 차분으로 근사해 미분방정식을 행렬 문제로 바꾸는 수치 기법.
+prerequisites: [differential-equation, eigenvalue-problem]
+related: [numerical-integration, particle-in-a-box]
+applications: [vibrational-analysis, schrodinger-equation]
+contrasts: [basis-sets]
+estimatedMinutes: 40
+references:
+  - text: "Press, Teukolsky, Vetterling & Flannery, Numerical Recipes (수치 미분과 간격 선택, 미분방정식의 경계값 문제)"
+  - text: "Nocedal & Wright, Numerical Optimization, 2판 (유한차분 도함수 근사: 간격 선택과 반올림 오차)"
+  - text: "이 사이트의 계산 출력: python/expected/finite_difference_method_*.txt (python/pib_fd.py, NumPy)"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import scanExpected from '../../../python/expected/finite_difference_method_scan.txt?raw';
+import noiseExpected from '../../../python/expected/finite_difference_method_noise.txt?raw';
+import pibExpected from '../../../python/expected/finite_difference_method_pib.txt?raw';
+
+export const scanCode = `import numpy as np
+
+# 시험 함수: 모스 퍼텐셜 V(r) = D (1 - e^{-a(r-r0)})² (환산 단위, 특정 분자의 값이 아닌 모형 값)
+D, a, r0 = 0.17, 1.0, 1.4
+V = lambda r: D * (1.0 - np.exp(-a * (r - r0))) ** 2
+r = 1.8
+w = np.exp(-a * (r - r0))
+exact1 = 2 * D * a * w * (1 - w)             # V'(r) 해석식
+exact2 = 2 * D * a**2 * w * (2 * w - 1)      # V''(r) 해석식
+print(f"r = {r}:  V' = {exact1:.8f},  V'' = {exact2:.8f}")
+print()
+print("      h      전방 V'    중심 V'    2계 V''    (|오차|, 한 자리만 표시)")
+hs = 10.0 ** -np.arange(1, 13)
+for h in hs:
+    fwd = (V(r + h) - V(r)) / h
+    cen = (V(r + h) - V(r - h)) / (2 * h)
+    sec = (V(r + h) - 2 * V(r) + V(r - h)) / h**2
+    print(f"{h:8.0e}  {abs(fwd - exact1):9.0e}  {abs(cen - exact1):9.0e}  {abs(sec - exact2):9.0e}")
+
+eps = np.finfo(float).eps
+print()
+print(f"기계 엡실론 = {eps:.1e}:  √ε = {eps ** 0.5:.1e},  ε^(1/3) = {eps ** (1 / 3):.1e},  ε^(1/4) = {eps ** 0.25:.1e}")
+
+# 바꿔 보기
+#   r = 1.4 (평형)            → 전방 차분의 오차는 어떻게 되나요? 중심 차분은?
+#   hs 를 1e-15 까지 늘리기    → 2계 차분은 어느 h 에서 완전히 틀리나요?
+`;
+
+export const noiseCode = `import numpy as np
+
+# (1) 잡음이 있는 에너지: SCF 수렴 문턱이나 적분 격자 때문에 에너지에 1e-8 정도의 잡음이 섞였다고 가정합니다.
+D, a, r0 = 0.17, 1.0, 1.4                      # 모스 모형 (환산 단위, 특정 분자의 값이 아님)
+V = lambda r: D * (1.0 - np.exp(-a * (r - r0))) ** 2
+rng = np.random.default_rng(0)
+noise = 1e-8
+Vn = lambda r: V(r) + noise * rng.standard_normal()
+
+r, k_exact = 1.4, 2 * D * a**2                 # 평형 r0 에서 V'' = 2 D a²
+print(f"평형에서 V'' = 2Da² = {k_exact:.4f}")
+print("      h     깨끗한 에너지 오차   잡음 있는 에너지 오차 (30회 평균 |오차|)")
+for h in [1e-1, 1e-2, 1e-3, 1e-4, 1e-5]:
+    clean = abs((V(r + h) - 2 * V(r) + V(r - h)) / h**2 - k_exact)
+    noisy = np.mean([abs((Vn(r + h) - 2 * Vn(r) + Vn(r - h)) / h**2 - k_exact) for _ in range(30)])
+    print(f"{h:8.0e}  {clean:15.1e}  {noisy:20.1e}")
+
+# (2) 수치 헤시안에서 진동수로: 질량은 전자 질량 m_e 단위의 환산 질량 μ, 에너지는 Ha
+mu = 1836.15267343 / 2                          # 양성자 질량의 절반(수소 두 원자의 환산 질량 근사)
+HA_TO_WN = 219474.6313632                       # 1 Ha = 219474.63 cm⁻¹ (src/lib/units.ts)
+h = 1e-3
+k_fd = (V(r0 + h) - 2 * V(r0) + V(r0 - h)) / h**2
+print()
+print(f"차분 k = {k_fd:.6f}  해석 k = {k_exact:.6f}")
+print(f"ω = sqrt(k/μ) = {np.sqrt(k_fd / mu) * HA_TO_WN:.1f} cm⁻¹ (모형 값; 실제 분자의 진동수가 아님)")
+
+# 바꿔 보기
+#   noise = 1e-8 → 1e-6      → 잡음 있는 열이 가장 작아지는 h 가 어디로 가나요?
+#   h = 1e-3 → 1e-1          → 진동수는 몇 cm⁻¹ 달라지나요?
+`;
+
+export const pibCode = `import numpy as np
+import pib_fd as p
+
+# 1차원 상자 속 입자(L = 1 bohr, 원자 단위)의 유한차분 해밀토니안을 격자 점 수를 바꿔 가며 풉니다.
+# 내부 격자점 n_grid 개이면 간격은 h = L/(n_grid + 1) 입니다.
+L = 1.0
+print(" n_grid       h      n=1 오차      비율   n=3 오차   예측 -(nπh/L)²/12")
+prev = None
+for n_grid in [25, 50, 100, 200, 400]:
+    out = p.solve(L=L, n_grid=n_grid, n_states=3, verbose=False)
+    h = L / (n_grid + 1)
+    e1, e3 = out["rel_err"][0], out["rel_err"][2]
+    ratio = f"{prev / e1:6.2f}" if prev else "     -"
+    pred3 = -(3 * np.pi * h / L) ** 2 / 12
+    print(f"{n_grid:7d}  {h:8.5f}  {e1:11.3e}  {ratio}  {e3:10.3e}  {pred3:12.3e}")
+    prev = e1
+
+# 바꿔 보기
+#   n_states=3 → 6        → 높은 준위의 오차가 예측과 얼마나 벌어지나요?
+#   n_grid 를 [10, 20, 40] 으로 → 비율이 4 에서 벗어나나요? 왜 그럴까요?
+`;
+
+## 왜 중요한가
+
+유한차분법(finite difference method)은 도함수를 가까운 두세 점의 함숫값 차이로 바꿔 쓰는 방법입니다. 이 방법으로 [[differential-equation|미분방정식]]이 행렬 문제가 되어, 상자 속 입자처럼 닫힌 식이 없는 슈뢰딩거 방정식도 [[eigenvalue-problem|고유값 문제]]로 풀립니다. 해석적 미분이 구현되지 않은 계산에서는 에너지를 몇 번 더 계산해 기울기와 헤시안을 얻고, 그 헤시안으로 [[vibrational-analysis|진동수]]를 구합니다.
+
+## 직관으로 이해하기
+
+언덕의 경사를 알고 싶은데 경사계가 없다고 해 봅시다. 서 있는 곳의 높이와 한 걸음 앞의 높이를 재어 차이를 걸음 길이로 나누면 평균 경사가 나옵니다. 한 걸음을 반으로 줄이면 잰 경사가 서 있는 곳의 실제 경사에 더 가까워집니다. 앞과 뒤로 한 걸음씩 가서 높이를 재면 한쪽으로 휜 언덕에서도 치우침이 서로 상쇄되어 더 좋은 값이 나옵니다. 비유가 틀리는 곳도 있습니다. 컴퓨터는 높이를 유한한 자릿수까지만 저장하므로 걸음을 너무 줄이면 두 높이가 같은 수로 저장되어 차이가 사라집니다.
+
+- **간격 h를 줄이면 근사의 오차는 줄어듭니다.** 이 오차를 절단 오차(truncation error)라 하고, 줄어드는 속도가 차분 공식의 차수입니다.
+- **너무 줄이면 오히려 나빠집니다.** 거의 같은 두 수를 빼면 유효 숫자를 잃는 반올림 오차(roundoff error)가 커집니다.
+- **앞뒤를 쓰는 중심 차분이 한쪽만 쓰는 것보다 같은 점 수로 훨씬 정확합니다.**
+- **도함수가 행렬로 바뀝니다.** 격자점의 값을 한 줄로 늘어놓으면 2계 도함수는 이웃한 세 점만 잇는 행렬이 되고, 방정식의 해는 그 행렬의 고유벡터가 됩니다.
+
+## 수식으로 보기
+
+간격 $h$로 놓인 점에서 세 가지 기본 공식과 그 오차(앞의 항만)는 다음과 같습니다.
+
+$$
+\begin{aligned}
+f'(x)&\approx\frac{f(x+h)-f(x)}{h}, & \text{오차}&\approx\tfrac{h}{2}f''(x)\\
+f'(x)&\approx\frac{f(x+h)-f(x-h)}{2h}, & \text{오차}&\approx\tfrac{h^2}{6}f'''(x)\\
+f''(x)&\approx\frac{f(x+h)-2f(x)+f(x-h)}{h^2}, & \text{오차}&\approx\tfrac{h^2}{12}f''''(x)
+\end{aligned}
+$$
+
+앞의 두 줄이 전방 차분(forward difference)과 중심 차분(central difference)이고, 전방 차분의 오차는 $h$에 비례(1차), 중심 차분과 2계 차분은 $h^2$에 비례(2차)합니다. 이 식은 $f$가 $x$ 근방에서 충분히 매끄러워 테일러 전개가 성립하고 $f'''$, $f''''$가 유한할 때 성립합니다{/* src: 유도 — 테일러 전개 (아래 Deeper); 교재 Numerical Recipes (차분 공식의 오차 차수) */}. 따라서 $h$를 반으로 줄이면 전방 차분의 오차는 절반, 중심 차분의 오차는 4분의 1이 됩니다.
+
+<Deeper level={2} title="테일러 전개로 오차 차수 유도하기">
+
+1. $f(x\pm h)=f\pm hf'+\dfrac{h^2}{2}f''\pm\dfrac{h^3}{6}f'''+\dfrac{h^4}{24}f''''\pm\cdots$를 씁니다(모든 도함수는 $x$에서).
+2. 전방 차분: $\dfrac{f(x+h)-f(x)}{h}=f'+\dfrac{h}{2}f''+\cdots$이므로 오차의 첫 항이 $h f''/2$입니다.
+3. 중심 차분: $f(x+h)-f(x-h)=2hf'+\dfrac{h^3}{3}f'''+\cdots$에서 짝수 차수 항이 지워지므로 $\dfrac{f(x+h)-f(x-h)}{2h}=f'+\dfrac{h^2}{6}f'''+\cdots$입니다.
+4. 2계 차분: $f(x+h)+f(x-h)=2f+h^2f''+\dfrac{h^4}{12}f''''+\cdots$에서 $\dfrac{f(x+h)-2f+f(x-h)}{h^2}=f''+\dfrac{h^2}{12}f''''+\cdots$입니다.
+5. 앞뒤가 대칭이면 홀수 차수 도함수가 지워진다는 것이 중심 차분이 한 차수 더 정확한 이유입니다.
+
+</Deeper>
+
+### 간격 h 고르기: 절단 오차 대 반올림 오차
+
+컴퓨터가 함숫값을 상대 정밀도 $\varepsilon$까지만 저장하면(배정밀도에서 약 $2.2\times10^{-16}$) 두 값의 차에는 $\varepsilon\lvert f\rvert$ 정도의 오차가 있고, 이를 $h$로 나누면 $\varepsilon\lvert f\rvert/h$가 됩니다. 중심 차분의 전체 오차는 두 항의 합입니다.
+
+$$
+\text{오차}\approx\frac{h^2}{6}\lvert f'''\rvert+\frac{\varepsilon\lvert f\rvert}{h}
+$$
+
+$h$가 크면 앞 항이, 작으면 뒤 항이 지배하므로 오차가 가장 작은 $h$가 가운데에 있습니다. 전방 차분은 $\sqrt{\varepsilon}\approx10^{-8}$, 중심 차분은 $\varepsilon^{1/3}\approx10^{-5}$, 2계 차분은 $\varepsilon^{1/4}\approx10^{-4}$ 근처가 기준이 됩니다{/* src: 유도 — 오차 항의 합을 h로 미분해 0으로 놓음 (아래 Deeper); python/expected/finite_difference_method_scan.txt 의 √ε, ε^(1/3), ε^(1/4) */}.
+
+<Deeper level={3} title="최적 간격의 유도와 잡음이 있을 때">
+
+1. 중심 차분 오차 $E(h)=Ah^2+B/h$에서 $A=\lvert f'''\rvert/6$, $B=\varepsilon\lvert f\rvert$입니다.
+2. $dE/dh=2Ah-B/h^2=0$이면 $h_\text{opt}=(B/2A)^{1/3}$이고, 이때 오차는 $\varepsilon^{2/3}$에 비례하고, 아래 코드의 중심 차분 최저 오차는 6×10⁻¹²입니다{/* src: python/expected/finite_difference_method_scan.txt (h = 1e-5 의 중심 차분 오차) */}.
+3. 에너지 계산에 잡음(SCF 수렴 문턱, 적분 격자의 오차)이 $\delta$만큼 있으면 $\varepsilon\lvert f\rvert$ 자리에 $\delta$가 들어가 $h_\text{opt}\propto\delta^{1/3}$이므로 더 큰 $h$가 필요합니다.
+4. 2계 차분은 오차 $\propto\varepsilon\lvert f\rvert/h^2$이고 $h^4$ 항과 균형을 이루어 $h_\text{opt}\propto\varepsilon^{1/4}$입니다.
+
+</Deeper>
+
+### 미분방정식을 행렬로: 상자 속 입자
+
+[[particle-in-a-box|상자 속 입자]]의 해밀토니안 $-\tfrac12\,d^2/dx^2$를 격자에서 2계 차분으로 쓰면 삼중대각 행렬이 됩니다. 이 행렬을 대각화하면 고유값이 에너지이고 고유벡터가 격자점의 파동함수입니다. $n$번째 준위의 상대 오차는 앞의 2계 차분 식에서 $-(n\pi h/L)^2/12$로 예측되며{/* src: 유도 — 2계 차분의 h²/12 오차 항; differential-equation 본문의 Deeper (유한차분 고유값) 와 같은 식 */}, 준위가 높을수록 그리고 격자가 성길수록 커집니다.
+
+## 직접 해 보기
+
+아래 코드는 모스 모형 퍼텐셜의 한 점에서 해석적 도함수와 세 가지 차분을 비교합니다. **실행**을 누르고 세 가지를 보세요. 첫째, $h$가 $10^{-1}$에서 $10^{-3}$로 줄 때 전방 차분의 오차는 3×10⁻³에서 4×10⁻⁵로(두 자릿수 가까이) 줄고 중심 차분은 6×10⁻⁴에서 6×10⁻⁸로(네 자릿수) 줄어듭니다{/* src: python/expected/finite_difference_method_scan.txt */}. 둘째, $h=10^{-12}$에서는 중심 차분 오차가 4×10⁻⁶으로 $h=10^{-5}$의 6×10⁻¹²보다 훨씬 큽니다{/* src: python/expected/finite_difference_method_scan.txt */}. 셋째, 2계 차분은 $h=10^{-9}$에서 오차가 4로, $V''$ 자체(0.078)보다 커집니다{/* src: python/expected/finite_difference_method_scan.txt */}. 끝자리는 실행 환경에 따라 조금 다를 수 있습니다. 주석대로 $r=1.4$에서 전방 차분이 어떻게 되는지 확인해 보세요.
+
+<PyRunner client:visible code={scanCode} expected={scanExpected} title="차분 간격 h를 훑어 보는 오차 곡선" />
+
+## 코드로 확인하기
+
+두 번째 코드는 에너지에 $10^{-8}$ 크기의 잡음을 얹습니다. 깨끗한 에너지에서는 $h=10^{-5}$까지 2계 차분 오차가 계속 줄지만(평형에서는 $V\approx0$이라 반올림 오차가 작습니다), 잡음이 있으면 $h=10^{-2}$에서 가장 작고 그 아래로는 커집니다{/* src: python/expected/finite_difference_method_noise.txt */}. 헤시안 하나를 $h=10^{-3}$으로 차분한 힘 상수는 해석값 0.3400과 같은 자리까지 맞고, 환산 질량을 넣으면 진동수는 4223.6 cm⁻¹입니다(모형 값이며 실제 분자의 진동수가 아닙니다){/* src: python/expected/finite_difference_method_noise.txt */}.
+
+<PyRunner client:visible code={noiseCode} expected={noiseExpected} title="잡음이 있는 에너지의 차분과 수치 헤시안에서 진동수로" />
+
+세 번째 코드는 `pib_fd` 모듈로 상자 속 입자를 풉니다. 격자점이 25에서 400으로 늘 때 $n=1$ 오차가 −1.216×10⁻³에서 −5.115×10⁻⁶으로 줄고, 이웃한 행의 비율이 3.85, 3.92, 3.96, 3.98로 4에 다가갑니다{/* src: python/expected/finite_difference_method_pib.txt */}. $n=3$의 오차는 예측식 값과 같은 자릿수까지 맞습니다.
+
+<PyRunner client:visible module="pib_fd" code={pibCode} expected={pibExpected} title="상자 속 입자 — 격자 간격과 오차의 관계" />
+
+## 계산화학 실무에서는
+
+해석적 기울기가 구현되지 않은 방법에서는 구조 최적화의 기울기를 에너지 차분으로 얻습니다. 중심 차분이면 좌표 하나당 에너지 계산이 두 번이고, 물 분자의 직교 좌표 9개는 18번입니다{/* src: 유도 — 3N = 9, 좌표당 2회 */}. 진동수 계산에서는 해석적 헤시안이 없으면 해석적 기울기를 좌표마다 앞뒤로 차분해 헤시안을 만들고, 기울기도 없으면 에너지를 차분합니다. 이 헤시안으로 [[vibrational-analysis|진동수 계산]]을 하면 되므로 [[multivariable-calculus|다변수 미분]]의 차분 근사가 그대로 쓰입니다. 격자 방법은 [[schrodinger-equation|슈뢰딩거 방정식]]이나 포아송 방정식을 격자에서 푸는 데도 쓰이고, 파동함수를 기저 함수의 합으로 쓰는 [[basis-sets|기저 집합]] 방식과 대비됩니다.
+
+다음과 같은 경우에는 조심해야 합니다.
+
+- **에너지에 잡음이 있을 때**: SCF 수렴 문턱이 느슨하거나 [[numerical-integration|적분 격자]]가 거칠면 위의 잡음 실험처럼 $h$를 키워야 하고, 그만큼 비조화 오차가 들어옵니다.
+- **간격이 너무 클 때**: 퍼텐셜이 평형에서 많이 벗어난 부분을 훑으면 차분 헤시안이 조화 근사의 값에서 벗어납니다.
+- **비용**: 좌표 수 $3N$에 비례하거나 그 제곱에 비례해 에너지(또는 기울기) 계산이 늘어 큰 계에서 비쌉니다. 그래서 가능하면 [[analytic-gradient|해석적 미분]]을 씁니다.
+- **차원의 증가**: 축마다 격자점 $n$개를 두면 $d$차원에서 $n^d$개가 필요해 격자 방법을 3차원 이상의 전자 문제에 직접 쓰기 어렵습니다.
+- **매끄럽지 않은 함수**: 원자핵의 쿨롱 특이점처럼 도함수가 발산하는 곳에서는 차분의 오차 차수가 성립하지 않습니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="간격 h를 작게 할수록 수치 미분은 항상 더 정확하다">
+절단 오차는 $h$를 줄이면 줄지만 반올림 오차는 $1/h$로 커집니다. 직접 해 보기 출력에서 중심 차분의 오차는 $h=10^{-5}$에서 $10^{-7}$ 사이에서 가장 작고, $h=10^{-12}$에서는 4×10⁻⁶까지 커졌습니다. 가장 좋은 $h$는 함수의 정밀도와 공식에 따라 정해집니다.
+</Callout>
+
+<Callout type="misconception" title="중심 차분의 오차는 어떤 함수에서든 h²로 줄어든다">
+$h^2$는 함수가 매끄러워 세 번째 도함수가 유한할 때의 결과입니다. 꺾이는 점이나 발산하는 점 근처에서는 줄어드는 속도가 느려지거나 아예 줄지 않습니다. 오차 차수는 공식뿐 아니라 함수의 성질에도 달려 있습니다.
+</Callout>
+
+<Callout type="misconception" title="격자 해밀토니안의 고유값은 낮은 것부터 높은 것까지 모두 같은 정확도다">
+상대 오차가 $n^2h^2$에 비례하므로 높은 준위일수록 틀립니다. 출력에서도 같은 격자에서 $n=3$의 오차가 $n=1$보다 9배 가까이 큽니다. 행렬의 모든 고유값이 물리적으로 쓸 만한 값은 아닙니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="중심 차분의 오차가 h = 0.02에서 8×10⁻⁶이었습니다. 반올림 오차가 무시되는 범위에서 h = 0.01로 줄이면 오차는 얼마로 예상되나요?"
+  options={['4×10⁻⁶', '2×10⁻⁶', '1×10⁻⁶', '8×10⁻⁸']}
+  answer={1}
+  explanation="중심 차분의 오차는 h²에 비례하므로 h를 반으로 줄이면 4분의 1인 2×10⁻⁶이 됩니다. 4×10⁻⁶은 오차가 h에 비례하는 전방 차분의 답이고, 1×10⁻⁶은 h³에 비례할 때의 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="원자 3개(직교 좌표 9개)로 된 분자의 에너지 기울기를 중심 차분으로 구하려면 에너지 계산이 몇 번 필요한가요?"
+  options={['9번', '10번', '81번', '18번']}
+  answer={3}
+  explanation="좌표마다 +h와 −h의 에너지를 한 번씩 계산하므로 2 × 9 = 18번입니다. 9번이나 10번은 기준 에너지 하나와 +h만 쓰는 전방 차분의 횟수입니다. 81번은 헤시안 성분의 개수 9 × 9로, 기울기에는 필요하지 않습니다."
+/>
+
+<Quiz
+  client:visible
+  question="직접 해 보기 출력에서 h = 10⁻¹²의 중심 차분 오차(4×10⁻⁶)가 h = 10⁻⁵의 오차(6×10⁻¹²)보다 훨씬 큰 주된 이유는?"
+  options={[
+    '테일러 전개의 h² 항이 커지기 때문',
+    '함수값의 반올림 오차가 h로 나누어져 커지기 때문',
+    'h가 작을수록 모스 퍼텐셜의 모양이 달라지기 때문',
+    '중심 차분이 h가 작은 영역에서는 성립하지 않기 때문'
+  ]}
+  answer={1}
+  explanation="두 함숫값의 차에 든 반올림 오차 ε|f|를 2h로 나누므로 h가 작을수록 오차가 커집니다. h²에 비례하는 절단 오차는 h가 작을수록 오히려 줄어듭니다. 함수와 공식은 h에 따라 바뀌지 않습니다."
+/>
+
+<Quiz
+  client:visible
+  question="상자 속 입자 코드에서 격자점 수를 두 배로 하면 n = 1의 상대 오차는 약 몇 분의 1이 되나요?"
+  options={['2분의 1', '8분의 1', '4분의 1', '변하지 않는다']}
+  answer={2}
+  explanation="2계 중심 차분의 오차가 h²에 비례하고 격자점을 두 배로 하면 h가 거의 절반이 되므로 오차는 약 4분의 1입니다. 출력의 비율 3.85, 3.92, 3.96, 3.98이 4에 다가갑니다. 2분의 1은 오차가 h에 비례하는 1차 공식의 결과입니다."
+/>
