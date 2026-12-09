@@ -1,7 +1,7 @@
 ---
 title: 회귀와 분류 기초
 titleEn: Fundamentals of regression and classification
-aliases: [회귀, 분류, 선형 회귀, 최소 제곱법, 정규 방정식, 릿지 회귀, 과적합, 정밀도, 재현율, 지도 학습, regression, classification, linear regression, least squares, normal equation, ridge regression, overfitting, regularization, precision, recall, supervised learning]
+aliases: [회귀, 분류, 선형 회귀, 최소 제곱법, 정규 방정식, 릿지 회귀, 과적합, 규제, 정밀도, 재현율, 지도 학습, regression, classification, linear regression, least squares, normal equation, ridge regression, overfitting, regularization, precision, recall, supervised learning]
 level: 2
 tracks: [data-ml]
 summary: 손실 함수 최소화로 연속값과 범주를 예측하는 지도 학습의 기초.
@@ -11,7 +11,7 @@ applications: [quantitative-structure-activity-relationship]
 contrasts: []
 estimatedMinutes: 40
 references:
-  - text: "Bishop, Pattern Recognition and Machine Learning, 1장 (다항식 곡선 맞춤과 과적합, 정규화)"
+  - text: "Bishop, Pattern Recognition and Machine Learning, 1장 (다항식 곡선 맞춤과 과적합, 규제)"
   - text: "Hastie, Tibshirani & Friedman, The Elements of Statistical Learning, 3장 (선형 회귀, 최소 제곱, 릿지 회귀)"
   - text: "이 사이트의 계산 출력: python/expected/regression_and_classification_overfit.txt, python/expected/regression_and_classification_metrics.txt (합성 데이터), python/expected/spin_state_energetics_fe_aqua.txt (직선 맞춤의 예)"
 status: published
@@ -55,7 +55,7 @@ for degree in [1, 2, 3, 5, 8, 11]:
     print(f"{degree:4d}   {rmse(x_train, y_train, w):9.4f}   {rmse(x_test, y_test, w):9.4f}   {np.abs(w).max():8.1f}")
 
 print()
-print("차수 11에 릿지 정규화: lam   훈련 RMSE   시험 RMSE   max|w|")
+print("차수 11에 릿지 규제:   lam   훈련 RMSE   시험 RMSE   max|w|")
 for lam in [1e-6, 1e-3, 1e-1, 10.0]:
     w = fit(x_train, y_train, 11, lam)
     print(f"{lam:28.0e}   {rmse(x_train, y_train, w):9.4f}   {rmse(x_test, y_test, w):9.4f}   {np.abs(w).max():8.2f}")
@@ -106,7 +106,7 @@ for name, pred in rows:
 점 몇 개가 찍힌 그래프에 자를 대고 선을 긋는다고 해 보세요. 점에서 선까지의 세로 거리를 모두 줄이도록 선을 놓는 것이 회귀입니다. 자 대신 휘는 철사를 쓰면 점을 더 잘 지나갈 수 있습니다. 철사가 너무 잘 휘면 점마다 섞인 측정 잡음까지 따라가느라 점 사이에서 크게 출렁입니다. 그러면 새로운 점을 예측할 때 오히려 틀립니다. 이것이 과적합(overfitting)입니다. 비유가 틀리는 곳은 차원입니다. 실제 화학 자료의 입력은 숫자 하나가 아니라 분자를 나타내는 수십에서 수천 개의 특성입니다.
 
 - **훈련 오차만 보면 안 됩니다.** 맞춤에 쓰지 않은 시험 자료(test set)의 오차가 모형의 실력입니다.
-- **복잡한 모형일수록 훈련 오차는 줄지만 시험 오차는 다시 늘 수 있습니다.** 정규화(regularization)는 계수가 커지는 것에 벌점을 주어 철사를 덜 휘게 합니다.
+- **복잡한 모형일수록 훈련 오차는 줄지만 시험 오차는 다시 늘 수 있습니다.** 규제(regularization)는 계수가 커지는 것에 벌점을 주어 철사를 덜 휘게 합니다. 흔히 '정규화'라고도 옮기지만, 이 사이트는 규격화(normalization)·정준화와 구분하려고 규제라고 씁니다.
 - **분류는 맞힌 비율 하나로 평가하기 어렵습니다.** 드문 범주를 찾는 문제에서는 무엇을 놓쳤는지와 무엇을 잘못 골랐는지를 따로 셉니다.
 
 ## 수식으로 보기
@@ -137,7 +137,7 @@ $\lambda$가 크면 계수가 0 쪽으로 줄어 모형이 단순해지고, 너�
 2. [[multivariable-calculus|기울기]]는 $\nabla L = 2\mathbf X^{\mathsf T}\mathbf X\mathbf w - 2\mathbf X^{\mathsf T}\mathbf y$입니다. 이것을 0으로 두면 정규 방정식이 나옵니다.
 3. 헤시안 $2\mathbf X^{\mathsf T}\mathbf X$는 양의 준정부호 [[vector-and-matrix|행렬]]이라 $L$은 볼록 함수이고, 정류점은 최소점입니다. $\mathbf X$의 열이 선형 독립이면 해가 하나입니다.
 4. 릿지 항 $\lambda\mathbf w^{\mathsf T}\mathbf w$의 기울기 $2\lambda\mathbf w$를 더하면 $(\mathbf X^{\mathsf T}\mathbf X + \lambda\mathbf I)\mathbf w = \mathbf X^{\mathsf T}\mathbf y$입니다. $\lambda > 0$이면 행렬이 양의 정부호라 언제나 풀립니다.
-5. $\mathbf X^{\mathsf T}\mathbf X$를 직접 만들면 조건수가 $\mathbf X$의 제곱이 되어 반올림 오차가 커집니다. 실습 코드처럼 QR이나 특잇값 분해를 쓰는 최소 제곱 함수(`np.linalg.lstsq`)로 풉니다. 릿지는 $\mathbf X$ 아래에 $\sqrt\lambda\,\mathbf I$를, $\mathbf y$ 아래에 0을 덧붙인 최소 제곱과 같습니다.
+5. $\mathbf X^{\mathsf T}\mathbf X$를 직접 만들면 조건수가 $\mathbf X$의 제곱이 되어 반올림 오차가 커집니다. 실습 코드처럼 특잇값 분해(SVD)를 쓰는 최소 제곱 함수(`np.linalg.lstsq`)로 풉니다. 릿지는 $\mathbf X$ 아래에 $\sqrt\lambda\,\mathbf I$를, $\mathbf y$ 아래에 0을 덧붙인 최소 제곱과 같습니다.
 
 </Deeper>
 
@@ -155,9 +155,9 @@ $$
 
 ## 직접 해 보기
 
-합성 데이터로 과적합을 봅니다. 참 함수에 잡음을 더한 훈련 점 12개에 차수가 다른 다항식을 맞추고, 맞춤에 쓰지 않은 시험 점 101개로 오차를 잽니다. **실행**을 누르고 차수 3과 5에서 시험 RMSE가 0.1342와 0.1282로 가장 작은 것을 확인하세요. 차수 11은 훈련 RMSE가 0.0000인데 시험 RMSE가 50.1852이고 계수가 26355.5까지 커집니다{/* src: python/expected/regression_and_classification_overfit.txt */}. 시험 자료에도 표준 편차 0.1의 잡음이 있어 시험 RMSE는 0.1 근처 아래로 내려가기 어렵습니다. 아래 표에서는 같은 차수 11에 릿지 벌점을 주었습니다. $\lambda$ = 10⁻³에서 시험 RMSE가 0.1809로 줄고, $\lambda$ = 10에서는 훈련과 시험 모두 0.9 이상으로 나빠집니다{/* src: python/expected/regression_and_classification_overfit.txt */}.
+합성 데이터로 과적합을 봅니다. 참 함수에 잡음을 더한 훈련 점 12개에 차수가 다른 다항식을 맞추고, 맞춤에 쓰지 않은 시험 점 101개로 오차를 잽니다. **실행**을 누르고 차수 3과 5에서 시험 RMSE가 0.1342와 0.1282로 가장 작은 것을 확인하세요. 차수 11은 계수가 12개라 훈련 점 12개를 모두 지나는 보간이 되므로 훈련 RMSE가 0.0000인데 시험 RMSE가 50.1852이고 계수가 26355.5까지 커집니다{/* src: python/expected/regression_and_classification_overfit.txt */}. 시험 자료에도 표준 편차 0.1의 잡음이 있어 시험 RMSE는 0.1 근처 아래로 내려가기 어렵습니다. 아래 표에서는 같은 차수 11에 릿지 벌점을 주었습니다. $\lambda$ = 10⁻³에서 시험 RMSE가 0.1809로 줄고, $\lambda$ = 10에서는 훈련과 시험 모두 0.9 이상으로 나빠집니다{/* src: python/expected/regression_and_classification_overfit.txt */}. 여기서는 보여 주려고 시험 자료로 비교했지만, 실제로는 $\lambda$와 차수를 따로 떼어 둔 검증 자료로 고릅니다.
 
-<PyRunner client:visible code={overfitCode} expected={overfitExpected} title="다항식 맞춤의 과적합과 릿지 정규화" />
+<PyRunner client:visible code={overfitCode} expected={overfitExpected} title="다항식 맞춤의 과적합과 릿지 규제" />
 
 ## 코드로 확인하기
 
@@ -171,9 +171,9 @@ $$
 
 - **훈련 자료로 평가함**: 훈련 오차는 낙관적입니다. 자료를 훈련용과 시험용으로 나누고, 시험 자료는 모형과 하이퍼매개변수($\lambda$, 차수)를 고르는 데 쓰지 않습니다. 고르는 데는 따로 떼어 둔 검증 자료나 교차 검증을 쓰며, 이는 [[model-validation]]에서 다룹니다.
 - **외삽**: 모형은 훈련 자료가 덮은 영역 밖에서 근거가 없습니다. 실습의 차수 11 다항식은 훈련 점 사이와 바깥에서 크게 출렁였습니다. 새 화학 골격에 쓸 때는 특히 조심합니다.
-- **자료 수보다 많은 특성**: 특성이 자료보다 많으면 정규 방정식의 해가 하나로 정해지지 않고 과적합이 쉽습니다. 정규화하거나 특성을 줄입니다.
+- **자료 수보다 많은 특성**: 특성이 자료보다 많으면 정규 방정식의 해가 하나로 정해지지 않고 과적합이 쉽습니다. 규제를 걸거나 특성을 줄입니다.
 - **불균형 자료**: 정확도 대신 정밀도와 재현율을 함께 보고, 어느 쪽 실수가 더 비싼지에 따라 문턱값을 정합니다.
-- **자료 자체의 오차**: 계산값이나 실험값에 섞인 오차보다 모형의 오차를 더 줄일 수는 없습니다. 목표값의 잡음 크기를 먼저 압니다.
+- **자료 자체의 오차**: 잡음 섞인 목표값으로 잰 시험 오차는 잡음 크기 아래로 내려가지 않습니다. 계산값이나 실험값에 섞인 잡음의 크기를 먼저 압니다.
 
 ## 흔한 오해
 
@@ -185,7 +185,7 @@ $$
 양성이 5 %인 자료에서는 모두 음성이라고 답하는 분류기도 정확도 0.950을 얻습니다. 이 분류기의 재현율은 0이라 찾으려던 활성 분자를 하나도 찾지 못합니다. 불균형 자료에서는 정밀도와 재현율을 같이 봅니다.
 </Callout>
 
-<Callout type="misconception" title="정규화는 강할수록 안전하다">
+<Callout type="misconception" title="규제는 강할수록 안전하다">
 벌점이 너무 크면 모형이 자료를 따라가지 못하는 과소적합이 됩니다. 실습에서 $\lambda$ = 10이면 훈련 RMSE가 0.9425로 차수 1 직선의 0.9049보다도 컸습니다. 벌점의 세기는 검증 자료로 고릅니다.
 </Callout>
 

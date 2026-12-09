@@ -1,7 +1,7 @@
 ---
 title: 행렬 분해
 titleEn: Matrix decompositions
-aliases: [LU 분해, 촐레스키 분해, QR 분해, 특이값 분해, SVD, 피벗 촐레스키, 저차원 근사, 조건수, LU decomposition, Cholesky decomposition, QR decomposition, singular value decomposition, low-rank approximation, condition number]
+aliases: [LU 분해, 촐레스키 분해, QR 분해, 특이값 분해, SVD, 피벗 촐레스키, 저랭크 근사, 조건수, LU decomposition, Cholesky decomposition, QR decomposition, singular value decomposition, low-rank approximation, condition number]
 level: 3
 tracks: [math]
 summary: LU, 촐레스키, 특이값 분해 등 선형 방정식 풀이와 저랭크 근사의 기반이 되는 기법.
@@ -12,7 +12,7 @@ contrasts: []
 estimatedMinutes: 50
 references:
   - text: "Golub & Van Loan, Matrix Computations (LU·촐레스키·QR 분해, 특이값 분해, 조건수와 오차 해석)"
-  - text: "Trefethen & Bau, Numerical Linear Algebra (QR과 최소 제곱, SVD와 저차원 근사, 조건수와 후방 안정성)"
+  - text: "Trefethen & Bau, Numerical Linear Algebra (QR과 최소 제곱, SVD와 저랭크 근사, 조건수와 후방 안정성)"
   - text: "N. H. F. Beebe & J. Linderberg, International Journal of Quantum Chemistry 12, 683 (1977) (2전자 적분 행렬의 촐레스키 분해)"
   - text: "H₂O 2전자 적분 행렬의 고유값·피벗 촐레스키·밀도 맞춤과 겹침 행렬의 조건수(RHF, PySCF): 이 사이트의 scripts/examples/matrix_decomposition_eri.py, 출력 python/expected/matrix_decomposition_eri.txt"
 status: published
@@ -91,7 +91,7 @@ c_qr = backward(R, Q.T @ y)
 print(f"κ(A) = {np.linalg.cond(A):.1e},  κ(AᵀA) = {np.linalg.cond(A.T @ A):.1e}")
 print(f"계수 오차: 정규 방정식 {np.abs(c_ne - 1).max():.1e},  QR {np.abs(c_qr - 1).max():.1e}")
 
-# 4) SVD 저차원 근사: 매끄러운 핵 행렬 K 를 특이값 k 개로 자르기
+# 4) SVD 저랭크 근사: 매끄러운 핵 행렬 K 를 특이값 k 개로 자르기
 x = np.linspace(0, 10, 60)
 K = np.exp(-0.5 * (x[:, None] - x[None, :]) ** 2)
 Uk, s, Vt = np.linalg.svd(K)
@@ -154,7 +154,7 @@ for tau in [1e-2, 1e-4, 1e-6, 1e-8]:
 
 ## 왜 중요한가
 
-행렬 분해(matrix decomposition)는 행렬 하나를 삼각 행렬, [[vector-and-matrix|직교 행렬]], 대각 행렬처럼 다루기 쉬운 행렬의 곱으로 쪼개는 일입니다. [[eigenvalue-problem|고유값 분해]]도 그중 하나입니다. LU 분해는 연립방정식, 촐레스키 분해(Cholesky decomposition)는 양의 정부호 행렬, QR 분해는 직교화와 최소 제곱(least squares), 특이값 분해(singular value decomposition, SVD)는 저차원 근사(low-rank approximation)에 주로 쓰입니다. 양자화학에서는 [[generalized-eigenvalue-problem|겹침 행렬의 직교화]]와, 2전자 적분을 줄여 저장하는 [[density-fitting|밀도 맞춤]]·촐레스키 분해 적분이 이 위에 서 있습니다.
+행렬 분해(matrix decomposition)는 행렬 하나를 삼각 행렬, [[vector-and-matrix|직교 행렬]], 대각 행렬처럼 다루기 쉬운 행렬의 곱으로 쪼개는 일입니다. [[eigenvalue-problem|고유값 분해]]도 그중 하나입니다. LU 분해는 연립방정식, 촐레스키 분해(Cholesky decomposition)는 양의 정부호 행렬, QR 분해는 직교화와 최소 제곱(least squares), 특이값 분해(singular value decomposition, SVD)는 저랭크 근사(low-rank approximation)에 주로 쓰입니다. 양자화학에서는 [[generalized-eigenvalue-problem|겹침 행렬의 직교화]]와, 2전자 적분을 줄여 저장하는 [[density-fitting|밀도 맞춤]]·촐레스키 분해 적분이 이 위에 서 있습니다.
 
 ## 직관으로 이해하기
 
@@ -162,7 +162,7 @@ for tau in [1e-2, 1e-4, 1e-6, 1e-8]:
 
 - **삼각 행렬**은 맨 위(또는 맨 아래) 줄부터 한 칸씩 대입하면 풀립니다. LU와 촐레스키는 연립방정식을 이 꼴로 바꿉니다.
 - **직교 행렬**은 길이와 각도를 바꾸지 않아 반올림 오차를 키우지 않습니다. QR과 특이값 분해가 수치적으로 안정한 이유입니다.
-- **많은 큰 행렬은 겉보기보다 정보가 적습니다.** 큰 성분 몇 개만 남겨도 거의 같은 행렬이 되며, 이것이 저차원 근사입니다.
+- **많은 큰 행렬은 겉보기보다 정보가 적습니다.** 큰 성분 몇 개만 남겨도 거의 같은 행렬이 되며, 이것이 저랭크 근사입니다.
 - **거의 특이한 행렬**은 어떤 분해로 풀어도 입력의 작은 오차를 크게 부풀립니다. 그 배율의 척도가 조건수입니다.
 
 ## 수식으로 보기
@@ -174,12 +174,12 @@ for tau in [1e-2, 1e-4, 1e-6, 1e-8]:
 | LU | $\mathbf{P}\mathbf{A} = \mathbf{L}\mathbf{U}$ | 정사각 가역 행렬, 행 교환 $\mathbf{P}$ 포함 | 일반 연립방정식 |
 | 촐레스키 | $\mathbf{A} = \mathbf{L}\mathbf{L}^{\mathsf T}$ | 대칭 양의 정부호 | 정부호 연립방정식, 겹침 행렬 직교화 |
 | QR | $\mathbf{A} = \mathbf{Q}\mathbf{R}$ | 임의의 $m \times n$ 행렬 | 직교화, 최소 제곱 |
-| 고유값 분해 | $\mathbf{A} = \mathbf{V}\boldsymbol{\Lambda}\mathbf{V}^{\mathsf T}$ | 실대칭(에르미트) 행렬 | 대각화, $\mathbf{S}^{-1/2}$ |
-| 특이값 분해 | $\mathbf{A} = \mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^{\mathsf T}$ | 모든 행렬 | 저차원 근사, 랭크, 조건수 |
+| 고유값 분해 | $\mathbf{A} = \mathbf{V}\boldsymbol{\Lambda}\mathbf{V}^{\mathsf T}$ | 실대칭 행렬 | 대각화, $\mathbf{S}^{-1/2}$ |
+| 특이값 분해 | $\mathbf{A} = \mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^{\mathsf T}$ | 모든 행렬 | 저랭크 근사, 랭크, 조건수 |
 
 $\mathbf{L}$은 아래 삼각, $\mathbf{U}$와 $\mathbf{R}$은 위 삼각 행렬이고, $\mathbf{Q}$·$\mathbf{V}$는 열이 정규 직교인 행렬입니다. 특이값 $\sigma_i$는 $\mathbf{A}^{\mathsf T}\mathbf{A}$ 고유값의 제곱근으로 음수가 아닙니다. 대칭 양의 정부호 행렬에서는 특이값 분해와 고유값 분해가 같아집니다.
 
-### 조건수와 저차원 근사
+### 조건수와 저랭크 근사
 
 $$
 \kappa(\mathbf{A}) = \frac{\sigma_{\max}}{\sigma_{\min}}, \qquad
@@ -189,7 +189,7 @@ $$
 - $\kappa$: 조건수(condition number). 대칭 양의 정부호 행렬에서는 가장 큰 고유값과 가장 작은 고유값의 비입니다.
 - $\varepsilon$: 배정밀도 부동소수점의 기계 엡실론 $2^{-52} \approx 2.2\times10^{-16}${/* src: IEEE 754 배정밀도의 정의 (numpy.finfo(float).eps) */}. 오른쪽 식은 후방 안정(backward stable)한 알고리즘으로 $\mathbf{A}\mathbf{x} = \mathbf{b}$를 풀었을 때 해의 상대 오차를 어림한 상한입니다.
 
-최소 제곱 문제를 정규 방정식 $\mathbf{A}^{\mathsf T}\mathbf{A}\mathbf{x} = \mathbf{A}^{\mathsf T}\mathbf{b}$로 풀면 $\kappa(\mathbf{A}^{\mathsf T}\mathbf{A}) = \kappa(\mathbf{A})^2$인 행렬을 다루게 됩니다. QR로 풀면 $\kappa(\mathbf{A})$만 들어갑니다. 저차원 근사에서는 특이값 $k$개만 남긴 $\mathbf{A}_k$가 2-노름으로 가장 좋은 랭크 $k$ 근사이고, 그 오차는 버린 첫 특이값입니다(에카르트–영 정리, Eckart–Young theorem).
+최소 제곱 문제를 정규 방정식 $\mathbf{A}^{\mathsf T}\mathbf{A}\mathbf{x} = \mathbf{A}^{\mathsf T}\mathbf{b}$로 풀면 $\kappa(\mathbf{A}^{\mathsf T}\mathbf{A}) = \kappa(\mathbf{A})^2$인 행렬을 다루게 됩니다. 잔차 $\mathbf{A}\mathbf{x} - \mathbf{b}$가 0에 가까운 문제를 QR로 풀면 $\kappa(\mathbf{A})$만 들어갑니다(잔차가 크면 QR에도 $\kappa^2$에 비례하는 항이 생깁니다). 저랭크 근사에서는 특이값 $k$개만 남긴 $\mathbf{A}_k$가 2-노름으로 가장 좋은 랭크 $k$ 근사이고, 그 오차는 버린 첫 특이값입니다(에카르트–영 정리, Eckart–Young theorem).
 
 $$
 \lVert\mathbf{A} - \mathbf{A}_k\rVert_2 = \sigma_{k+1}
@@ -207,7 +207,7 @@ L_{ij} &= \Big(A_{ij} - \textstyle\sum_{k<j} L_{ik}L_{jk}\Big)\big/L_{jj}, \quad
 $$
 
 2. 제곱근 안이 매번 양수인 것이 양의 정부호 조건과 같습니다. 대칭성을 쓰므로 연산량은 $n^3/3$ 정도로, 같은 크기 LU의 절반입니다{/* src: Golub & Van Loan, Matrix Computations (촐레스키 n³/3, LU 2n³/3 flop) */}.
-3. 2전자 적분 행렬처럼 양의 반정부호인 행렬에서는 남은 대각 원소 가운데 가장 큰 것을 골라 그 열부터 만듭니다(피벗). 남은 행렬 $\mathbf{R} = \mathbf{A} - \mathbf{L}\mathbf{L}^{\mathsf T}$도 양의 반정부호이므로 $\lvert R_{ij}\rvert \le (R_{ii}R_{jj})^{1/2}$입니다.
+3. 2전자 적분 행렬은 양의 반정부호입니다. 쌍 함수들의 임의 결합 $f$에 대해 $(f\vert f)$는 전하 분포 $f$의 자기 반발 에너지라 0 이상이고, 그래서 $(\mu\nu\vert\lambda\sigma)$는 쿨롱 내적으로 만든 그람 행렬(Gram matrix)입니다. 이런 행렬에서는 남은 대각 원소 가운데 가장 큰 것을 골라 그 열부터 만듭니다(피벗). 남은 행렬 $\mathbf{R} = \mathbf{A} - \mathbf{L}\mathbf{L}^{\mathsf T}$도 양의 반정부호이므로 $\lvert R_{ij}\rvert \le (R_{ii}R_{jj})^{1/2}$입니다.
 4. 그래서 가장 큰 남은 대각 원소가 문턱 $\tau$보다 작아질 때 멈추면 모든 원소의 오차가 $\tau$보다 작습니다{/* src: 유도 — 반정부호 행렬의 코시–슈바르츠 부등식 */}. 행렬 전체를 미리 만들 필요 없이 고른 열만 계산하면 됩니다.
 
 </Deeper>
@@ -246,7 +246,7 @@ SCF 프로그램은 시작할 때 겹침 행렬을 고유값 분해해 직교화
 
 - **확산 함수와 조건수**: 물의 $\kappa(\mathbf{S})$는 cc-pVDZ 1.1×10², aug-cc-pVDZ 2.1×10³, aug-cc-pVQZ 9.0×10⁴입니다{/* src: python/expected/matrix_decomposition_eri.txt (overlap condition numbers) */}. 더 커지면 정준 직교화로 작은 방향을 버립니다.
 - **촐레스키가 멈출 때**: 반올림으로 정부호성이 깨지면 제곱근 안이 음수가 되어 분해가 실패합니다. 피벗 촐레스키나 고유값 분해 쪽으로 바꿉니다.
-- **문턱은 원소 오차만 묶음**: 표에서 에너지 오차는 $\tau$와 같은 크기이지만 부호가 정해져 있지 않습니다. 힘이나 [[molecular-property|분자 성질]]의 오차는 따로 확인해야 합니다.
+- **문턱은 원소 오차만 묶음**: 에너지 오차는 $\tau$와 같은 크기이지만 부호가 정해져 있지 않습니다. cc-pVDZ에서 $\tau$ = 10⁻³, 10⁻⁴, 10⁻⁵의 오차는 −3.0×10⁻⁴, +4.6×10⁻⁵, −1.8×10⁻⁵ Ha입니다{/* src: python/expected/matrix_decomposition_eri.txt (cc-pVDZ, E error 열) */}. 힘이나 [[molecular-property|분자 성질]]의 오차는 따로 확인해야 합니다.
 - **밀집 분해의 비용**: 모두 $n^3$에 비례합니다. 큰 행렬에서 고유값 몇 개만 필요하면 [[iterative-diagonalization]]을 씁니다.
 
 ## 흔한 오해
@@ -255,7 +255,7 @@ SCF 프로그램은 시작할 때 겹침 행렬을 고유값 분해해 직교화
 역행렬을 만드는 일은 분해 한 번에 대입을 $n$번 더 하는 것과 같아 비용이 크고, 반올림 오차도 더 쌓입니다. 분해해 두고 오른쪽 벡터마다 대입하는 편이 싸고 정확합니다. 직교화에 쓰는 $\mathbf{S}^{-1/2}$처럼 행렬 함수 자체가 필요한 경우에는 고유값 분해로 만듭니다.
 </Callout>
 
-<Callout type="misconception" title="저차원 근사는 정보를 버리므로 결과를 믿을 수 없다">
+<Callout type="misconception" title="저랭크 근사는 정보를 버리므로 결과를 믿을 수 없다">
 버리는 양이 정해져 있습니다. SVD로 자르면 오차가 버린 첫 특이값과 같고, 피벗 촐레스키는 모든 원소 오차를 문턱 아래로 묶습니다. 물 분자에서 $\tau$ = 10⁻⁶이면 RHF 에너지 오차가 2.2×10⁻⁷ Ha입니다{/* src: python/expected/matrix_decomposition_eri.txt (cc-pVDZ, tau 1e-06) */}. 다만 그 오차가 원하는 성질에도 작은지는 확인해야 합니다.
 </Callout>
 
@@ -270,7 +270,7 @@ SCF 프로그램은 시작할 때 겹침 행렬을 고유값 분해해 직교화
   question="조건수가 κ(A) = 10⁶인 행렬로 최소 제곱 문제를 정규 방정식 AᵀA x = Aᵀb로 풀었습니다. AᵀA의 조건수는?"
   options={['10³', '2×10⁶', '10¹²', '10⁶']}
   answer={2}
-  explanation="AᵀA의 특이값은 A 특이값의 제곱이므로 조건수가 κ(A)² = 10¹²입니다. 배정밀도 ε ≈ 2.2×10⁻¹⁶과 곱하면 상대 오차 상한이 10⁻⁴ 규모가 되어, QR로 풀 때(κ(A) 그대로)보다 훨씬 나빠집니다. 2×10⁶은 제곱 대신 두 배를 한 값입니다."
+  explanation="AᵀA의 특이값은 A 특이값의 제곱이므로 조건수가 κ(A)² = 10¹²입니다. 배정밀도 ε ≈ 2.2×10⁻¹⁶과 곱하면 상대 오차 상한이 10⁻⁴ 규모가 되어, 잔차가 0에 가까운 문제를 QR로 풀 때(κ(A) 그대로)보다 훨씬 나빠집니다. 2×10⁶은 제곱 대신 두 배를 한 값입니다."
 />
 
 <Quiz

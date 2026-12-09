@@ -101,7 +101,7 @@ $$
 |---|---|---|
 | 전기장 $\mathbf{F}$ | 쌍극자 $\boldsymbol\mu$ | 분극률 $\boldsymbol\alpha$ |
 | 핵 좌표 $\mathbf{R}$ | 힘 $-\partial E/\partial\mathbf{R}$ | 헤시안 → 진동수 |
-| $\mathbf{F}$와 $\mathbf{R}$ | — | 쌍극자 미분 → IR 세기 |
+| $\mathbf{F}$와 $\mathbf{R}$ | — | 쌍극자 미분 → 적외선 세기 |
 | 자기장 $\mathbf{B}$와 핵 자기 모멘트 $\mathbf{m}_N$ | — | NMR 차폐 $\sigma$ |
 
 ### 기댓값과 응답: 헬만–파인만 정리
@@ -125,7 +125,7 @@ $$
 
 3. [[time-dependent-perturbation-theory|전이 쌍극자 모멘트]]가 크고 들뜸 에너지가 낮은 상태일수록 많이 기여합니다. 바닥 상태에서는 분모가 모두 양수라 $\alpha_{zz} > 0$입니다.
 4. 하트리–폭에서는 상태를 하나하나 더하는 대신, 장이 오비탈을 얼마나 회전시키는지를 연립 일차 방정식으로 풉니다. 장이 바꾼 밀도가 다시 폭 연산자를 바꾸므로 방정식이 서로 얽혀 있어 결합 섭동 하트리–폭(coupled-perturbed Hartree–Fock, CPHF) 방정식이라 부릅니다. 섭동 성분 하나에 방정식 하나를 풉니다.
-5. MP2·CCSD의 완화 밀도도 비슷한 일차 방정식 하나(Z 벡터 방정식)를 더 풀어 얻습니다. 이 방정식의 수는 섭동의 개수와 무관합니다.
+5. MP2의 완화 밀도는 비슷한 일차 방정식(Z 벡터 방정식)을 하나 더 풀어 얻고, CCSD는 Λ 방정식과 오비탈 응답 방정식을 함께 풉니다. 어느 쪽이든 풀어야 하는 일차 방정식(들)의 수는 섭동의 개수와 무관합니다.
 
 </Deeper>
 
@@ -152,11 +152,11 @@ PySCF로 구한 물의 RHF/aug-cc-pVDZ 에너지 $E(\pm h)$로 [[finite-differen
 
 {/* src: python/expected/molecular_property_h2o_field.txt (1); 6-31G(d) 쌍극자는 python/expected/dft_vs_hf_h2o.txt 의 HF 값 2.2195 D 와 같음 */}
 
-분자 평면에 수직인 $\alpha_{xx}$는 확산 함수를 더하면 3.040에서 7.326으로 2.4배가 됩니다{/* src: 유도 — 7.326/3.040 = 2.41 */}. 평면 밖으로 퍼지는 전자 구름을 표현할 함수가 기저에 없었기 때문입니다. aug-cc-pVDZ에서 MP2로 바꾸면 쌍극자는 1.9995에서 1.8676 D로, $\alpha_{zz}$는 8.058에서 9.050 a.u.로 바뀝니다. MP2의 비완화 밀도로 구한 기댓값 1.9616 D는 MP2 에너지의 미분 1.8676 D와 다릅니다{/* src: python/expected/molecular_property_h2o_field.txt (3) */}.
+분자 평면에 수직인 $\alpha_{xx}$는 확산 함수를 더하면 3.040에서 7.326으로 2.4배가 됩니다{/* src: 유도 — 7.326/3.040 = 2.41 */}. 평면 밖으로 퍼지는 전자 구름을 표현할 함수가 기저에 없었기 때문입니다. aug-cc-pVDZ에서 MP2(전 전자 상관, 동결 코어 아님)로 바꾸면 쌍극자는 1.9995에서 1.8676 D로, $\alpha_{zz}$는 8.058에서 9.050 a.u.로 바뀝니다. MP2의 비완화 밀도로 구한 기댓값 1.9616 D는 MP2 에너지의 미분 1.8676 D와 다릅니다{/* src: python/expected/molecular_property_h2o_field.txt (3) */}.
 
 ## 계산화학 실무에서는
 
-쌍극자와 분극률은 [[polarizable-force-field|분극 힘장]]의 매개변수, 용매화 모형의 입력, 분산 보정의 $C_6$ 계수(진동수 의존 분극률의 적분)로 쓰입니다. 힘과 헤시안은 해석적 미분([[analytic-gradient]])으로, NMR 차폐는 자기장 응답으로([[nmr-parameter-calculation]]) 구합니다. 유한 장 방법은 에너지만 있으면 어떤 방법에도 쓸 수 있어, 해석적 미분이 구현되지 않은 방법에서 자주 씁니다.
+쌍극자와 분극률은 [[polarizable-force-field|분극 힘장]]의 매개변수, 용매화 모형의 입력, 분산 보정의 $C_6$ 계수(허수 진동수에서의 동적 분극률을 적분한 값)로 쓰입니다. 힘과 헤시안은 해석적 미분([[analytic-gradient]])으로, NMR 차폐는 자기장 응답으로([[nmr-parameter-calculation]]) 구합니다. 유한 장 방법은 에너지만 있으면 어떤 방법에도 쓸 수 있어, 해석적 미분이 구현되지 않은 방법에서 자주 씁니다.
 
 - **확산 함수 없는 기저**: 분극률이 크게 작게 나옵니다(위 표 cc-pVDZ 5.018 대 aug-cc-pVDZ 8.144 a.u.). 분극률에는 확산 함수가 있는 [[basis-sets|기저 집합]]을 씁니다.
 - **전자 상관**: HF와 MP2의 차이가 기저 집합 효과와 비슷한 크기일 수 있습니다. 실험값과 비교하려면 진동 평균과 기준 계산의 수준을 따로 따져야 합니다.
@@ -170,7 +170,7 @@ PySCF로 구한 물의 RHF/aug-cc-pVDZ 에너지 $E(\pm h)$로 [[finite-differen
 </Callout>
 
 <Callout type="misconception" title="기댓값으로 구한 성질과 에너지 미분으로 구한 성질은 항상 같다">
-헬만–파인만 정리의 조건이 맞을 때만 같습니다. 장에 무관한 기저의 HF 쌍극자는 같지만, aug-cc-pVDZ MP2에서는 비완화 밀도의 기댓값 1.9616 D와 에너지 미분 1.8676 D가 0.094 D 다릅니다{/* src: python/expected/molecular_property_h2o_field.txt (3); 차는 유도 */}. 핵 좌표 미분에서는 HF도 풀레이 항 때문에 다릅니다.
+헬만–파인만 정리의 조건이 맞을 때만 같습니다. 장에 무관한 기저의 HF 쌍극자는 같지만, aug-cc-pVDZ MP2(전 전자)에서는 비완화 밀도의 기댓값 1.9616 D와 에너지 미분 1.8676 D가 0.094 D 다릅니다{/* src: python/expected/molecular_property_h2o_field.txt (3); 차는 유도 */}. 핵 좌표 미분에서는 HF도 풀레이 항 때문에 다릅니다.
 </Callout>
 
 <Callout type="misconception" title="유한 차분 간격은 작을수록 정확하다">
