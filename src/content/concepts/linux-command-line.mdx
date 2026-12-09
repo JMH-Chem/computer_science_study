@@ -1,0 +1,262 @@
+---
+title: 리눅스 명령줄
+titleEn: Linux command line
+aliases: [리눅스 터미널, 터미널, 셸, 배시, 명령줄, 명령행, 쉘 명령, shell, bash, terminal, command line, CLI]
+level: 1
+tracks: [practice]
+summary: 파일 조작, 텍스트 처리, 원격 접속 등 계산 서버 작업의 기본 명령어.
+prerequisites: []
+related: [python-basics, quantum-chemistry-software]
+applications: [hpc-job-scheduler, workflow-automation]
+contrasts: []
+estimatedMinutes: 30
+references:
+  - text: "Shotts, The Linux Command Line (파일·디렉토리 탐색, 리다이렉션과 파이프, 권한, 프로세스와 작업 제어, 텍스트 검색)"
+  - text: "GNU Coreutils 매뉴얼 (ls, cp, mv, rm, head, tail, wc, sort, chmod 등 기본 명령의 옵션)"
+  - text: "GNU Grep 매뉴얼 (패턴 검색 옵션 -n, -c, -h, -l, -H)"
+  - text: "이 사이트의 계산 출력: python/expected/first_calc_*.txt (PySCF 2.15.1 실행 결과, 이 페이지의 grep 예제 대상)와 python/expected/linux_command_line_grep.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import grepExpected from '../../../python/expected/linux_command_line_grep.txt?raw';
+
+export const grepCode = `# 출력 파일의 일부(python/expected/first_calc_3_opt_freq.txt의 2–8번째 줄)를 문자열로 둡니다.
+log = """[start geometry = step 1 geometry]
+  O-H = 0.9580 / 0.9580 A   H-O-H = 104.50 deg
+  E_total = -76.40681686 Ha   max |gradient| = 1.31e-02 Ha/bohr
+[geometry optimization (geomeTRIC)] converged = True
+  O-H = 0.9687 / 0.9687 A   H-O-H = 103.87 deg
+  E_total = -76.40702405 Ha   max |gradient| = 2.57e-06 Ha/bohr
+  E_opt - E_start = -0.00020719 Ha = -0.130 kcal/mol
+"""
+lines = log.splitlines()
+
+# grep -n "E_total" : 패턴이 든 줄과 줄 번호
+hits = [(n, s) for n, s in enumerate(lines, start=1) if "E_total" in s]
+for n, s in hits:
+    print(f"{n}:{s}")
+
+# awk '{print $3}' : 공백으로 나눈 셋째 칸
+values = [float(s.split()[2]) for _, s in hits]
+print("에너지 열:", values)
+
+# tail -n 1 : 마지막 값, 그리고 첫 값과의 차이
+print("마지막 값:", values[-1])
+print(f"차이: {values[-1] - values[0]:.8f} Ha")
+
+# grep -c "converged = True" : 수렴 메시지가 든 줄의 수
+print("수렴 메시지 줄 수:", sum("converged = True" in s for s in lines))
+
+# 바꿔 보기
+#   "E_total"을 "O-H"로 바꾸면 어떤 줄이 나오나요?
+#   "converged = True"를 "converged = False"로 바꾸면 줄 수는 몇인가요?
+`;
+
+## 왜 중요한가
+
+리눅스 명령줄(Linux command line)은 키보드로 명령을 입력해 컴퓨터를 조작하는 방식이고, 명령을 받아 실행하는 프로그램을 셸(shell)이라 부릅니다. 계산화학의 계산은 대개 연구실이나 대학의 리눅스 서버에서 돌아가므로, 입력 파일을 옮기고 계산을 걸고 출력에서 에너지를 뽑는 일을 모두 이 방식으로 합니다. 같은 일을 마우스로 하면 계산이 수십 개만 되어도 감당할 수 없습니다. 이 페이지의 명령은 [[molecular-file-format|분자 파일]]을 다루고 [[first-calculation|첫 계산]]의 출력을 읽는 데 필요한 것으로 한정합니다.
+
+## 직관으로 이해하기
+
+명령줄은 주방의 주문서와 비슷합니다. 손님이 메뉴판을 눌러 주문하는 대신 "이 재료를 이렇게 손질해서 저 접시에 담아 주세요"라고 한 줄로 적어 건넵니다. 한 번 적은 주문서는 저장해 두었다가 똑같이 수백 번 되풀이할 수 있습니다. 비유와 달리 주방장은 되묻지 않고, 틀린 주문도 그대로 실행합니다.
+
+- **파일은 경로로 찾습니다.** 맨 위 `/`에서 시작하는 절대 경로와, 지금 있는 자리(작업 디렉토리)에서 시작하는 상대 경로가 있습니다. `.`은 지금 자리, `..`은 한 단계 위, `~`는 내 홈 디렉토리입니다.
+- **명령은 작은 도구이고, 도구를 이어 씁니다.** 한 명령의 출력을 `|`(파이프)로 다음 명령의 입력에 넘기고, `>`(리다이렉션)로 파일에 저장합니다.
+- **파일마다 읽기(r)·쓰기(w)·실행(x) 권한이 있습니다.** 소유자, 같은 그룹, 그 밖의 사람 세 부류에 따로 정해집니다.
+- **지운 파일은 되살릴 수 없다고 생각하는 편이 안전합니다.** 명령줄에는 휴지통이 없습니다.
+
+## 수식으로 보기
+
+여기서 식은 명령의 문법입니다. 계산에서 가장 자주 쓰는 명령은 다음과 같습니다.
+
+| 하려는 일 | 명령 | 뜻 |
+|---|---|---|
+| 지금 위치와 내용 | `pwd`, `ls` | 작업 디렉토리 출력, 파일 목록 |
+| 이동·만들기 | `cd 경로`, `mkdir -p 경로` | 이동, 중간 디렉토리까지 만들기 |
+| 복사·이동·삭제 | `cp`, `mv`, `rm` | 복사, 이동 또는 이름 바꾸기, 삭제 |
+| 내용 보기 | `head -n 3 파일`, `tail -n 3 파일`, `wc -l 파일` | 앞 3줄, 뒤 3줄, 줄 수 |
+| 찾기 | `grep -n 패턴 파일` | 패턴이 든 줄을 줄 번호와 함께 |
+| 칸 뽑기 | `awk '{print $3}'` | 공백으로 나눈 셋째 칸 |
+
+실제로 실행해 얻은 출력입니다. 이 사이트 레포의 루트 디렉토리에서 입력했습니다{/* src: 레포 루트에서 직접 실행; public/data/xyz/h2o.xyz */}.
+
+```bash
+$ head -n 3 public/data/xyz/h2o.xyz
+3
+Water RHF/STO-3G input geometry (Angstrom)
+O   0.000000  0.000000  0.000000
+
+$ wc -l public/data/xyz/h2.xyz public/data/xyz/h2o.xyz public/data/xyz/benzene.xyz
+   4 public/data/xyz/h2.xyz
+   5 public/data/xyz/h2o.xyz
+  14 public/data/xyz/benzene.xyz
+  23 total
+```
+
+{/* src: 레포 루트에서 직접 실행한 출력. 줄 수 4, 5, 14 = 원자 수 + 2 (h2 2개, h2o 3개, benzene 12개) */}
+
+xyz 파일의 줄 수가 원자 수에 2를 더한 값이라는 것도 여기서 읽힙니다. 첫 줄이 원자 수, 둘째 줄이 설명이기 때문입니다.
+
+### 파이프와 리다이렉션
+
+[[first-calculation|첫 계산]]의 출력 파일 세 개에서 에너지 줄만 뽑습니다. `-h`는 줄 앞의 파일 이름을 생략하라는 옵션입니다{/* src: 레포 루트에서 직접 실행; python/expected/first_calc_1_sp_hf.txt, first_calc_2_sp_b3lyp.txt, first_calc_3_opt_freq.txt */}.
+
+```bash
+$ grep -n "E_total" python/expected/first_calc_1_sp_hf.txt python/expected/first_calc_2_sp_b3lyp.txt python/expected/first_calc_3_opt_freq.txt
+python/expected/first_calc_1_sp_hf.txt:6:E_total          = -74.96304855 Ha
+python/expected/first_calc_2_sp_b3lyp.txt:5:E_total          = -76.40681686 Ha
+python/expected/first_calc_3_opt_freq.txt:4:  E_total = -76.40681686 Ha   max |gradient| = 1.31e-02 Ha/bohr
+python/expected/first_calc_3_opt_freq.txt:7:  E_total = -76.40702405 Ha   max |gradient| = 2.57e-06 Ha/bohr
+
+$ grep -h "E_total" python/expected/first_calc_*.txt | awk '{print $3}'
+-74.96304855
+-76.40681686
+-76.40681686
+-76.40702405
+
+$ grep -h "E_total" python/expected/first_calc_1_sp_hf.txt python/expected/first_calc_2_sp_b3lyp.txt | awk '{print $3}' | sort -g
+-76.40681686
+-74.96304855
+```
+
+{/* src: 레포 루트에서 직접 실행한 출력 */}
+
+파이프 두 개를 이은 마지막 명령은 에너지 줄을 찾고(`grep`), 셋째 칸을 뽑고(`awk`), 숫자 크기순으로 정렬합니다(`sort -g`). 정렬 결과가 −76.4 쪽이 먼저인 것은 더 낮은 값이 앞에 오기 때문입니다. 이 값들의 비교가 화학적으로 무의미한 이유는 [[first-calculation|첫 계산]]의 흔한 오해에 있습니다. 결과를 파일로 저장하려면 `>`를 씁니다.
+
+```bash
+$ grep -h "E_total" python/expected/first_calc_*.txt > energies.txt
+$ grep -h "^E_total" python/expected/first_calc_1_sp_hf.txt >> energies.txt
+$ wc -l energies.txt
+5 energies.txt
+```
+
+{/* src: 임시 디렉토리에서 직접 실행한 출력. 4줄 + 덧붙인 1줄 = 5줄 */}
+
+`>`는 파일을 새로 만들며 기존 내용을 지우고, `>>`는 끝에 덧붙입니다. 같은 이름으로 `>`를 두 번 쓰면 첫 결과가 사라집니다.
+
+### 권한
+
+임시 디렉토리에서 실행 스크립트 파일을 만들고 권한을 바꿨습니다. 앞의 `-`는 일반 파일이라는 뜻이고, 이어지는 아홉 칸이 소유자·그룹·그 밖의 사람의 `rwx`입니다{/* src: 임시 디렉토리에서 직접 실행한 출력(umask 0022 환경) */}.
+
+```bash
+$ printf 'echo hi\n' > run.sh
+$ stat -c '%A %n' run.sh
+-rw-r--r-- run.sh
+$ chmod u+x run.sh
+$ stat -c '%A %n' run.sh
+-rwxr--r-- run.sh
+$ ./run.sh
+hi
+$ chmod 600 run.sh
+$ stat -c '%A %n' run.sh
+-rw------- run.sh
+```
+
+처음 권한이 `rw-r--r--`인 것은 이 환경의 기본 설정(umask)에 따른 값이라 다른 서버에서는 다를 수 있습니다. `u+x`는 소유자(user)에게 실행 권한을 더하라는 뜻입니다.
+
+<Deeper level={2} title="권한의 숫자 표기와 표준 오류 리다이렉션">
+
+1. 읽기 r = 4, 쓰기 w = 2, 실행 x = 1로 두고 부류마다 더합니다. `rw-`는 4 + 2 = 6, `r--`는 4이므로 `rw-r--r--`는 644, `rw-------`는 600입니다. 위 예에서 `chmod 600`이 만든 권한이 그것입니다.
+2. 프로그램은 출력 줄기를 두 개 갖습니다. 정상 출력(표준 출력, 번호 1)과 오류 메시지(표준 오류, 번호 2)입니다. `>`는 1번만 파일로 보냅니다.
+3. 오류 메시지를 따로 저장하려면 `2>`를 씁니다. 없는 파일을 `ls`하면 메시지가 화면 대신 `err.txt`로 가고, 명령의 종료 코드는 0이 아닌 값(여기서는 2)이 됩니다{/* src: 임시 디렉토리에서 직접 실행한 출력, GNU ls: ls nothere 2> err.txt 의 종료 코드 2 */}.
+4. 두 줄기를 한 파일로 모으려면 `명령 > 파일 2>&1` 순서로 씁니다. 순서를 바꿔 `명령 2>&1 > 파일`로 쓰면 오류는 화면에 남습니다. 리다이렉션은 왼쪽에서 오른쪽으로 차례로 처리되기 때문입니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+브라우저에서는 셸을 실행할 수 없으므로 이 사이트를 내려받은 레포(또는 같은 구조의 폴더)에서 직접 입력해 보세요. 먼저 `mkdir -p calc/water`로 디렉토리를 만들고 `cp public/data/xyz/h2o.xyz calc/water/`로 파일을 복사한 뒤, `ls calc/water`에 `h2o.xyz`가 보이는지 확인합니다. 다음으로 `grep -c "" public/data/xyz/benzene.xyz`가 14를 내는지 확인하고, 줄 수가 원자 수 12에 2를 더한 값인지 따져 보세요. 마지막으로 `grep -h "E_total" python/expected/first_calc_*.txt > e.txt`를 두 번 실행해 줄 수가 4로 그대로인지, `>>`로 바꾸면 어떻게 되는지 `wc -l e.txt`로 확인합니다.
+
+## 코드로 확인하기
+
+파이프로 이은 `grep`, `awk`, `tail`이 하는 일은 줄을 걸러 내고, 칸을 자르고, 끝을 고르는 것입니다. 아래 코드는 위 출력 파일의 일부를 문자열로 두고 그 세 단계를 파이썬으로 같게 해 봅니다. 출력에서 에너지 두 줄이 줄 번호 3과 6으로 나오고, 마지막 값 −76.40702405 Ha와 첫 값의 차이가 −0.00020719 Ha인 것을 확인하세요{/* src: python/expected/linux_command_line_grep.txt, first_calc_3_opt_freq.txt */}. 이 차이는 [[first-calculation|첫 계산]]의 구조 최적화로 내려간 에너지와 같습니다.
+
+<PyRunner client:visible code={grepCode} expected={grepExpected} title="grep·awk·tail이 하는 일을 파이썬으로" />
+
+## 계산화학 실무에서는
+
+계산 하나마다 디렉토리 하나를 두고, 입력 파일·출력 파일·로그를 그 안에 모으는 것이 기본 습관입니다. 계산이 끝나면 출력에서 `grep`으로 수렴 메시지부터 확인하고, 그다음 에너지 줄을 뽑습니다. 이 페이지의 데이터로 하면 다음과 같습니다{/* src: 레포 루트에서 직접 실행한 출력 */}.
+
+```bash
+$ grep -H "converged" python/expected/first_calc_*.txt
+python/expected/first_calc_1_sp_hf.txt:SCF converged    = True
+python/expected/first_calc_2_sp_b3lyp.txt:SCF converged    = True
+python/expected/first_calc_3_opt_freq.txt:[geometry optimization (geomeTRIC)] converged = True
+```
+
+오래 걸리는 계산은 백그라운드로 보내고 로그 끝을 지켜봅니다. 아래 명령은 계산 프로그램의 종류에 상관없이 쓰는 형식이고, 출력은 프로그램마다 다르므로 싣지 않습니다(`my_calc`은 계산을 실행하는 가상의 명령 이름입니다).
+
+```bash
+$ nohup my_calc input.inp > output.log 2>&1 &    # 백그라운드로 실행, 터미널을 닫아도 종료 신호를 무시
+$ tail -f output.log                              # 로그에 줄이 추가될 때마다 화면에 보임, Ctrl+C로 빠져나옴
+$ ps -u $USER                                     # 내 프로세스 목록
+$ kill 프로세스번호                                # 계산 중단
+```
+
+원격 서버에는 `ssh 사용자@서버주소`로 접속하고 `scp`로 파일을 주고받습니다. 공유 서버에는 계산을 직접 돌리지 않고 작업 관리자에 제출하라는 규칙을 둔 곳이 있습니다([[hpc-job-scheduler]]). 같은 명령을 디렉토리 수십 개에 되풀이하는 일은 스크립트로 묶고, 더 나아가면 [[workflow-automation|워크플로 자동화]]가 됩니다.
+
+다음 경우에는 조심해야 합니다.
+
+- **되돌릴 수 없는 명령**: `rm`과 `>`는 확인 없이 지우고 덮어씁니다. 지우기 전에 같은 패턴으로 `ls`를 먼저 실행해 대상을 확인합니다.
+- **출력 형식 의존**: `grep E_total` 같은 패턴은 이 사이트의 PySCF 예제 출력에 맞춘 것입니다. 프로그램과 버전마다 에너지 줄의 문구가 다르므로 처음에는 출력 파일을 직접 열어 줄 문구를 확인하고 패턴을 정합니다([[quantum-chemistry-software]]).
+- **공백이 든 이름**: 파일 이름에 공백이 있으면 명령이 이름을 둘로 읽습니다. 계산 디렉토리 이름에는 공백을 쓰지 않습니다.
+- **줄바꿈 문자 차이**: 윈도 편집기가 저장한 파일은 줄 끝에 보이지 않는 문자가 하나 더 붙어 스크립트나 입력 파일이 오작동할 수 있습니다. 서버에서 만든 파일이 아니면 확인합니다.
+- **터미널을 닫는 경우**: `&`만으로 백그라운드에 보낸 작업은 터미널을 닫을 때 종료 신호를 받아 멈출 수 있습니다. `nohup`이나 작업 관리자를 씁니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="리다이렉션 >는 파일 뒤에 결과를 덧붙인다">
+`>`는 파일을 비우고 새로 씁니다. 덧붙이는 것은 `>>`입니다. 위 예에서 `>`로 만든 `energies.txt`는 4줄이었고 `>>`로 한 줄을 더하자 5줄이 되었습니다. 이전 계산의 결과를 모은 파일에 `>`를 잘못 쓰면 그 결과가 한순간에 사라집니다.
+</Callout>
+
+<Callout type="misconception" title="명령 끝에 &를 붙이면 로그아웃해도 계산이 계속 돈다">
+`&`는 명령을 백그라운드로 보낼 뿐이고, 셸이 종료되면 그 작업도 종료 신호를 받을 수 있습니다. 로그아웃해도 계속 돌리려면 `nohup`을 쓰거나 터미널 다중화 도구를 쓰고, 공유 서버에서는 작업 관리자에 제출합니다.
+</Callout>
+
+<Callout type="misconception" title="파이프와 리다이렉션은 같은 일을 한다">
+파이프는 한 명령의 출력을 다음 명령의 입력으로 넘기고, 리다이렉션은 출력을 파일로 보냅니다. `grep ... | sort`는 정렬된 화면 출력을, `grep ... > 파일`은 화면에 아무것도 내지 않고 파일만 만듭니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="grep -h E_total python/expected/first_calc_*.txt | awk '{print $3}' 명령은 이 사이트의 출력 파일에서 무엇을 내놓나요?"
+  options={['에너지 줄의 셋째 칸, 곧 에너지 값 4개', '에너지 줄의 파일 이름 3개', '에너지의 단위(Ha)만 4개', '모든 줄의 셋째 글자']}
+  answer={0}
+  explanation="grep -h가 E_total이 든 줄 4개를 파일 이름 없이 내고, awk가 공백으로 나눈 셋째 칸을 뽑습니다. 줄이 'E_total = -74.96304855 Ha' 꼴이므로 첫째 칸은 E_total, 둘째는 =, 셋째가 값입니다. 단위 Ha는 넷째 칸이고, 칸은 글자가 아니라 공백으로 구분한 덩어리입니다."
+/>
+
+<Quiz
+  client:visible
+  question="파일 권한이 -rw-r--r--입니다. chmod u+x를 한 뒤의 권한은?"
+  options={['-rwxrwxrwx', '-rw-r--r-x', '-rwxr--r--', '-rwx------']}
+  answer={2}
+  explanation="u+x는 소유자(user) 부류에만 실행 권한을 더하므로 rw-가 rwx로 바뀌고 나머지 두 부류의 r--는 그대로입니다. 그룹과 그 밖의 사람에게도 주려면 a+x나 755가 필요합니다. 이 변화는 위 임시 디렉토리 예제의 출력과 같습니다."
+/>
+
+<Quiz
+  client:visible
+  question="energies.txt에 이미 에너지 4줄이 들어 있습니다. grep -h '^E_total' python/expected/first_calc_1_sp_hf.txt > energies.txt를 실행하면 파일은 어떻게 되나요?"
+  options={['5줄이 된다', '4줄 그대로이다', '기존 내용이 지워지고 1줄만 남는다', '오류가 나고 파일이 바뀌지 않는다']}
+  answer={2}
+  explanation="> 는 파일을 비우고 새로 쓰므로 grep이 낸 한 줄만 남습니다. 5줄이 되려면 >>로 덧붙여야 합니다. 오류가 나지 않는다는 것이 위험한 점입니다."
+/>
+
+<Quiz
+  client:visible
+  question="새로 받은 계산 출력 파일에서 가장 먼저 확인할 것으로 알맞은 것은?"
+  options={[
+    '에너지 줄을 grep해 값부터 표에 옮긴다',
+    '파일의 줄 수를 wc -l로 센다',
+    '수렴 메시지를 grep해 SCF나 최적화가 수렴했는지 본다',
+    '파일 권한이 rwx인지 본다',
+  ]}
+  answer={2}
+  explanation="프로그램은 수렴하지 않아도 마지막 에너지를 출력하므로, 수렴 여부를 먼저 확인한 뒤에 에너지를 뽑습니다. 이 사이트의 예제 출력에서는 converged = True 줄이 그 신호입니다. 줄 문구는 프로그램마다 다르므로 처음에는 출력 파일을 직접 열어 확인합니다."
+/>

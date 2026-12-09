@@ -60,7 +60,7 @@ def main():
     gap_ref = (b3lyp(atoms=LINEAR)[1] - e_ref) * HA_TO_KCAL
     print("  dGap = change of Gap = E(linear, O-H 0.958 A) - E(bent input geometry), kcal/mol")
     print(f"  {'setting changed':<34} {'nbf':>4} {'E / Ha':>15} {'dE / uHa':>10} {'Gap':>8} {'dGap':>8}")
-    print(f"  {'(reference)':<34} {nbf:>4} {e_ref:>15.8f} {0.0:>10.2f} {gap_ref:>8.3f} {0.0:>8.3f}")
+    print(f"  {'(reference)':<34} {nbf:>4} {e_ref:>15.8f} {0.0:>10.2f} {gap_ref:>8.4f} {0.0:>8.4f}")
     cases = [
         ("cart=True (6 Cartesian d)", dict(cart=True)),
         ("xc='b3lypg'", dict(xc="b3lypg")),
@@ -73,7 +73,7 @@ def main():
     for label, kw in cases:
         nbf, e = b3lyp(**kw)
         gap = (b3lyp(atoms=LINEAR, **kw)[1] - e) * HA_TO_KCAL
-        print(f"  {label:<34} {nbf:>4} {e:>15.8f} {(e - e_ref) * 1e6:>10.2f} {gap:>8.3f} {gap - gap_ref:>8.3f}")
+        print(f"  {label:<34} {nbf:>4} {e:>15.8f} {(e - e_ref) * 1e6:>10.2f} {gap:>8.4f} {gap - gap_ref:>8.4f}")
 
     print("[MP2/6-31G(d)] RHF reference, conv_tol=1e-10")
     mol = gto.M(atom=ATOMS, unit="Angstrom", basis="6-31G(d)", charge=0, spin=0, verbose=0)

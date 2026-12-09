@@ -1,0 +1,30 @@
+H3 model, full CI on ROHF orbitals, cc-pVDZ, charge 0, doublet (2S = 1), PySCF 2.15.1
+reference geometry: equilateral triangle, side R0 = 0.90 A (model value, not optimized; H3 is not a stable molecule)
+Q = norm of the Cartesian displacement of all three atoms (A); energies relative to E(Q = 0) of the degenerate pair
+
+Q = 0 (D3h): E1 = -1.54294508 Ha, E2 = -1.54294508 Ha, E2 - E1 = 0.000000 kcal/mol
+
+[1] along Q_theta (isosceles; + : apex atom moves outward)
+   Q/A   sides/A               E1-E0      E2-E0      split   split/Q   (kcal/mol, kcal/mol/A)
+ -0.10   0.8544 1.0000 0.8544   -15.2487   +19.7838   35.0325    350.33
+ -0.05   0.8761 0.9500 0.8761    -8.3301    +9.5462   17.8763    357.53
+ -0.02   0.8902 0.9200 0.8902    -3.5149    +3.7179    7.2327    361.64
+ +0.02   0.9102 0.8800 0.9102    -3.5606    +3.7755    7.3361    366.81
+ +0.05   0.9260 0.8500 0.9260    -8.5586    +9.9618   18.5204    370.41
+ +0.10   0.9539 0.8000 0.9539   -15.7633   +21.8175   37.5809    375.81
+
+[2] fixed |Q| = 0.05 A, direction phi in the (Q_theta, Q_epsilon) plane
+  phi/deg   E1-E0      E2-E0   (kcal/mol)
+       0    -8.5586    +9.9618
+      30    -8.4458    +9.7554
+      60    -8.3301    +9.5462
+      90    -8.4458    +9.7554
+     120    -8.5586    +9.9618
+     180    -8.3301    +9.5462
+
+[3] along the a1' breathing coordinate (symmetry stays D3h)
+   Q/A    E1-E0      E2-E0      split  (kcal/mol)
+ -0.05    +7.5518    +7.5518   0.000000
+ +0.05    -4.8550    -4.8550   0.000000
+
+wall time 4 s (single thread)

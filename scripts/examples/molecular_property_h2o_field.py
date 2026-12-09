@@ -86,7 +86,7 @@ def cphf_alpha(mf, r):
         v1 = vresp(dm)
         return lib.einsum("xpq,pa,qi->xai", v1, orbv, orbo).reshape(len(x), -1)
 
-    u = cphf.solve(fvind, mo_e, mo_occ, h1, None, max_cycle=100, tol=1e-9)[0]
+    u = cphf.solve(fvind, mo_e, mo_occ, h1, None, max_cycle=100, tol=1e-9, verbose=0)[0]
     e2 = np.einsum("xai,yai->xy", h1, u)
     return -2 * (e2 + e2.T)
 
@@ -124,12 +124,14 @@ def main():
     a_ref = a[2, 2]
     print(f"2) step size h (aug-cc-pVDZ, RHF): error of finite-field values vs <r> dipole {mu_ref:.6f} "
           f"and CPHF a_zz {a_ref:.6f} a.u.")
-    print(f"{'h / au':>8} | {'conv_tol 1e-12: d(mu_z)':>24} {'d(a_zz)':>10} | {'conv_tol 1e-6: d(mu_z)':>23} {'d(a_zz)':>10}")
-    loose_e0 = fd.scf(np.zeros(3), 1e-6).e_tot
+    print(f"  E(0) = {mf0.e_tot:.12f} Ha (conv_tol 1e-12)")
+    print(f"{'h / au':>8} {'E(+h) / Ha':>18} {'E(-h) / Ha':>18} {'d(mu_z)':>10} {'d(a_zz)':>10}")
     for h in (1e-1, 3e-2, 1e-2, 3e-3, 1e-3, 1e-4, 1e-5):
-        m1, a1 = ff_mu_alpha(fd, 2, h, mf0.e_tot, 1e-12)
-        m2, a2 = ff_mu_alpha(fd, 2, h, loose_e0, 1e-6)
-        print(f"{h:>8.0e} | {m1 - mu_ref:>+24.2e} {a1 - a_ref:>+10.2e} | {m2 - mu_ref:>+23.2e} {a2 - a_ref:>+10.2e}")
+        ep = fd.energy(2, h)
+        em = fd.energy(2, -h)
+        m1 = -(ep - em) / (2 * h)
+        a1 = -(ep - 2 * mf0.e_tot + em) / h ** 2
+        print(f"{h:>8.0e} {ep:>18.12f} {em:>18.12f} {m1 - mu_ref:>+10.2e} {a1 - a_ref:>+10.2e}")
 
     print()
     print("3) MP2 (all electrons), aug-cc-pVDZ: expectation value with the unrelaxed density vs finite field")

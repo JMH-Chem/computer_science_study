@@ -1,0 +1,26 @@
+H2O (charge 0, singlet), O-H 0.958 A, H-O-H 104.5 deg; C2 axis = z, molecule in yz plane; PySCF 2.15.1
+units: 1 a.u. dipole = 2.541746 D,  1 a.u. polarizability = a0^3 = 0.148185 A^3
+finite field: central differences, h = 0.001 a.u., RHF conv_tol 1e-12
+
+1) RHF: expectation-value dipole vs finite-field dipole, CPHF vs finite-field polarizability
+basis         nbf    E(RHF) / Ha  mu_z <r> / au  mu_z FF / au  mu / D    a_xx    a_yy    a_zz  a_zz FF a_iso / au a_iso / A^3
+6-31G(d)       18   -76.00909978       0.873217      0.873215  2.2195   2.678   6.826   4.909    4.909      4.804      0.7119
+cc-pVDZ        24   -76.02676072       0.809392      0.809390  2.0573   3.040   6.922   5.093    5.093      5.018      0.7436
+aug-cc-pVDZ    41   -76.04138152       0.786648      0.786647  1.9995   7.326   9.048   8.058    8.058      8.144      1.2068
+aug-cc-pVTZ    92   -76.06055907       0.780329      0.780327  1.9834   7.725   9.175   8.392    8.392      8.431      1.2493
+
+2) step size h (aug-cc-pVDZ, RHF): error of finite-field values vs <r> dipole 0.786648 and CPHF a_zz 8.058364 a.u.
+  E(0) = -76.041381522979 Ha (conv_tol 1e-12)
+  h / au         E(+h) / Ha         E(-h) / Ha    d(mu_z)    d(a_zz)
+   1e-01   -76.162528964327   -76.006741982878  -7.71e-03  +5.92e-01
+   3e-02   -76.068604221502   -76.021450538910  -7.53e-04  +4.35e-02
+   1e-02   -76.049650316902   -76.033919041456  -8.40e-05  +4.76e-03
+   3e-03   -76.043777708059   -76.039057867024  -7.59e-06  +4.28e-04
+   1e-03   -76.042172199076   -76.040598905293  -8.67e-07  +4.82e-05
+   1e-04   -76.041460228043   -76.041302898498  -3.50e-08  +2.95e-05
+   1e-05   -76.041389389859   -76.041373656904  -1.82e-08  +1.89e-03
+
+3) MP2 (all electrons), aug-cc-pVDZ: expectation value with the unrelaxed density vs finite field
+  E(MP2) = -76.26327926 Ha
+  mu_z: RHF 0.786648 au (1.9995 D),  MP2 unrelaxed-density <r> 0.771749 au (1.9616 D),  MP2 finite field 0.734785 au (1.8676 D)
+  a_zz: RHF (CPHF) 8.058 au,  MP2 finite field 9.050 au

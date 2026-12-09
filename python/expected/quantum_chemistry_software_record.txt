@@ -1,0 +1,9 @@
+[ref vs 6d] 둘 다 'B3LYP/6-31G(d)' 라고 적힌 계산
+   설정 차이: d shells: spherical (5d) -> Cartesian (6d)
+   총에너지 변화    -1.206 kcal/mol,  에너지 차(선형 - 굽은) 변화  +0.401 kcal/mol
+[ref vs vwn5] 둘 다 'B3LYP/6-31G(d)' 라고 적힌 계산
+   설정 차이: xc keyword: b3lyp -> b3lyp5
+   총에너지 변화   +23.305 kcal/mol,  에너지 차(선형 - 굽은) 변화  +0.005 kcal/mol
+[ref vs grid1] 둘 다 'B3LYP/6-31G(d)' 라고 적힌 계산
+   설정 차이: grid level: 3 -> 1
+   총에너지 변화    +0.010 kcal/mol,  에너지 차(선형 - 굽은) 변화  -0.021 kcal/mol

@@ -1,0 +1,24 @@
+benzene, RHF/STO-3G, charge 0, singlet, geometry public/data/xyz/benzene.xyz, PySCF 2.15.1
+AO basis functions = 36 (C: 1s 2s 2px 2py 2pz; H: 1s)
+
+[1] overlap between AOs on different atoms (set to 0 in the ZDO family)
+  C1 2pz - C2 2pz (ortho, 1.3970 A): S = 0.2142
+  C1 2pz - C3 2pz (meta):            S = 0.0255
+  C1 2pz - C4 2pz (para):            S = 0.0101
+  C1 2s  - C2 2s:                    S = 0.3661
+  C1 2s  - H7 1s (C-H bond):         S = 0.4942
+  largest |S| between different atoms = 0.4942
+
+[2] two-electron integrals (mu nu|lam sig), unique by 8-fold permutation symmetry
+  total unique integrals              222111  (|value| > 1e-8 Ha: 124871)
+  kept by NDDO                          4656  (2.10 %)
+  kept by strict ZDO (mu mu|lam lam)     666  (0.30 %)
+  largest |integral| dropped by NDDO = 0.3587 Ha
+  example kept (two-centre Coulomb)  (C1 2pz C1 2pz|C2 2pz C2 2pz) = 0.3368 Ha
+  example dropped (exchange-type)    (C1 2pz C2 2pz|C1 2pz C2 2pz) = 0.0243 Ha
+  example dropped (overlap density)  (C1 2pz C2 2pz|C1 2pz C1 2pz) = 0.1048 Ha
+
+[3] RHF/STO-3G pi orbital energies (Ha), for comparison with Hückel's 1:2:2:1 pattern
+  -0.45488  -0.27914  -0.27914  +0.26811  +0.26811  +0.50210
+  width of occupied pi set = 0.17575 Ha, width of virtual pi set = 0.23399 Ha
+  E(RHF) = -227.89060060 Ha, converged = True
