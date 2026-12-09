@@ -1,0 +1,308 @@
+---
+title: 결정 구조와 격자
+titleEn: Crystal structures and lattices
+aliases: [결정 격자, 단위 세포, 브라베 격자, 밀러 지수, 분율 좌표, 격자 상수, 기저, unit cell, Bravais lattice, Miller indices, fractional coordinates, lattice and basis]
+level: 1
+tracks: [solid-state]
+summary: 단위 세포, 격자 유형, 결정면 지수로 결정의 주기적 원자 배열을 기술한다.
+prerequisites: [vector-and-matrix]
+related: [periodic-boundary-condition, molecular-symmetry]
+applications: [periodic-dft, surface-slab-model]
+contrasts: []
+estimatedMinutes: 30
+references:
+  - text: "Kittel, Introduction to Solid State Physics (결정 구조, 격자와 기저, 브라베 격자, 밀러 지수)"
+  - text: "Ashcroft & Mermin, Solid State Physics (브라베 격자, 단위 세포, 결정면 지수)"
+  - text: "이 페이지의 수치: 이 사이트의 python/expected/crystal_structure_cubic.txt, python/expected/crystal_structure_cells.txt (NumPy, 격자 상수는 모두 모형 값)"
+status: published
+reviewed: false
+---
+
+import MoleculeViewer from '../../components/viz/MoleculeViewer';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import cubicExpected from '../../../python/expected/crystal_structure_cubic.txt?raw';
+import cellsExpected from '../../../python/expected/crystal_structure_cells.txt?raw';
+
+export const cubicCode = `import numpy as np
+
+a = 4.0          # 모형 격자 상수 (Å). 특정 물질의 값이 아닙니다
+# 격자 벡터를 행으로 쌓은 행렬 A (Å). 입방 단위 세포(conventional cell) 하나에 들어 있는 격자점 수 N 도 함께
+lattices = {
+    "sc  (단순 입방)":       (np.eye(3) * a,                                                    1),
+    "bcc (체심 입방)":       (a / 2 * np.array([[-1, 1, 1], [1, -1, 1], [1, 1, -1]], float),    2),
+    "fcc (면심 입방)":       (a / 2 * np.array([[0, 1, 1], [1, 0, 1], [1, 1, 0]], float),       4),
+}
+
+def neighbors(A, nmax=4):
+    # 원점 격자점에서 다른 모든 격자점까지의 거리 (정수 계수 -nmax..nmax 의 평행 이동)
+    idx = np.arange(-nmax, nmax + 1)
+    g = np.array(np.meshgrid(idx, idx, idx)).reshape(3, -1).T
+    r = np.linalg.norm(g @ A, axis=1)
+    return np.sort(r[r > 1e-9])
+
+print("격자      기본 세포 부피   입방 세포 부피   최근접 거리   배위수   채움 비율")
+for name, (A, N) in lattices.items():
+    r = neighbors(A)
+    d = r[0]
+    cn = int(np.sum(np.abs(r - d) < 1e-6))
+    v_prim = abs(np.linalg.det(A))                  # 부피 = |a1 · (a2 × a3)| = |det A|
+    v_conv = a ** 3
+    f = N * (4.0 / 3.0) * np.pi * (d / 2) ** 3 / v_conv   # 최근접 원자끼리 닿는 단단한 구
+    print(f"{name:16s}  {v_prim:8.2f}       {v_conv:8.2f}         {d:6.3f}      {cn:3d}     {f:.4f}")
+
+# 바꿔 보기
+#   a = 5.0           → 부피와 최근접 거리는 각각 몇 배가 되나요? 채움 비율은 달라지나요?
+#   nmax = 1          → 배위수가 틀리게 나오는 격자가 있나요? 왜일까요?
+#   lattices 에 hcp 를 넣을 수 있을까요? 격자점만으로는 어려운 이유를 코드 2 에서 확인하세요.
+`;
+
+export const cellsCode = `import numpy as np
+
+def cell_vectors(a, b, c, alpha, beta, gamma):
+    # 격자 상수 (Å, 도) → 격자 벡터 (행). a1 은 x 축, a2 는 xy 평면 안에 놓는 표준 방향
+    al, be, ga = np.radians([alpha, beta, gamma])
+    cx = c * np.cos(be)
+    cy = c * (np.cos(al) - np.cos(be) * np.cos(ga)) / np.sin(ga)
+    return np.array([[a, 0.0, 0.0],
+                     [b * np.cos(ga), b * np.sin(ga), 0.0],
+                     [cx, cy, np.sqrt(c ** 2 - cx ** 2 - cy ** 2)]])
+
+def d_hkl(A, h, k, l):
+    # 면 간격 d = 1 / |h b1 + k b2 + l b3|,  B = (A^-1)^T 의 행이 b1, b2, b3 (2π 를 뺀 정의)
+    B = np.linalg.inv(A).T
+    return 1.0 / np.linalg.norm(h * B[0] + k * B[1] + l * B[2])
+
+# (1) 모형 단사정계 세포: a = 3.0, b = 4.0, c = 5.0 Å, β = 100°
+A = cell_vectors(3.0, 4.0, 5.0, 90.0, 100.0, 90.0)
+print("격자 벡터 (Å):")
+print(np.round(A, 4))
+print(f"부피 = |det A| = {abs(np.linalg.det(A)):.3f} Å^3,  abc sinβ = {3.0 * 4.0 * 5.0 * np.sin(np.radians(100.0)):.3f}")
+print("분율 좌표 (0.5, 0.25, 0.1) → 직교 좌표 (Å):", np.round(np.array([0.5, 0.25, 0.1]) @ A, 4))
+
+# (2) 면 간격: 입방 공식 a/sqrt(h²+k²+l²) 는 입방 격자에서만 맞습니다
+Ac = np.eye(3) * 4.0
+print()
+print("(hkl)    입방(a=4.0) d(행렬)   d(공식)    단사정계 모형 d(행렬)")
+for h, k, l in [(1, 0, 0), (1, 1, 0), (1, 1, 1), (2, 1, 0)]:
+    print(f"({h}{k}{l})      {d_hkl(Ac, h, k, l):9.4f}      {4.0 / np.sqrt(h * h + k * k + l * l):8.4f}      {d_hkl(A, h, k, l):9.4f}")
+print(f"단사정계에서 d(100) = a sinβ = {3.0 * np.sin(np.radians(100.0)):.4f} Å 이고, 격자 상수 a = 3.0 Å 와 다릅니다")
+
+# (3) 격자 + 기저 = 결정: 입방 세포 안의 원자 목록(분율 좌표)로 이웃을 셉니다 (모형, a = 5.0 Å)
+a = 5.0
+fcc_pts = [(0, 0, 0), (0.5, 0.5, 0), (0.5, 0, 0.5), (0, 0.5, 0.5)]
+rocksalt = [("A", p) for p in fcc_pts] + [("B", tuple((np.array(p) + 0.5) % 1.0)) for p in fcc_pts]
+cscl = [("A", (0, 0, 0)), ("B", (0.5, 0.5, 0.5))]
+
+def shell(atoms, which):
+    # 세포 안 첫 원자(A, 원점)에서 which 종류 원자까지의 최근접 거리와 그 거리에 있는 개수
+    sp = np.array([s for s, _ in atoms])
+    pos = np.array([p for _, p in atoms], float) * a
+    g = np.array(np.meshgrid(*[np.arange(-2, 3)] * 3)).reshape(3, -1).T * a
+    allpos = (pos[None, :, :] + g[:, None, :]).reshape(-1, 3)
+    allsp = np.tile(sp, len(g))
+    r = np.linalg.norm(allpos - pos[0], axis=1)
+    r = np.sort(r[(r > 1e-9) & np.isin(allsp, list(which))])
+    return r[0], int(np.sum(np.abs(r - r[0]) < 1e-6))
+
+print()
+print("모형 (a = 5.0 Å)                세포 안 원자수  A-B 최근접         A-A 최근접         구별 안 하면")
+for name, atoms in [("암염형 (fcc 격자 + 기저 2개)", rocksalt), ("염화세슘형 (sc 격자 + 기저 2개)", cscl)]:
+    cols = [shell(atoms, w) for w in ("B", "A", "AB")]
+    print(f"{name:26s}  {len(atoms):6d}      " + "     ".join(f"{d:.3f} Å × {n:2d}" for d, n in cols))
+
+# 바꿔 보기
+#   cell_vectors(3.0, 4.0, 5.0, 90.0, 90.0, 90.0) 로 바꾸면 d(100) 은 얼마가 되나요?
+#   cscl 의 B 를 A 로 바꾸면(같은 원자) '구별 안 하면' 열은 어떤 격자의 최근접 이웃 수와 같아지나요?
+`;
+
+## 왜 중요한가
+
+결정(crystal)은 원자 배치가 일정한 간격으로 끝없이 반복되는 고체이고, 그 반복을 격자(lattice)와 기저(basis)로 적습니다. [[periodic-boundary-condition|주기 경계 조건]]을 쓰는 [[periodic-dft|주기 DFT]]나 [[surface-slab-model|표면 슬랩 모형]]의 입력은 모두 "격자 벡터 세 개와 단위 세포 안의 원자 목록"입니다. 이 개념은 [[vector-and-matrix|벡터와 행렬]]을 결정에 처음 적용하는 자리이고, [[reciprocal-lattice|역격자]]로 가는 길목입니다.
+
+## 직관으로 이해하기
+
+벽지를 떠올려 보세요. 같은 무늬가 일정한 간격으로 찍혀 있습니다. 무늬를 찍는 자리의 배열이 격자이고, 한 자리에 찍히는 무늬 하나가 기저입니다. 비유와 달리 결정은 3차원이고, 격자점은 위치일 뿐 원자가 아닙니다. 원자는 기저가 정합니다.
+
+- **결정 = 격자 + 기저**: 격자점마다 같은 원자 묶음이 붙습니다. 격자점 하나에 원자가 여러 개 붙을 수 있습니다.
+- **단위 세포**(unit cell): 평행 이동만으로 공간을 빈틈없이 채우는 반복 단위입니다. 격자점 하나만 담는 가장 작은 것이 기본 세포이고, 대칭이 잘 보이도록 크게 잡은 것이 입방 세포 같은 관용 세포입니다.
+- **브라베 격자**(Bravais lattice): 격자점의 배열을 대칭으로 분류하면([[group-theory|군론]]이 이 분류의 언어입니다) 3차원에서 14가지입니다. 입방 3(단순·체심·면심), 정방 2, 사방 4, 단사 2, 삼사 1, 육방 1, 능면체 1입니다.
+- **분율 좌표**(fractional coordinates): 세포 안의 위치를 격자 벡터 길이에 대한 비율로 적습니다. 세포의 크기가 바뀌어도 원자의 분율 좌표는 그대로입니다.
+- **밀러 지수**(Miller indices): 결정을 자르는 평행한 면의 묶음을 정수 세 개 $(hkl)$로 이름 붙입니다.
+
+## 수식으로 보기
+
+격자점은 격자 벡터 $\mathbf{a}_1, \mathbf{a}_2, \mathbf{a}_3$의 정수 결합입니다. 세포 안의 원자 위치는 분율 좌표 $f_i$로 적고, 직교 좌표로 바꾸는 식과 세포 부피는 다음과 같습니다.
+
+$$
+\mathbf{R} = n_1\mathbf{a}_1 + n_2\mathbf{a}_2 + n_3\mathbf{a}_3,
+\qquad
+\mathbf{r} = f_1\mathbf{a}_1 + f_2\mathbf{a}_2 + f_3\mathbf{a}_3,
+\qquad
+V = \lvert\det\mathbf{A}\rvert
+$$
+
+- $n_i$는 정수이고, 한 세포 안의 원자는 보통 $0 \le f_i < 1$로 적습니다.
+- $\mathbf{A}$는 $\mathbf{a}_i$를 행으로 쌓은 행렬이고, $\mathbf{r} = \mathbf{f}\,\mathbf{A}$($\mathbf{f}$는 행벡터)로 계산합니다.
+- 모형 단사정계 세포($a$ = 3.0 Å, $b$ = 4.0 Å, $c$ = 5.0 Å, $\beta$ = 100°)에서 부피는 59.088 Å³이고, 분율 좌표 (0.5, 0.25, 0.1)은 직교 좌표 (1.4132, 1.0000, 0.4924) Å입니다{/* src: python/expected/crystal_structure_cells.txt (첫 블록); 격자 상수는 모형 값 */}.
+
+밀러 지수는 세 단계로 정합니다. 면이 세 축을 $a, b, c$ 단위로 (1, 2, ∞)에서 자른다면, 역수를 취해 (1, 1/2, 0)이 되고, 가장 작은 정수비로 만들어 (2 1 0)입니다.
+
+면 묶음 $(hkl)$ 사이의 간격 $d_{hkl}$은 격자 벡터 행렬로 계산하고, 입방 격자에서만 간단한 식이 됩니다.
+
+$$
+d_{hkl} = \frac{1}{\lvert h\mathbf{b}_1 + k\mathbf{b}_2 + l\mathbf{b}_3\rvert},
+\qquad
+d_{hkl} = \frac{a}{\sqrt{h^2 + k^2 + l^2}}\ \ (\text{cubic only})
+$$
+
+여기서 $\mathbf{b}_i$는 $(\mathbf{A}^{-1})^{\mathsf T}$의 행입니다(2π를 뺀 정의). 첫 식은 어떤 격자에도 쓰이고, 둘째 식은 입방 격자($a = b = c$, 모든 각 90°)에서만 성립합니다.
+
+입방 세 가지를 같은 격자 상수 $a$ = 4.0 Å(모형)로 비교하면 다음과 같습니다.
+
+| 격자 | 기본 세포 부피 (Å³) | 입방 세포 부피 (Å³) | 최근접 거리 (Å) | 배위수 | 채움 비율 |
+|---|---|---|---|---|---|
+| 단순 입방 | 64.00 | 64.00 | 4.000 | 6 | 0.5236 |
+| 체심 입방 | 32.00 | 64.00 | 3.464 | 8 | 0.6802 |
+| 면심 입방 | 16.00 | 64.00 | 2.828 | 12 | 0.7405 |
+
+{/* src: python/expected/crystal_structure_cubic.txt (표 전체); 채움 비율은 최근접 원자끼리 닿는 단단한 구 모형 */}
+
+기본 세포 부피가 입방 세포의 1, 1/2, 1/4인 것은 입방 세포가 격자점을 1, 2, 4개 담기 때문입니다.
+
+<Deeper level={2} title="격자 상수에서 격자 벡터 행렬 만들기">
+
+1. 격자 상수 $(a, b, c, \alpha, \beta, \gamma)$는 세 벡터의 길이와 사이각입니다. $\mathbf{a}_1$을 $x$ 축에 놓고 $\mathbf{a}_2$를 $xy$ 평면에 놓는 것이 표준 방향입니다.
+2. $\mathbf{a}_1 = (a, 0, 0)$, $\mathbf{a}_2 = (b\cos\gamma,\ b\sin\gamma,\ 0)$입니다.
+3. $\mathbf{a}_3$의 성분은 내적 조건 $\mathbf{a}_1\cdot\mathbf{a}_3 = ac\cos\beta$, $\mathbf{a}_2\cdot\mathbf{a}_3 = bc\cos\alpha$와 길이 $c$에서 정해집니다.
+
+$$
+\mathbf{a}_3 = \left(c\cos\beta,\ \frac{c(\cos\alpha - \cos\beta\cos\gamma)}{\sin\gamma},\ \sqrt{c^2 - a_{3x}^2 - a_{3y}^2}\right)
+$$
+
+4. 이렇게 만든 $\mathbf{A}$의 $\lvert\det\mathbf{A}\rvert$가 세포 부피이고, 단사정계($\alpha = \gamma = 90°$)에서는 $abc\sin\beta$와 같습니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+아래는 같은 A, B 두 원자로 이루어진 모형 결정의 입방 세포이고, 면심 입방 격자에 기저 두 개를 얹은 암염형 배열입니다. 격자 상수 5.0 Å는 모형 값이고, 두 원자를 구분하는 색은 Na와 Cl의 색을 빌렸을 뿐 실제 물질이 아닙니다.
+
+1. 마우스로 **회전**시켜 모서리 8곳, 면 중심 6곳, 변 중심 12곳, 몸체 중심 1곳에 원자가 있는 것을 확인하세요. 원자는 모두 27개입니다.
+2. 몸체 중심의 원자를 골라 가장 가까운 이웃을 세어 보세요. 서로 다른 색 6개(면 중심)가 둘러싸고, 거리는 2.500 Å입니다{/* src: python/expected/crystal_structure_cells.txt (암염형 A-B 최근접 2.500 Å × 6) */}.
+3. 27개 중 세포 하나가 실제로 가지는 원자는 8개입니다. 모서리 원자는 8개 세포가 나눠 가져 1/8씩, 면 중심은 2개 세포가 1/2씩, 변 중심은 4개 세포가 1/4씩 가집니다. 같은 색 A는 $8 \times 1/8 + 6 \times 1/2 = 4$개이고 B는 $12 \times 1/4 + 1 = 4$개입니다{/* src: 유도; 세포 안 원자수 8은 python/expected/crystal_structure_cells.txt (암염형) */}.
+
+<MoleculeViewer
+  client:visible
+  style="sphere"
+  title="모형 AB 결정의 입방 세포 (암염형 배열)"
+  hint="드래그로 회전, 휠 또는 두 손가락 벌리기로 확대합니다. 표시 방식을 바꿔 볼 수 있습니다."
+  question="같은 색 원자끼리와 다른 색 원자끼리 중 어느 쪽이 더 가깝나요? 한 원자 주위의 이웃은 몇 개인가요?"
+  xyz={`27
+model AB crystal, fcc lattice + 2-atom basis, a = 5.0 A (model values, not a real material)
+Na  0.0000  0.0000  0.0000
+Cl  0.0000  0.0000  2.5000
+Na  0.0000  0.0000  5.0000
+Cl  0.0000  2.5000  0.0000
+Na  0.0000  2.5000  2.5000
+Cl  0.0000  2.5000  5.0000
+Na  0.0000  5.0000  0.0000
+Cl  0.0000  5.0000  2.5000
+Na  0.0000  5.0000  5.0000
+Cl  2.5000  0.0000  0.0000
+Na  2.5000  0.0000  2.5000
+Cl  2.5000  0.0000  5.0000
+Na  2.5000  2.5000  0.0000
+Cl  2.5000  2.5000  2.5000
+Na  2.5000  2.5000  5.0000
+Cl  2.5000  5.0000  0.0000
+Na  2.5000  5.0000  2.5000
+Cl  2.5000  5.0000  5.0000
+Na  5.0000  0.0000  0.0000
+Cl  5.0000  0.0000  2.5000
+Na  5.0000  0.0000  5.0000
+Cl  5.0000  2.5000  0.0000
+Na  5.0000  2.5000  2.5000
+Cl  5.0000  2.5000  5.0000
+Na  5.0000  5.0000  0.0000
+Cl  5.0000  5.0000  2.5000
+Na  5.0000  5.0000  5.0000`}
+/>
+
+## 코드로 확인하기
+
+첫 코드는 단순·체심·면심 입방 격자에서 부피, 최근접 거리, 배위수, 채움 비율을 격자 벡터 행렬 하나로 계산합니다. 이웃 거리는 격자점을 정수만큼 옮겨 세므로 위 표와 같은 값이 나옵니다. 둘째 코드는 단사정계 세포의 분율 좌표 변환과 면 간격, 그리고 격자에 기저를 얹은 두 모형의 이웃을 셉니다. 출력에서 입방일 때 $d_{100}$ = 4.0000, $d_{110}$ = 2.8284 Å로 공식과 일치하지만, 단사정계 모형에서는 $d_{100}$ = 2.9544 Å이고 $a\sin\beta$와 같으며 격자 상수 3.0 Å와 다릅니다{/* src: python/expected/crystal_structure_cells.txt (면 간격 표) */}. 마지막 표에서 암염형은 A–B 2.500 Å 6개, 염화세슘형은 A–B 4.330 Å 8개이고, 두 원자를 구별하지 않으면 염화세슘형의 이웃이 체심 입방의 배위수 8과 같아집니다{/* src: python/expected/crystal_structure_cells.txt (마지막 표) */}.
+
+<PyRunner client:visible code={cubicCode} expected={cubicExpected} title="입방 격자의 부피, 이웃, 채움 비율 (모형)" />
+
+<PyRunner client:visible code={cellsCode} expected={cellsExpected} title="분율 좌표, 면 간격, 격자와 기저 (모형)" />
+
+## 계산화학 실무에서는
+
+주기 계산의 입력은 결정 구조 파일에서 옵니다. 그 파일은 격자 벡터(또는 격자 상수)와 분율 좌표의 원자 목록으로 되어 있고, 프로그램은 위 식으로 직교 좌표를 만든 뒤 주기 경계에서 이웃을 셉니다. 계산 전에는 보통 기본 세포로 줄여 원자 수를 최소화하고, 필요하면 초세포(supercell)로 늘립니다. 격자 상수 자체도 계산의 출력이 되어, 에너지가 가장 낮은 세포를 찾는 최적화를 합니다.
+
+- **분율 좌표와 직교 좌표를 혼동하면** 원자가 엉뚱한 곳에 놓이므로, 입력이 어느 쪽인지와 단위(Å인지 bohr인지)를 먼저 확인합니다.
+- **세포 선택이 비용과 정확도를 바꿉니다.** 같은 결정도 세포를 크게 잡으면 원자 수가 늘어 계산이 비싸집니다. 너무 작으면 결함이나 흡착 분자가 주기적으로 복제된 자기 상과 상호작용합니다.
+- **밀러 지수는 방향이 아니라 면의 이름입니다.** 면 $(hkl)$의 수직 방향은 입방이 아닌 격자에서 방향 $[hkl]$과 일치하지 않습니다.
+- **완전한 주기성은 이상화입니다.** 실제 결정에는 결함과 표면이 있고 원자는 열 진동하므로, 이를 다루려면 표면 슬랩 모형 같은 모형을 더합니다.
+- **격자 상수는 방법에 따라 달라집니다.** 같은 구조를 다른 범함수로 최적화하면 격자 상수가 다르게 나오므로 비교할 때 계산 조건을 함께 적어야 합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="염화세슘(CsCl) 구조는 체심 입방 격자다">
+격자점은 원자가 아니라 반복의 위치입니다. 몸체 중심에 다른 종류의 원자가 있으면 모서리와 몸체 중심이 서로 같은 환경이 아니므로, 격자는 단순 입방이고 기저가 두 개입니다. 이 페이지의 계산에서 두 원자를 구별하면 같은 종류끼리의 최근접이 5.000 Å × 6개이고, 구별을 지우면 4.330 Å × 8개로 체심 입방처럼 보일 뿐입니다.
+</Callout>
+
+<Callout type="misconception" title="단위 세포는 하나로 정해진다">
+같은 격자에도 세포를 여러 가지로 잡을 수 있습니다. 면심 입방은 부피 16.00 Å³인 기본 세포로도, 64.00 Å³인 입방 세포로도 같은 결정을 기술합니다. 달라지는 것은 세포 안의 원자 수이고 결정은 같습니다.
+</Callout>
+
+<Callout type="misconception" title="면 간격 d = a/√(h²+k²+l²)는 모든 결정에 쓸 수 있다">
+이 식은 입방 격자에서만 성립합니다. 단사정계 모형에서 (100) 면의 간격은 2.9544 Å이고, 식에 격자 상수 3.0 Å를 넣은 3.0000 Å와 다릅니다. 일반 격자에서는 격자 벡터 행렬에서 $d_{hkl}$을 계산해야 합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="면심 입방의 입방 세포(a = 4.0 Å, 부피 64.00 Å³)는 격자점을 4개 담습니다. 격자점 하나만 담는 기본 세포의 부피는?"
+  options={['64.00 Å³', '32.00 Å³', '256.0 Å³', '16.00 Å³']}
+  answer={3}
+  explanation="입방 세포 부피를 격자점 수 4로 나누면 16.00 Å³이고, 실습의 det 값과 같습니다. 32.00은 격자점이 2개인 체심 입방의 기본 세포이고, 256은 4를 곱한 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="한 면이 세 축을 a, b, c 단위로 (1, 2, ∞)에서 자릅니다. 밀러 지수는?"
+  options={['(1 2 0)', '(1 2 ∞)', '(2 1 0)', '(2 1 1)']}
+  answer={2}
+  explanation="절편의 역수는 (1, 1/2, 0)이고 가장 작은 정수비로 만들면 (2 1 0)입니다. 절편 (1, 2, ∞) 자체나 그 비를 지수로 쓰면 안 되고 역수를 써야 합니다. ∞ 절편은 지수 0에 해당합니다."
+/>
+
+<Quiz
+  client:visible
+  question="실습 출력에서 단사정계 모형(a = 3.0 Å, β = 100°)의 d(100)은 2.9544 Å입니다. 입방 공식 a/√(h²+k²+l²)에 a = 3.0을 넣은 3.0000 Å와 다른 이유는?"
+  options={[
+    '입방 공식은 모든 각이 90°인 입방 격자에서만 성립하기 때문',
+    '밀러 지수가 (100)이면 면 간격이 항상 a보다 작기 때문',
+    '격자 상수 a가 3.0 Å가 아니기 때문',
+    '컴퓨터의 반올림 오차 때문'
+  ]}
+  answer={0}
+  explanation="단사정계에서 (100) 면 간격은 a sinβ = 3.0 × sin 100° = 2.9544 Å입니다. 입방 공식은 직교 축과 같은 길이를 가정한 식입니다. 입력한 a는 3.0 Å가 맞고 차이가 반올림에서 오지도 않습니다."
+/>
+
+<Quiz
+  client:visible
+  question="한 모형 결정에서 두 종류 원자를 구별하면 A–B 최근접이 4.330 Å × 8개, A–A 최근접이 5.000 Å × 6개입니다. 구별을 지우면 최근접 이웃이 4.330 Å × 8개로 체심 입방과 같아집니다. 올바른 설명은?"
+  options={[
+    '체심 입방 격자 위에 원자 하나가 놓인 구조이다',
+    '단순 입방 격자에 기저 원자 두 개가 놓인 구조이다',
+    '면심 입방 격자에 기저 원자 두 개가 놓인 구조이다',
+    '격자가 정의되지 않는 비결정 구조이다'
+  ]}
+  answer={1}
+  explanation="두 원자가 다르면 몸체 중심과 모서리의 환경이 달라 체심 입방 격자가 아니고, 단순 입방 격자에 기저가 두 개입니다. 같은 원자일 때만 체심 입방입니다. 면심 입방 기저 2개는 암염형(A–B 6개)입니다."
+/>

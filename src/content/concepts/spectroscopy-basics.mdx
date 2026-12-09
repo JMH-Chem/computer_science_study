@@ -1,0 +1,252 @@
+---
+title: 분광학 기초
+titleEn: Fundamentals of spectroscopy
+aliases: [분광법, 스펙트럼, 흡수와 방출, 파수, 선택 규칙, 전이 쌍극자, spectroscopy, spectrum, selection rule, wavenumber, absorption, emission]
+level: 1
+tracks: [physical-chemistry]
+summary: 빛의 흡수·방출과 에너지 준위의 관계, 회전·진동·전자 분광의 개관.
+prerequisites: [hydrogen-atom]
+related: [rigid-rotor, harmonic-oscillator, boltzmann-distribution]
+applications: [vibrational-analysis]
+contrasts: []
+estimatedMinutes: 30
+references:
+  - text: "Atkins & de Paula, Physical Chemistry (분광학의 일반 원리, 선택 규칙, 회전·진동·전자 분광)"
+  - text: "McQuarrie & Simon, Physical Chemistry: A Molecular Approach (분광학 개관, 회전·진동 스펙트럼)"
+  - text: "회전 상수·진동수 값: 이 사이트의 python/expected/rigid_rotor_levels.txt (B3LYP/6-31G(d), PySCF 2.15.1), public/data/h2o_normal_modes.json (B3LYP/6-31G(d), 조화 근사)"
+status: published
+reviewed: false
+---
+
+import BoltzmannPopulation from '../../components/viz/BoltzmannPopulation';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import unitsExpected from '../../../python/expected/spectroscopy_basics_units.txt?raw';
+import momentExpected from '../../../python/expected/spectroscopy_basics_selection.txt?raw';
+
+export const unitsCode = `import numpy as np
+
+# 상수 (CODATA 2018, src/lib/units.ts). 1 Ha 가 각 단위로 얼마인지
+HA_CM, HA_EV, HA_KCAL = 219474.6313632, 27.211386245988, 627.5094740631
+KB_HA = 3.166811563e-6          # Ha/K
+C = 2.99792458e10               # 빛의 속도, cm/s (정의값)
+
+def wl(nm):
+    # 파장을 읽기 쉬운 단위로
+    if nm >= 1e6:
+        return f"{nm / 1e6:.3f} mm"
+    if nm >= 1e3:
+        return f"{nm / 1e3:.3f} um"
+    return f"{nm:.2f} nm"
+
+# (이름, 파수 cm^-1): 계산 값과 모형 값으로 만든 예 (실험값이 아닙니다)
+rows = [
+    ("CO 회전 J=0->1 (2B)", 2 * 1.8996),                   # B3LYP/6-31G(d), rigid_rotor_levels.txt
+    ("H2O 굽힘", 1710.7),                                    # B3LYP/6-31G(d) 조화 진동수, h2o_normal_modes.json
+    ("H2O 대칭 신축", 3720.7),
+    ("H2O 비대칭 신축", 3844.5),
+    ("H 원자 n=2->1", 0.375 * HA_CM),                       # E_n = -1/(2n^2) Ha, 핵 질량 무한대
+    ("H 원자 n=3->2", (1.0 / 8.0 - 1.0 / 18.0) * HA_CM),
+]
+print(" 전이                     파수/cm^-1      파장        진동수/THz   에너지/eV   kcal/mol")
+for name, wn in rows:
+    nu = C * wn / 1e12                                # THz
+    print(f"{name:22s} {wn:11.2f}   {wl(1e7 / wn):>10s}   {nu:10.3f}   {wn / HA_CM * HA_EV:9.4f}  {wn / HA_CM * HA_KCAL:8.3f}")
+
+print()
+print(f"1 eV = {HA_CM / HA_EV:.2f} cm^-1,  1 cm^-1 = {HA_KCAL / HA_CM:.7f} kcal/mol,  hc = {1e7 / (HA_CM / HA_EV):.2f} eV nm")
+
+# 298.15 K 의 열에너지와 비교: 바닥 준위에서 출발하는 분자가 많은가
+kT = KB_HA * 298.15 * HA_CM
+print(f"298.15 K 에서 k_B T = {kT:.1f} cm^-1")
+print(f"  회전 J=1 대 J=0 개수비 3 exp(-2B/kT) = {3.0 * np.exp(-2 * 1.8996 / kT):.3f}")
+print(f"  H2O 굽힘 v=1 대 v=0 개수비 exp(-1710.7/kT) = {np.exp(-1710.7 / kT):.2e}")
+print(f"  H 원자 n=2 대 n=1 은 exp(-{0.375 * HA_CM:.0f}/kT) = {np.exp(-0.375 * HA_CM / kT):.1e}")
+
+# 바꿔 보기
+#   rows 에 파수 1000 cm^-1 를 추가 → 파장은 몇 um 이고, 에너지는 몇 kcal/mol 인가요?
+#   온도 298.15 를 1000.0 으로 → 굽힘 v=1 의 개수비는 몇 배가 되나요?
+`;
+
+export const momentCode = `import numpy as np
+
+# 무차원 조화 진동자 (ħ = m = ω = 1): ψ_v 를 점화식으로 만들고 전이 모멘트를 수치 적분합니다
+x = np.linspace(-10.0, 10.0, 4001)
+dx = x[1] - x[0]
+nmax = 5
+psi = [np.pi ** -0.25 * np.exp(-x ** 2 / 2.0)]
+psi.append(np.sqrt(2.0) * x * psi[0])
+for v in range(1, nmax):
+    psi.append(np.sqrt(2.0 / (v + 1)) * x * psi[v] - np.sqrt(v / (v + 1)) * psi[v - 1])
+
+def moment(f, a, b):
+    # ∫ ψ_a f(x) ψ_b dx (끝에서 파동함수가 0 이므로 단순 합으로 충분합니다)
+    return float(np.sum(psi[a] * f * psi[b]) * dx)
+
+print("규격화 확인 ∫ψ_v² dx =", " ".join(f"{moment(1.0, v, v):.4f}" for v in range(nmax + 1)))
+
+# 쌍극자가 변위에 비례할 때(μ = x): 행렬 원소 <v|x|w>
+print()
+print("<v|x|w>   w=0     w=1     w=2     w=3     w=4     w=5")
+for v in range(nmax + 1):
+    print(f"  v={v}  " + " ".join(f"{abs(moment(x, v, w)):7.4f}" if abs(moment(x, v, w)) > 1e-9 else "   0   " for w in range(nmax + 1)))
+print("v -> v+1 의 해석값 sqrt((v+1)/2):", " ".join(f"{np.sqrt((v + 1) / 2.0):.4f}" for v in range(nmax)))
+
+# 쌍극자에 x² 항이 있으면(비선형): <v|x²|w> 는 Δv = ±2 도 허용
+print()
+print(f"<0|x²|2> = {moment(x ** 2, 0, 2):.4f}, <0|x²|1> = {abs(moment(x ** 2, 0, 1)):.4f}, <0|x²|3> = {abs(moment(x ** 2, 0, 3)):.4f}")
+
+# 바꿔 보기
+#   nmax 를 7 로 → 행렬 원소의 0 패턴(Δv 가 ±1 이 아닌 곳)이 그대로 유지되나요?
+#   moment(x, ...) 를 moment(x + 0.1 * x ** 2, ...) 로 → <0|·|2> 가 얼마나 생기나요?
+`;
+
+## 왜 중요한가
+
+분광학(spectroscopy)은 분자가 빛을 흡수하거나 내놓는 파장을 재서 에너지 준위의 간격을 읽는 방법입니다. 계산화학은 같은 준위를 계산으로 구해 스펙트럼을 예측하고, 실험 스펙트럼과 맞춰 보면서 구조와 전자 상태를 확인합니다. [[vibrational-analysis|진동수 계산]]의 적외선 봉우리, [[uv-vis-spectrum-calculation|자외·가시광선 스펙트럼 계산]], [[magnetic-resonance-basics|핵자기 공명]]이 모두 이 개념 위에 있습니다. [[hydrogen-atom|수소 원자]]의 준위는 이 이야기가 시작되는 가장 단순한 예입니다.
+
+## 직관으로 이해하기
+
+계단을 떠올려 보세요. 분자의 에너지는 계단처럼 띄엄띄엄한 값만 가지고([[schrodinger-equation|슈뢰딩거 방정식]]의 양자화), 빛 알갱이인 광자 하나가 분자에 주는 에너지는 한 번에 한 덩어리입니다. 광자의 에너지가 두 계단의 높이 차이와 맞으면 분자가 한 계단 올라가며 빛을 흡수합니다. 비유와 달리 계단 높이는 계단마다 다르고, 오르내림이 모두 허용되지도 않습니다.
+
+- **공명 조건**: 흡수는 광자 에너지가 두 준위의 에너지 차이와 같을 때 일어납니다. 어긋나면 지나갑니다.
+- **세 영역**: 아래 표의 예처럼 [[rigid-rotor|회전]]은 간격이 작고, [[harmonic-oscillator|진동]]은 중간이며, 전자 준위는 큽니다. 그래서 빛의 영역(마이크로파, 적외선, 자외선·가시광선)이 다릅니다.
+- **선택 규칙**(selection rule): 어느 두 준위 사이의 전이가 허용되는지를 정하는 규칙입니다. 전이 중에 분자의 전하 분포(쌍극자)가 빛과 짝을 이룰 수 있어야 합니다.
+- **출발 준위의 점유**: 실온에서 많은 분자가 놓인 준위에서 출발하는 전이가 센 봉우리가 됩니다([[boltzmann-distribution|볼츠만 분포]]).
+
+## 수식으로 보기
+
+광자의 에너지는 진동수 $\nu$, 파장 $\lambda$, 파수 $\tilde{\nu}$(단위 cm⁻¹, 파장의 역수)로 같게 쓸 수 있습니다.
+
+$$
+\Delta E = h\nu = \frac{hc}{\lambda} = hc\,\tilde{\nu}
+$$
+
+- $\tilde{\nu}$(cm⁻¹) $= 10^{7}/\lambda$(nm)이므로 파수는 에너지에 비례하고 파장에는 반비례합니다.
+- 1 eV는 8065.54 cm⁻¹이고, 1 cm⁻¹는 0.0028591 kcal/mol이며, $hc$ = 1239.84 eV nm입니다{/* src: python/expected/spectroscopy_basics_units.txt */}.
+
+예로 이 사이트의 계산 값을 단위별로 바꾸면 다음과 같습니다. CO와 H₂O의 값은 B3LYP/6-31G(d) 계산(조화 근사, 비보정)이고, 수소 원자 값은 $E_n = -1/(2n^2)$ Ha에서 핵 질량을 무한대로 둔 이론값입니다. 모두 실험값이 아닙니다.
+
+| 전이 | 파수 (cm⁻¹) | 파장 | 에너지 (eV) |
+|---|---|---|---|
+| CO 회전 $J = 0 \to 1$ | 3.80 | 2.632 mm | 0.0005 |
+| H₂O 굽힘 | 1710.70 | 5.846 μm | 0.2121 |
+| H₂O 대칭 신축 | 3720.70 | 2.688 μm | 0.4613 |
+| H₂O 비대칭 신축 | 3844.50 | 2.601 μm | 0.4767 |
+| H 원자 $n = 3 \to 2$ | 15241.29 | 656.11 nm | 1.8897 |
+| H 원자 $n = 2 \to 1$ | 82302.99 | 121.50 nm | 10.2043 |
+
+{/* src: python/expected/spectroscopy_basics_units.txt (표 전체, 파장은 진공 값); CO 2B와 H2O 진동수는 python/expected/rigid_rotor_levels.txt, public/data/h2o_normal_modes.json */}
+
+회전은 밀리미터, 진동은 마이크로미터, 전자 전이는 수백 나노미터 이하의 파장이 나옵니다. 표에서 회전과 진동의 파수는 약 450배, 진동과 전자(n = 2에서 1)는 약 22배에서 48배 차이가 납니다{/* src: 유도 — 1710.70/3.80 = 450, 82302.99/3720.70 = 22.1, 82302.99/1710.70 = 48.1 */}. 선택 규칙은 전이 쌍극자 $\langle f \vert \hat{\boldsymbol{\mu}} \vert i \rangle$가 0이 아닌 쌍만 허용하고, 세기는 그 제곱에 비례합니다. 아래는 전기 쌍극자 근사 안에서 약한 빛을 흡수하는 경우입니다.
+
+$$
+I \propto \lvert\langle f \vert \hat{\boldsymbol{\mu}} \vert i \rangle\rvert^{2}\; p_i
+$$
+
+여기서 $p_i$는 출발 준위 $i$의 점유 분율입니다.
+
+<Deeper level={2} title="조화 진동자에서 Δv = ±1이 나오는 이유">
+
+1. 무차원 조화 진동자($\hbar = m = \omega = 1$)의 좌표는 올림·내림 연산자로 $x = (a + a^\dagger)/\sqrt{2}$입니다. 쌍극자가 변위에 비례하면($\mu \propto x$) 전이 쌍극자는 $\langle v \vert x \vert w \rangle$입니다.
+2. $a\vert w\rangle = \sqrt{w}\,\vert w-1\rangle$, $a^\dagger\vert w\rangle = \sqrt{w+1}\,\vert w+1\rangle$이므로 $x\vert w\rangle$는 $\vert w-1\rangle$과 $\vert w+1\rangle$만 포함합니다.
+3. 따라서 $\langle v \vert x \vert w \rangle$는 $v = w \pm 1$일 때만 0이 아니고 $\langle v \vert x \vert v+1 \rangle = \sqrt{(v+1)/2}$입니다.
+4. 쌍극자에 $x^2$ 항이 있으면 $x^2$가 $\vert w\pm 2\rangle$도 만드므로 $\Delta v = \pm 2$(배음)가 약하게 허용됩니다. 규칙은 모형(선형 쌍극자, 조화 퍼텐셜) 안에서 엄밀합니다.
+
+</Deeper>
+
+<Deeper level={3} title="선택 규칙을 대칭으로 판정하기">
+
+1. 전이 쌍극자 적분이 0이 아니려면 피적분함수가 분자의 모든 대칭 조작에서 부호가 바뀌지 않아야 합니다. 곧 세 인자의 직적 $\Gamma_f \times \Gamma_\mu \times \Gamma_i$에 완전 대칭 표현이 들어 있어야 합니다.
+2. 쌍극자 성분 $x, y, z$가 어떤 표현으로 변하는지는 지표표에서 읽습니다([[group-theory]], [[molecular-symmetry]]).
+3. 이 판정은 "허용"이 0이 아닐 수 있다는 뜻일 뿐이고, 세기는 적분을 계산해야 압니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+위젯은 처음에 강체 회전자로 열려 있고 $B$ = 2.0 cm⁻¹, 298.15 K입니다. CO의 계산 회전 상수 1.8996 cm⁻¹에 가까운 값이고 슬라이더가 0.5 단위라 이 값을 씁니다{/* src: python/expected/rigid_rotor_levels.txt (B = 1.8996 cm^-1) */}.
+
+1. 막대를 보면 가장 높은 막대는 $J = 0$이 아니라 $J = 7$입니다. 판독 상자의 최빈 J가 7이고 $J = 0$의 분율은 0.0096입니다{/* src: python/expected/boltzmann_populations.txt (B = 2.0 cm^-1, 298.15 K) */}. 각 $J$마다 방향이 $2J+1$개라서 점유가 올라갔다 내려옵니다. 회전 스펙트럼의 선 세기가 비슷한 모양을 그리는 한 원인입니다.
+2. **온도 T** 슬라이더를 올려 최빈 J가 어느 쪽으로 움직이는지 보세요.
+3. 모드를 **등간격 준위 (조화 진동자)**로 바꾸고 **준위 간격 ΔE**에 1710.7을 직접 입력하세요(H₂O 굽힘 진동수). 온도는 298.15 K로 되돌려 두면 $v = 0$ 하나가 분율 0.9997로 거의 전부를 차지합니다{/* src: python/expected/spectroscopy_basics_units.txt (exp(-1710.7/kT) = 2.60e-04); 1 − 2.60e-04 = 0.9997 은 유도 */}. 진동 전이가 거의 바닥에서만 출발하는 이유입니다.
+
+<BoltzmannPopulation client:visible initialMode="rot" initialB={2} />
+
+## 코드로 확인하기
+
+첫 코드는 위 표의 값을 만들고, 298.15 K에서 $k_BT$ = 207.2 cm⁻¹와 비교합니다. 출력에서 회전 $J = 1$ 준위 분자 수가 $J = 0$의 2.945배이고($J = 1$의 축퇴도 3 포함), H₂O 굽힘 $v = 1$은 $v = 0$의 2.60×10⁻⁴배에 불과합니다{/* src: python/expected/spectroscopy_basics_units.txt (마지막 세 줄) */}. 둘째 코드는 조화 진동자 파동함수로 전이 쌍극자 $\langle v \vert x \vert w \rangle$를 수치로 적분합니다. 출력의 행렬에서 0이 아닌 칸이 대각선 바로 옆뿐이고 $v = 0 \to 1$이 0.7071, $1 \to 2$가 1.0000입니다{/* src: python/expected/spectroscopy_basics_selection.txt (행렬과 해석값 줄) */}. 쌍극자에 $x^2$ 항을 넣으면 $\langle 0 \vert x^2 \vert 2 \rangle$가 0.7071로 살아납니다. 코드 아래 주석대로 $x$ 대신 $x + 0.1x^2$을 넣어 보세요.
+
+<PyRunner client:visible code={unitsCode} expected={unitsExpected} title="파수·파장·에너지 환산과 열에너지 비교" />
+
+<PyRunner client:visible code={momentCode} expected={momentExpected} title="조화 진동자의 전이 쌍극자와 선택 규칙" />
+
+## 계산화학 실무에서는
+
+계산한 스펙트럼은 실험 스펙트럼과 비교해 구조나 상태를 확인하는 데 쓰입니다. IR은 진동수 계산의 정상 모드, UV-Vis는 들뜬 상태 계산, NMR은 핵의 차폐 계산이 각각 준위 간격을 줍니다. 계산 값은 보통 파수나 eV로 나오고 실험은 nm로 보고되는 일이 많아서 단위 환산이 가장 흔한 실수 지점입니다.
+
+- **봉우리 위치와 세기는 다른 계산입니다.** 준위 간격이 위치를 정하고, 세기는 전이 쌍극자와 점유가 정합니다. 에너지만 구해서는 어느 봉우리가 센지 알 수 없습니다.
+- **선택 규칙은 모형 안에서만 엄밀합니다.** 조화 진동자와 선형 쌍극자를 가정한 규칙이어서 배음과 결합 띠는 약하게 나타날 수 있습니다.
+- **조화 근사의 오차**: 계산한 진동수는 조화 근사 값이라 실험 봉우리와 일정한 차이가 납니다. 계수로 보정하는 방법은 [[vibrational-analysis]]에서 다룹니다.
+- **열 분포와 선 모양**: 용매와 온도에 따른 선 너비, 회전 구조의 세기 분포는 단순 준위 간격 계산에 들어 있지 않습니다.
+- **진공 파장과 공기 중 파장**: 문헌의 가시광 파장은 공기 중 값일 수 있어, 진공에서 계산한 값과 조금 다릅니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="광자의 에너지가 준위 간격보다 크기만 하면 흡수된다">
+띄엄띄엄한 준위 사이의 흡수는 광자 에너지가 두 준위의 차이와 맞아야 일어납니다. 에너지가 더 큰 광자는 다른 준위 쌍과 맞거나, 전자를 떼어 내는 연속 영역에서 흡수됩니다. 간격 3.80 cm⁻¹의 회전 전이를 1710.7 cm⁻¹의 빛이 일으키지는 않습니다.
+</Callout>
+
+<Callout type="misconception" title="선택 규칙에서 금지된 전이는 절대 일어나지 않는다">
+선택 규칙은 전기 쌍극자 근사와 모형 파동함수 안에서의 규칙입니다. 이 페이지의 계산에서 쌍극자가 변위에 비례하면 $\Delta v = \pm 2$의 값이 0이지만, $x^2$ 항이 있으면 $\langle 0 \vert x^2 \vert 2 \rangle$ = 0.7071로 살아납니다. 실제 분자의 배음이 약하게 보이는 것이 이런 사정입니다.
+</Callout>
+
+<Callout type="misconception" title="파수가 큰 빛은 파장도 길다">
+파수는 파장의 역수입니다. 표에서 파수가 1710.70에서 3720.70 cm⁻¹로 커지면 파장은 5.846 μm에서 2.688 μm로 짧아집니다. 에너지와 파수는 같은 방향이고 파장만 반대입니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="파수 1710.7 cm⁻¹ 빛의 파장은? (λ[nm] = 10⁷ / 파수[cm⁻¹])"
+  options={['58.46 μm', '5.846 μm', '0.5846 μm', '17.11 μm']}
+  answer={1}
+  explanation="10⁷ / 1710.7 = 5846 nm = 5.846 μm입니다. 표의 H₂O 굽힘과 같은 값입니다. 0.5846 μm는 10⁶으로 나눈 값이고, 58.46 μm는 10⁸로 나눈 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="1 cm⁻¹ = 0.0028591 kcal/mol일 때 H₂O 비대칭 신축 3844.5 cm⁻¹ 광자의 에너지는?"
+  options={['1.10 kcal/mol', '3.84 kcal/mol', '109.9 kcal/mol', '10.99 kcal/mol']}
+  answer={3}
+  explanation="3844.5 × 0.0028591 = 10.99 kcal/mol입니다. 출력의 마지막 열 10.992와 같습니다. 109.9는 자릿수를 한 칸 잘못 옮긴 값이고, 3.84는 파수의 숫자를 그대로 읽은 값입니다."
+/>
+
+<Quiz
+  client:visible
+  question="조화 진동자 전이 쌍극자 행렬(μ가 x에 비례)에서 ⟨1|x|3⟩은 어떤 값이고, 이것이 뜻하는 바는?"
+  options={[
+    '0이다. v = 1에서 3으로의 전이는 이 모형에서 금지된다',
+    '1.2247이다. Δv = 2도 같은 세기로 허용된다',
+    '0.7071이다. 모든 v에서 같은 세기이다',
+    '0이다. v = 1은 흡수를 할 수 없는 준위이다'
+  ]}
+  answer={0}
+  explanation="x는 v를 한 칸만 바꾸므로 ⟨v|x|w⟩는 |v − w| = 1일 때만 0이 아닙니다. ⟨1|x|3⟩의 차이는 2라서 0입니다. 1.2247은 ⟨2|x|3⟩의 값이고, v = 1 준위도 v = 0이나 2와는 전이할 수 있습니다."
+/>
+
+<Quiz
+  client:visible
+  question="298.15 K에서 H₂O 굽힘의 v = 1 대 v = 0 분자 수 비가 2.60×10⁻⁴이었습니다. 이 결과로부터 알 수 있는 것은?"
+  options={[
+    '굽힘 진동은 열에너지로 쉽게 들뜬다',
+    '적외선 흡수는 거의 v = 0에서 출발하는 전이가 담당한다',
+    '이 진동은 선택 규칙에 의해 금지된다',
+    '진동의 영점 에너지가 0이다'
+  ]}
+  answer={1}
+  explanation="k_B T = 207.2 cm⁻¹에 비해 1710.7 cm⁻¹가 훨씬 커서 v = 1은 거의 비어 있고 분자는 바닥 준위에 있습니다. 그래서 흡수는 대부분 v = 0 → 1입니다. 점유 비는 선택 규칙과 별개이고, 영점 에너지는 진동수의 절반으로 0이 아닙니다."
+/>

@@ -1,1 +1,18 @@
 B3LYP/6-31G(d), PySCF, neutral closed-shell singlet, gas phase; geometries optimized with geomeTRIC
+
+N-methylacetamide, trans  (atoms: 0 C(=O), 1 O, 2 C(alpha), 3 N, 4 C(N-methyl), 5 H(N))
+  E = -248.517985 Ha
+  C=O = 1.225 A   C-N (amide) = 1.368 A   N-CH3 = 1.453 A
+  sum of the three angles at N = 359.9 deg
+  omega = C(alpha)-C-N-C = 179.2 deg
+N-methylacetamide, cis
+  E = -248.514996 Ha
+  omega = C(alpha)-C-N-C = -9.6 deg   C-N (amide) = 1.374 A
+  E(cis) - E(trans) = 1.88 kcal/mol (electronic energy only)
+
+methylamine  (atoms: 0 C, 1 N, 2-3 H(N), 4-6 H(C))
+  E = -95.851373 Ha
+  C-N = 1.465 A
+  sum of the three angles at N = 325.3 deg
+
+C-N(amide, NMA) - C-N(methylamine) = -0.097 A

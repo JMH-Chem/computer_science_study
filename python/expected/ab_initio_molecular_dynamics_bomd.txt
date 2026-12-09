@@ -1,0 +1,32 @@
+BOMD of H2O, RHF/6-31G (PySCF analytic gradients), velocity Verlet, NVE, no thermostat
+start: r(O-H) = 0.96866 A and angle 103.866 deg (public/data/h2o_normal_modes.json meta.geometry), first O-H stretched by +0.10 A, all velocities zero
+1 au of time = 0.024189 fs; total simulated time 200 fs per run
+
+reference run: dt = 0.25 fs, SCF conv_tol = 1e-10 Ha (every 20 fs)
+  t/fs  r(O-H1)/A  r(O-H2)/A        E_pot/Ha    E_kin/Ha        E_tot/Ha
+   0.0     1.0687     0.9687    -75.97322772  0.00000000    -75.97322772
+  20.0     0.8961     0.9574    -75.97996435  0.00667795    -75.97328640
+  40.0     0.9851     0.9199    -75.98207737  0.00879283    -75.97328453
+  60.0     1.0020     1.0311    -75.97702486  0.00377911    -75.97324574
+  80.0     0.9064     0.8950    -75.97844558  0.00518457    -75.97326102
+ 100.0     0.9838     0.9971    -75.98220533  0.00892868    -75.97327665
+ 120.0     0.9564     1.0200    -75.98093142  0.00766857    -75.97326284
+ 140.0     0.9287     0.8720    -75.97722914  0.00399274    -75.97323640
+ 160.0     0.9687     1.0450    -75.97679178  0.00354800    -75.97324378
+ 180.0     0.9866     0.9194    -75.98279182  0.00949853    -75.97329330
+ 200.0     0.8828     0.9506    -75.97959804  0.00633332    -75.97326472
+
+A. time step (SCF conv_tol = 1e-10 Ha)
+ dt/fs  steps  E_tot max-min/uHa  drift/uHa  SCF cycles/step
+  0.25    800             123.43       0.80              6.7
+  0.50    400             495.29       0.59              7.0
+  1.00    200            2011.60     -12.73              7.6
+  1.50    133            8627.26     325.74              7.8
+  2.00    100   blew up: SCF failed at t = 46.0 fs, largest r(O-H) before that = 19.68 A
+
+B. SCF convergence threshold (dt = 0.5 fs, SCF started from the previous density)
+conv_tol/Ha  E_tot max-min/uHa  drift/uHa  SCF cycles/step
+      1e-10             495.29       0.59              7.0
+      1e-06             843.37    -358.08              3.7
+      1e-04            4181.87   -2958.81              2.0
+      1e-03            4279.73   -3035.83              2.0

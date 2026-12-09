@@ -1,0 +1,76 @@
+---
+title: 마커스 이론
+titleEn: Marcus theory
+aliases: [마커스 전자 전달 이론, 전자 전달 이론, 재배열 에너지, 역전 영역, 4점법, Marcus theory of electron transfer, electron transfer theory, reorganization energy, inverted region, four-point method]
+level: 4
+tracks: [physical-chemistry]
+summary: 재배열 에너지와 반응 자유 에너지로 전자 전달 속도를 기술하는 이론.
+prerequisites: [transition-state-theory, solvation-models]
+related: [time-dependent-perturbation-theory, nonadiabatic-dynamics, rrkm-theory]
+applications: [metalloenzyme-modeling, enzyme-mechanism]
+contrasts: []
+estimatedMinutes: 60
+references:
+  - text: "R. A. Marcus, Journal of Chemical Physics 24, 966 (1956) (산화–환원 전자 전달 이론, 바깥쪽 재배열 에너지)"
+  - text: "R. A. Marcus & N. Sutin, Biochimica et Biophysica Acta 811, 265 (1985) (화학·생물의 전자 전달: 재배열 에너지, 전자 결합, 역전 영역)"
+  - text: "R. A. Marcus, Reviews of Modern Physics 65, 599 (1993) (전자 전달 반응의 이론과 실험, 노벨 강연)"
+  - text: "J. R. Miller, L. T. Calcaterra & G. L. Closs, Journal of the American Chemical Society 106, 3047 (1984) (분자 내 전자 전달에서 역전 영역의 관측)"
+  - text: "Nitzan, Chemical Dynamics in Condensed Phases (전자 전달 속도의 페르미 황금률 표현, 단열·비단열 극한)"
+  - text: "에틸렌 자기 교환의 4점법 계산(B3LYP/6-31G(d), PySCF·geomeTRIC): 이 사이트의 scripts/examples/marcus_theory_four_point.py, 출력 python/expected/marcus_theory_four_point.txt; 속도 곡선 출력 python/expected/marcus_theory_rate.txt"
+status: published
+reviewed: false
+---
+
+import Chart from '../../components/viz/Chart';
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import marcusExpected from '../../../python/expected/marcus_theory_rate.txt?raw';
+
+export const marcusCode = `import numpy as np
+
+HBAR_EVS = 6.582119569e-16     # ħ, eV s
+KB_EV = 8.617333262e-5         # k_B, eV/K
+HA_TO_EV = 27.211386245988     # 1 Ha, eV
+BOHR = 0.529177210903          # 1 bohr, Å
+T = 298.15
+kT = KB_EV * T
+
+def dG_act(dG0, lam):
+    """두 포물선 모형의 활성화 자유 에너지 (lam + dG0)^2 / (4 lam)."""
+    return (lam + dG0) ** 2 / (4 * lam)
+
+def k_nonadiabatic(dG0, lam, Hab):
+    """비단열 마커스 식(고전적 핵, 약한 결합, H_AB 는 핵 좌표와 무관)."""
+    pref = 2 * np.pi / HBAR_EVS * Hab ** 2 / np.sqrt(4 * np.pi * lam * kT)
+    return pref * np.exp(-dG_act(dG0, lam) / kT)
+
+# (1) 바깥쪽 재배열 에너지: 두 구 모형, 빠른 분극 1/n^2 와 전체 분극 1/eps 의 차
+def lambda_outer(a1, a2, R, n, eps, de=1.0):
+    """반지름 a1, a2 (Å)인 두 구가 거리 R (Å)에서 전하 de 를 주고받을 때 (eV)."""
+    a1, a2, R = a1 / BOHR, a2 / BOHR, R / BOHR
+    return de ** 2 * (1 / (2 * a1) + 1 / (2 * a2) - 1 / R) * (1 / n ** 2 - 1 / eps) * HA_TO_EV
+
+# PySCF SMD 용매 자료의 굴절률 n 과 유전 상수 eps
+solvents = {"water": (1.3328, 78.3553), "acetonitrile": (1.3442, 35.688), "cyclohexane": (1.4266, 2.0165)}
+print("바깥쪽 lambda_o (예시 크기: a1 = a2 = 3.5 Å, R = 7.0 Å)")
+for name, (n, eps) in solvents.items():
+    print(f"  {name:13s} 1/n^2 - 1/eps = {1 / n**2 - 1 / eps:.4f}   lambda_o = {lambda_outer(3.5, 3.5, 7.0, n, eps):.3f} eV")
+
+# (2) 속도와 반응 자유 에너지: 예시값 lambda = 1.0 eV, H_AB = 0.001 eV
+lam, Hab = 1.0, 0.001
+print()
+print(f"lambda = {lam} eV, H_AB = {Hab} eV, T = {T} K (kT = {kT:.5f} eV)")
+print("   dG0/eV   dG‡/eV    k/s^-1      log10 k")
+for dG0 in np.arange(0.4, -2.41, -0.2):
+    k = k_nonadiabatic(dG0, lam, Hab)
+    print(f"  {dG0 + 0.0:7.2f}   {dG_act(dG0, lam):6.4f}   {k:10.3e}   {np.log10(k):7.3f}")
+print(f"최대 속도(dG0 = -lambda): {k_nonadiabatic(-lam, lam, Hab):.3e} s^-1,  kT/h = {kT / (2 * np.pi * HBAR_EVS):.3e} s^-1")
+
+# 바꿔 보기
+#   lam = 0.5         → 최대점은 어느 dG0 로 옮겨 가나요? 역전 영역은 어디서 시작하나요?
+#   Hab = 0.01        → 최대 속도가 kT/h 에 가까워지면 비단열 식을 믿을 수 있을까요?
+#   T = 350.0         → 정상 영역과 역전 영역에서 k 의 온도 의존이 어떻게 다른가요?
+`;
+
