@@ -44,3 +44,9 @@ UKS exchange: a_x*HF + (1-a_x)*PBE, correlation PBE (PBE a_x=0, PBE0 a_x=0.25, P
    method   E_HS/Ha         E_BS/Ha        <S2>HS  <S2>BS  MullikenSpin(H1,H2)BS  J_Noodleman  J_strong  J_Yamaguchi  (cm-1)  stable(HS,BS) reopt(HS,BS)
    UHF       -3.76600429    -3.77502863  2.0014  0.9445  +0.970 -0.970       -1980.6    -990.3     -1874.0          True ,True   0,0
    PBE       -3.80920466    -3.83077363  2.0009  0.6725  +0.803 -0.803       -4733.8   -2366.9     -3563.6          True ,True   0,0
+   PBE0      -3.81403286    -3.83109285  2.0009  0.8151  +0.888 -0.888       -3744.2   -1872.1     -3157.6          True ,True   0,0
+   PBE50     -3.81909669    -3.83354833  2.0010  0.8739  +0.924 -0.924       -3171.8   -1585.9     -2814.1          True ,True   0,0
+
+ R = 1.50  FCI: E_S = -3.85259764  E_T = -3.84746288 Ha  <S2> 0.0000/2.0000  E_T - E_S =    1127.0 cm-1  J_FCI =    -563.5 cm-1
+          CASSCF(2,2): E_S = -3.81674865  E_T = -3.81213592 Ha  J_CASSCF =    -506.2 cm-1
+   method   E_HS/Ha         E_BS/Ha        <S2>HS  <S2>BS  MullikenSpin(H1,H2)BS  J_Noodleman  J_strong  J_Yamaguchi  (cm-1)  stable(HS,BS) reopt(HS,BS)
