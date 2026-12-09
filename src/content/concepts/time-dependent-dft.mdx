@@ -11,7 +11,7 @@ applications: [nonadiabatic-dynamics]
 contrasts: [configuration-interaction]
 estimatedMinutes: 55
 references:
-  - text: "M. E. Casida, in Recent Advances in Density Functional Methods, Part I, ed. D. P. Chong (World Scientific) (선형 응답 TDDFT와 카시다 방정식)"
+  - text: "M. E. Casida, Time-dependent density functional response theory for molecules, in Recent Advances in Density Functional Methods, Part I, ed. D. P. Chong (World Scientific, 1995) (선형 응답 TDDFT와 카시다 방정식)"
   - text: "C. A. Ullrich, Time-Dependent Density-Functional Theory: Concepts and Applications (단열 근사, 교환–상관 커널, 전하 이동·이중 들뜸의 실패)"
   - text: "물·포름알데하이드·에틸렌의 TDDFT/TDA와 EOM-CCSD(aug-cc-pVDZ), C₂H₄···C₂F₄ 전하 이동 들뜸(6-31G(d)), PySCF 2.15.1: 이 사이트의 scripts/examples/time_dependent_dft_small_molecules.py, time_dependent_dft_charge_transfer.py, 출력 python/expected/의 같은 이름 .txt"
   - text: "오비탈 쌍 하나의 카시다 모형: 이 사이트의 python/expected/time_dependent_dft_casida_model.txt (본문의 PyRunner 코드를 실행한 출력, 모형 값)"
@@ -52,7 +52,7 @@ for R in (5.0, 7.0, 10.0, 20.0):
 
 # 바꿔 보기
 #   K = 0.2 를 넣으면 TDA 와 전체 응답의 차이는 어떻게 커지나요?
-#   R 를 5 → 10 Å 로 늘릴 때 c = 1 줄의 변화가 14.40/5 − 14.40/10 = 1.44 eV 와 같은지 확인해 보세요.
+#   R 를 5 → 10 Å 로 늘릴 때 c = 1 열의 변화가 14.40/5 − 14.40/10 = 1.44 eV 와 같은지 확인해 보세요.
 `;
 
 ## 왜 중요한가
@@ -147,18 +147,18 @@ f = td.oscillator_strength(gauge="length")
 
 스크립트는 모든 근을 놓치지 않도록 같은 $\mathbf A$, $\mathbf B$ 행렬을 통째로 대각화합니다. 출력에서 볼 것은 셋입니다.
 
-- **TDA와 전체 응답**: 물 S1은 PBE에서 6.357과 6.346 eV로 0.011 eV 차이입니다. 에틸렌 B1u는 PBE에서 TDA 7.850, 전체 7.430 eV로 0.42 eV 차이이고 $f$도 0.3895와 0.2995로 다릅니다{/* src: python/expected/time_dependent_dft_small_molecules.txt (H2O PBE S1; C2H4 PBE B1u) */}. 결합이 강한 밝은 상태에서 차이가 커지는 것은 모형의 $K$ 경향과 같습니다.
-- **뤼드베리 들뜸과 이온화 문턱**: PBE의 물은 $-\varepsilon_{\text{HOMO}}$가 7.211 eV인데 S2가 7.691 eV로 그 위에 있습니다{/* src: python/expected/time_dependent_dft_small_molecules.txt (H2O PBE) */}. 순수 범함수의 퍼텐셜은 멀리서 너무 빨리 0으로 가서 퍼진 뤼드베리(Rydberg) 상태의 에너지를 낮게 주고, 문턱 위의 근은 연속 상태와 섞인 것으로 해석해야 합니다.
-- **전하 이동**: C₂H₄···C₂F₄를 마주 보게 놓은 짝에서 C₂H₄ → C₂F₄ 들뜸은 PBE에서 5, 7, 10 Å에 6.509, 6.446, 6.420 eV로 오비탈 에너지 차(6.512, 6.446, 6.420 eV)와 거의 같습니다. CAM-B3LYP는 5, 7, 10 Å에서 9.307, 9.769, 10.144 eV로 거리에 따라 올라가고, 오비탈 차보다 1.883, 1.341, 0.937 eV 낮습니다{/* src: python/expected/time_dependent_dft_charge_transfer.txt (gap 11.190, 11.110, 11.081 eV) */}. 이 차이는 장거리 교환 비율 0.65에 $14.400/R$을 곱한 1.872, 1.337, 0.936 eV와 가깝습니다{/* src: 유도 — 0.65 × 2.880, 2.057, 1.440 (같은 파일의 14.400/R 열); 0.65는 python/expected/xc_ladder_h2o.txt 의 CAM-B3LYP 긴 거리 값 */}. 전하 이동 상태를 고른 기준은 C₂H₄에 있는 점유 오비탈에서 C₂F₄에 있는 빈 오비탈로 가는 진폭이 90퍼센트를 넘는 가장 낮은 근입니다.
+- **TDA와 전체 응답**: 물 S1은 PBE에서 6.357과 6.346 eV로 0.011 eV 차이입니다. 에틸렌 B1u는 PBE에서 TDA 7.850, 전체 7.430 eV로 0.42 eV 차이이고 $f$도 0.3895와 0.2995로 다릅니다{/* src: python/expected/time_dependent_dft_small_molecules.txt (H2O PBE S1; C2H4 PBE B1u) */}. 결합이 강할수록 커지는 모형의 $K$ 경향과 같습니다.
+- **뤼드베리 들뜸과 이온화 문턱**: PBE의 물은 $-\varepsilon_{\text{HOMO}}$가 7.211 eV인데 S2가 7.691 eV로 그 위에 있습니다{/* src: python/expected/time_dependent_dft_small_molecules.txt (H2O PBE) */}. 순수 범함수의 퍼텐셜은 멀리서 너무 빨리 0으로 가서 퍼진 뤼드베리(Rydberg) 상태의 에너지를 낮게 주고, 유한한 기저 집합에서는 문턱 위의 연속 상태가 띄엄띄엄한 근으로 나타나므로, 문턱 위의 근은 연속 상태와 섞였을 수 있어 신뢰도가 낮습니다.
+- **전하 이동**: 둘째 스크립트는 이상화한 구조(최적화하지 않음)의 C₂H₄와 C₂F₄를 마주 보게 놓고 TDA, 6-31G(d)로 계산했습니다{/* src: scripts/examples/time_dependent_dft_charge_transfer.py (docstring: fixed idealised monomer geometries, 6-31G(d), TDA) */}. 이 짝에서 C₂H₄ → C₂F₄ 들뜸은 PBE에서 5, 7, 10 Å에 6.509, 6.446, 6.420 eV로 오비탈 에너지 차(6.512, 6.446, 6.420 eV)와 거의 같습니다. CAM-B3LYP는 5, 7, 10 Å에서 9.307, 9.769, 10.144 eV로 거리에 따라 올라가고, 오비탈 차보다 1.883, 1.341, 0.937 eV 낮습니다{/* src: python/expected/time_dependent_dft_charge_transfer.txt (gap 11.190, 11.110, 11.081 eV) */}. 이 차이는 장거리 교환 비율 0.65에 $14.400/R$을 곱한 1.872, 1.337, 0.936 eV와 가깝습니다{/* src: 유도 — 0.65 × 2.880, 2.057, 1.440 (같은 파일의 14.400/R 열); 0.65는 python/expected/xc_ladder_h2o.txt 의 CAM-B3LYP 긴 거리 값 */}. 전하 이동 상태는 C₂H₄에 있는 점유 오비탈에서 C₂F₄에 있는 빈 오비탈로 가는 성분의 가중치가 0.9를 넘는 가장 낮은 근으로 골랐습니다.
 
 ## 계산화학 실무에서는
 
-흔한 흐름은 바닥 상태 구조를 최적화하고, 범위 분리 혼성이나 혼성 범함수로 낮은 들뜬 상태 10–20개를 구한 뒤 진동자 세기에 선 모양을 씌워 스펙트럼을 그리는 것입니다. 들뜬 상태 구조 최적화와 형광 에너지도 같은 틀에서 해석적 미분으로 계산합니다. 결과는 몇 가지 범함수로 바꿔 보고, 가능하면 작은 모형 분자를 [[equation-of-motion-coupled-cluster|EOM-CCSD]] 같은 상위 방법과 비교합니다.
+흔한 흐름은 바닥 상태 구조를 최적화하고, 범위 분리 혼성이나 혼성 범함수로 낮은 들뜬 상태 10–20개를 구한 뒤 진동자 세기에 선 모양을 씌워 스펙트럼을 그리는 것입니다. 결과는 몇 가지 범함수로 바꿔 보고, 가능하면 작은 모형 분자를 [[equation-of-motion-coupled-cluster|EOM-CCSD]] 같은 상위 방법과 비교합니다.
 
-- **전하 이동 들뜸**: 순수 범함수와 정확한 교환이 적은 혼성은 먼 거리의 $-1/R$ 끌림을 담지 못해 들뜸 에너지가 거리와 무관하고 낮게 나옵니다. 장거리에서 HF 교환을 늘리는 범위 분리 혼성이 쓰입니다.
+- **전하 이동 들뜸**: 순수 범함수는 먼 거리의 $-1/R$ 끌림을 전혀 담지 못해 들뜸 에너지가 거리와 무관하고 낮게 나옵니다. 정확한 교환 비율이 $c_x$인 전역 혼성은 $-c_x/R$만큼만 따라가므로, 위 모형의 $c$ = 0.25 열처럼 거리 의존성이 실제보다 약합니다. 장거리에서 HF 교환을 늘리는 범위 분리 혼성이 쓰입니다.
 - **뤼드베리 상태**: 퍼진 상태를 다루려면 확산 함수가 있는 기저 집합과 장거리 거동이 올바른 범함수가 필요합니다. $-\varepsilon_{\text{HOMO}}$ 위의 근은 따로 따집니다.
-- **이중 들뜸**: 단열 근사에서는 두 전자가 함께 들뜬 성격이 큰 상태가 나오지 않습니다. 폴리엔의 일부 어두운 상태가 그 예이고, [[casscf]] 계열 다중 참조 방법이 필요합니다.
-- **원뿔형 교차 근처**: 바닥 상태와 첫 들뜬 상태가 만나는 구조에서 선형 응답 TDDFT는 교차의 위상을 바르게 주지 못합니다([[conical-intersection]]).
+- **이중 들뜸**: 단열 근사에서는 두 전자가 함께 들뜬 성격이 큰 상태가 나오지 않습니다. 폴리엔의 일부 어두운 상태가 그 예이고, [[casscf]] 계열 다참조 방법이 필요합니다.
+- **원뿔형 교차 근처**: 바닥 상태와 첫 들뜬 상태가 만나는 구조에서 선형 응답 TDDFT는 교차 이음매의 차원, 곧 두 상태가 갈라지는 분기 공간을 바르게 주지 못합니다([[conical-intersection]]).
 - **범함수 의존성**: 위 표의 물 S1은 범함수에 따라 0.70 eV 움직였습니다{/* src: 유도 — 7.047 − 6.346 = 0.701 */}. 오차가 일정하다고 가정하지 말고 상태의 성격별로 확인합니다.
 
 ## 흔한 오해
@@ -172,7 +172,7 @@ f = td.oscillator_strength(gauge="length")
 </Callout>
 
 <Callout type="misconception" title="TDA는 전체 TDDFT보다 늘 거친 근사라 쓸 이유가 없다">
-작은 분자의 많은 상태에서 차이는 0.01–0.02 eV였고, 결합이 강한 밝은 상태에서 커졌습니다. TDA는 삼중항 불안정성이 있는 바닥 상태나 교차 근처에서 더 안정한 결과를 주어 일부러 고르기도 합니다. 다만 TDA의 진동자 세기는 합 규칙을 만족하지 않으므로 세기 비교에는 주의합니다.
+이 페이지의 작은 분자에서 같은 상태끼리 비교한 차이는 대부분 0.03 eV 이하였고, H₂CO CAM-B3LYP의 B1 상태(0.079 eV) 같은 예외가 있었습니다. 결합이 강한 에틸렌 B1u에서는 0.4 eV를 넘었습니다{/* src: python/expected/time_dependent_dft_small_molecules.txt (같은 대칭·같은 주 오비탈 쌍의 TDA − full; H2CO CAM-B3LYP B1 9.217 − 9.138; C2H4 B1u 0.411–0.423) */}. TDA는 삼중항 불안정성이 있는 바닥 상태나 교차 근처에서 더 안정한 결과를 주어 일부러 고르기도 합니다.
 </Callout>
 
 ## 확인 문제
@@ -204,7 +204,7 @@ f = td.oscillator_strength(gauge="length")
 <Quiz
   client:visible
   question="물의 PBE 계산에서 −ε_HOMO = 7.211 eV, 둘째 들뜸이 7.691 eV입니다. 이 둘째 근을 가장 알맞게 해석한 것은?"
-  options={['PBE의 이온화 문턱 위에 있어 연속 상태와 섞인 근으로 조심해서 해석한다', '−ε_HOMO가 정확한 이온화 에너지이므로 이 근은 계산 오류다', '들뜸 에너지가 이온화 에너지보다 클 수는 없으므로 문턱이 틀렸다', 'EOM-CCSD의 둘째 근 9.158 eV와 같은 상태임이 확실하다']}
+  options={['PBE의 이온화 문턱 위에 있어 연속 상태와 섞였을 수 있으므로 신뢰도가 낮은 근으로 본다', '−ε_HOMO가 정확한 이온화 에너지이므로 이 근은 계산 오류다', '들뜸 에너지가 이온화 에너지보다 클 수는 없으므로 문턱이 틀렸다', 'EOM-CCSD의 둘째 근 9.158 eV와 같은 상태임이 확실하다']}
   answer={0}
-  explanation="순수 범함수의 −ε_HOMO는 이온화 에너지보다 상당히 낮게 나오는 경향이 있고, 그 위의 근은 퍼진 연속 상태와 섞입니다. 근 자체가 틀렸다고 단정할 수 없고 이온화 문턱 아래의 들뜸과 같은 방식으로 해석하지 않을 뿐입니다. EOM-CCSD 근은 대칭 이름 없이 출력했으므로 같은 상태라고 확정할 수 없습니다."
+  explanation="순수 범함수의 −ε_HOMO는 이온화 에너지보다 상당히 낮게 나오는 경향이 있고, 유한한 기저 집합에서는 그 위의 연속 상태가 띄엄띄엄한 근으로 나타나므로, 이 근은 연속 상태와 섞였을 수 있어 신뢰도가 낮습니다. 틀렸다고 단정할 근거도 없습니다. EOM-CCSD 근은 대칭 이름 없이 출력했으므로 같은 상태라고 확정할 수 없습니다."
 />

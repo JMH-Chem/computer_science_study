@@ -27,7 +27,7 @@ import shieldExpected from '../../../python/expected/nmr_parameter_calculation_s
 
 export const shieldCode = `import numpy as np
 
-# 0) 램 식: 구형 원자의 반자기 차폐 σ = (α²/3)<1/r>. 수소 1s 는 <1/r> = 1/a0 (원자 단위 1)
+# 0) 램 식: 궤도 각운동량이 0 인(S 상태) 구형 원자의 반자기 차폐 σ = (α²/3)<1/r>. 수소 1s 는 <1/r> = 1/a0 (원자 단위 1)
 alpha = 1 / 137.035999084          # 미세 구조 상수 (CODATA 2018)
 print(f"수소 원자 1s 의 차폐 (램 식) = {alpha**2 / 3 * 1e6:.3f} ppm")
 print()
@@ -41,11 +41,12 @@ for s in (30.0, 25.0, 0.0, -400.0):
 print()
 
 # 2) 선형 보정: 계산 σ 와 실험 δ 의 직선 δ = a + b σ (가상의 6쌍, 모형 값)
+ref_model = 32.0                              # 이 모형 자료의 기준 물질 차폐, ppm
 sig = np.array([31.2, 29.6, 27.9, 26.4, 25.1, 24.0])
 dex = np.array([0.9, 2.3, 3.8, 5.2, 6.4, 7.3])
 b, a = np.polyfit(sig, dex, 1)
 pred_lin = a + b * sig
-pred_ref = sigma_ref - sig                    # 기준 물질 하나만 쓸 때
+pred_ref = ref_model - sig                    # 기준 물질 하나만 쓸 때
 mae = lambda p: np.mean(np.abs(p - dex))
 print(f"맞춘 직선: δ = {a:.3f} + ({b:.4f}) σ")
 print(f"MAE: 기준 물질 빼기 {mae(pred_ref):.3f} ppm,  선형 보정 {mae(pred_lin):.3f} ppm (같은 자료로 맞추고 잰 값)")
@@ -62,8 +63,9 @@ for shift in (0.0, 0.5):
 print(f"가장 낮은 형태 하나만: σ = {s_conf[0]:.3f} ppm")
 
 # 바꿔 보기
-#   sigma_ref = 182.0 처럼 큰 기준 값(무거운 핵의 차폐 규모)으로 바꾸면 근사식의 차이는 얼마가 되나요?
-#   dG 를 np.array([0.0, 0.0, 0.0]) 으로 바꾸면 평균 σ 는 무엇과 같아지나요?
+#   sigma_ref = 182.0 처럼 ¹³C 규모의 기준 값으로 바꾸면 근사식의 차이는 얼마가 되나요? (둘째 부분은 ref_model 을 써서 영향을 받지 않습니다)
+#   dG 를 np.array([0.0, 0.0, 0.0]) 으로 바꾸면 평균 σ 는 세 값의 단순 평균이 됩니다.
+#   이 예에서는 그 값이 우연히 형태 1 의 28.0 과 같으니, s_conf 의 셋째 값을 30.0 으로도 바꿔 확인해 보세요.
 `;
 
 ## 왜 중요한가
@@ -95,25 +97,25 @@ $$
 - 근사식의 오차는 $\sigma_{\mathrm{ref}} = 32$ ppm, $\sigma = 30$ ppm에서 0.00006 ppm이고, $\sigma = -400$ ppm에서도 0.0138 ppm입니다{/* src: python/expected/nmr_parameter_calculation_shielding.txt (둘째 표; σ는 가상의 예시 값) */}.
 - 램지(Ramsey)의 분해로 $\sigma = \sigma^{\mathrm{dia}} + \sigma^{\mathrm{para}}$입니다. 반자기 항은 바닥 상태 밀도의 기댓값이고, 상자기 항은 자기장에 대한 파동함수의 응답(결합된 섭동 HF·KS 방정식)으로 구합니다.
 
-닫힌 껍질의 구형 원자에서 핵을 원점으로 잡으면 상자기 항이 0이고 램(Lamb) 식이 남습니다(원자 단위).
+궤도 각운동량이 0인 상태(S 상태)의 구형 원자에서 핵을 원점으로 잡으면 궤도 상자기 항이 0이고 램(Lamb) 식이 남습니다(원자 단위). 홀전자가 있는 원자에서는 전자 스핀이 만드는 상자기 이동이 따로 있고, 이 식은 그것을 뺀 궤도 차폐입니다.
 
 $$
 \sigma = \frac{\alpha^2}{3}\Big\langle \frac{1}{r}\Big\rangle
 $$
 
-수소 원자 1s는 $\langle 1/r\rangle = 1$ bohr⁻¹이라 $\sigma$ = 17.750 ppm입니다{/* src: python/expected/nmr_parameter_calculation_shielding.txt (램 식, CODATA 2018 α) */}.
+수소 원자 1s(S 상태)는 $\langle 1/r\rangle = 1$ bohr⁻¹이라 궤도 차폐 $\sigma$ = 17.750 ppm입니다{/* src: python/expected/nmr_parameter_calculation_shielding.txt (램 식, CODATA 2018 α) */}.
 
 ### 게이지 원점 문제와 GIAO
 
 균일한 자기장은 벡터 퍼텐셜 $\mathbf A = \tfrac12\mathbf B\times(\mathbf r - \mathbf O)$로 넣는데, 원점 $\mathbf O$를 어디에 두어도 같은 $\mathbf B$를 줍니다. 정확한 파동함수에서는 $\mathbf O$를 옮길 때 반자기 항과 상자기 항의 변화가 서로 지워집니다. 유한한 기저 집합에서는 상자기 항이 덜 수렴해 이 상쇄가 불완전하고, 결과가 $\mathbf O$에 의존합니다. 분자가 클수록, 원점에서 먼 핵일수록 문제가 커집니다.
 
-게이지 포함 원자 오비탈(gauge-including atomic orbitals, GIAO)은 런던(London) 오비탈이라고도 하며, 기저 함수마다 자기장에 따른 위상 인자를 붙여 각 함수가 자기 중심을 원점으로 쓰게 합니다.
+게이지 포함 원자 오비탈(gauge-including atomic orbitals, GIAO)은 런던(London) 오비탈이라고도 하며, 기저 함수마다 자기장에 따른 위상 인자를 붙여 각 함수가 자기 중심을 원점으로 쓰게 합니다. 게이지 원점을 $\mathbf O$에 둔 꼴은 다음과 같습니다.
 
 $$
-\chi_\mu^{\mathrm{GIAO}}(\mathbf r) = e^{-\frac{i}{2}\left(\mathbf B\times\mathbf R_\mu\right)\cdot\mathbf r}\,\chi_\mu(\mathbf r)
+\chi_\mu^{\mathrm{GIAO}}(\mathbf r) = e^{-\frac{i}{2}\left[\mathbf B\times(\mathbf R_\mu-\mathbf O)\right]\cdot\mathbf r}\,\chi_\mu(\mathbf r)
 $$
 
-$\mathbf R_\mu$는 기저 함수의 중심이고 원자 단위입니다. 결과가 원점에 무관해지고 기저 집합에 대한 수렴도 빨라집니다. 기저 함수가 자기장에 의존하므로, 핵을 따라 움직이는 기저 함수가 힘에 풀레이 항을 만들듯 미분에 추가 항이 생깁니다. 원점을 오비탈이나 점마다 따로 두는 IGLO, CSGT 같은 방식도 있습니다.
+$\mathbf R_\mu$는 기저 함수의 중심이고 원자 단위입니다. 이 위상 인자 때문에 게이지 원점 $\mathbf O$의 연산자 $\hat{\mathbf p} + \mathbf A$를 $\chi_\mu^{\mathrm{GIAO}}$에 걸면, 위상 인자를 빼낸 뒤 $\chi_\mu$에는 중심 $\mathbf R_\mu$를 게이지 원점으로 한 꼴이 작용합니다. 결과가 원점에 무관해지고 기저 집합에 대한 수렴도 빨라집니다. 기저 함수가 자기장에 의존하므로, 핵을 따라 움직이는 기저 함수가 힘에 풀레이 항을 만들듯 미분에 추가 항이 생깁니다. 원점을 오비탈이나 점마다 따로 두는 IGLO, CSGT 같은 방식도 있습니다.
 
 ### 스핀–스핀 결합의 네 기여
 
@@ -130,8 +132,8 @@ FC와 SD는 전자 스핀을 뒤집는 삼중항 응답이 필요해, 불안정�
 
 <Deeper level={4} title="게이지 원점을 옮길 때 무엇이 변하는가">
 
-1. 원점을 $\mathbf O$에서 $\mathbf O + \mathbf d$로 옮기면 벡터 퍼텐셜이 $\tfrac12\mathbf B\times\mathbf d$만큼 바뀝니다. 이는 상수 벡터라 게이지 변환 $\mathbf A \to \mathbf A + \nabla f$, $f = \tfrac12(\mathbf B\times\mathbf d)\cdot\mathbf r$에 해당합니다.
-2. 정확한 파동함수는 위상 인자 $e^{-if}$를 얻을 뿐이고 관측 가능량은 변하지 않습니다.
+1. 원점을 $\mathbf O$에서 $\mathbf O + \mathbf d$로 옮기면 $\mathbf A' = \mathbf A - \tfrac12\mathbf B\times\mathbf d$입니다. 바뀐 양이 상수 벡터라 게이지 변환 $\mathbf A \to \mathbf A + \nabla f$, $f = -\tfrac12(\mathbf B\times\mathbf d)\cdot\mathbf r$에 해당합니다.
+2. 전자의 운동량이 $\hat{\mathbf p} + \mathbf A$로 들어가는 관례(전하 −1, 원자 단위)에서 정확한 파동함수는 위상 인자 $e^{-if} = e^{\frac{i}{2}(\mathbf B\times\mathbf d)\cdot\mathbf r}$를 얻을 뿐이고 관측 가능량은 변하지 않습니다. $\mathbf d = \mathbf R_\mu - \mathbf O$로 두면 위 GIAO의 인자는 이 위상의 역수이므로, GIAO는 중심 $\mathbf R_\mu$를 게이지 원점으로 한 함수를 원점 $\mathbf O$의 게이지로 옮겨 쓴 것입니다.
 3. 근사 파동함수가 이 위상 인자를 표현하지 못하면 에너지의 $\mathbf B$ 미분이 $\mathbf d$에 의존합니다. 위상 인자가 기저 함수마다 들어 있는 GIAO는 이 변환을 기저 집합 안에서 정확히 담습니다.
 
 </Deeper>
@@ -215,7 +217,7 @@ sigma_iso = [s.trace() / 3 for s in sigma]
   question="램 식 σ = (α²/3)⟨1/r⟩에서 수소 원자 1s(⟨1/r⟩ = 1 bohr⁻¹)의 차폐가 17.750 ppm입니다. ⟨1/r⟩이 2배인 가상의 원자라면?"
   options={['35.500 ppm', '8.875 ppm', '17.750 ppm', '71.000 ppm']}
   answer={0}
-  explanation="σ가 ⟨1/r⟩에 비례하므로 2배인 35.500 ppm입니다. 8.875는 반으로 나눈 값이고, 71.000은 제곱으로 늘린 값입니다. 램 식은 상자기 항이 0인 닫힌 껍질의 구형 원자에서만 성립합니다."
+  explanation="σ가 ⟨1/r⟩에 비례하므로 2배인 35.500 ppm입니다. 8.875는 반으로 나눈 값이고, 71.000은 제곱으로 늘린 값입니다. 램 식은 핵을 원점으로 잡았을 때 궤도 상자기 항이 0인, 궤도 각운동량이 0인(S 상태) 구형 원자에서 성립합니다."
 />
 
 <Quiz
