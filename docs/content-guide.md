@@ -409,7 +409,7 @@ Müller–Brown 모형 곡면 위의 극소·안장점과 최적화 경로(최�
 
 - `python/expected/hf_heh_sto3g_damping05.txt` — `m.run_scf_heh(damping=0.5)`
 - `python/expected/pib_fd_n400.txt` — `m.solve(n_grid=400)`
-- M4부터는 본문 mdx 안의 `export const` 코드를 `python/` 폴더에서 그대로 실행한 출력을 `python/expected/<개념>_<내용>.txt`로 두고, `python scripts/check-pyrunner-expected.py`가 전부 대조합니다(M8 기준 135개). PySCF 계산의 출력은 `scripts/examples/<개념>_*.py`와 같은 이름의 `.txt`입니다.
+- M4부터는 본문 mdx 안의 `export const` 코드를 `python/` 폴더에서 그대로 실행한 출력을 `python/expected/<개념>_<내용>.txt`로 두고, `python scripts/check-pyrunner-expected.py`가 전부 대조합니다(M10 기준 178개). PySCF 계산의 출력은 `scripts/examples/<개념>_*.py`와 같은 이름의 `.txt`입니다.
 
 ### M3에서 추가된 위젯
 
