@@ -173,7 +173,10 @@ $$
 3. 병진 에너지가 $\varepsilon_t$이면 나머지 자유도에는 $E - E_0 - \varepsilon_t$가 남습니다. 그 에너지에 있는 전이상태 내부 상태의 수 $\rho^{\ddagger}(E - E_0 - \varepsilon_t)\,\delta E$를 곱해 앞으로 가는 흐름을 모두 더합니다.
 
 $$
-\text{flux} = \frac{\delta E}{h}\int_0^{E-E_0}\rho^{\ddagger}(E - E_0 - \varepsilon_t)\,d\varepsilon_t = \frac{\delta E}{h}\,N^{\ddagger}(E - E_0)
+\begin{aligned}
+\text{flux} &= \frac{\delta E}{h}\int_0^{E-E_0}\rho^{\ddagger}(E - E_0 - \varepsilon_t)\,d\varepsilon_t \\
+&= \frac{\delta E}{h}\,N^{\ddagger}(E - E_0)
+\end{aligned}
 $$
 
 4. 단위 시간에 반응하는 분율은 흐름을 껍질 안의 상태 수로 나눈 값이고, $\delta E$가 지워져 $k(E) = N^{\ddagger}(E - E_0)/h\rho(E)$가 됩니다. 2번에서 $k_BT/h$ 대신 $1/h$가 남는 것은 전이상태 이론의 유도와 같은 계산을 온도 대신 고정된 에너지에서 했기 때문입니다.
@@ -196,7 +199,10 @@ $$
 충돌이 충분히 잦으면 반응물의 에너지 분포는 [[boltzmann-distribution|볼츠만 분포]] $\rho(E)e^{-E/k_BT}/Q$로 유지되고, $k(E)$를 이 분포로 평균한 값이 고압 극한 속도 상수입니다.
 
 $$
-k_\infty(T) = \frac{1}{Q}\int_0^{\infty} k(E)\,\rho(E)\,e^{-E/k_BT}\,dE = \frac{k_BT}{h}\,\frac{Q^{\ddagger}}{Q}\,e^{-E_0/k_BT}
+\begin{aligned}
+k_\infty(T) &= \frac{1}{Q}\int_0^{\infty} k(E)\,\rho(E)\,e^{-E/k_BT}\,dE \\
+&= \frac{k_BT}{h}\,\frac{Q^{\ddagger}}{Q}\,e^{-E_0/k_BT}
+\end{aligned}
 $$
 
 오른쪽은 전이상태 이론의 [[statistical-thermochemistry|분배함수]] 식입니다. 두 이론은 별개의 결과를 주는 것이 아니라, RRKM의 $k(E)$를 열평형 분포로 평균하면 전이상태 이론이 나오는 관계입니다.
@@ -212,7 +218,10 @@ $$
 2. 부분 적분을 합니다. $N^{\ddagger}(x)$의 미분이 상태 밀도 $\rho^{\ddagger}(x)$이고, $x = 0$에서 $N^{\ddagger}$를 0에서 출발시키면(바닥 상태는 $x = 0$의 계단으로 셈) 경계 항이 사라집니다.
 
 $$
-\int_0^{\infty} N^{\ddagger}(x)\,e^{-x/k_BT}\,dx = k_BT\int_0^{\infty}\rho^{\ddagger}(x)\,e^{-x/k_BT}\,dx = k_BT\,Q^{\ddagger}
+\begin{aligned}
+\int_0^{\infty} N^{\ddagger}(x)\,e^{-x/k_BT}\,dx &= k_BT\int_0^{\infty}\rho^{\ddagger}(x)\,e^{-x/k_BT}\,dx \\
+&= k_BT\,Q^{\ddagger}
+\end{aligned}
 $$
 
 3. 둘을 합치면 $k_\infty = (k_BT/h)(Q^{\ddagger}/Q)e^{-E_0/k_BT}$입니다. $Q$와 $Q^{\ddagger}$는 $\rho$, $\rho^{\ddagger}$에 넣은 자유도의 분배함수입니다. 진동만 셌다면 진동 분배함수만 나옵니다.
@@ -243,7 +252,10 @@ $$
 충돌 한 번에 분자의 에너지가 열평형 분포에서 새로 뽑힌다고 보는 것이 강한 충돌(strong collision) 근사입니다. 충돌 빈도를 $\omega$(압력에 비례)라 하면 에너지 $E$의 분자는 반응($k(E)$)과 비활성화($\omega$)가 경쟁하므로 다음과 같이 됩니다.
 
 $$
-k_{\text{uni}}(\omega) = \int_{E_0}^{\infty}\frac{k(E)\,f(E)}{1 + k(E)/\omega}\,dE,\qquad f(E) = \frac{\rho(E)\,e^{-E/k_BT}}{Q}
+\begin{aligned}
+k_{\text{uni}}(\omega) &= \int_{E_0}^{\infty}\frac{k(E)\,f(E)}{1 + k(E)/\omega}\,dE \\
+f(E) &= \frac{\rho(E)\,e^{-E/k_BT}}{Q}
+\end{aligned}
 $$
 
 $\omega \to \infty$이면 $k_\infty$, $\omega \to 0$이면 $\omega\int_{E_0}^{\infty}f(E)\,dE$로 압력에 비례합니다. 같은 HCN 모형에서 1000 K의 값을 그리면 다음과 같습니다.
@@ -264,7 +276,7 @@ $\omega$가 10¹⁰ s⁻¹에서 10¹² s⁻¹로 커지는 두 자릿수 사이
 
 <Deeper level={5} title="마스터 방정식의 역할">
 
-강한 충돌 근사는 충돌 한 번에 분자가 열평형으로 돌아간다고 보지만, 실제 충돌 한 번이 옮기는 에너지는 대개 그보다 작습니다. 이를 다루는 것이 마스터 방정식(master equation)입니다. 에너지를 칸으로 나누고 칸마다 분자 수의 변화를 "다른 칸에서 충돌로 들어옴 − 충돌로 나감 − $k(E)$로 반응함"으로 쓴 연립 1차 미분방정식입니다. 충돌 전이 확률의 모형(평균 전달 에너지 등)이 입력이고, 가장 느린 고유값이 겉보기 속도 상수가 됩니다. 반응 경로가 여럿이거나 중간체가 있는 반응의 압력·온도 의존을 계산하는 표준 도구이며, 강한 충돌 근사는 그 한 극한입니다.
+강한 충돌 근사는 충돌 한 번에 분자가 열평형으로 돌아간다고 보지만, 실제 충돌 한 번이 옮기는 에너지는 대개 그보다 작습니다. 이를 다루는 것이 마스터 방정식(master equation)입니다. 에너지를 칸으로 나누고 칸마다 분자 수의 변화를 "다른 칸에서 충돌로 들어옴 − 충돌로 나감 − $k(E)$로 반응함"으로 쓴 연립 1차 미분방정식입니다. 충돌 전이 확률의 모형(평균 전달 에너지 등)이 입력이고, 가장 느리게 줄어드는 고유 모드의 고유값이 겉보기 속도 상수가 됩니다. 반응 경로가 여럿이거나 중간체가 있는 반응의 압력·온도 의존을 계산하는 표준 도구이며, 강한 충돌 근사는 그 한 극한입니다.
 
 </Deeper>
 
@@ -290,7 +302,7 @@ RRKM 계산의 입력은 반응물과 전이상태의 진동수·회전 상수, 
 
 - **에너지 재분배가 느린 경우**: 분자 내 진동 에너지 재분배(intramolecular vibrational energy redistribution, IVR)가 반응보다 느리면 처음 들뜬 모드에 따라 속도가 달라지는 비통계적(모드 선택적) 거동이 나타납니다. 상태 밀도가 낮은 작은 분자, $k(E)$가 매우 커지는 높은 에너지, 약하게 결합된 부분이 있는 분자에서 의심합니다. 이때는 궤적 계산으로 확인합니다.
 - **조화 상태 세기**: 높은 에너지에서는 비조화성 때문에 실제 상태 밀도가 조화 근사보다 큰 경우가 많고, 낮은 진동수의 비틀림은 방해 회전자로 다뤄야 합니다([[anharmonic-vibrational-method]]). $\rho(E)$의 오차는 $k(E)$에 그대로 들어갑니다.
-- **각운동량 보존 무시**: 회전을 빼거나 $J$를 섞으면, 반응 중 보존되어야 할 회전 에너지까지 반응 좌표에 쓰이는 것으로 계산됩니다. 위 HCN 예에서 회전을 뺀 고압 극한은 전이상태 이론 값보다 5.96배 작았습니다.
+- **회전과 각운동량**: 회전을 빼면 반응물과 전이상태의 회전 자유도 차이가 빠집니다. 회전을 넣더라도 총각운동량 $J$의 보존을 무시하면, 보존되어야 할 회전 에너지까지 반응에 쓸 수 있는 것으로 셉니다. 위 HCN 예에서 회전을 뺀 고압 극한은 전이상태 이론 값보다 5.96배 작았습니다.
 - **장벽 오차의 증폭**: 장벽 $E_0$가 바뀌면 같은 $E$에서 $N^{\ddagger}$가 계단 하나 단위로 달라지고, 열평균 값은 지수적으로 바뀝니다. 전자 구조 방법의 장벽 오차가 그대로 남습니다.
 - **충돌 모형**: fall-off 영역의 값은 충돌 빈도와 충돌당 에너지 전달량에 민감한데, 이것들은 양자화학으로 구하기 어려운 경험 매개변수입니다.
 

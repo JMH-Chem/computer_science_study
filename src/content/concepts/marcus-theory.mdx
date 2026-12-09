@@ -76,7 +76,7 @@ print(f"최대 속도(dG0 = -lambda): {k_nonadiabatic(-lam, lam, Hab):.3e} s^-1,
 
 ## 왜 중요한가
 
-마커스 이론(Marcus theory)은 전자 하나가 주개(donor)에서 받개(acceptor)로 옮겨 가는 전자 전달 반응의 속도를 재배열 에너지 $\lambda$와 반응 자유 에너지 $\Delta G^\circ$ 두 양으로 설명하는 이론입니다. 결합이 끊기거나 생기지 않는 반응이라 [[transition-state|전이상태]]를 원자 위치로 찾을 수 없는데, 이 이론은 활성화 자유 에너지를 두 양의 간단한 식으로 줍니다. 산화–환원 반응, 광합성과 호흡의 전자 전달 사슬, 유기 반도체의 전하 이동 계산에서 양자화학으로 $\lambda$와 전자 결합을 구해 [[transition-state-theory|전이상태 이론]] 꼴의 속도 식에 넣는 방식이 이 이론에서 나옵니다.
+마커스 이론(Marcus theory)은 전자 하나가 주개(donor)에서 받개(acceptor)로 옮겨 가는 전자 전달 반응의 속도를 재배열 에너지 $\lambda$와 반응 자유 에너지 $\Delta G^\circ$ 두 양으로 설명하는 이론입니다. 결합이 끊기거나 생기지 않는 전자 전달에서는 [[transition-state|전이상태]]가 한 곡면의 안장점이 아니라 두 전자 상태의 에너지가 같아지는 배치인데, 이 이론은 그 높이인 활성화 자유 에너지를 두 양의 간단한 식으로 줍니다. 산화–환원 반응, 광합성과 호흡의 전자 전달 사슬, 유기 반도체의 전하 이동 계산에서 양자화학으로 $\lambda$와 전자 결합을 구해 [[transition-state-theory|전이상태 이론]] 꼴의 속도 식에 넣는 방식이 이 이론에서 나옵니다.
 
 ## 직관으로 이해하기
 
@@ -142,12 +142,15 @@ $$
 $$
 
 - **안쪽 재배열 에너지** $\lambda_i$: 주개·받개 분자 자체의 결합 길이와 각도가 바뀌는 몫입니다. 조화 근사에서 정상 모드 $j$의 힘 상수를 $f_j$, 두 상태의 평형 변위 차를 $\Delta q_j$라 하면, 두 상태의 힘 상수가 같을 때 $\lambda_i = \tfrac12\sum_j f_j(\Delta q_j)^2$입니다.
-- **바깥쪽 재배열 에너지** $\lambda_o$: 주변 용매의 분극이 바뀌는 몫입니다. 극성 용매에서는 $\lambda_i$보다 큰 경우가 흔합니다.
+- **바깥쪽 재배열 에너지** $\lambda_o$: 주변 용매의 분극이 바뀌는 몫입니다. 극성 용매에서는 $\lambda_i$와 비슷하거나 더 클 수 있습니다.
 
 [[solvation-models|용매화 모형]]에서 용매의 분극은 한 덩어리였지만, 전자 전달에서는 둘로 나눠야 합니다. 용매 분자의 전자 구름이 따라오는 빠른 분극은 전자가 건너가는 순간에도 즉시 새 전하 분포에 맞춰지지만, 용매 분자의 방향이 바뀌는 느린 분극은 건너가는 순간에는 옛 배치 그대로입니다. 전자가 막 건너간 상태는 느린 분극이 새 전하와 평형을 이루지 못한 비평형 용매화(nonequilibrium solvation) 상태이고, 이 불일치의 에너지가 $\lambda_o$입니다. 빠른 분극은 굴절률 $n$의 제곱(광학 유전 상수), 전체 분극은 정적 유전 상수 $\varepsilon$으로 나타내므로, 반지름 $a_1$, $a_2$인 두 구가 거리 $R$에서 전하 $\Delta e$를 주고받는 연속체 모형은 다음 식을 줍니다(원자 단위).
 
 $$
-\lambda_o = (\Delta e)^2\left(\frac{1}{2a_1} + \frac{1}{2a_2} - \frac{1}{R}\right)\left(\frac{1}{n^2} - \frac{1}{\varepsilon}\right)
+\begin{aligned}
+\lambda_o = {}&(\Delta e)^2\left(\frac{1}{2a_1} + \frac{1}{2a_2} - \frac{1}{R}\right) \\
+&\times\left(\frac{1}{n^2} - \frac{1}{\varepsilon}\right)
+\end{aligned}
 $$
 
 {/* src: Marcus, J. Chem. Phys. 24, 966 (1956) (두 구 모형의 바깥쪽 재배열 에너지) */}
@@ -198,7 +201,7 @@ lambda_i = lambda_1 + lambda_2     16.648 kcal/mol   0.7219 eV
 
 {/* src: python/expected/marcus_theory_four_point.txt */}
 
-양이온은 C=C 결합이 1.3313 Å에서 1.4012 Å로 늘고 두 CH₂ 면이 25.9° 비틀린 구조입니다. $\lambda_i$ = 0.7219 eV이고, 기체상 자기 교환이므로 바깥쪽 몫은 들어 있지 않습니다{/* src: python/expected/marcus_theory_four_point.txt */}. $\lambda_2$가 $\lambda_1$의 두 배 정도인 것은 평면 에틸렌을 비트는 데 드는 에너지가 양이온을 평면으로 펴는 에너지보다 크기 때문입니다. 두 포물선의 곡률이 같다는 가정이 이 계에서는 잘 맞지 않는다는 뜻입니다. 양이온의 $\langle S^2\rangle$ = 0.7532는 이중항의 0.75에 가까워 스핀 오염은 작습니다. 최적 구조가 극소인지는 진동수로 확인하지 않았습니다.
+양이온은 C=C 결합이 1.3313 Å에서 1.4012 Å로 늘고 두 CH₂ 면이 25.9° 비틀린 구조입니다. $\lambda_i$ = 0.7219 eV이고, 기체상 자기 교환이므로 바깥쪽 몫은 들어 있지 않습니다{/* src: python/expected/marcus_theory_four_point.txt */}. $\lambda_2$가 $\lambda_1$의 두 배 정도인 것은 중성 에틸렌을 양이온 구조(늘어나고 비틀린 구조)로 바꾸는 데 드는 에너지가 양이온을 중성 구조로 바꾸는 에너지보다 크기 때문입니다. 두 포물선의 곡률이 같다는 가정이 이 계에서는 잘 맞지 않는다는 뜻입니다. 양이온의 $\langle S^2\rangle$ = 0.7532는 이중항의 0.75에 가까워 스핀 오염은 작습니다. 최적 구조가 극소인지는 진동수로 확인하지 않았습니다.
 
 ### 전자 결합과 단열·비단열 극한
 
@@ -207,7 +210,10 @@ lambda_i = lambda_1 + lambda_2     16.648 kcal/mol   0.7219 eV
 - **비단열**(nonadiabatic) **극한**: $H_{AB}$가 작아 교차점을 지날 때 대부분 원래 곡선을 따라가고 가끔만 건너갑니다. 속도가 $\lvert H_{AB}\rvert^2$에 비례하며, 다음 식으로 씁니다.
 
 $$
-k_\text{ET} = \frac{2\pi}{\hbar}\,\lvert H_{AB}\rvert^2\,\frac{1}{\sqrt{4\pi\lambda k_BT}}\,\exp\!\left[-\frac{(\lambda + \Delta G^\circ)^2}{4\lambda k_BT}\right]
+\begin{aligned}
+k_\text{ET} = {}&\frac{2\pi}{\hbar}\,\lvert H_{AB}\rvert^2\,\frac{1}{\sqrt{4\pi\lambda k_BT}} \\
+&\times\exp\!\left[-\frac{(\lambda + \Delta G^\circ)^2}{4\lambda k_BT}\right]
+\end{aligned}
 $$
 
   이 앞 인자는 $H_{AB}$를 섭동으로 다룬 페르미 황금률, 핵과 용매의 운동을 고전적으로 다룰 수 있음($\hbar\omega \ll k_BT$), $H_{AB}$가 핵 배치에 의존하지 않음(콘돈 근사), 두 포물선의 곡률이 같음이라는 조건에서 성립합니다.
@@ -258,11 +264,11 @@ $$
 
 1. 곡선의 꼭대기가 $\Delta G^\circ = -\lambda$ = −1.0 eV에 있고 그 높이가 $\log_{10}k$ = 10.225인지 확인하세요. 이 점에서 $\Delta G^{\ddagger}$ = 0입니다.
 2. 0 eV와 −2.0 eV의 값이 5.999로 같습니다. 꼭대기에서 같은 거리만큼 떨어진 두 점은 $(\lambda + \Delta G^\circ)^2$이 같기 때문입니다. −2.0 eV는 0 eV보다 2 eV 더 내리막인데 속도는 같습니다.
-3. 손으로 $\Delta G^\circ$ = −0.5 eV의 $\Delta G^{\ddagger}$를 계산해 보세요. $(1.0 - 0.5)^2/4$ = 0.0625 eV이고, 그래프에서 −0.4와 −0.6 사이에 놓입니다{/* src: 유도 — (λ + ΔG°)²/4λ */}.
+3. 손으로 $\Delta G^\circ$ = −0.5 eV의 $\Delta G^{\ddagger}$를 계산해 보세요. $(1.0 - 0.5)^2/4$ = 0.0625 eV이고, 출력 표의 −0.4 eV(0.0900)와 −0.6 eV(0.0400) 사이 값입니다{/* src: 유도 — (λ + ΔG°)²/4λ */}.
 
 ## 코드로 확인하기
 
-코드는 두 부분입니다. 앞부분은 두 구 모형의 바깥쪽 재배열 에너지를 PySCF 용매 자료의 굴절률과 유전 상수로 계산합니다. 같은 크기(반지름 3.5 Å, 거리 7.0 Å, 예시값)에서 물은 $1/n^2 - 1/\varepsilon$ = 0.5502, $\lambda_o$ = 1.132 eV이고, 아세토나이트릴은 1.081 eV입니다{/* src: python/expected/marcus_theory_rate.txt; n·ε는 pyscf.solvent.smd.solvent_db (water 1.3328, 78.3553; acetonitrile 1.3442, 35.688; cyclohexane 1.4266, 2.0165) */}. 사이클로헥세인은 −0.009 eV가 나옵니다. 비극성 용매라 $\varepsilon$과 $n^2$이 거의 같아 $\lambda_o$가 0에 가깝다는 뜻이며, 음수는 측정 조건이 다른 두 자료를 빼서 생긴 오차로 물리적 의미가 없습니다.
+코드는 두 부분입니다. 앞부분은 두 구 모형의 바깥쪽 재배열 에너지를 PySCF 용매 자료의 굴절률과 유전 상수로 계산합니다. 같은 크기(반지름 3.5 Å, 거리 7.0 Å, 예시값)에서 물은 $1/n^2 - 1/\varepsilon$ = 0.5502, $\lambda_o$ = 1.132 eV이고, 아세토나이트릴은 1.081 eV입니다{/* src: python/expected/marcus_theory_rate.txt; n·ε는 pyscf.solvent.smd.solvent_db (water 1.3328, 78.3553; acetonitrile 1.3442, 35.688; cyclohexane 1.4266, 2.0165) */}. 사이클로헥세인은 −0.009 eV가 나옵니다. 비극성 용매라 $\varepsilon$과 $n^2$이 거의 같아 $\lambda_o$가 0에 가깝다는 뜻입니다. 음수는 서로 다른 두 실험 자료(굴절률과 정적 유전 상수)의 작은 차이에서 나온 값이라 물리적 의미가 없습니다.
 
 뒷부분은 위 그래프의 표입니다. 최대 속도 1.680×10¹⁰ s⁻¹가 $k_BT/h$ = 6.212×10¹² s⁻¹보다 훨씬 작은지 확인하세요{/* src: python/expected/marcus_theory_rate.txt; k_BT/h 는 python/expected/ts_eyring.txt 의 6.2124e12와 같음 */}. 이 비교가 비단열 식을 그대로 써도 되는지 가늠하는 한 가지 기준입니다. 주석대로 $H_{AB}$를 10배 키우면 모든 속도가 100배가 됩니다.
 

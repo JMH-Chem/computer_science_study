@@ -1,0 +1,285 @@
+---
+title: 아미노산과 단백질 구조
+titleEn: Amino acids and protein structure
+aliases: [아미노산, 단백질 구조, 펩타이드 결합, 라마찬드란 도표, 일차 구조, 이차 구조, 삼차 구조, 사차 구조, amino acid, protein structure, peptide bond, Ramachandran plot, primary structure, secondary structure]
+level: 1
+tracks: [biomolecular]
+summary: 아미노산의 성질과 단백질의 일차부터 사차 구조까지의 계층.
+prerequisites: [stereochemistry]
+related: [conformational-analysis, noncovalent-interaction]
+applications: [molecular-dynamics]
+contrasts: []
+estimatedMinutes: 35
+references:
+  - text: "Nelson & Cox, Lehninger Principles of Biochemistry (아미노산의 구조와 분류, 펩타이드 결합, 단백질의 1–4차 구조)"
+  - text: "Berg, Tymoczko & Stryer, Biochemistry (단백질의 조성과 구조, 이차 구조, 라마찬드란 도표)"
+  - text: "G. N. Ramachandran, C. Ramakrishnan, V. Sasisekharan, Journal of Molecular Biology 7, 95 (1963) (폴리펩타이드 사슬의 입체 화학과 허용되는 φ, ψ)"
+  - text: "펩타이드 결합의 평면성 계산(N-메틸아세트아마이드, B3LYP/6-31G(d), PySCF 2.15.1): 이 사이트의 scripts/examples/amino_acid_and_protein_structure_peptide.py, 출력 python/expected/amino_acid_and_protein_structure_peptide.txt"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import classExpected from '../../../python/expected/amino_acid_and_protein_structure_classes.txt?raw';
+import dihedralExpected from '../../../python/expected/amino_acid_and_protein_structure_dihedral.txt?raw';
+
+export const classCode = `# 20개 표준 아미노산: (세 글자, 한 글자) 코드와 곁사슬 분류 (교재에서 흔히 쓰는 5분류)
+classes = {
+    "비극성 지방족": [("Gly", "G"), ("Ala", "A"), ("Val", "V"), ("Leu", "L"), ("Ile", "I"), ("Met", "M"), ("Pro", "P")],
+    "방향족":        [("Phe", "F"), ("Tyr", "Y"), ("Trp", "W")],
+    "극성 무전하":   [("Ser", "S"), ("Thr", "T"), ("Cys", "C"), ("Asn", "N"), ("Gln", "Q")],
+    "양전하(염기성)": [("Lys", "K"), ("Arg", "R"), ("His", "H")],
+    "음전하(산성)":  [("Asp", "D"), ("Glu", "E")],
+}
+total = 0
+for name, members in classes.items():
+    total += len(members)
+    print(f"{name:10s} {len(members)}개: " + " ".join(f"{a}({b})" for a, b in members))
+print(f"합계 {total}개, 한 글자 코드 중복 {total - len({b for m in classes.values() for _, b in m})}개")
+
+# 임의로 만든 12잔기 서열 (실제 단백질이 아님)을 한 글자 코드로 읽어 조성을 셉니다
+seq = "GSKEDLRFKAGW"
+cls_of = {b: name for name, members in classes.items() for _, b in members}
+print()
+print(f"서열 {seq} ({len(seq)}잔기)")
+for name in classes:
+    n = sum(1 for r in seq if cls_of[r] == name)
+    print(f"  {name:10s} {n}")
+
+# pH 7 부근의 곁사슬 전하만 센 어림: K, R 은 +1, D, E 는 -1, His 와 말단 전하는 무시
+charge = sum(1 for r in seq if r in "KR") - sum(1 for r in seq if r in "DE")
+print(f"곁사슬 순전하 어림 = {charge:+d}  (His 와 두 말단은 세지 않음)")
+
+# 바꿔 보기
+#   seq 를 "DDEEKR" 로 → 순전하는 얼마이고, 어느 분류가 가장 많은가요?
+#   분류 딕셔너리에서 His 를 다른 분류로 옮기면 합계가 달라지나요?
+`;
+
+export const dihedralCode = `import numpy as np
+
+def dihedral(p0, p1, p2, p3):
+    # 이면각 (도, IUPAC 부호): p1-p2 축을 따라 볼 때 p0 → p3 의 비틀림
+    b0, b1, b2 = p0 - p1, p2 - p1, p3 - p2
+    b1 = b1 / np.linalg.norm(b1)
+    v, w = b0 - (b0 @ b1) * b1, b2 - (b2 @ b1) * b1
+    return float(np.degrees(np.arctan2(np.cross(b1, v) @ w, v @ w)))
+
+def place(a, b, c, length, angle, torsion):
+    # 원자 a, b, c 뒤에 d 를 놓는다: |c-d| = length, 각 b-c-d = angle, 이면각 a-b-c-d = torsion
+    bc = (c - b) / np.linalg.norm(c - b)
+    n = np.cross(b - a, bc)
+    n /= np.linalg.norm(n)
+    m = np.cross(n, bc)
+    th, ta = np.radians(angle), np.radians(torsion)
+    d = np.array([-length * np.cos(th), length * np.sin(th) * np.cos(ta), length * np.sin(th) * np.sin(ta)])
+    return c + d[0] * bc + d[1] * m + d[2] * n
+
+# 모형 값: 결합 길이 (Å)와 결합각 (도). 특정 단백질의 측정값이 아닙니다.
+N_CA, CA_C, C_N = 1.46, 1.52, 1.33
+A_N_CA_C, A_CA_C_N, A_C_N_CA = 111.0, 117.0, 121.0
+
+def backbone(phi, psi, omega):
+    # 잔기마다 (N, CA, C) 를 쌓습니다. phi[i], psi[i] 는 잔기 i 의 이면각 (phi[0] 은 쓰이지 않음)
+    n0 = np.array([0.0, 0.0, 0.0])
+    ca0 = np.array([N_CA, 0.0, 0.0])
+    c0 = ca0 + CA_C * np.array([-np.cos(np.radians(A_N_CA_C)), np.sin(np.radians(A_N_CA_C)), 0.0])
+    atoms = [n0, ca0, c0]
+    for i in range(len(psi) - 1):
+        n, ca, c = atoms[-3], atoms[-2], atoms[-1]
+        n1 = place(n, ca, c, C_N, A_CA_C_N, psi[i])
+        ca1 = place(ca, c, n1, N_CA, A_C_N_CA, omega)
+        c1 = place(c, n1, ca1, CA_C, A_N_CA_C, phi[i + 1])
+        atoms += [n1, ca1, c1]
+    return np.array(atoms).reshape(-1, 3, 3)          # [잔기, (N, CA, C), xyz]
+
+def angles(bb, i):
+    # 잔기 i 의 phi = C(i-1)-N-CA-C, psi = N-CA-C-N(i+1), 다음 omega = CA-C-N(i+1)-CA(i+1)
+    phi = dihedral(bb[i - 1, 2], bb[i, 0], bb[i, 1], bb[i, 2])
+    psi = dihedral(bb[i, 0], bb[i, 1], bb[i, 2], bb[i + 1, 0])
+    omg = dihedral(bb[i, 1], bb[i, 2], bb[i + 1, 0], bb[i + 1, 1])
+    return phi, psi, omg
+
+n = 6
+# (1) 입력한 이면각이 좌표에서 그대로 읽히는지, 그리고 trans/cis 의 Cα-Cα 거리
+for name, phi, psi, omega in [("나선형 입력", -60.0, -45.0, 180.0), ("가닥형 입력", -120.0, 130.0, 180.0)]:
+    bb = backbone([phi] * n, [psi] * n, omega)
+    p, s, o = angles(bb, 2)
+    d_ca = np.linalg.norm(bb[2, 1] - bb[3, 1])
+    d_end = np.linalg.norm(bb[0, 1] - bb[n - 1, 1])
+    print(f"{name}: 입력 φ={phi:7.1f} ψ={psi:7.1f}  →  좌표에서 φ={p:7.1f} ψ={s:7.1f} |ω|={abs(o):6.1f}")
+    print(f"    Cα(3)-Cα(4) = {d_ca:.3f} Å,  Cα(1)-Cα(6) = {d_end:.2f} Å")
+
+bb = backbone([-60.0] * n, [-45.0] * n, 0.0)
+print(f"ω = 0 (cis): Cα(3)-Cα(4) = {np.linalg.norm(bb[2, 1] - bb[3, 1]):.3f} Å")
+
+# 바꿔 보기
+#   (φ, ψ) = (-60, -45) 를 (60, 45) 로 → 끝 사이 거리는 같은가요? 두 나선은 어떤 관계인가요?
+#   n 을 12 로 → 나선형 입력의 끝 사이 거리는 잔기 수에 비례해 늘어나나요?
+#   ω 를 160 으로 → 펩타이드 결합이 평면에서 20도 비틀린 모형입니다. Cα 거리는 얼마나 변하나요?
+`;
+
+## 왜 중요한가
+
+단백질(protein)은 아미노산(amino acid) 20가지가 펩타이드 결합으로 이어진 사슬이고, 접힌 모양이 기능을 정합니다. 약물이 단백질에 붙는 [[protein-ligand-binding|결합]] 계산, [[biomolecular-force-field|생체분자 힘장]], [[protein-data-bank|단백질 구조 데이터베이스]]의 구조 파일이 모두 이 구성단위와 구조 계층을 전제합니다. 뼈대를 거의 한 줄의 이면각 두 개로 줄여 보는 시각은 작은 분자의 [[conformational-analysis|형태 분석]]에서 쓰던 생각과 같습니다.
+
+## 직관으로 이해하기
+
+끈에 서로 다른 구슬 20종을 꿴 목걸이를 떠올려 보세요. 끈은 모든 구슬에서 같고, 구슬만 종류마다 다릅니다. 아미노산도 중심 탄소(Cα)에 아미노기, 카복실기, 수소, 곁사슬(R)이 붙고, 곁사슬만 20가지로 달라집니다. 비유와 달리 구슬(곁사슬)끼리 끌고 밀며 목걸이 전체가 접힙니다.
+
+- **키랄성**: 곁사슬이 수소인 글리신(Gly)을 빼면 Cα에 서로 다른 네 원자단이 붙어 19개는 [[stereochemistry|입체 중심]]입니다. 자연의 단백질에서는 L형이 쓰입니다.
+- **곁사슬 분류**: 곁사슬의 성질로 비극성 지방족, 방향족, 극성 무전하, 양전하, 음전하의 다섯 부류로 나누는 교재가 많습니다. 몇 개는 경계에 있어 교재마다 분류가 다릅니다.
+- **펩타이드 결합**: 한 아미노산의 카복실기와 다음 아미노산의 아미노기가 물을 내보내고 이어진 아마이드 결합입니다. 질소의 비공유 전자쌍이 C=O 쪽으로 퍼지는 [[resonance-and-hybridization|공명]] 때문에 C–N이 부분 이중 결합처럼 행동해 이 결합 둘레의 여섯 원자가 한 평면에 놓입니다. [[chemical-bonding-and-lewis-structure|루이스 구조]]에서는 C–N 단일 결합으로 그려지지만 실제 성질은 그 그림과 다릅니다.
+- **뼈대의 자유도**: 평면이 고정되어 있으므로 사슬은 Cα 둘레의 이면각 φ와 ψ 두 개로 접힙니다.
+
+구조는 네 층으로 읽습니다.
+
+1. **일차 구조**: 아미노산의 서열입니다.
+2. **이차 구조**: 뼈대의 N–H와 C=O 사이 수소 결합([[noncovalent-interaction|비공유 상호작용]])이 만드는 국소 모양으로, α 나선과 β 가닥·시트가 대표적입니다.
+3. **삼차 구조**: 한 사슬 전체의 3차원 접힘이고, 곁사슬 사이의 상호작용이 큰 몫을 합니다.
+4. **사차 구조**: 여러 사슬이 모여 이룬 복합체의 배열입니다.
+
+## 수식으로 보기
+
+이면각(dihedral angle)은 연결된 네 원자 $\mathbf{r}_1$부터 $\mathbf{r}_4$가 이루는 비틀림 각입니다. 가운데 결합 $\mathbf{r}_2$–$\mathbf{r}_3$을 축으로 볼 때 앞 결합을 시계 방향으로 돌려 뒤 결합과 겹치는 각을 양수로 합니다.
+
+$$
+\mathbf{b}_0 = \mathbf{r}_1 - \mathbf{r}_2,\qquad
+\mathbf{b}_1 = \mathbf{r}_3 - \mathbf{r}_2,\qquad
+\mathbf{b}_2 = \mathbf{r}_4 - \mathbf{r}_3
+$$
+
+$$
+\theta = \operatorname{atan2}\!\big((\hat{\mathbf{b}}_1\times\mathbf{v})\cdot\mathbf{w},\ \mathbf{v}\cdot\mathbf{w}\big)
+$$
+
+$\mathbf{v}$, $\mathbf{w}$는 $\mathbf{b}_0$, $\mathbf{b}_2$에서 $\hat{\mathbf{b}}_1$ 방향 성분을 뺀 벡터이고, 외적과 내적으로만 계산합니다([[vector-and-matrix|벡터]]). 뼈대의 세 이면각은 다음과 같이 정의합니다. 아래 첨자는 잔기 번호이고 C는 카보닐 탄소입니다.
+
+- $\phi_i$: C$_{i-1}$–N$_i$–Cα$_i$–C$_i$ 이면각
+- $\psi_i$: N$_i$–Cα$_i$–C$_i$–N$_{i+1}$ 이면각
+- $\omega_i$: Cα$_i$–C$_i$–N$_{i+1}$–Cα$_{i+1}$ 이면각(펩타이드 결합)
+
+$\omega$는 거의 180°(trans) 또는 0°(cis) 부근에서만 값을 가지므로, 뼈대 모양은 잔기마다 $(\phi_i, \psi_i)$ 한 쌍으로 대표됩니다. 이 쌍을 평면에 찍은 것이 라마찬드란 도표(Ramachandran plot)입니다. 입체 충돌 때문에 도표의 일부 영역만 허용되고, 나선과 가닥은 서로 다른 영역에 놓입니다.
+
+<Deeper level={2} title="이면각을 좌표에서 계산하는 단계와 부호">
+
+1. 가운데 축 방향의 단위 벡터 $\hat{\mathbf{b}}_1$을 만듭니다.
+2. $\mathbf{b}_0$와 $\mathbf{b}_2$에서 축 방향 성분을 빼 축에 수직인 벡터 $\mathbf{v}$, $\mathbf{w}$를 얻습니다.
+3. $\mathbf{v}\cdot\mathbf{w}$는 $\cos\theta$에, $(\hat{\mathbf{b}}_1\times\mathbf{v})\cdot\mathbf{w}$는 $\sin\theta$에 (두 벡터 길이의 곱을 곱한 값으로) 비례하므로 atan2로 부호까지 정해집니다.
+4. 점검: $\mathbf{r}_1 = (1,0,0)$, $\mathbf{r}_2 = (0,0,0)$, $\mathbf{r}_3 = (0,0,1)$, $\mathbf{r}_4 = (0,1,1)$이면 $\mathbf{v} = (1,0,0)$, $\mathbf{w} = (0,1,0)$이고 외적 항이 1, 내적이 0이라 $\theta = +90°$입니다.
+
+</Deeper>
+
+<Deeper level={2} title="φ, ψ가 가질 수 있는 값과 글리신, 프롤린">
+
+1. 곁사슬의 첫 탄소(Cβ)와 뼈대 원자 사이의 충돌이 허용되는 $(\phi, \psi)$ 영역을 좁힙니다. 도표에서 나선과 가닥 영역이 따로 떨어져 있는 것이 그 결과입니다.
+2. 글리신은 곁사슬이 수소 하나라서 충돌이 적고, 허용되는 영역이 넓습니다.
+3. 프롤린은 곁사슬이 질소와 이어진 고리여서 $\phi$가 좁은 범위로 묶입니다.
+4. 도표는 입체 충돌에서 나온 경향이지 엄밀한 금지선이 아닙니다. 수소 결합이나 주변 잔기가 영역 밖의 값을 허용하기도 합니다.
+
+</Deeper>
+
+## 직접 해 보기
+
+PyRunner에서 20개 아미노산의 분류를 확인하고, 임의로 만든 12잔기 서열의 조성을 세어 봅니다. 서열은 실제 단백질이 아닙니다. **실행**을 누르고 세 가지를 보세요.
+
+- 분류별 개수가 7, 3, 5, 3, 2이고 합계가 20이며 한 글자 코드 중복이 0개입니다{/* src: python/expected/amino_acid_and_protein_structure_classes.txt */}.
+- 서열 GSKEDLRFKAGW는 비극성 지방족 4, 방향족 2, 극성 무전하 1, 양전하 3, 음전하 2개로 나뉩니다{/* src: python/expected/amino_acid_and_protein_structure_classes.txt */}.
+- K, R(+1)과 D, E(−1)만 센 곁사슬 순전하 어림은 +1입니다. His와 두 말단은 세지 않은 거친 계산이고, 실제 전하는 pH와 환경에 따라 달라집니다([[acid-base-chemistry|산과 염기]]).
+
+코드 아래 주석대로 서열을 바꿔 순전하가 어떻게 달라지는지 확인해 보세요.
+
+<PyRunner client:visible code={classCode} expected={classExpected} title="20개 아미노산의 분류와 서열 조성" />
+
+## 코드로 확인하기
+
+**펩타이드 결합은 정말 평면인가.** PySCF(B3LYP/6-31G(d), 중성 닫힌 껍질, 기체상)로 펩타이드 결합의 가장 작은 모형인 N-메틸아세트아마이드(CH₃CO–NH–CH₃)와 메틸아민(CH₃–NH₂)을 최적화했습니다. 시작 구조는 질소 둘레를 일부러 평면에서 틀어 놓았습니다{/* src: python/expected/amino_acid_and_protein_structure_peptide.txt, scripts/examples/amino_acid_and_protein_structure_peptide.py */}.
+
+| 항목 | N-메틸아세트아마이드 (trans) | 메틸아민 |
+|---|---|---|
+| C–N 결합 길이 (Å) | 1.368 | 1.465 |
+| N에 붙은 세 각의 합 (°) | 359.9 | 325.3 |
+| $\omega$ (°) | 179.2 | — |
+
+{/* src: python/expected/amino_acid_and_protein_structure_peptide.txt (표 전체) */}
+
+아마이드의 C–N이 메틸아민보다 0.097 Å 짧고, 각의 합이 360°에 가까워 질소가 평면 위에 있습니다. 공명으로 설명한 부분 이중 결합과 평면성이 계산에서 같은 방향으로 나옵니다. cis 형태도 극소로 얻어지며 $\omega$는 −9.6°이고 trans보다 전자 에너지가 1.88 kcal/mol 높습니다. 이 값은 작은 모형, 이 계산 수준, 기체상의 것이라 단백질 안의 trans/cis 비율과 같지 않습니다.
+
+**이면각에서 모양으로.** 아래 코드는 모형 결합 길이와 결합각(측정값이 아님)으로 뼈대 원자 N, Cα, C를 $\phi$, $\psi$, $\omega$에서 쌓은 뒤 이면각을 좌표에서 다시 읽습니다. 나선형 입력 $(\phi, \psi)$ = (−60°, −45°)와 가닥형 입력 (−120°, 130°)은 도표에서 나선과 가닥이 놓이는 부근에서 고른 모형 값입니다. 출력에서 입력과 읽은 값이 일치하고, 인접한 Cα 사이 거리가 trans(|ω| = 180°)에서 3.805 Å, cis(ω = 0°)에서 2.774 Å입니다{/* src: python/expected/amino_acid_and_protein_structure_dihedral.txt */}. 잔기 6개의 첫 Cα와 마지막 Cα 사이는 나선형이 8.76 Å, 가닥형이 16.90 Å로 같은 서열도 $(\phi, \psi)$에 따라 길이가 두 배 가까이 달라집니다{/* src: python/expected/amino_acid_and_protein_structure_dihedral.txt; 비 1.93은 유도 */}.
+
+<PyRunner client:visible code={dihedralCode} expected={dihedralExpected} title="φ, ψ, ω에서 뼈대 좌표를 쌓고 이면각 되읽기 (모형)" />
+
+## 계산화학 실무에서는
+
+단백질 구조를 계산에 쓰려면 먼저 구조 파일을 점검합니다. 서열과 곁사슬 원자가 빠지지 않았는지, 아미노산이 L형인지, 곁사슬의 양성자화 상태(His 등)가 pH에 맞는지, 이면각이 허용 영역을 심하게 벗어나지 않는지를 봅니다. 그다음 [[force-fields|힘장]]으로 최적화하거나 [[molecular-dynamics|분자 동역학]]을 돌립니다. 힘장은 펩타이드 결합의 평면성을 $\omega$의 비틀림 항으로 지켜 줍니다.
+
+- **작은 모형의 결과를 단백질에 그대로 옮기지 마세요.** 위 계산은 기체상 조각이라서 수소 결합과 용매가 만드는 환경 효과가 빠져 있습니다.
+- **$\omega$가 항상 180°인 것은 아닙니다.** cis 결합도 극소이고 프롤린 앞 같은 일부 자리에서는 중요해, 구조 점검에서 $\omega$를 따로 봅니다.
+- **라마찬드란 도표는 경향입니다.** 영역 밖에 놓인 잔기가 실제 구조에 있을 수 있으므로, 영역을 벗어난 값이 곧 오류는 아닙니다.
+- **곁사슬 분류의 경계가 흐립니다.** His나 Cys, Tyr는 pH와 환경에 따라 전하를 띠거나 띠지 않아 분류가 달라집니다.
+- **전체 단백질을 양자 계산으로 푸는 것은 비쌉니다.** 그래서 힘장과 부분 양자 계산의 조합이 쓰입니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="펩타이드 결합은 C–N 단일 결합이므로 자유롭게 돌아간다">
+공명으로 C–N이 부분 이중 결합성을 얻어 둘레의 여섯 원자가 평면에 놓입니다. 이 페이지의 계산에서 아마이드의 C–N은 1.368 Å로 메틸아민의 1.465 Å보다 짧고, 질소 둘레 각의 합이 359.9°입니다. 그래서 뼈대의 비틀림은 대부분 $\phi$와 $\psi$에서 일어납니다.
+</Callout>
+
+<Callout type="misconception" title="단백질의 아미노산은 모두 키랄 탄소를 가진다">
+글리신은 Cα에 수소가 둘이라 키랄이 아닙니다. 나머지 19개는 Cα가 입체 중심이고 자연의 단백질에서는 L형이 쓰입니다. 입체화학을 점검할 때 글리신은 예외로 둡니다.
+</Callout>
+
+<Callout type="misconception" title="이차 구조는 곁사슬끼리의 상호작용이 만든다">
+α 나선과 β 시트는 뼈대의 N–H와 C=O 사이 수소 결합으로 안정화되는 국소 모양입니다. 곁사슬은 어느 이차 구조가 더 잘 맞는지에 영향을 주고, 곁사슬 사이의 상호작용이 크게 작용하는 쪽은 사슬 전체의 접힘인 삼차 구조입니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="이 페이지의 5분류에서 곁사슬이 전하를 띠는 아미노산(양전하 + 음전하)은 모두 몇 개인가요?"
+  options={['3개', '7개', '5개', '2개']}
+  answer={2}
+  explanation="양전하 Lys, Arg, His 3개와 음전하 Asp, Glu 2개로 5개입니다. 3은 양전하만, 2는 음전하만 센 값이고, 7은 비극성 지방족의 개수입니다."
+/>
+
+<Quiz
+  client:visible
+  question="코드 출력에서 ω = 180°일 때 이웃한 Cα 사이는 3.805 Å이고 ω = 0°일 때는 2.774 Å입니다. 이 결과가 보여 주는 것은?"
+  options={[
+    'ω = 180°가 trans이고 두 Cα가 더 멀며, cis는 더 가깝다',
+    'ω가 달라도 Cα 사이 거리는 같다',
+    'ω = 0°가 trans이고 두 Cα가 더 멀다',
+    '거리 차이는 φ와 ψ에서만 온다'
+  ]}
+  answer={0}
+  explanation="trans(ω ≈ 180°)에서는 두 Cα가 펩타이드 결합의 반대쪽에 있어 더 멉니다. cis는 같은 쪽이라 더 가깝습니다. 인접한 Cα 사이 거리는 결합 길이, 결합각, ω가 정하고 φ, ψ와는 무관합니다."
+/>
+
+<Quiz
+  client:visible
+  question="계산에서 아마이드 C–N이 1.368 Å, 메틸아민 C–N이 1.465 Å이고 아마이드의 N 둘레 각의 합이 359.9°입니다. 이 값의 의미로 가장 알맞은 것은?"
+  options={[
+    'C–N이 단일 결합보다 짧고 질소가 평면이라 부분 이중 결합성이 있다',
+    'C–N이 더 길어져 결합이 약해졌다',
+    '질소가 사면체 모양이라 회전이 자유롭다',
+    '두 분자 모두 평면이다'
+  ]}
+  answer={0}
+  explanation="메틸아민에서 N 둘레 각의 합은 325.3°로 피라미드형입니다. 아마이드의 C–N이 0.097 Å 짧고 각의 합이 360°에 가까운 것은 질소 전자쌍이 퍼진 공명의 결과입니다. 결합이 더 길어진 것이 아니라 더 짧아졌습니다."
+/>
+
+<Quiz
+  client:visible
+  question="뼈대 모양을 잔기마다 (φ, ψ) 한 쌍으로 대표해도 되는 이유로 알맞은 것은?"
+  options={[
+    'Cα–C와 N–Cα는 회전하지 않기 때문',
+    '펩타이드 결합의 ω가 거의 180°나 0° 부근에서만 값을 가지기 때문',
+    'ψ는 φ에서 자동으로 정해지기 때문',
+    '곁사슬이 뼈대에 영향을 주지 않기 때문'
+  ]}
+  answer={1}
+  explanation="펩타이드 결합 둘레의 여섯 원자가 평면에 놓이므로 ω가 사실상 고정되고, 자유도가 Cα 둘레의 φ와 ψ로 줄어듭니다. φ와 ψ는 따로 변하는 두 변수이고, 곁사슬은 오히려 허용 영역을 좁힙니다."
+/>

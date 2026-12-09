@@ -152,7 +152,7 @@ $$
 SCF처럼 "결과를 다시 넣는" 6차원 선형 반복으로 세 방식을 같은 출발점과 같은 판정 기준으로 비교합니다. **실행**을 누르세요.
 
 - 단순 반복(`plain`)은 배율 −1.3 방향의 출렁임이 커져 52번째에 발산합니다{/* src: python/expected/direct_inversion_in_iterative_subspace_toy.txt */}.
-- 감쇠 0.5는 그 배율을 −0.15로 줄여 출렁임을 없애지만, 0.95였던 느린 방향이 0.975로 더 느려져 200번 안에 끝나지 않습니다{/* src: python/expected/direct_inversion_in_iterative_subspace_toy.txt (damping: 200, 미수렴, 6.4e-02) */}. [[scf-procedure]]에서 본 감쇠와 같은 식입니다.
+- 감쇠 0.5는 그 배율을 −0.15로 줄여 출렁임을 없애지만, 0.95였던 느린 방향이 0.975로 더 느려져 200번 안에 끝나지 않습니다{/* src: python/expected/direct_inversion_in_iterative_subspace_toy.txt (damping: 200, 미수렴, 6.4e-02) */}. SCF 반복 본문에서 본 감쇠와 같은 식입니다.
 - DIIS는 8번 만에 해에 닿습니다{/* src: python/expected/direct_inversion_in_iterative_subspace_toy.txt (DIIS: 8, 수렴) */}. 주석대로 `n_keep=3`으로 기억을 줄이면 몇 번 걸리는지 보세요.
 
 <PyRunner client:visible code={toyCode} expected={toyExpected} title="단순 반복·감쇠·DIIS — 선형 고정점 반복" />

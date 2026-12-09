@@ -12,7 +12,7 @@ contrasts: [basis-sets]
 estimatedMinutes: 40
 references:
   - text: "Press, Teukolsky, Vetterling & Flannery, Numerical Recipes (수치 미분과 간격 선택, 미분방정식의 경계값 문제)"
-  - text: "Nocedal & Wright, Numerical Optimization, 2판 (유한차분 도함수 근사: 간격 선택과 반올림 오차)"
+  - text: "Nocedal & Wright, Numerical Optimization, 2판 (유한차분 도함수 근사: 간격 선택과 반올림 오차), 8장 (도함수 계산)"
   - text: "이 사이트의 계산 출력: python/expected/finite_difference_method_*.txt (python/pib_fd.py, NumPy)"
 status: published
 reviewed: false
@@ -28,7 +28,7 @@ import pibExpected from '../../../python/expected/finite_difference_method_pib.t
 
 export const scanCode = `import numpy as np
 
-# 시험 함수: 모스 퍼텐셜 V(r) = D (1 - e^{-a(r-r0)})² (환산 단위, 특정 분자의 값이 아닌 모형 값)
+# 예시 함수: 모스 퍼텐셜 V(r) = D (1 - e^{-a(r-r0)})² (원자 단위(Ha, bohr)의 모형 값, 특정 분자의 값이 아님)
 D, a, r0 = 0.17, 1.0, 1.4
 V = lambda r: D * (1.0 - np.exp(-a * (r - r0))) ** 2
 r = 1.8
@@ -57,7 +57,7 @@ print(f"기계 엡실론 = {eps:.1e}:  √ε = {eps ** 0.5:.1e},  ε^(1/3) = {ep
 export const noiseCode = `import numpy as np
 
 # (1) 잡음이 있는 에너지: SCF 수렴 문턱이나 적분 격자 때문에 에너지에 1e-8 정도의 잡음이 섞였다고 가정합니다.
-D, a, r0 = 0.17, 1.0, 1.4                      # 모스 모형 (환산 단위, 특정 분자의 값이 아님)
+D, a, r0 = 0.17, 1.0, 1.4                      # 모스 모형 (원자 단위(Ha, bohr)의 모형 값, 특정 분자의 값이 아님)
 V = lambda r: D * (1.0 - np.exp(-a * (r - r0))) ** 2
 rng = np.random.default_rng(0)
 noise = 1e-8
@@ -109,7 +109,7 @@ for n_grid in [25, 50, 100, 200, 400]:
 
 ## 왜 중요한가
 
-유한차분법(finite difference method)은 도함수를 가까운 두세 점의 함숫값 차이로 바꿔 쓰는 방법입니다. 이 방법으로 [[differential-equation|미분방정식]]이 행렬 문제가 되어, 상자 속 입자처럼 닫힌 식이 없는 슈뢰딩거 방정식도 [[eigenvalue-problem|고유값 문제]]로 풀립니다. 해석적 미분이 구현되지 않은 계산에서는 에너지를 몇 번 더 계산해 기울기와 헤시안을 얻고, 그 헤시안으로 [[vibrational-analysis|진동수]]를 구합니다.
+유한차분법(finite difference method)은 도함수를 가까운 두세 점의 함숫값 차이로 바꿔 쓰는 방법입니다. 이 방법으로 [[differential-equation|미분방정식]]이 행렬 문제가 되어, 상자 속 입자 같은 간단한 예는 물론, 닫힌 식이 없는 슈뢰딩거 방정식도 [[eigenvalue-problem|고유값 문제]]로 풀립니다. 해석적 미분이 구현되지 않은 계산에서는 에너지를 몇 번 더 계산해 기울기와 헤시안을 얻고, 그 헤시안으로 [[vibrational-analysis|진동수]]를 구합니다.
 
 ## 직관으로 이해하기
 
@@ -152,14 +152,14 @@ $$
 \text{오차}\approx\frac{h^2}{6}\lvert f'''\rvert+\frac{\varepsilon\lvert f\rvert}{h}
 $$
 
-$h$가 크면 앞 항이, 작으면 뒤 항이 지배하므로 오차가 가장 작은 $h$가 가운데에 있습니다. 전방 차분은 $\sqrt{\varepsilon}\approx10^{-8}$, 중심 차분은 $\varepsilon^{1/3}\approx10^{-5}$, 2계 차분은 $\varepsilon^{1/4}\approx10^{-4}$ 근처가 기준이 됩니다{/* src: 유도 — 오차 항의 합을 h로 미분해 0으로 놓음 (아래 Deeper); python/expected/finite_difference_method_scan.txt 의 √ε, ε^(1/3), ε^(1/4) */}.
+$h$가 크면 앞 항이, 작으면 뒤 항이 지배하므로 오차가 가장 작은 $h$가 가운데에 있습니다. 전방 차분은 $\sqrt{\varepsilon}\approx10^{-8}$, 중심 차분은 $\varepsilon^{1/3}\approx10^{-5}$, 2계 차분은 $\varepsilon^{1/4}\approx10^{-4}$ 근처가 기준이 됩니다. 이는 $f$와 그 도함수의 크기, $x$의 척도가 1 정도일 때의 값이고, 일반식은 중심 차분에서 $h_\text{opt}=(3\varepsilon\lvert f\rvert/\lvert f'''\rvert)^{1/3}$입니다{/* src: 유도 — 오차 항의 합을 h로 미분해 0으로 놓음 (아래 Deeper); python/expected/finite_difference_method_scan.txt 의 √ε, ε^(1/3), ε^(1/4) */}.
 
 <Deeper level={3} title="최적 간격의 유도와 잡음이 있을 때">
 
 1. 중심 차분 오차 $E(h)=Ah^2+B/h$에서 $A=\lvert f'''\rvert/6$, $B=\varepsilon\lvert f\rvert$입니다.
-2. $dE/dh=2Ah-B/h^2=0$이면 $h_\text{opt}=(B/2A)^{1/3}$이고, 이때 오차는 $\varepsilon^{2/3}$에 비례하고, 아래 코드의 중심 차분 최저 오차는 6×10⁻¹²입니다{/* src: python/expected/finite_difference_method_scan.txt (h = 1e-5 의 중심 차분 오차) */}.
+2. $dE/dh=2Ah-B/h^2=0$이면 $h_\text{opt}=(B/2A)^{1/3}$이고, 이때 오차는 $\varepsilon^{2/3}$에 비례합니다. 아래 코드의 중심 차분 최저 오차는 6×10⁻¹²입니다{/* src: python/expected/finite_difference_method_scan.txt (h = 1e-5 의 중심 차분 오차) */}.
 3. 에너지 계산에 잡음(SCF 수렴 문턱, 적분 격자의 오차)이 $\delta$만큼 있으면 $\varepsilon\lvert f\rvert$ 자리에 $\delta$가 들어가 $h_\text{opt}\propto\delta^{1/3}$이므로 더 큰 $h$가 필요합니다.
-4. 2계 차분은 오차 $\propto\varepsilon\lvert f\rvert/h^2$이고 $h^4$ 항과 균형을 이루어 $h_\text{opt}\propto\varepsilon^{1/4}$입니다.
+4. 2계 차분은 오차 $\propto\varepsilon\lvert f\rvert/h^2$이고 $h^4$ 항과 균형을 이루어 $h_\text{opt}\propto\varepsilon^{1/4}$입니다. 에너지에 잡음 $\delta$가 있으면 2계 차분도 $h_\text{opt}\propto\delta^{1/4}$이 되어 더 큰 $h$가 필요하고, 이것이 아래 코드의 잡음 실험에서 최적 $h$가 $10^{-2}$로 커지는 이유입니다.
 
 </Deeper>
 
@@ -192,7 +192,7 @@ $h$가 크면 앞 항이, 작으면 뒤 항이 지배하므로 오차가 가장 
 - **에너지에 잡음이 있을 때**: SCF 수렴 문턱이 느슨하거나 [[numerical-integration|적분 격자]]가 거칠면 위의 잡음 실험처럼 $h$를 키워야 하고, 그만큼 비조화 오차가 들어옵니다.
 - **간격이 너무 클 때**: 퍼텐셜이 평형에서 많이 벗어난 부분을 훑으면 차분 헤시안이 조화 근사의 값에서 벗어납니다.
 - **비용**: 좌표 수 $3N$에 비례하거나 그 제곱에 비례해 에너지(또는 기울기) 계산이 늘어 큰 계에서 비쌉니다. 그래서 가능하면 [[analytic-gradient|해석적 미분]]을 씁니다.
-- **차원의 증가**: 축마다 격자점 $n$개를 두면 $d$차원에서 $n^d$개가 필요해 격자 방법을 3차원 이상의 전자 문제에 직접 쓰기 어렵습니다.
+- **차원의 증가**: 축마다 격자점 $n$개를 두면 $d$차원에서 $n^d$개가 필요해 여러 전자의 파동함수(전자 수의 3배 차원)를 격자에 직접 놓기는 어렵습니다. 3차원 격자에서 1전자 오비탈을 푸는 실공간 방법은 있습니다.
 - **매끄럽지 않은 함수**: 원자핵의 쿨롱 특이점처럼 도함수가 발산하는 곳에서는 차분의 오차 차수가 성립하지 않습니다.
 
 ## 흔한 오해

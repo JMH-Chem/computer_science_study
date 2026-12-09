@@ -1,0 +1,14 @@
+비극성 지방족    7개: Gly(G) Ala(A) Val(V) Leu(L) Ile(I) Met(M) Pro(P)
+방향족        3개: Phe(F) Tyr(Y) Trp(W)
+극성 무전하     5개: Ser(S) Thr(T) Cys(C) Asn(N) Gln(Q)
+양전하(염기성)   3개: Lys(K) Arg(R) His(H)
+음전하(산성)    2개: Asp(D) Glu(E)
+합계 20개, 한 글자 코드 중복 0개
+
+서열 GSKEDLRFKAGW (12잔기)
+  비극성 지방족    4
+  방향족        2
+  극성 무전하     1
+  양전하(염기성)   3
+  음전하(산성)    2
+곁사슬 순전하 어림 = +1  (His 와 두 말단은 세지 않음)

@@ -103,7 +103,10 @@ for name, meth, ehs, ebs, s2hs, s2bs, jfci in rows:
 전체 스핀 $\hat{\mathbf S} = \hat{\mathbf S}_A + \hat{\mathbf S}_B$를 쓰면 에너지는 전체 스핀 양자수 $S$만으로 정해집니다.
 
 $$
-E(S) = -J\left[S(S+1) - S_A(S_A+1) - S_B(S_B+1)\right]
+\begin{aligned}
+E(S) = -J\,\big[&S(S+1) \\
+&- S_A(S_A+1) - S_B(S_B+1)\big]
+\end{aligned}
 $$
 
 두 스핀 1/2이면 삼중항($S = 1$)은 $-J/2$, 단일항($S = 0$)은 $3J/2$이므로 다음이 됩니다.
@@ -163,8 +166,8 @@ $$
 
 $$
 \begin{aligned}
-E_S^{\text{AP}} &= E_{\text{BS}} \\
-&\quad + \left(E_{\text{BS}} - E_{\text{HS}}\right)\frac{\langle\hat S^2\rangle_{\text{BS}}}{\langle\hat S^2\rangle_{\text{HS}} - \langle\hat S^2\rangle_{\text{BS}}}
+E_S^{\text{AP}} &= E_{\text{BS}} + c\,\left(E_{\text{BS}} - E_{\text{HS}}\right) \\
+c &= \frac{\langle\hat S^2\rangle_{\text{BS}}}{\langle\hat S^2\rangle_{\text{HS}} - \langle\hat S^2\rangle_{\text{BS}}}
 \end{aligned}
 $$
 

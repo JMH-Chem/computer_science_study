@@ -1,0 +1,300 @@
+---
+title: 제일원리 분자동역학
+titleEn: Ab initio molecular dynamics
+aliases: [AIMD, 제일원리 MD, 보른–오펜하이머 분자동역학, BOMD, 카–파리넬로 분자동역학, CPMD, Car–Parrinello, Born–Oppenheimer molecular dynamics, first-principles molecular dynamics, ab initio MD]
+level: 4
+tracks: [simulation, electronic-structure]
+summary: 힘을 매 단계 전자구조 계산으로 구해 결합 형성과 절단을 포함하는 동역학을 수행한다.
+prerequisites: [molecular-dynamics, density-functional-theory]
+related: [born-oppenheimer, scf-procedure, periodic-dft, thermostat-barostat]
+applications: [metadynamics, solvation-models]
+contrasts: [force-fields]
+estimatedMinutes: 60
+references:
+  - text: "Marx & Hutter, Ab Initio Molecular Dynamics: Basic Theory and Advanced Methods (보른–오펜하이머 MD와 카–파리넬로 MD, 단열 분리 조건, 가상 전자 질량)"
+  - text: "R. Car & M. Parrinello, Unified approach for molecular dynamics and density-functional theory, Physical Review Letters 55, 2471 (1985) (카–파리넬로 방법)"
+  - text: "Tuckerman, Statistical Mechanics: Theory and Molecular Simulation (심플렉틱 적분, 제일원리 분자동역학)"
+  - text: "이 사이트의 계산: python/expected/ab_initio_molecular_dynamics_bomd.txt(scripts/examples/ab_initio_molecular_dynamics_bomd.py, PySCF), python/expected/ab_initio_molecular_dynamics_cp.txt, public/data/h2o_normal_modes.json"
+status: published
+reviewed: false
+---
+
+import PyRunner from '../../components/code/PyRunner';
+import Callout from '../../components/content/Callout.astro';
+import Deeper from '../../components/content/Deeper.astro';
+import Quiz from '../../components/content/Quiz';
+import cpExpected from '../../../python/expected/ab_initio_molecular_dynamics_cp.txt?raw';
+
+export const cpCode = `import numpy as np
+
+# 카–파리넬로 장난감 모형 (무차원 단위)
+#   핵 좌표 R (질량 M), 전자 자유도 c (가상 질량 mu)
+#   E(R, c) = ½ k R² + ½ K (c − a R)²   → 전자 바닥 상태(BO)는 c = a R
+M, k, K, a = 1.0, 1.0, 1.0, 1.0
+dt, t_end = 0.002, 60.0
+
+def run_cp(mu, R0=1.0):
+    R, c = R0, a * R0               # 전자는 처음에 바닥 상태에서 출발
+    vR, vc = 0.0, 0.0
+    def forces(R, c):
+        d = c - a * R
+        return -k * R + K * a * d, -K * d
+    fR, fc = forces(R, c)
+    crossings, max_kin_e, max_dev = [], 0.0, 0.0
+    E0 = 0.5 * k * R**2
+    n = int(round(t_end / dt))
+    for i in range(1, n + 1):
+        # 속도 베를레: 핵과 전자 자유도를 같은 식으로 함께 적분
+        R_old = R
+        R += vR * dt + 0.5 * fR / M * dt**2
+        c += vc * dt + 0.5 * fc / mu * dt**2
+        fR_new, fc_new = forces(R, c)
+        vR += 0.5 * (fR + fR_new) / M * dt
+        vc += 0.5 * (fc + fc_new) / mu * dt
+        fR, fc = fR_new, fc_new
+        if R_old > 0 >= R:          # 핵이 아래로 0을 지나는 시각 → 주기 측정
+            crossings.append(i * dt)
+        max_kin_e = max(max_kin_e, 0.5 * mu * vc**2)
+        max_dev = max(max_dev, abs(c - a * R))
+    period = np.mean(np.diff(crossings))
+    return period, max_kin_e / E0, max_dev
+
+T_bo = 2 * np.pi * np.sqrt(M / k)
+print(f"BO 주기(전자가 늘 바닥 상태) = {T_bo:.4f}")
+print("    mu    ω_e/ω_n   CP 주기   2π√((M+mu·a²)/k)   max 전자 운동E/E0   max|c − aR|")
+for mu in [1e-4, 1e-3, 1e-2, 1e-1, 1.0]:
+    T, ke, dev = run_cp(mu)
+    w_ratio = np.sqrt(K / mu) / np.sqrt(k / M)
+    T_drag = 2 * np.pi * np.sqrt((M + mu * a**2) / k)
+    print(f"{mu:7.0e}  {w_ratio:8.1f}  {T:8.4f}  {T_drag:14.4f}  {ke:18.2e}  {dev:12.2e}")
+
+# 바꿔 보기
+#   K = 10.0            → 전자 '간격'이 커지면 같은 mu 에서 단열성이 좋아지나요?
+#   dt = 0.02 (mu=1e-4) → 전자 진동이 빨라 시간 간격을 줄여야 하는 이유
+#   R0 = 2.0            → 핵이 빨리 움직이면 전자가 뒤처지는 정도는?
+`;
+
+## 왜 중요한가
+
+제일원리 분자동역학(ab initio molecular dynamics, AIMD)은 [[molecular-dynamics|분자동역학]]의 매 걸음에서 원자에 걸리는 힘을 힘장 대신 전자구조 계산으로 구하는 시뮬레이션입니다. 전자구조 방법으로는 [[density-functional-theory|밀도범함수 이론]]이 가장 많이 쓰입니다. 결합 목록을 미리 정하지 않으므로 결합이 끊기고 생기는 반응, 양성자 이동, 전하 분포가 바뀌는 과정을 그대로 따라갈 수 있습니다. 대가는 비용이라, 다룰 수 있는 원자 수와 시간은 힘장 MD보다 훨씬 작습니다. 그래서 AIMD는 힘장 MD와 기계 학습 퍼텐셜이 맡지 못하는 부분, 그리고 그들을 만들고 검증할 기준 데이터를 맡습니다.
+
+## 직관으로 이해하기
+
+안개 낀 산에서 공을 굴린다고 해 봅시다. 지도(힘장)가 있으면 공이 있는 곳의 기울기를 지도에서 바로 읽습니다. 지도가 없으면 공이 한 걸음 움직일 때마다 그 자리의 기울기를 직접 측량해야 합니다. 측량은 정확하지만 느리고, 측량이 엉성하면 공이 실제 지형과 다른 길로 굴러갑니다.
+
+AIMD에서 측량에 해당하는 것이 전자구조 계산입니다. 핵이 무겁고 느리므로 [[born-oppenheimer|보른–오펜하이머 근사]]에 따라 전자는 핵의 위치마다 바닥 상태에 있다고 보고, 그 에너지의 기울기를 힘으로 씁니다. 이 생각을 구현하는 방법이 둘입니다.
+
+- **보른–오펜하이머 MD**(BOMD): 매 걸음 전자 문제를 [[scf-procedure|SCF]]로 끝까지 풀고 힘을 구합니다. 수렴이 엉성하면 힘이 어긋나 총에너지가 한쪽으로 흘러갑니다.
+- **카–파리넬로 MD**(CPMD): 전자의 오비탈에 가상의 질량을 주어 핵과 함께 운동 방정식으로 움직이게 합니다. 매 걸음 SCF를 다시 풀지 않는 대신, 전자가 핵을 잘 따라가도록 가상 질량을 충분히 작게 잡아야 합니다.
+
+비유가 어긋나는 곳도 있습니다. 실제 계산에서는 공(핵)이 하나가 아니라 수백 개이고, 측량 결과(힘)도 모든 원자에 대해 한 번에 나옵니다.
+
+AIMD로 얻는 것은 다음과 같습니다.
+
+- **결합이 끊기는 과정**: 반응 경로를 미리 가정하지 않고 궤적에서 직접 봅니다.
+- **진동 스펙트럼**: 쌍극자나 속도의 시간 상관을 [[fourier-transform|푸리에 변환]]하면 비조화성과 온도 효과가 들어간 스펙트럼이 나옵니다.
+- **용액 구조**: 물 같은 용매 속의 수소 결합 그물, 이온 주위의 용매 껍질을 전자 구조 수준에서 봅니다.
+
+## 수식으로 보기
+
+### 보른–오펜하이머 MD
+
+핵 $I$의 운동은 전자 바닥 상태 에너지 $E_0(\mathbf R)$의 기울기가 정합니다.
+
+$$
+M_I\,\ddot{\mathbf R}_I = -\nabla_I \min_{\{\phi_i\}} E[\{\phi_i\};\mathbf R]
+$$
+
+- $\mathbf R$: 모든 핵 좌표, $M_I$: 핵 질량입니다.
+- $E[\{\phi_i\};\mathbf R]$: 오비탈 $\phi_i$로 쓴 HF 또는 콘–샴 에너지입니다. 최소화가 곧 SCF입니다.
+
+힘은 [[geometry-optimization|구조 최적화]]에서 쓰는 해석적 기울기와 같은 것입니다. 오비탈에 대해 에너지가 정류이면 오비탈 변화의 기여가 사라져, 해밀토니안의 미분([[molecular-property|헬만–파인만]] 항)과 원자 중심 기저 함수가 원자와 함께 움직여 생기는 항(풀라이 항, Pulay)만 남습니다. 적분은 [[classical-mechanics|고전 역학]]과 분자동역학에서 쓰는 속도 베를레 알고리즘을 그대로 씁니다. 이 알고리즘은 심플렉틱이라, 힘이 어떤 퍼텐셜의 정확한 기울기이면 총에너지가 표류 없이 일정한 폭 안에서 요동합니다.
+
+BOMD의 에너지 보존을 깨는 것은 두 가지입니다.
+
+- **시간 간격**: 가장 빠른 진동(X–H 신축) 주기에 비해 $\Delta t$가 크면 요동이 커지고, 더 크면 궤적이 무너집니다. 요동은 $\Delta t^2$에 비례합니다.
+- **SCF 수렴**: SCF를 덜 풀면 힘이 그 에너지의 기울기와 어긋납니다. 이 어긋남은 보통 이전 걸음의 밀도에서 출발하는 추측 때문에 걸음마다 같은 방향으로 쌓여 표류가 됩니다. 이전 걸음의 해를 초기 추측으로 쓰는 방식은 시간 가역성도 깨므로, 이를 고친 확장 라그랑지안 BOMD 같은 방법이 있습니다.
+
+### 카–파리넬로 MD
+
+카–파리넬로 방법은 오비탈을 동역학 변수로 삼는 확장 라그랑지안에서 출발합니다.
+
+$$
+\begin{aligned}
+\mathcal L = {} & \sum_I \tfrac12 M_I\dot{\mathbf R}_I^2 + \sum_i \mu\,\langle\dot\phi_i\vert\dot\phi_i\rangle - E[\{\phi_i\};\mathbf R] \\
+& + \sum_{ij}\Lambda_{ij}\left(\langle\phi_i\vert\phi_j\rangle - \delta_{ij}\right)
+\end{aligned}
+$$
+
+- $\mu$: 오비탈에 준 가상 질량(fictitious mass)입니다. 물리적 전자 질량이 아니라 조절하는 매개변수입니다.
+- $\Lambda_{ij}$: 오비탈의 규격 직교를 지키는 라그랑주 승수입니다.
+
+운동 방정식은 다음 두 줄입니다.
+
+$$
+\begin{aligned}
+M_I\ddot{\mathbf R}_I &= -\nabla_I E \\
+\mu\,\ddot\phi_i &= -\frac{\delta E}{\delta\phi_i^*} + \sum_j \Lambda_{ij}\phi_j
+\end{aligned}
+$$
+
+오비탈이 처음에 바닥 상태에 있고 이후에도 그 근처에 머물면, 핵은 BOMD와 거의 같은 힘을 받습니다. 그 조건이 단열 분리(adiabatic separation)입니다. 오비탈의 가상 운동의 가장 낮은 진동수 $\omega_e$가 핵의 가장 높은 진동수 $\omega_n$보다 충분히 커야 두 운동 사이에 에너지가 거의 오가지 않습니다. $\omega_e$는 전자 에너지 간격 $E_{\text{gap}}$와 $\mu$로 정해집니다.
+
+$$
+\omega_e \propto \sqrt{E_{\text{gap}}/\mu}\ \gg\ \omega_n
+$$
+
+식에서 읽히는 결론은 셋입니다. $\mu$를 줄이면 단열성이 좋아지지만 $\omega_e$가 커져 $\Delta t$를 줄여야 합니다. 간격이 0에 가까운 금속이나 결합이 끊기는 곳에서는 조건이 무너집니다. 또 오비탈이 핵을 따라 움직이며 핵이 조금 무거워진 것처럼 행동해, $\mu$가 클수록 진동수가 낮아집니다.
+
+<Deeper level={4} title="CPMD의 보존량과 가상 운동 에너지">
+
+1. 라그랑지안에 시간이 드러나 있지 않으므로 다음 양이 보존됩니다.
+
+$$
+E_{\text{cons}} = \sum_I \tfrac12 M_I\dot{\mathbf R}_I^2 + \sum_i \mu\,\langle\dot\phi_i\vert\dot\phi_i\rangle + E[\{\phi_i\};\mathbf R]
+$$
+
+2. 물리적 총에너지는 둘째 항(가상 운동 에너지)을 뺀 것입니다. 단열 분리가 성립하면 가상 운동 에너지가 작고 거의 일정해 물리적 에너지도 거의 보존됩니다.
+3. 단열 분리가 깨지면 핵의 운동 에너지가 오비탈로 흘러가 가상 운동 에너지가 커지고("전자가 데워짐"), 오비탈이 바닥 상태에서 벗어나 힘이 틀어집니다. 실제 계산에서는 가상 운동 에너지를 감시하고, 필요하면 오비탈에 별도의 열욕을 붙입니다.
+4. BOMD와 달리 매 걸음 SCF를 끝까지 풀지 않으므로 한 걸음은 싸지만, $\omega_e$를 따라가야 해서 $\Delta t$가 작습니다. 두 방법 중 어느 쪽이 싼지는 계와 구현에 따라 다릅니다.
+
+</Deeper>
+
+### 비용과 역할 분담
+
+AIMD 한 걸음은 전자구조 계산 한 번과 기울기 한 번입니다. $\Delta t$ = 0.5 fs로 10 ps를 돌리면 이것을 20,000번 합니다{/* src: 유도 — 10 ps / 0.5 fs = 20,000 */}. 보통의 DFT는 기저 함수 수의 세제곱 정도로 비용이 늘어 원자를 두 배로 늘리면 한 걸음이 대략 8배 비싸집니다{/* src: 유도 — 2³ = 8, 세제곱 규모 가정 */}. 그래서 AIMD는 힘장 MD보다 원자 수와 시간 규모가 여러 자릿수 작습니다. 역할은 다음처럼 나뉩니다.
+
+- **힘장 MD**: 결합이 바뀌지 않는 큰 계의 긴 시간. 단백질, 고분자, 용액의 구조와 동역학.
+- **AIMD**: 결합이 바뀌거나 전자 구조가 바뀌는 과정, 힘장이 없는 새로운 계, 그리고 다른 모형의 기준 데이터.
+- **[[machine-learning-potential|기계 학습 퍼텐셜]]**: AIMD나 단일점 계산으로 만든 데이터로 학습해 전자구조 수준에 가까운 힘을 힘장에 가까운 비용으로 줍니다. 학습 데이터 범위 밖에서는 신뢰할 수 없습니다.
+
+## 직접 해 보기
+
+아래 코드는 카–파리넬로 방법의 핵심을 자유도 두 개로 줄인 장난감 모형입니다. 핵 좌표 R과 "전자" 변수 c가 있고, 전자의 바닥 상태는 c = aR입니다. 가상 질량 mu를 바꿔 가며 핵의 진동 주기와 전자가 뒤처지는 정도를 봅니다. **실행**을 누르고 다음을 확인하세요.
+
+1. mu = 1e-4에서는 전자 진동수가 핵의 100배이고, 핵의 주기 6.2836이 BO 주기 6.2832와 거의 같습니다. 전자의 최대 가상 운동 에너지는 처음 에너지의 1.02×10⁻⁴배입니다{/* src: python/expected/ab_initio_molecular_dynamics_cp.txt */}.
+2. mu를 키우면 주기가 2π√((M + mu·a²)/k)를 따라 길어집니다. 오비탈이 핵에 끌려다니며 핵을 무겁게 만드는 효과입니다. mu = 0.01까지는 두 열이 4자리까지 맞습니다{/* src: python/expected/ab_initio_molecular_dynamics_cp.txt */}.
+3. mu = 1에서는 두 진동수가 같아져 단열 분리가 무너집니다. 주기가 10.2208로 어림값 8.8858에서도 벗어나고, 전자의 가상 운동 에너지가 처음 에너지와 같은 크기(1.00배)가 됩니다{/* src: python/expected/ab_initio_molecular_dynamics_cp.txt */}.
+
+<PyRunner client:visible code={cpCode} expected={cpExpected} title="카–파리넬로 장난감 모형 — 가상 질량과 단열 분리" />
+
+## 코드로 확인하기
+
+이제 실제 BOMD를 손으로 짠 속도 베를레로 돌립니다. 계는 기체상 물 한 분자이고, 힘은 PySCF의 RHF/6-31G 해석적 기울기입니다. 중성 일중항이며, 출발 구조는 사이트의 물 정상 모드 데이터에 있는 결합 길이 0.96866 Å, 각 103.866°(B3LYP/6-31G(d) 극소)에서 O–H 결합 하나만 0.10 Å 늘인 것입니다. 처음 속도는 모두 0이고 열욕 없이(NVE) 200 fs를 적분합니다. 매 걸음 SCF는 이전 걸음의 밀도 행렬에서 출발합니다{/* src: scripts/examples/ab_initio_molecular_dynamics_bomd.py; public/data/h2o_normal_modes.json meta.geometry */}. PySCF는 브라우저에서 실행되지 않으므로 핵심 부분과 결과를 옮깁니다.
+
+```python
+import numpy as np
+from pyscf import gto, scf
+
+def energy_force(x, dm, conv_tol):                 # x: 좌표(bohr), dm: 이전 걸음의 밀도
+    mol = gto.M(atom=[("O", x[0]), ("H", x[1]), ("H", x[2])], unit="Bohr", basis="6-31G")
+    mf = scf.RHF(mol); mf.conv_tol = conv_tol
+    mf.kernel(dm0=dm)
+    return mf.e_tot, -mf.nuc_grad_method().kernel(), mf.make_rdm1()
+
+# 속도 베를레 한 걸음 (m: 핵 질량, 원자 단위)
+x = x + v * dt + 0.5 * (f / m) * dt**2
+e_pot, f_new, dm = energy_force(x, dm, conv_tol)
+v = v + 0.5 * (f + f_new) / m * dt
+```
+
+```text
+A. time step (SCF conv_tol = 1e-10 Ha)
+ dt/fs  steps  E_tot max-min/uHa  drift/uHa  SCF cycles/step
+  0.25    800             123.43       0.80              6.7
+  0.50    400             495.29       0.59              7.0
+  1.00    200            2011.60     -12.73              7.6
+  1.50    133            8627.26     325.74              7.8
+  2.00    100   blew up: SCF failed at t = 46.0 fs, largest r(O-H) before that = 19.68 A
+
+B. SCF convergence threshold (dt = 0.5 fs, SCF started from the previous density)
+conv_tol/Ha  E_tot max-min/uHa  drift/uHa  SCF cycles/step
+      1e-10             495.29       0.59              7.0
+      1e-06             843.37    -358.08              3.7
+      1e-04            4181.87   -2958.81              2.0
+      1e-03            4279.73   -3035.83              2.0
+```
+
+{/* src: python/expected/ab_initio_molecular_dynamics_bomd.txt */}
+
+표의 "max−min"은 총에너지 요동의 폭이고, "drift"는 마지막 50 fs 평균에서 처음 50 fs 평균을 뺀 값입니다. 요동은 한쪽으로 쌓이지 않는 흔들림이고, 표류는 한쪽으로 쌓이는 변화입니다.
+
+- **A**: SCF를 촘촘히 풀면 $\Delta t$ = 0.25, 0.5, 1.0 fs에서 요동이 123, 495, 2012 μHa로 걸음마다 4.0배씩 커집니다. 속도 베를레의 $\Delta t^2$ 의존입니다. 표류는 1 fs까지 13 μHa 이하입니다. 1.5 fs에서는 표류가 326 μHa로 커지고, 2 fs에서는 46 fs 만에 수소가 19.7 Å까지 날아가 SCF가 실패합니다{/* src: python/expected/ab_initio_molecular_dynamics_bomd.txt; 비 2011.60/495.29 = 4.06, 495.29/123.43 = 4.01 유도 */}. 이 모형의 O–H 진동 주기는 출력의 r(O−H) 시계열에서 10 fs 안쪽으로 보이므로, 2 fs는 한 주기에 너무 적은 점입니다.
+- **B**: $\Delta t$ = 0.5 fs에 SCF 수렴 기준만 느슨하게 하면 표류가 1e-6에서 −358 μHa, 1e-4에서 −2959 μHa(−1.86 kcal/mol)가 됩니다. 이때 SCF는 걸음당 2번만 돌고 멈춥니다. 이전 밀도에서 출발한 추측이 이미 기준을 통과하기 때문이고, 그 결과 밀도가 핵을 늦게 따라가며 같은 방향의 오차가 쌓입니다{/* src: python/expected/ab_initio_molecular_dynamics_bomd.txt; −2958.81 μHa × 627.5094740631 = −1.857 kcal/mol 유도 */}.
+
+같은 출력의 앞부분(0.25 fs, 20 fs 간격)에는 두 O–H 길이와 에너지의 시계열이 있습니다. 퍼텐셜 에너지와 운동 에너지가 9 mHa 규모로 주고받는 동안 총에너지는 −75.97323 ~ −75.97329 Ha 안에 머뭅니다{/* src: python/expected/ab_initio_molecular_dynamics_bomd.txt (reference run: E_kin 최대 0.00949853 Ha, E_tot −75.97322772 ~ −75.97329330) */}.
+
+## 계산화학 실무에서는
+
+응축상 AIMD는 대개 주기 경계 조건과 평면파 기저의 [[periodic-dft|주기 DFT]]로 하고, 분자 클러스터는 가우스 기저 프로그램으로도 합니다. 온도를 맞추는 평형화에는 [[thermostat-barostat|온도 조절 장치]]를 쓰고, 생산 구간은 NVE나 약한 열욕으로 돌립니다. NVE로 짧게 시험 계산을 해 총에너지 표류를 먼저 확인하는 것이 기본 점검입니다. 물처럼 가벼운 원자가 많은 계에서는 수소를 중수소 질량으로 바꿔 $\Delta t$를 늘리기도 하는데, 이때 동역학 성질(진동수, 확산)은 바뀝니다.
+
+다음 경우에 결과가 틀어집니다.
+
+- **SCF 수렴 부족**: 위 예처럼 걸음당 에너지 오차가 작아 보여도 힘 오차가 쌓여 표류가 됩니다. 열욕을 켜면 표류가 가려져 보이지 않으므로 NVE로 확인합니다.
+- **전자구조 방법의 오차**: 결과는 쓴 범함수만큼 정확합니다. 예를 들어 범함수에 따라 물의 구조와 확산이 달라지고, 분산 보정을 빼면 약한 상호작용이 틀립니다.
+- **짧은 시간과 작은 계**: 수십 ps 규모의 궤적은 느린 과정과 드문 사건을 표본으로 담지 못합니다. 장벽을 넘는 반응은 [[metadynamics|메타동역학]] 같은 강화 표집을 함께 씁니다.
+- **고전 핵**: 핵을 고전 입자로 다루어 영점 에너지와 터널링이 빠집니다. 가벼운 원자에서는 [[path-integral-molecular-dynamics|경로 적분 MD]]가 필요합니다.
+- **한 전자 상태**: BOMD는 바닥 상태 하나 위에서만 움직입니다. 광화학처럼 여러 상태가 관여하면 [[nonadiabatic-dynamics|비단열 동역학]]이 필요합니다.
+
+## 흔한 오해
+
+<Callout type="misconception" title="AIMD는 전자구조 계산이므로 결과가 정확하다">
+AIMD의 정확도는 쓴 전자구조 방법과 기저, 수렴 설정, 시간 간격, 궤적 길이가 함께 정합니다. 위 예의 RHF/6-31G 물은 동적 상관이 빠진 방법이고, 같은 물이라도 SCF 기준을 1e-4로 풀면 150 fs 남짓 동안 총에너지가 1.86 kcal/mol 흘러갑니다{/* src: python/expected/ab_initio_molecular_dynamics_bomd.txt */}.
+</Callout>
+
+<Callout type="misconception" title="카–파리넬로의 가상 질량은 전자의 실제 질량이다">
+$\mu$는 오비탈의 가상 운동을 조절하는 계산용 매개변수입니다. 작을수록 오비탈이 핵을 잘 따라가지만 시간 간격을 줄여야 하고, 클수록 핵을 무겁게 만들어 진동수를 낮춥니다. 장난감 모형에서 mu = 0.1이면 주기가 BO 값보다 5 % 길어집니다{/* src: python/expected/ab_initio_molecular_dynamics_cp.txt (6.6197 / 6.2832 = 1.054 유도) */}.
+</Callout>
+
+<Callout type="misconception" title="에너지가 크게 흔들리지만 않으면 시간 간격은 괜찮다">
+요동과 표류는 다른 신호입니다. 요동은 $\Delta t^2$에 비례하는 흔들림이고, 표류는 한쪽으로 쌓여 긴 궤적에서 온도를 바꿉니다. 위 예에서 1.5 fs는 요동 외에 326 μHa의 표류를 보이고, 그보다 조금 큰 2 fs에서는 궤적이 무너집니다{/* src: python/expected/ab_initio_molecular_dynamics_bomd.txt */}. 적분 시간 전체에서 표류를 확인합니다.
+</Callout>
+
+## 확인 문제
+
+<Quiz
+  client:visible
+  question="물 BOMD에서 Δt = 0.25 fs일 때 총에너지 요동 폭이 123 μHa였습니다. 속도 베를레의 요동이 Δt²에 비례한다면 Δt = 1.0 fs에서는 대략 얼마로 예상되나요?"
+  options={['약 250 μHa', '약 500 μHa', '약 2000 μHa', '약 8000 μHa']}
+  answer={2}
+  explanation="Δt가 4배이면 요동은 4² = 16배이므로 123 × 16 ≈ 1970 μHa입니다. 실제 계산은 2011.60 μHa였습니다. 500 μHa는 Δt를 2배(0.5 fs)로 늘렸을 때의 값이고, 250 μHa는 Δt에 정비례한다고 본 오답입니다."
+/>
+
+<Quiz
+  client:visible
+  question="BOMD에서 SCF 수렴 기준을 1e-10에서 1e-4 Ha로 느슨하게 했더니 총에너지가 한쪽으로 흘러갔습니다. 가장 알맞은 설명은?"
+  options={[
+    '느슨한 기준에서는 에너지 자체의 오차가 커서 매 걸음 에너지 값이 무작위로 틀리기 때문',
+    '덜 수렴한 해에서 구한 힘이 보존되는 에너지의 기울기와 어긋나고, 이전 밀도에서 출발한 추측 때문에 그 오차가 같은 방향으로 쌓이기 때문',
+    '속도 베를레가 심플렉틱이 아니게 되었기 때문',
+    '시간 간격이 자동으로 커졌기 때문',
+  ]}
+  answer={1}
+  explanation="에너지 오차는 밀도 오차의 제곱 규모라 작지만, 힘 오차는 1차라 더 큽니다. 밀도가 이전 걸음의 해를 늦게 따라가므로 오차가 무작위가 아니라 체계적으로 쌓여 표류가 됩니다(1e-4에서 −2959 μHa). 적분법과 시간 간격(0.5 fs)은 바뀌지 않았습니다."
+/>
+
+<Quiz
+  client:visible
+  question="카–파리넬로 MD에서 단열 분리가 잘 성립하는 조건은?"
+  options={[
+    '가상 질량 μ가 커서 오비탈이 천천히 움직일 때',
+    '오비탈의 가상 운동 진동수가 핵의 가장 빠른 진동수보다 충분히 클 때',
+    '전자 에너지 간격이 0에 가까운 금속일 때',
+    '시간 간격이 핵 진동 주기와 같을 때',
+  ]}
+  answer={1}
+  explanation="ω_e ∝ √(E_gap/μ)가 ω_n보다 훨씬 커야 오비탈과 핵 사이에 에너지가 거의 오가지 않습니다. μ가 크거나 간격이 0에 가까우면 ω_e가 작아져 조건이 무너집니다. 장난감 모형에서 ω_e/ω_n = 1(mu = 1)이면 가상 운동 에너지가 처음 에너지와 같은 크기가 됩니다."
+/>
+
+<Quiz
+  client:visible
+  question="수용액에서 양성자가 물 분자 사이를 옮겨 가는 과정을 원자 수준에서 보려고 합니다. 맞춘 힘장이 없고, 기준 데이터도 없습니다. 출발점으로 가장 알맞은 방법은?"
+  options={[
+    '고정 결합 힘장으로 긴 고전 MD를 돌린다',
+    '작은 상자에서 DFT 기반 AIMD를 짧게 돌려 과정을 보고, 필요하면 그 데이터로 기계 학습 퍼텐셜을 학습시킨다',
+    '기계 학습 퍼텐셜을 학습 데이터 없이 바로 쓴다',
+    '단일점 계산 하나로 반응 속도를 구한다',
+  ]}
+  answer={1}
+  explanation="양성자 이동은 결합이 끊기고 생기는 과정이라 고정 결합 힘장으로는 다룰 수 없습니다. 기계 학습 퍼텐셜은 학습 데이터가 있어야 하고 그 범위 밖에서는 믿을 수 없습니다. AIMD로 기준 궤적과 데이터를 먼저 얻는 것이 역할 분담에 맞습니다."
+/>

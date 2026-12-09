@@ -13,7 +13,7 @@ estimatedMinutes: 40
 references:
   - text: "Bracewell, The Fourier Transform and Its Applications (푸리에 급수에서 변환으로, 가우스 함수의 변환, 폭의 곱, 표본화 정리)"
   - text: "Press, Teukolsky, Vetterling & Flannery, Numerical Recipes (고속 푸리에 변환, 표본 추출과 앨리어싱, 스펙트럼 분석)"
-  - text: "NumPy 문서, numpy.fft (이산 푸리에 변환의 정의와 정규화 관례)"
+  - text: "NumPy 문서, numpy.fft (이산 푸리에 변환의 정의와 앞 계수(규격화) 관례)"
 status: published
 reviewed: false
 ---
@@ -44,7 +44,7 @@ def transform(f):
     return dt * np.fft.fftshift(np.fft.fft(np.fft.ifftshift(f)))
 
 print("가우스 f = exp(-t²/2σ²): FFT 결과가 σ√(2π) exp(-2π²σ²ν²) 와 1e-10 안에서 같은가, 폭의 곱")
-print("   σ    해석식과 일치   Δt      Δν     Δt·Δν   (1/4π = %.5f)" % (1 / (4 * np.pi)))
+print("   σ    해석식과 일치   σt      σν     σt·σν   (1/4π = %.5f)" % (1 / (4 * np.pi)))
 for sigma in [0.5, 1.0, 2.0, 4.0]:
     f = np.exp(-t**2 / (2 * sigma**2))
     F = transform(f)
@@ -58,10 +58,10 @@ for tau in [2.0, 4.0, 8.0]:
     f = np.exp(-np.abs(t) / tau)
     F = transform(f)
     dT, dN = std(t, f**2), std(nu, np.abs(F) ** 2)
-    print(f"  τ = {tau:3.1f}:  Δt·Δν = {dT * dN:8.5f}")
+    print(f"  τ = {tau:3.1f}:  σt·σν = {dT * dN:8.5f}")
 
 # 바꿔 보기
-#   sigma 목록에 8.0 추가      → 곱이 그대로인가요? Δν 는 어떻게 변하나요?
+#   sigma 목록에 8.0 추가      → 곱이 그대로인가요? σν 는 어떻게 변하나요?
 #   N = 2**9 로 줄이기          → 일치 여부는 어떻게 되나요? (dt 가 커져 ν 범위가 좁아집니다)
 #   f = 1/(1 + t**2)           → 곱이 1/4π 보다 얼마나 커지나요?
 `;
@@ -113,7 +113,15 @@ for T2 in [5.0, 20.0]:
 
 ## 수식으로 보기
 
-주기 $L$인 함수는 푸리에 급수(Fourier series)로 씁니다. $\sin(n\pi x/L)$ 꼴의 [[particle-in-a-box|상자 속 입자]] 파동함수가 이 급수의 사인 항과 같은 종류입니다. $L$을 무한히 키우면 이산적인 $n$이 연속 변수가 되어 푸리에 변환이 됩니다. 이 본문은 진동수 $\nu$(사이클/시간)를 쓰는 다음 관례를 씁니다.
+주기 $L$인 함수는 푸리에 급수(Fourier series)로 씁니다.
+
+$$
+f(x)=\sum_{n=-\infty}^{\infty}c_n\,e^{2\pi i nx/L},
+\qquad
+c_n=\frac{1}{L}\int_0^{L}f(x)\,e^{-2\pi i nx/L}\,dx
+$$
+
+구간 $[0,L]$에서 양 끝이 0인 함수는 $\sin(n\pi x/L)$의 합(푸리에 사인 급수)으로 쓸 수 있고, 이것이 [[particle-in-a-box|상자 속 입자]] 파동함수입니다. $L$을 무한히 키우면 진동수 간격 $1/L$이 0으로 가고, 합이 적분으로, $L c_n$이 $F(\nu)$로 바뀌어 푸리에 변환이 됩니다. 이 본문은 진동수 $\nu$(사이클/시간)를 쓰는 다음 관례를 씁니다.
 
 $$
 F(\nu)=\int_{-\infty}^{\infty} f(t)\,e^{-2\pi i\nu t}\,dt,
@@ -141,7 +149,7 @@ $$
 F(\nu)=\sigma\sqrt{2\pi}\;e^{-2\pi^2\sigma^2\nu^2}
 $$
 
-$\lvert f\rvert^2$와 $\lvert F\rvert^2$를 확률 밀도처럼 보고 표준편차를 $\Delta t$, $\Delta\nu$로 쓰면 $\Delta t\,\Delta\nu = 1/4\pi$이고, $\omega=2\pi\nu$로 바꾸면 $\Delta t\,\Delta\omega = 1/2$입니다{/* src: 유도 — |f|²의 표준편차 σ/√2, |F|²의 표준편차 1/(2π√2σ); python/expected/fourier_transform_gaussian.txt 의 0.07958 = 1/4π */}. 모양이 가우스에서 벗어난 함수는 곱이 이 값보다 큽니다{/* src: 교재 — Bracewell (폭의 곱의 하한); python/expected/fourier_transform_gaussian.txt 의 지수 감쇠 0.1126–0.1129 */}. 양자역학에서 위치와 운동량의 [[operators-observables|불확정성 원리]] $\sigma_x\sigma_p\ge\hbar/2$는 $p=\hbar k$인 같은 관계입니다. 파동이면 소리든 빛이든 성립하는 푸리에 변환의 성질이며, [[wave-particle-duality|파동–입자 이중성]] 때문에 물질에도 적용됩니다.
+$\lvert f\rvert^2$와 $\lvert F\rvert^2$를 확률 밀도처럼 보고 표준편차를 $\sigma_t$, $\sigma_\nu$로 쓰면 $\sigma_t\,\sigma_\nu = 1/4\pi$이고, $\omega=2\pi\nu$로 바꾸면 $\sigma_t\,\sigma_\omega = 1/2$입니다{/* src: 유도 — |f|²의 표준편차 σ/√2, |F|²의 표준편차 1/(2π√2σ); python/expected/fourier_transform_gaussian.txt 의 0.07958 = 1/4π */}. 모양이 가우스에서 벗어난 함수는 곱이 이 값보다 큽니다{/* src: 교재 — Bracewell (폭의 곱의 하한); python/expected/fourier_transform_gaussian.txt 의 지수 감쇠 0.1126–0.1129 */}. 양자역학에서 위치와 운동량의 [[operators-observables|불확정성 원리]] $\sigma_x\sigma_p\ge\hbar/2$는 $p=\hbar k$인 같은 관계입니다. 파동이면 소리든 빛이든 성립하는 푸리에 변환의 성질이며, [[wave-particle-duality|파동–입자 이중성]] 때문에 물질에도 적용됩니다.
 
 <Deeper level={2} title="가우스 함수의 변환 유도하기">
 
@@ -175,11 +183,11 @@ $$
 
 ### 평면파 기저와의 연결
 
-길이 $L$의 주기 상자에서 [[periodic-boundary-condition|주기 경계 조건]]을 만족하는 평면파는 $e^{ikx}$, $k=2\pi n/L$입니다. 운동량 연산자의 고유함수이므로 운동 에너지는 $\hbar^2k^2/2m$로 대각 행렬이 되고, 푸리에 변환은 실공간 함수를 평면파 계수로 바꾸는 기저 변환입니다. 평면파에서는 [[differential-equation|미분]]이 $ik$를 곱하는 일이 됩니다. $d(e^{ikx})/dx=ik\,e^{ikx}$이기 때문입니다.
+길이 $L$의 주기 상자에서 [[periodic-boundary-condition|주기 경계 조건]]을 만족하는 평면파는 $e^{ikx}$, $k=2\pi n/L$입니다. 운동량 연산자의 고유함수이므로 운동 에너지는 $\hbar^2k^2/2m$로 대각 행렬이 되고, 푸리에 변환은 실공간 함수를 평면파 계수로 바꾸는 기저 변환입니다. 여러 차원에서는 [[multivariable-calculus|다변수]] 함수에 변수마다 변환을 하며 평면파가 $e^{i\mathbf{k}\cdot\mathbf{r}}$이 됩니다. 평면파에서는 [[differential-equation|미분]]이 $ik$를 곱하는 일이 됩니다. $d(e^{ikx})/dx=ik\,e^{ikx}$이기 때문입니다.
 
 ## 직접 해 보기
 
-위젯 대신 가우스 신호를 FFT로 변환해 봅니다. **실행**을 누르고 네 가지를 보세요. 첫째, "해석식과 일치"가 네 줄 모두 `True`입니다. 둘째, $\sigma$가 0.5, 1, 2, 4로 두 배씩 커질 때 $\Delta t$는 두 배가 되고 $\Delta\nu$는 절반이 됩니다. 셋째, 곱은 모두 0.07958입니다{/* src: python/expected/fourier_transform_gaussian.txt */}. 넷째, 지수 감쇠 $e^{-\lvert t\rvert/\tau}$의 변환은 가우스가 아니라 로런츠 함수 꼴이고, 곱은 0.1126–0.1129로 가우스보다 큽니다{/* src: python/expected/fourier_transform_gaussian.txt (τ = 2, 4, 8) */}. 주석대로 $N$을 줄이면 좁은 가우스에서 일치가 깨지는지 확인하세요.
+위젯 대신 가우스 신호를 FFT로 변환해 봅니다. **실행**을 누르고 네 가지를 보세요. 첫째, "해석식과 일치"가 네 줄 모두 `True`입니다. 둘째, $\sigma$가 0.5, 1, 2, 4로 두 배씩 커질 때 $\sigma_t$는 두 배가 되고 $\sigma_\nu$는 절반이 됩니다. 셋째, 곱은 모두 0.07958입니다{/* src: python/expected/fourier_transform_gaussian.txt */}. 넷째, 지수 감쇠 $e^{-\lvert t\rvert/\tau}$의 변환은 가우스가 아니라 로런츠 함수 꼴이고, 곱은 0.1126–0.1129로 가우스보다 큽니다{/* src: python/expected/fourier_transform_gaussian.txt (τ = 2, 4, 8) */}. 주석대로 $N$을 줄이면 좁은 가우스에서 일치가 깨지는지 확인하세요.
 
 <PyRunner client:visible code={gaussCode} expected={gaussExpected} title="가우스 함수의 푸리에 변환과 폭의 곱" />
 
@@ -191,7 +199,7 @@ $$
 
 ## 계산화학 실무에서는
 
-분광학에서는 시간 영역으로 측정하는 방법이 많습니다. 핵자기공명(NMR)의 자유 유도 감쇠 신호나 푸리에 변환 적외선(FT-IR)의 간섭 신호가 그 예이고, 푸리에 변환이 이것을 스펙트럼으로 바꿉니다. 분자동역학에서는 속도의 시간 상관 함수를 변환해 진동 스펙트럼을 얻기도 합니다. 주기적 고체의 전자 구조 계산은 오비탈을 평면파로 전개하고, 장거리 정전기의 입자-격자 에발트(PME) 방법은 전하를 격자에 퍼뜨린 뒤 FFT로 역공간 합을 구합니다{/* src: 교재 일반 결과 — 힘장·PME 개관 (FFT를 쓰는 점만) */}. 이때 FFT의 $N\log N$ 스케일링이 쓸모 있습니다.
+분광학에서는 시간 영역으로 측정하는 방법이 많습니다. 핵자기공명(NMR)의 자유 유도 감쇠 신호나 푸리에 변환 적외선(FT-IR)의 광로차의 함수로 잰 간섭 신호가 그 예이고, 푸리에 변환이 이것을 스펙트럼으로 바꿉니다. 분자동역학에서는 속도의 시간 상관 함수를 변환해 진동 상태 밀도를 얻고, IR 세기에는 쌍극자의 시간 상관 함수를 변환합니다. 주기적 고체의 전자 구조 계산은 오비탈을 평면파로 전개하고, 장거리 정전기의 입자-격자 에발트(PME) 방법은 전하를 격자에 퍼뜨린 뒤 FFT로 역공간 합을 구합니다{/* src: 교재 일반 결과 — 힘장·PME 개관 (FFT를 쓰는 점만) */}. 이때 FFT의 $N\log N$ 스케일링이 쓸모 있습니다.
 
 다음과 같은 경우에는 조심해야 합니다.
 
@@ -210,7 +218,7 @@ $$
 푸리에 변환은 연속 함수에 대한 수학적 변환이고, FFT는 이산 푸리에 변환을 빠르게 계산하는 알고리즘입니다. FFT의 출력은 유한한 간격과 길이로 잰 표본의 변환이라 앨리어싱과 분해능 제한이 따라붙고, 연속 변환의 값과 비교하려면 $\Delta t$ 같은 계수를 곱해야 합니다.
 </Callout>
 
-<Callout type="misconception" title="폭의 곱이 일정하다는 불확정성은 양자역학만의 성질이다">
+<Callout type="misconception" title="폭의 곱에 하한이 있다는 불확정성은 양자역학만의 성질이다">
 폭의 곱의 하한은 푸리에 변환의 수학적 성질이라 소리, 빛, 물결에도 똑같이 나타납니다. 짧은 음은 음높이가 불분명하다는 것도 같은 관계입니다. 양자역학은 입자의 위치와 운동량이 이 변환으로 이어진다는 점(드브로이 관계 $p=\hbar k$)을 더했을 뿐입니다.
 </Callout>
 
@@ -218,10 +226,10 @@ $$
 
 <Quiz
   client:visible
-  question="가우스 펄스 f(t) = exp(−t²/2σ²)에서 σ를 2배로 늘리면 변환의 진동수 폭 Δν는 어떻게 되나요?"
+  question="가우스 펄스 f(t) = exp(−t²/2σ²)에서 σ를 2배로 늘리면 변환의 진동수 폭 σ_ν는 어떻게 되나요?"
   options={['2배가 된다', '4배가 된다', '변하지 않는다', '절반이 된다']}
   answer={3}
-  explanation="Δt·Δν = 1/4π로 곱이 일정하고, σ를 2배로 하면 Δt가 2배가 되므로 Δν는 절반입니다. 시간에서 넓은 신호는 진동수에서 좁습니다. 출력에서도 σ가 0.5에서 1.0으로 갈 때 Δν가 0.2251에서 0.1125로 줄었습니다."
+  explanation="σ_t·σ_ν = 1/4π로 곱이 일정하고, σ를 2배로 하면 σ_t가 2배가 되므로 σ_ν는 절반입니다. 시간에서 넓은 신호는 진동수에서 좁습니다. 출력에서도 σ가 0.5에서 1.0으로 갈 때 σ_ν가 0.2251에서 0.1125로 줄었습니다."
 />
 
 <Quiz
@@ -247,8 +255,8 @@ $$
 
 <Quiz
   client:visible
-  question="각진동수 관례로 F(ω) = ∫ f(t) e^(−iωt) dt를 쓸 때 가우스 함수의 폭의 곱 Δt·Δω(|f|²와 |F|²의 표준편차)는?"
+  question="각진동수 관례로 F(ω) = ∫ f(t) e^(−iωt) dt를 쓸 때 가우스 함수의 폭의 곱 σ_t·σ_ω(|f|²와 |F|²의 표준편차)는?"
   options={['1/4π', '1/2', '2π', '1']}
   answer={1}
-  explanation="ω = 2πν이므로 Δω = 2πΔν이고 Δt·Δω = 2π × (1/4π) = 1/2입니다. 1/4π는 진동수 ν 관례의 값입니다. 관례를 바꾸면 곱의 값도 달라지므로 어떤 관례인지부터 확인해야 합니다."
+  explanation="ω = 2πν이므로 σ_ω = 2πσ_ν이고 σ_t·σ_ω = 2π × (1/4π) = 1/2입니다. 1/4π는 진동수 ν 관례의 값입니다. 관례를 바꾸면 곱의 값도 달라지므로 어떤 관례인지부터 확인해야 합니다."
 />
