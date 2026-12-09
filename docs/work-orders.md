@@ -508,3 +508,13 @@ M6가 끝나기 전에 승인됐으므로 둘로 나눈다. 규칙은 §11과 �
 
 **4차-나 (M6 통합 뒤 발주: M6 본문을 선수로 요구)**
 frontier-molecular-orbital-theory, substituent-effect, pka-calculation, reaction-mechanism-calculation, magnetic-resonance-basics, reciprocal-lattice, bloch-theorem, molecular-fingerprint, model-validation, protein-ligand-binding, bonding-analysis, long-range-electrostatics, density-fitting(701의 matrix-decomposition 뒤), hpc-job-scheduler 가운데 M6 검증 결과를 보고 확정한다.
+
+## 13. M8. 본문 확장 5차 (2026-12-09, 사용자 승인)
+
+M6·M7이 진행 중일 때 승인됐다. 선수 개념이 M5까지 모두 게시된 L4 개념 9개를 먼저 쓴다. 규칙은 §11과 같다. L4 본문의 본보기는 `casscf.mdx`. L4는 유도와 한계를 `<Deeper level={4}>`·`{5}`로 깊게 두되, 본문 첫 절(직관)은 L2 독자도 따라올 수 있게 쓴다. 동시에 작업자가 많으므로 PySCF 계산은 단일 스레드·작은 계·메모리 2 GB 이내로.
+
+| WP | 등급 | 본문 | 반드시 다룰 것 |
+|---|---|---|---|
+| 801 | S | rrkm-theory, tunneling-correction, marcus-theory | 미시정준 속도 상수 k(E) = N‡(E−E₀)/hρ(E), 빠른 IVR 가정, 린데만–힌셜우드와 압력 의존(fall-off), 상태 수 세기 / 위그너·에카르트·작은 곡률(SCT) 보정의 가정과 적용 범위, 교차 온도, 동위원소 효과 / 재배열 에너지 λ와 ΔG°로 쓴 활성화 자유 에너지 유도, 역전 영역, 전자 결합과 단열·비단열, λ의 계산법(4점법) |
+| 802 | S | relativistic-quantum-mechanics, multireference-perturbation-theory, ab-initio-molecular-dynamics | 디랙 방정식의 4성분 구조와 큰·작은 성분, 스칼라 상대론 효과와 스핀–궤도 결합의 분리, DKH·ZORA·X2C의 생각 / CASPT2·NEVPT2의 0차 해밀토니안, 침입 상태와 준위 이동, IPEA, 활성 공간 의존성 / 보른–오펜하이머 MD와 카–파리넬로 MD, 시간 간격·SCF 수렴과 에너지 보존, 비용과 도달 가능한 시간 규모 |
+| 803 | S | spin-crossover, magnetic-exchange-coupling, force-field-parameterization | 전이 온도 T½ = ΔH/ΔS, 진동 엔트로피의 역할, 에너지 차 수 kcal/mol 오차가 T½에 주는 영향, 협동성 / 하이젠베르크 해밀토니안(부호·인자 관례 명시), 대칭 깨진 DFT와 야마구치 식, 스핀 사영 / 결합·각·이면각·전하 매개변수를 양자 계산에서 얻는 절차(이면각 스캔 맞춤, RESP 개념), 전이성과 과적합, 검증 |
