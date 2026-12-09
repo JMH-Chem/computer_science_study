@@ -494,3 +494,17 @@ M4·M5 사실 점검에서 반복된 오류 유형(작성 전에 읽을 것):
 - 이 페이지에 놓인 위젯의 처음 설정이 아니라 컴포넌트 기본값을 기준으로 쓴 안내·퀴즈.
 - 코드 주석의 수학 용어 오용(대각 우세, 게르시고린 등), 비교 실험에서 조건(출발 벡터 등)을 통일하지 않은 것.
 - 계산에 쓴 전하·스핀·구조 출처를 본문에 밝히지 않은 것.
+
+## 12. M7. 본문 확장 4차 (2026-12-09, 사용자 승인)
+
+M6가 끝나기 전에 승인됐으므로 둘로 나눈다. 규칙은 §11과 같다(공통 지시서, 반복된 오류 유형 포함).
+
+**4차-가 (즉시 발주: 선수 개념이 M5까지 모두 게시됨)**
+
+| WP | 등급 | 본문 | 반드시 다룰 것 |
+|---|---|---|---|
+| 701 | S | matrix-decomposition, time-dependent-perturbation-theory, molecular-property | LU·촐레스키·QR·SVD·고유값 분해의 쓰임, 조건수, 저차원 근사(밀도 맞춤·촐레스키 분해 적분으로 이어짐) / 상호작용 묘사, 1차 전이 진폭, 페르미 황금률, 조화 섭동과 공명, 전이 쌍극자와 선택 규칙 / 에너지의 미분으로서의 성질(쌍극자·편극률·힘·진동수), 기댓값 vs 응답, 유한 장 방법과 해석적 미분 |
+| 702 | S | semiempirical-method, jahn-teller-effect, benchmarking | NDDO 계열의 근사(무엇을 버리고 매개변수화하는가), 휘켈→확장 휘켈→NDDO→DFTB/xTB의 흐름, 매개변수화 범위 밖에서의 실패 / 축퇴 전자 상태와 대칭을 낮추는 변형(정리의 조건: 비선형·공간 축퇴), d⁹·고스핀 d⁴ 팔면체, 2차(유사) 얀–텔러 / 기준값의 출처(고수준 계산 vs 실험), 오차 통계(MAE·RMSE·최대 오차), 벤치마크 집합, 자기 계에 맞는 검증, 오차 상쇄 |
+
+**4차-나 (M6 통합 뒤 발주: M6 본문을 선수로 요구)**
+frontier-molecular-orbital-theory, substituent-effect, pka-calculation, reaction-mechanism-calculation, magnetic-resonance-basics, reciprocal-lattice, bloch-theorem, molecular-fingerprint, model-validation, protein-ligand-binding, bonding-analysis, long-range-electrostatics, density-fitting(701의 matrix-decomposition 뒤), hpc-job-scheduler 가운데 M6 검증 결과를 보고 확정한다.
